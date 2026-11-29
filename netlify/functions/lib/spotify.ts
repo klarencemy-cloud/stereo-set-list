@@ -39,6 +39,31 @@ export function playlistIdFrom(input: string): string | null {
   return m && ID.test(m[1]) ? m[1] : null;
 }
 
+/** Spotify's own image servers. A cover link from anywhere else is never fetched or shown. */
+const IMAGE_HOSTS = new Set(["i.scdn.co", "mosaic.scdn.co", "image-cdn-ak.spotifycdn.com", "image-cdn-fa.spotifycdn.com"]);
+
+export function isSpotifyImageUrl(v: unknown): v is string {
+  if (typeof v !== "string" || v.length > 500) return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && IMAGE_HOSTS.has(u.hostname) && !u.username && !u.password && !u.port;
+  } catch {
+    return false;
+  }
+}
+
+/** The playlist's biggest cover picture (Spotify offers up to 640 px), else its plain cover art, else "". */
+function coverOf(entity: Record<string, unknown>): string {
+  const sized = (entity.visualIdentity as { image?: unknown } | undefined)?.image;
+  const images = (Array.isArray(sized) ? sized : [])
+    .filter((i): i is { url: string; maxWidth?: number } => !!i && isSpotifyImageUrl((i as { url?: unknown }).url))
+    .sort((a, b) => (Number(b.maxWidth) || 0) - (Number(a.maxWidth) || 0));
+  if (images.length > 0) return images[0].url;
+  const sources = (entity.coverArt as { sources?: unknown } | undefined)?.sources;
+  const art = (Array.isArray(sources) ? sources : []).find((x) => !!x && isSpotifyImageUrl((x as { url?: unknown }).url));
+  return art ? (art as { url: string }).url : "";
+}
+
 /** The first object anywhere in the page data that carries a trackList: the playlist itself. */
 function findEntity(v: unknown, depth = 0): Record<string, unknown> | null {
   if (!v || typeof v !== "object" || depth > 12) return null;
@@ -75,7 +100,23 @@ export function parseSpotifyEmbedHtml(html: string): PlaylistResult {
   }
   if (tracks.length === 0) throw new PlaylistError("empty");
   const name = typeof entity.name === "string" ? entity.name : typeof entity.title === "string" ? entity.title : "";
-  return { name, tracks, truncated: list.length >= SPOTIFY_PAGE_TRACKS };
+  return { name, tracks, truncated: list.length >= SPOTIFY_PAGE_TRACKS, cover: coverOf(entity) };
+}
+
+/**
+ * A playlist cover's bytes, fetched from Spotify, or null when it can't be had (the gig then saves without a
+ * cover photo). `url` must already pass isSpotifyImageUrl. Anything over `maxBytes` is not downloaded.
+ */
+export async function fetchSpotifyCover(url: string, maxBytes: number, fetchFn: typeof fetch = fetch): Promise<ArrayBuffer | null> {
+  try {
+    const res = await fetchFn(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    // A redirect away from Spotify's image servers is not followed through.
+    if (!res.ok || (res.url && !isSpotifyImageUrl(res.url))) return null;
+    if (Number(res.headers.get("Content-Length")) > maxBytes) return null;
+    return await res.arrayBuffer();
+  } catch {
+    return null;
+  }
 }
 
 export async function importPlaylist(url: string, fetchFn: typeof fetch = fetch): Promise<PlaylistResult> {

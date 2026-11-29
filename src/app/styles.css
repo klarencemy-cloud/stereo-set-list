@@ -570,3 +570,27 @@ body.stage { padding-bottom: 0; }
   color: inherit;
   text-decoration: none;
 }
+
+/* Gig cover photo: a square, cropped to fit (stored uncropped). With no photo, the band logo, not cropped. */
+.gig-cover {
+  flex: none;
+  display: block;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.gig-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gig-cover.logo img { object-fit: contain; padding: 12%; box-sizing: border-box; }
+/* The cover beside the gig's name and date: the gig page's top, and the New gig form. */
+.gig-head { display: flex; align-items: center; gap: 16px; margin: 8px 0 12px; }
+.gig-head .grow { min-width: 0; }
+/* The name and date sit a little below the cover's middle (in Gigs list rows and the gig page's top). */
+.gig-cover + .grow { padding-top: 8px; }
+.gig-head h1 { margin: 0 0 4px; overflow-wrap: anywhere; }
+.gig-head p { margin: 0; }
+.cover-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+/* "Add photo" is a label around a hidden file picker, styled as a button. */
+.file-btn { cursor: pointer; }
+.file-btn:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.file-btn.disabled { opacity: 0.5; cursor: not-allowed; }

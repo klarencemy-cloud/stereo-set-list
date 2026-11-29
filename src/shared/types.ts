@@ -52,6 +52,11 @@ export interface Gig {
   setlist: SetlistItem[];
   /** Derived from `setlist`, read-only. Kept so offline copies and older clients keep working. */
   songIds: string[];
+  /**
+   * The gig cover photo: the id it is stored under (served at /api/covers/:id), "" when the gig has none.
+   * Optional because offline copies and older clients don't have it; the server always returns it.
+   */
+  cover?: string;
   /** Changes on every save; what a client sends back as `baseVersion`. Missing on gigs saved before versions existed. */
   updatedAt?: string;
 }
@@ -59,7 +64,17 @@ export interface GigInput {
   name: string;
   date: string;
   setlist?: SetlistItem[];
+  /** An uploaded photo's id (POST /api/covers), or "" to remove the cover photo. */
+  cover?: string;
+  /**
+   * The cover of the Spotify playlist the songs came from. The server copies it, but only when the gig
+   * would otherwise have no cover photo: a photo a bandmate added always wins.
+   */
+  spotifyCover?: string;
 }
+
+/** Largest gig cover photo the server keeps, after the phone has shrunk it. */
+export const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
 /**
  * Sent with an update: the `updatedAt` the client loaded. The server answers 409 instead of
@@ -87,3 +102,5 @@ export type ImportedSong = Omit<SongInput, "bandKey" | "bpm" | "beatsPerBar">;
 export const CHUNK_SIZE = 3_145_728;
 /** Largest accepted audio file. */
 export const MAX_AUDIO_BYTES = 26_214_400;
+/** Said when a picked file isn't a picture: by the phone when it can't open it, and by the server when it isn't one. */
+export const COULD_NOT_READ_PHOTO = "Couldn't read that photo. Try a JPEG or PNG.";

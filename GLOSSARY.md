@@ -35,6 +35,12 @@ _Avoid_: YouTube link, tutorial. Plain "video" is fine in on-screen text where t
 A short clip of an original recording, as opposed to the full song.
 _Avoid_: Sample, snippet
 
+### Gigs
+
+**Gig cover photo**:
+A gig's picture. It is a photo a bandmate added or, failing that, the cover of the Spotify playlist the gig's songs were imported from. A photo a bandmate added always wins over a playlist cover. A gig has at most one. A gig without one shows the band logo, which is not its cover photo.
+_Avoid_: Gig photo, playlist photo, thumbnail, artwork
+
 ### Synced metronome
 
 **Session**:

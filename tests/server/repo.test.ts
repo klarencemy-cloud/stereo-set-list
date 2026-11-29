@@ -152,6 +152,8 @@ describe("gigs", () => {
       { date: 20261201 },
       { songIds: [1] },
       { songIds: "a" },
+      { cover: 5 },
+      { cover: "not-an-id" },
       { songIds: Array.from({ length: 101 }, (_, i) => `s${i}`) },
     ];
     for (const over of bad) {
@@ -163,7 +165,7 @@ describe("gigs", () => {
       await expect(repo.updateGig(g.id, over as never)).rejects.toBeInstanceOf(ValidationError);
     }
     const u = await repo.updateGig(g.id, { name: "Club", junk: 2 } as never);
-    expect(u).toEqual({ id: g.id, name: "Club", date: "2026-12-01", setlist: [], songIds: [], updatedAt: expect.any(String) });
+    expect(u).toEqual({ id: g.id, name: "Club", date: "2026-12-01", setlist: [], songIds: [], cover: "", updatedAt: expect.any(String) });
   });
 
   it("lists newest date first", async () => {

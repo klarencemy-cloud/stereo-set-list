@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import { SPOTIFY_PAGE_TRACKS, parseTrackList, songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from "../../shared/playlist";
+import { SPOTIFY_PAGE_TRACKS, parseTrackList, songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistResult, type PlaylistTrack } from "../../shared/playlist";
 import type { SongSummary } from "../../shared/types";
 
 interface Props {
@@ -10,6 +10,8 @@ interface Props {
   inSetlist?: Set<string>;
   /** Called with the ticked tracks (in playlist order) whenever the list or the ticks change. */
   onTicked: (tracks: PlaylistTrack[]) => void;
+  /** Called with the loaded playlist's cover picture, or "" when there is none (or a pasted list is used instead). */
+  onCover?: (url: string) => void;
   disabled?: boolean;
 }
 
@@ -19,13 +21,13 @@ type Status = "in setlist" | "in Songs" | "new";
  * A Spotify playlist link (or a pasted "Title - Artist" list) shown as a ticked track list.
  * It never clears what was typed or ticked by itself: the parent removes it once its save worked.
  */
-export default function PlaylistImport({ songs, inSetlist, onTicked, disabled = false }: Props) {
+export default function PlaylistImport({ songs, inSetlist, onTicked, onCover, disabled = false }: Props) {
   const [link, setLink] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [pasting, setPasting] = useState(false);
   const [pasted, setPasted] = useState("");
-  const [loaded, setLoaded] = useState<{ name: string; tracks: PlaylistTrack[]; truncated: boolean } | null>(null);
+  const [loaded, setLoaded] = useState<PlaylistResult | null>(null);
   // Match keys of tracks the user unticked; everything else starts ticked.
   const [unticked, setUnticked] = useState<Set<string>>(new Set());
 
@@ -54,6 +56,13 @@ export default function PlaylistImport({ songs, inSetlist, onTicked, disabled = 
   useEffect(() => {
     onTickedRef.current(JSON.parse(tickedSignature) as PlaylistTrack[]);
   }, [tickedSignature]);
+
+  const onCoverRef = useRef(onCover);
+  onCoverRef.current = onCover;
+  const cover = (!pasting && loaded?.cover) || "";
+  useEffect(() => {
+    onCoverRef.current?.(cover);
+  }, [cover]);
 
   async function load() {
     if (!link.trim() || loading) return;

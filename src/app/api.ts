@@ -2,6 +2,7 @@ import type { PlaylistResult, PlaylistTrack } from "../shared/playlist";
 import type { MetroAnswer, MetroChange } from "../shared/metronome";
 import type { Gig, GigInput, ImportedSong, Song, SongInput, SongSummary, Track } from "../shared/types";
 import type { VideoLookup } from "../shared/youtube";
+import { coverUrl } from "./cover";
 
 export class ApiError extends Error {
   status: number;
@@ -146,6 +147,22 @@ export const api = {
     changing({ setlists: [id] }, async () => {
       await request(`/api/gigs/${id}`, { method: "DELETE" });
     }),
+  /**
+   * Stores a (shrunk) cover photo and resolves its id, for a gig save's `cover`. Upload it again for each save:
+   * the server deletes a photo whose save failed.
+   */
+  uploadCover: async (photo: Blob): Promise<string> =>
+    (
+      await json<{ id: string }>("/api/covers", {
+        method: "POST",
+        headers: { "Content-Type": photo.type || "application/octet-stream" },
+        body: photo,
+      })
+    ).id,
+  /** Loads a cover photo, so the offline service worker keeps a copy. */
+  getCover: async (id: string): Promise<void> => {
+    await (await request(coverUrl(id))).blob();
+  },
 
   listTracks: () => json<Track[]>("/api/tracks"),
   getTrack: (id: string) => json<Track>(`/api/tracks/${id}`),
