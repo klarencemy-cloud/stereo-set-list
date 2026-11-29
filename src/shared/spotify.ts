@@ -36,3 +36,23 @@ export const spotifyTrackUrl = (id: string) => `https://open.spotify.com/track/$
 
 /** Spotify's embedded player for the track. */
 export const spotifyEmbedUrl = (id: string) => `https://open.spotify.com/embed/track/${id}`;
+
+/** Spotify's own login page, which sends the listener on to the track's page once they're in. */
+export const spotifyLoginUrl = (id: string) =>
+  `https://accounts.spotify.com/login?continue=${encodeURIComponent(spotifyTrackUrl(id))}`;
+
+/**
+ * How this device can hear the full song rather than the preview:
+ * - "app": a phone or tablet, whose browser player only ever plays the preview; the Spotify app plays it all.
+ * - "login": a Chrome or Edge laptop, whose player plays the full song once spotify.com is logged in.
+ * - "web": a Safari or Firefox laptop, which keeps the player from seeing the login, so spotify.com it is.
+ */
+export type FullSongRoute = "app" | "login" | "web";
+
+export function fullSongRoute({ touch, userAgent }: { touch: boolean; userAgent: string }): FullSongRoute {
+  if (touch) return "app";
+  if (/Firefox\//.test(userAgent)) return "web";
+  // Chrome and Edge also say "Safari/"; only real Safari leaves out "Chrome/".
+  if (/Safari\//.test(userAgent) && !/Chrome\/|Chromium\//.test(userAgent)) return "web";
+  return "login";
+}

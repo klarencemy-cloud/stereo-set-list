@@ -6,7 +6,12 @@ What's new on Stereo Set, newest first.
 
 ### Added
 
-- **Play a song's original recording from Spotify.** Paste a song's Spotify link on Edit song (in Spotify: Share, then Copy Song Link) and the song page shows Spotify's player, under the band recording if the song has one. Logged into spotify.com on a laptop, it plays the whole song. On a phone Spotify only plays a short preview there, so tap **Open in Spotify** to hear the whole song in the Spotify app. Offline, the page says the original recording needs internet.
+- **Play a song's original recording from Spotify.** Paste a song's Spotify link on Edit song (in Spotify: Share, then Copy Song Link) and the song page shows Spotify's player, under the band recording if the song has one. Often it plays only a short preview, so the page shows each device how to hear the full song:
+  - **On a laptop in Chrome or Edge**, click **Log in to Spotify to hear the full song**. Spotify's login opens in a new tab and then shows the song there. Back on the song page, click **Logged in? Reload the player** and the player plays the full song.
+  - **On a laptop in Safari or Firefox**, the browser keeps Spotify's player on the preview even when you're logged in, so the page says so and links to the song on spotify.com.
+  - **On a phone or tablet**, Spotify only plays the preview there, so tap **Play the full song in the Spotify app**.
+
+  Offline, the page says the original recording needs internet.
 - **Playlist imports keep the link.** Songs made from a Spotify playlist get each track's link. Importing a playlist again also adds the link to songs you already have, but only to songs that don't have one yet. It never replaces a link.
 
 ## Unreleased: A steadier band metronome

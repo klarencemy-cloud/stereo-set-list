@@ -649,7 +649,101 @@ describe("SongPage original recording", () => {
   const player = () => screen.queryByTitle("Original recording on Spotify");
   const setOnline = (on: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => on });
 
-  afterEach(() => setOnline(true));
+  const realUserAgent = navigator.userAgent;
+  const realMatchMedia = window.matchMedia;
+  const CHROME =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const SAFARI =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+  const ANDROID =
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+  const setDevice = (touch: boolean, userAgent: string) => {
+    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent });
+    window.matchMedia = ((query: string) =>
+      ({ matches: query === "(pointer: coarse)" && touch, media: query }) as MediaQueryList) as typeof window.matchMedia;
+  };
+
+  afterEach(() => {
+    setOnline(true);
+    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => realUserAgent });
+    window.matchMedia = realMatchMedia;
+  });
+
+  it("on a phone, sends the listener to the Spotify app for the full song", async () => {
+    setDevice(true, ANDROID);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    await screen.findByTitle("Original recording on Spotify");
+    const app = screen.getByRole("link", { name: "Play the full song in the Spotify app" });
+    expect(app).toHaveAttribute("href", `https://open.spotify.com/track/${ID}`);
+    expect(app).toHaveAttribute("target", "_blank");
+    expect(screen.queryByRole("link", { name: "Open in Spotify" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /log in to spotify/i })).not.toBeInTheDocument();
+  });
+
+  it("on a Safari or Firefox laptop, says the player only plays a preview and links to spotify.com", async () => {
+    setDevice(false, SAFARI);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    await screen.findByTitle("Original recording on Spotify");
+    expect(screen.getByText(/your browser only plays a preview here/i)).toBeInTheDocument();
+    const web = screen.getByRole("link", { name: "Play the full song on spotify.com" });
+    expect(web).toHaveAttribute("href", `https://open.spotify.com/track/${ID}`);
+    expect(web).toHaveAttribute("target", "_blank");
+    expect(screen.queryByRole("link", { name: "Open in Spotify" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /log in to spotify/i })).not.toBeInTheDocument();
+  });
+
+  it("on a Chrome or Edge laptop, offers Spotify's login next to Open in Spotify, in a new tab", async () => {
+    setDevice(false, CHROME);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    await screen.findByTitle("Original recording on Spotify");
+    expect(screen.getByRole("link", { name: "Open in Spotify" })).toBeInTheDocument();
+    const login = screen.getByRole("link", { name: "Log in to Spotify to hear the full song" });
+    expect(login).toHaveAttribute(
+      "href",
+      `https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F${ID}`,
+    );
+    expect(login).toHaveAttribute("target", "_blank");
+    // Nothing to reload until they've gone to log in.
+    expect(screen.queryByRole("button", { name: "Logged in? Reload the player" })).not.toBeInTheDocument();
+  });
+
+  it("after the login tap, offers to reload the player once, then hides the offer", async () => {
+    setDevice(false, CHROME);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    const before = await screen.findByTitle("Original recording on Spotify");
+    fireEvent.click(screen.getByRole("link", { name: "Log in to Spotify to hear the full song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Logged in? Reload the player" }));
+    const after = screen.getByTitle("Original recording on Spotify") as HTMLIFrameElement;
+    // A fresh player asks Spotify again, so it now knows the listener is logged in.
+    expect(after).not.toBe(before);
+    expect(after.src).toBe(`https://open.spotify.com/embed/track/${ID}`);
+    expect(screen.queryByRole("button", { name: "Logged in? Reload the player" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Log in to Spotify to hear the full song" })).toBeInTheDocument();
+  });
+
+  it("doesn't offer a reload on the next song in the gig, where the listener hasn't gone to log in", async () => {
+    setDevice(false, CHROME);
+    const OTHER = "7qiZfU4dY1lWllzX7mPBI3";
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["s1", "sC"] });
+    mocked.listSongs.mockResolvedValue(["s1", "sC"].map((id) => ({ ...song, id, content: undefined })));
+    mocked.getSong.mockImplementation(async (id: string) =>
+      id === "s1" ? { ...song, spotifyTrackId: ID } : { ...song, id, title: `Song ${id}`, spotifyTrackId: OTHER },
+    );
+    renderPage("/songs/s1?gig=g1");
+    await screen.findByTitle("Original recording on Spotify");
+    fireEvent.click(screen.getByRole("link", { name: "Log in to Spotify to hear the full song" }));
+    expect(screen.getByRole("button", { name: "Logged in? Reload the player" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
+    await screen.findByRole("heading", { name: "Song sC" });
+    expect((screen.getByTitle("Original recording on Spotify") as HTMLIFrameElement).src).toBe(
+      `https://open.spotify.com/embed/track/${OTHER}`,
+    );
+    expect(screen.queryByRole("button", { name: "Logged in? Reload the player" })).not.toBeInTheDocument();
+  });
 
   it("shows nothing when the song has no Spotify link, including copies saved before links existed", async () => {
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: "" });
@@ -665,7 +759,8 @@ describe("SongPage original recording", () => {
     expect(player()).toBeNull();
   });
 
-  it("plays the original recording in Spotify's player, with a link that opens the Spotify app", async () => {
+  it("plays the original recording in Spotify's player, with Open in Spotify linking to the song", async () => {
+    setDevice(false, CHROME);
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
     renderPage();
     const frame = (await screen.findByTitle("Original recording on Spotify")) as HTMLIFrameElement;
