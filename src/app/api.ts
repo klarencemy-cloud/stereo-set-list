@@ -1,6 +1,8 @@
 import type { PlaylistResult, PlaylistTrack } from "../shared/playlist";
 import type { MetroAnswer, MetroChange } from "../shared/metronome";
 import type { Gig, GigInput, ImportedSong, Song, SongInput, SongSummary, Track } from "../shared/types";
+import type { VideoLookup } from "../shared/youtube";
+import { coverUrl } from "./cover";
 
 export class ApiError extends Error {
   status: number;
@@ -75,16 +77,21 @@ function send(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-/** What a change on the server made stale: song ids and gig ids (their setlists), or "all". */
+/**
+ * What a change on the server made stale: song ids, gig ids (their setlists) and band recording
+ * ids, or "all". `deleted` names the ones that no longer exist at all.
+ */
 export interface Change {
   songs?: string[] | "all";
   setlists?: string[] | "all";
+  tracks?: string[] | "all";
+  deleted?: { songs?: string[]; gigs?: string[]; tracks?: string[] };
 }
 
 const listeners = new Set<(change: Change) => void>();
 
 /**
- * Tells a client-side cache (songCache) what each successful change made stale, so pages never
+ * Tells the client-side caches (songCache, listCache) what each successful change made stale, so pages never
  * have to remember to clear it. Returns a function that stops listening.
  */
 export function onChange(listener: (change: Change) => void): () => void {
@@ -113,51 +120,84 @@ export const api = {
   listSongs: () => json<SongSummary[]>("/api/songs"),
   getSong: (id: string, opts?: { fresh?: boolean }) =>
     json<Song>(`/api/songs/${id}`, opts?.fresh ? { headers: { [FRESH_HEADER]: "1" } } : undefined),
-  // New songs aren't in anything cached yet, so creating one makes nothing stale.
-  createSong: (input: SongInput) => json<Song>("/api/songs", send("POST", input)),
-  importSongs: (tracks: PlaylistTrack[]) => json<Song[]>("/api/songs/batch", send("POST", { tracks })),
+  createSong: (input: SongInput) =>
+    changing((s: Song) => ({ songs: [s.id] }), () => json<Song>("/api/songs", send("POST", input))),
+  // Reusing a song can give it its Spotify link, so saved copies of the songs it returns are stale.
+  importSongs: (tracks: PlaylistTrack[]) =>
+    changing(
+      (songs: Song[]) => ({ songs: songs.map((s) => s.id) }),
+      () => json<Song[]>("/api/songs/batch", send("POST", { tracks })),
+    ),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the song changed since. */
   updateSong: (id: string, patch: Partial<SongInput>, baseVersion?: string) =>
     changing({ songs: [id] }, () => json<Song>(`/api/songs/${id}`, send("PUT", { ...patch, baseVersion }))),
   // The server also takes the song out of every setlist.
   deleteSong: (id: string): Promise<void> =>
-    changing({ songs: [id], setlists: "all" }, async () => {
+    changing({ songs: [id], setlists: "all", deleted: { songs: [id] } }, async () => {
       await request(`/api/songs/${id}`, { method: "DELETE" });
     }),
 
+  /** What YouTube says about a reference video: its title, and whether it plays in the page. */
+  lookupVideo: (videoId: string) => json<VideoLookup>(`/api/video/${encodeURIComponent(videoId)}`),
+
   listGigs: () => json<Gig[]>("/api/gigs"),
   getGig: (id: string) => json<Gig>(`/api/gigs/${id}`),
-  createGig: (input: GigInput) => json<Gig>("/api/gigs", send("POST", input)),
+  createGig: (input: GigInput) =>
+    changing((g: Gig) => ({ setlists: [g.id] }), () => json<Gig>("/api/gigs", send("POST", input))),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the gig changed since. */
   updateGig: (id: string, patch: Partial<GigInput>, baseVersion?: string) =>
     changing({ setlists: [id] }, () => json<Gig>(`/api/gigs/${id}`, send("PUT", { ...patch, baseVersion }))),
   deleteGig: (id: string): Promise<void> =>
-    changing({ setlists: [id] }, async () => {
+    changing({ setlists: [id], deleted: { gigs: [id] } }, async () => {
       await request(`/api/gigs/${id}`, { method: "DELETE" });
     }),
+  /**
+   * Stores a (shrunk) cover photo and resolves its id, for a gig save's `cover`. Upload it again for each save:
+   * the server deletes a photo whose save failed.
+   */
+  uploadCover: async (photo: Blob): Promise<string> =>
+    (
+      await json<{ id: string }>("/api/covers", {
+        method: "POST",
+        headers: { "Content-Type": photo.type || "application/octet-stream" },
+        body: photo,
+      })
+    ).id,
+  /** Loads a cover photo, so the offline service worker keeps a copy. */
+  getCover: async (id: string): Promise<void> => {
+    await (await request(coverUrl(id))).blob();
+  },
 
   listTracks: () => json<Track[]>("/api/tracks"),
   getTrack: (id: string) => json<Track>(`/api/tracks/${id}`),
-  linkTrackSong: (id: string) => json<Song>(`/api/tracks/${id}/song`, { method: "POST" }),
-  createTrack: (title: string, size: number) => json<Track>("/api/tracks", send("POST", { title, size })),
+  // May make the band recording its own song, and records the song on the band recording.
+  linkTrackSong: (id: string) =>
+    changing(
+      (s: Song) => ({ songs: [s.id], tracks: [id] }),
+      () => json<Song>(`/api/tracks/${id}/song`, { method: "POST" }),
+    ),
+  createTrack: (title: string, size: number) =>
+    changing((t: Track) => ({ tracks: [t.id] }), () => json<Track>("/api/tracks", send("POST", { title, size }))),
   // The server renames the linked song too.
   updateTrack: (id: string, title: string) =>
     changing(
-      (t: Track) => ({ songs: t.songId ? [t.songId] : [] }),
+      (t: Track) => ({ songs: t.songId ? [t.songId] : [], tracks: [id] }),
       () => json<Track>(`/api/tracks/${id}`, send("PUT", { title })),
     ),
-  putTrackPart: async (id: string, n: number, bytes: Blob | ArrayBuffer): Promise<void> => {
-    await request(`/api/tracks/${id}/parts/${n}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/octet-stream" },
-      body: bytes,
-    });
-  },
+  // Each part changes the band recording's upload progress in the Original Songs list.
+  putTrackPart: (id: string, n: number, bytes: Blob | ArrayBuffer): Promise<void> =>
+    changing({ tracks: [id] }, async () => {
+      await request(`/api/tracks/${id}/parts/${n}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: bytes,
+      });
+    }),
   getTrackPart: async (id: string, n: number): Promise<ArrayBuffer> =>
     (await request(`/api/tracks/${id}/parts/${n}`)).arrayBuffer(),
   // The server also deletes the linked song (whose id isn't known here) and takes it out of setlists.
   deleteTrack: (id: string): Promise<void> =>
-    changing({ songs: "all", setlists: "all" }, async () => {
+    changing({ songs: "all", setlists: "all", tracks: [id], deleted: { tracks: [id] } }, async () => {
       await request(`/api/tracks/${id}`, { method: "DELETE" });
     }),
 

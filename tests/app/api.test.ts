@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { api, ApiError, conflictOf } from "../../src/app/api";
 import { clearSongCache, loadSetlist, peekSong, rememberSong } from "../../src/app/songCache";
+import { clearLists } from "../../src/app/listCache";
 import { FRESH_HEADER } from "../../src/sw/strategy";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -74,6 +75,7 @@ describe("mutations clear the song cache themselves", () => {
   /** Two cached songs and two cached setlists. */
   async function seed() {
     clearSongCache();
+    clearLists();
     rememberSong(song("s1"));
     rememberSong(song("s2"));
     await loadSetlist("g1");

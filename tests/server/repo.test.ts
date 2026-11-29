@@ -152,6 +152,8 @@ describe("gigs", () => {
       { date: 20261201 },
       { songIds: [1] },
       { songIds: "a" },
+      { cover: 5 },
+      { cover: "not-an-id" },
       { songIds: Array.from({ length: 101 }, (_, i) => `s${i}`) },
     ];
     for (const over of bad) {
@@ -163,7 +165,7 @@ describe("gigs", () => {
       await expect(repo.updateGig(g.id, over as never)).rejects.toBeInstanceOf(ValidationError);
     }
     const u = await repo.updateGig(g.id, { name: "Club", junk: 2 } as never);
-    expect(u).toEqual({ id: g.id, name: "Club", date: "2026-12-01", setlist: [], songIds: [], updatedAt: expect.any(String) });
+    expect(u).toEqual({ id: g.id, name: "Club", date: "2026-12-01", setlist: [], songIds: [], cover: "", updatedAt: expect.any(String) });
   });
 
   it("lists newest date first", async () => {
@@ -664,6 +666,144 @@ describe("original songs", () => {
     expect(s.trackId).toBeUndefined();
     const u = await repo.updateSong(s.id, { trackId: "y" } as unknown as Partial<SongInput>);
     expect(u.trackId).toBeUndefined();
+  });
+});
+
+describe("original recording (Spotify track)", () => {
+  const ID = "4uLU6hMCjMI75M1A2tKUQC";
+
+  it("is empty unless given, and can be set, changed and cleared", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song());
+    expect(s.spotifyTrackId).toBe("");
+    expect((await repo.createSong(song({ spotifyTrackId: ID }))).spotifyTrackId).toBe(ID);
+    expect((await repo.updateSong(s.id, { spotifyTrackId: ID })).spotifyTrackId).toBe(ID);
+    expect((await repo.getSong(s.id))!.spotifyTrackId).toBe(ID);
+    expect((await repo.updateSong(s.id, { spotifyTrackId: "" })).spotifyTrackId).toBe("");
+  });
+
+  it("accepts only a Spotify track id, not a link or anything else", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song());
+    for (const bad of [`https://open.spotify.com/track/${ID}`, "short", 5, null]) {
+      await expect(repo.updateSong(s.id, { spotifyTrackId: bad } as never)).rejects.toThrow(ValidationError);
+      await expect(repo.createSong(song({ spotifyTrackId: bad } as never))).rejects.toThrow(ValidationError);
+    }
+  });
+
+  it("reads a song stored before it existed as empty through get, list, update and import", async () => {
+    const kv = memoryKV();
+    await kv.setText("songs/old", JSON.stringify({ ...song(), id: "old", updatedAt: "2026-01-01T00:00:00.000Z" }));
+    const repo = makeRepo(kv);
+    expect((await repo.getSong("old"))!.spotifyTrackId).toBe("");
+    expect((await repo.listSongs())[0].spotifyTrackId).toBe("");
+    const [imported] = await repo.importSongs([{ title: "Wonderwall", artist: "Oasis" }]);
+    expect(imported.spotifyTrackId).toBe("");
+    expect((await repo.updateSong("old", { capo: 1 })).spotifyTrackId).toBe("");
+  });
+
+  it("is kept from a playlist import on a new song", async () => {
+    const repo = makeRepo(memoryKV());
+    const [s] = await repo.importSongs([{ title: "Yellow", artist: "Coldplay", spotifyTrackId: ID }]);
+    expect(s.spotifyTrackId).toBe(ID);
+    expect((await repo.getSong(s.id))!.spotifyTrackId).toBe(ID);
+    const [pasted] = await repo.importSongs([{ title: "Creep", artist: "Radiohead" }]);
+    expect(pasted.spotifyTrackId).toBe("");
+  });
+
+  it("is filled in on an existing song by a re-import only when the song has none", async () => {
+    const repo = makeRepo(memoryKV());
+    const empty = await repo.createSong(song());
+    const OTHER = "0000000000000000000009";
+    const kept = await repo.createSong(song({ title: "Creep", artist: "Radiohead", spotifyTrackId: OTHER }));
+    const [filled, untouched] = await repo.importSongs([
+      { title: "Wonderwall", artist: "Oasis", spotifyTrackId: ID },
+      { title: "Creep", artist: "Radiohead", spotifyTrackId: ID },
+    ]);
+    expect(filled).toMatchObject({ id: empty.id, spotifyTrackId: ID, content: empty.content });
+    expect(filled.updatedAt).not.toBe(empty.updatedAt);
+    expect((await repo.getSong(empty.id))!.spotifyTrackId).toBe(ID);
+    expect(untouched).toEqual(kept);
+    // A pasted list (no ids) never clears a link.
+    const [again] = await repo.importSongs([{ title: "Wonderwall", artist: "Oasis" }]);
+    expect(again.spotifyTrackId).toBe(ID);
+  });
+
+  it("rejects a playlist track whose id isn't a Spotify track id", async () => {
+    const repo = makeRepo(memoryKV());
+    for (const bad of ["short", 5, `https://open.spotify.com/track/${ID}`]) {
+      await expect(repo.importSongs([{ title: "A", artist: "", spotifyTrackId: bad }])).rejects.toThrow(ValidationError);
+    }
+    expect(await repo.listSongs()).toHaveLength(0);
+  });
+});
+
+describe("reference videos (YouTube)", () => {
+  const a = { videoId: "dQw4w9WgXcQ", start: 0, title: "Official video" };
+  const b = { videoId: "9bZkp7q19f0", start: 95, title: "" };
+
+  it("are none unless given, and can be set, reordered and cleared", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song());
+    expect(s.referenceVideos).toEqual([]);
+    expect((await repo.createSong(song({ referenceVideos: [a] }))).referenceVideos).toEqual([a]);
+    expect((await repo.updateSong(s.id, { referenceVideos: [a, b] })).referenceVideos).toEqual([a, b]);
+    expect((await repo.updateSong(s.id, { referenceVideos: [b, a] })).referenceVideos).toEqual([b, a]);
+    expect((await repo.getSong(s.id))!.referenceVideos).toEqual([b, a]);
+    expect((await repo.updateSong(s.id, { referenceVideos: [] })).referenceVideos).toEqual([]);
+  });
+
+  it("trims titles", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song({ referenceVideos: [{ ...a, title: "  Live 1986 " }] }));
+    expect(s.referenceVideos![0].title).toBe("Live 1986");
+  });
+
+  it("holds at most 5 per song", async () => {
+    const repo = makeRepo(memoryKV());
+    const ids = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd", "eeeeeeeeeee", "fffffffffff"];
+    const videos = ids.map((videoId) => ({ videoId, start: 0, title: "" }));
+    expect((await repo.createSong(song({ referenceVideos: videos.slice(0, 5) }))).referenceVideos).toHaveLength(5);
+    await expect(repo.createSong(song({ referenceVideos: videos }))).rejects.toThrow("at most 5");
+  });
+
+  it("rejects the same video twice, even at another start time", async () => {
+    const repo = makeRepo(memoryKV());
+    await expect(repo.createSong(song({ referenceVideos: [a, { ...a, start: 30 }] }))).rejects.toThrow(
+      "already been added",
+    );
+  });
+
+  it("accepts only a video id, a whole-second start and a short title", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song());
+    for (const bad of [
+      "not a list",
+      [null],
+      [{ ...a, videoId: "https://youtu.be/dQw4w9WgXcQ" }],
+      [{ ...a, videoId: "short" }],
+      [{ ...a, start: -1 }],
+      [{ ...a, start: 1.5 }],
+      [{ ...a, start: "95" }],
+      [{ ...a, start: 24 * 3600 + 1 }],
+      [{ ...a, title: 5 }],
+      [{ ...a, title: "x".repeat(LIMITS.videoTitle + 1) }],
+    ]) {
+      await expect(repo.updateSong(s.id, { referenceVideos: bad } as never), JSON.stringify(bad)).rejects.toThrow(
+        ValidationError,
+      );
+    }
+  });
+
+  it("reads a song stored before they existed as none through get, list, update and import", async () => {
+    const kv = memoryKV();
+    await kv.setText("songs/old", JSON.stringify({ ...song(), id: "old", updatedAt: "2026-01-01T00:00:00.000Z" }));
+    const repo = makeRepo(kv);
+    expect((await repo.getSong("old"))!.referenceVideos).toEqual([]);
+    expect((await repo.listSongs())[0].referenceVideos).toEqual([]);
+    const [imported] = await repo.importSongs([{ title: "Wonderwall", artist: "Oasis" }]);
+    expect(imported.referenceVideos).toEqual([]);
+    expect((await repo.updateSong("old", { capo: 1 })).referenceVideos).toEqual([]);
   });
 });
 

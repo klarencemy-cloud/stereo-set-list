@@ -66,6 +66,11 @@ describe("routeFor", () => {
     ["GET", "/api/metronome/s1", false, "pass"],
     ["PUT", "/api/metronome/s1", false, "pass"],
     ["GET", "/api/songs/s1/extra", false, "pass"],
+    // Gig cover photos never change under their id: kept once loaded, so a gig saved for offline keeps its cover.
+    ["GET", "/api/covers/c1", false, "cover"],
+    ["GET", "/api/covers/c1", true, "cover"],
+    ["POST", "/api/covers", false, "pass"],
+    ["GET", "/api/covers/c1/extra", false, "pass"],
     ["GET", "/assets/index-abc.js", false, "asset"],
     ["GET", "/songs/s1", true, "navigate"],
     ["GET", "/", true, "navigate"],

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
-  return { ...actual, api: { listGigs: vi.fn(), getGig: vi.fn(), listSongs: vi.fn(), getSong: vi.fn() } };
+  return { ...actual, api: { listGigs: vi.fn(), getGig: vi.fn(), listSongs: vi.fn(), getSong: vi.fn(), getCover: vi.fn() } };
 });
 
 import { api, ApiError } from "../../src/app/api";
@@ -72,6 +72,7 @@ describe("saveGigForOffline", () => {
     mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a", "gone", "b", "c"] });
     mocked.listSongs.mockResolvedValue([summary("a"), summary("b"), summary("c")]);
     mocked.getSong.mockImplementation(async (id: string) => ({ id }));
+    mocked.getCover.mockResolvedValue(undefined);
     mockServiceWorker({ register: vi.fn(), controller: {} });
   });
 
@@ -86,6 +87,20 @@ describe("saveGigForOffline", () => {
     expect(mocked.listGigs).toHaveBeenCalledTimes(1);
     expect(mocked.getGig).toHaveBeenCalledWith("g1");
     expect(mocked.getSong.mock.calls.map(([id]) => id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("loads the gig's cover photo too, when it has one", async () => {
+    await saveGigForOffline("g1");
+    expect(mocked.getCover).not.toHaveBeenCalled();
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a"], cover: "c1" });
+    await saveGigForOffline("g1");
+    expect(mocked.getCover).toHaveBeenCalledWith("c1");
+  });
+
+  it("still saves the songs when the cover photo can't load (it shows the logo offline)", async () => {
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a"], cover: "c1" });
+    mocked.getCover.mockRejectedValue(new ApiError(0, "Can't reach the server."));
+    expect(await saveGigForOffline("g1")).toEqual({ saved: 1, total: 1 });
   });
 
   it("loads the songs one at a time", async () => {

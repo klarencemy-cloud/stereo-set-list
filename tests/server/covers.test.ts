@@ -1,0 +1,266 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { memoryKV } from "../../netlify/functions/lib/kv";
+import { makeRepo, ValidationError } from "../../netlify/functions/lib/repo";
+import { makeGigsHandler } from "../../netlify/functions/gigs";
+import { makeCoversHandler } from "../../netlify/functions/covers";
+import { COULD_NOT_READ_PHOTO, MAX_COVER_BYTES } from "../../src/shared/types";
+
+const U = "http://localhost";
+const jsonReq = (method: string, path: string, body?: unknown) =>
+  new Request(U + path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+/** A few bytes that start like a JPEG; `n` makes each one different. */
+const jpeg = (n = 1, size = 16) => {
+  const b = new Uint8Array(size);
+  b.set([0xff, 0xd8, 0xff, 0xe0, n]);
+  return b;
+};
+const SPOTIFY_COVER = "https://i.scdn.co/image/ab67706f00000002aaaa";
+const spotifyServing = (bytes: Uint8Array) =>
+  vi.fn(async () => new Response(bytes, { status: 200, headers: { "Content-Type": "image/jpeg" } }));
+
+function setup(fetchFn: typeof fetch = vi.fn(async () => new Response(null, { status: 500 }))) {
+  const kv = memoryKV();
+  const repo = makeRepo(kv);
+  const gigs = makeGigsHandler(repo, fetchFn);
+  const covers = makeCoversHandler(repo);
+  async function upload(bytes: Uint8Array = jpeg()) {
+    const res = await covers(new Request(U + "/api/covers", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: bytes }));
+    return { res, id: res.status === 201 ? ((await res.json()).id as string) : "" };
+  }
+  async function createGig(extra: Record<string, unknown> = {}) {
+    const res = await gigs(jsonReq("POST", "/api/gigs", { name: "Pub", date: "2026-12-01", ...extra }));
+    return { res, gig: await res.json() };
+  }
+  const coverBytes = async (id: string) => {
+    const res = await covers(jsonReq("GET", `/api/covers/${id}`));
+    return res.status === 200 ? new Uint8Array(await res.arrayBuffer()) : null;
+  };
+  return { kv, gigs, covers, upload, createGig, coverBytes };
+}
+
+describe("gig cover photo: uploading", () => {
+  it("stores a photo and serves it back as an image that never changes", async () => {
+    const { upload, covers } = setup();
+    const { res, id } = await upload(jpeg(7));
+    expect(res.status).toBe(201);
+    const got = await covers(jsonReq("GET", `/api/covers/${id}`));
+    expect(got.status).toBe(200);
+    expect(got.headers.get("Content-Type")).toBe("image/jpeg");
+    expect(got.headers.get("Cache-Control")).toMatch(/immutable/);
+    expect(new Uint8Array(await got.arrayBuffer())).toEqual(jpeg(7));
+    expect((await covers(jsonReq("GET", "/api/covers/00000000-0000-4000-8000-000000000000"))).status).toBe(404);
+  });
+
+  it("refuses a photo over the size limit, an empty one, and a file that isn't a picture", async () => {
+    const { upload } = setup();
+    expect((await upload(jpeg(1, MAX_COVER_BYTES))).res.status).toBe(201);
+    expect((await upload(jpeg(1, MAX_COVER_BYTES + 1))).res.status).toBe(400);
+    expect((await upload(new Uint8Array(0))).res.status).toBe(400);
+    expect((await upload(new TextEncoder().encode("<html>not a picture</html>"))).res.status).toBe(400);
+  });
+});
+
+describe("gig cover photo: on a gig", () => {
+  it("a gig without one has an empty cover, also when listed", async () => {
+    const { gigs, createGig } = setup();
+    const { gig } = await createGig();
+    expect(gig.cover).toBe("");
+    expect((await (await gigs(jsonReq("GET", "/api/gigs"))).json())[0].cover).toBe("");
+  });
+
+  it("a new gig can have an added photo, shown by get and list alike", async () => {
+    const { gigs, upload, createGig } = setup();
+    const { id } = await upload();
+    const { res, gig } = await createGig({ cover: id });
+    expect(res.status).toBe(201);
+    expect(gig.cover).toBe(id);
+    expect((await (await gigs(jsonReq("GET", `/api/gigs/${gig.id}`))).json()).cover).toBe(id);
+    expect((await (await gigs(jsonReq("GET", "/api/gigs"))).json())[0].cover).toBe(id);
+  });
+
+  it("refuses a cover that was never uploaded", async () => {
+    const { createGig } = setup();
+    expect((await createGig({ cover: "00000000-0000-4000-8000-000000000000" })).res.status).toBe(400);
+    expect((await createGig({ cover: "../songs/x" })).res.status).toBe(400);
+  });
+
+  it("copies the playlist's cover from Spotify when a new gig has no added photo", async () => {
+    const fetchFn = spotifyServing(jpeg(9));
+    const { createGig, coverBytes } = setup(fetchFn);
+    const { gig } = await createGig({ spotifyCover: SPOTIFY_COVER });
+    expect(fetchFn).toHaveBeenCalledOnce();
+    expect(gig.cover).not.toBe("");
+    expect(await coverBytes(gig.cover)).toEqual(jpeg(9));
+  });
+
+  it("an added photo wins over the playlist cover, which isn't even fetched", async () => {
+    const fetchFn = spotifyServing(jpeg(9));
+    const { upload, createGig } = setup(fetchFn);
+    const { id } = await upload(jpeg(2));
+    const { gig } = await createGig({ cover: id, spotifyCover: SPOTIFY_COVER });
+    expect(gig.cover).toBe(id);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("still saves the gig, without a cover, when Spotify's cover can't be copied", async () => {
+    for (const fetchFn of [
+      vi.fn(async () => new Response(null, { status: 404 })),
+      vi.fn(async () => {
+        throw new TypeError("network down");
+      }),
+      spotifyServing(new TextEncoder().encode("<html>")),
+    ]) {
+      const { createGig } = setup(fetchFn as unknown as typeof fetch);
+      const { res, gig } = await createGig({ spotifyCover: SPOTIFY_COVER });
+      expect(res.status).toBe(201);
+      expect(gig.cover).toBe("");
+    }
+  });
+
+  it("only fetches covers from Spotify's own image servers", async () => {
+    const fetchFn = spotifyServing(jpeg());
+    const { createGig } = setup(fetchFn);
+    for (const url of ["https://evil.example.com/x.jpg", "http://i.scdn.co/image/x", "https://i.scdn.co.evil.com/x"]) {
+      expect((await createGig({ spotifyCover: url })).res.status).toBe(400);
+    }
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("gig cover photo: changing it", () => {
+  it("change and remove are gig saves; the photo they replace is deleted", async () => {
+    const { gigs, upload, createGig, coverBytes } = setup();
+    const first = (await upload(jpeg(1))).id;
+    const second = (await upload(jpeg(2))).id;
+    const { gig } = await createGig({ cover: first });
+
+    const changed = await (await gigs(jsonReq("PUT", `/api/gigs/${gig.id}`, { cover: second, baseVersion: gig.updatedAt }))).json();
+    expect(changed.cover).toBe(second);
+    expect(changed.name).toBe("Pub");
+    expect(await coverBytes(first)).toBeNull();
+
+    const removed = await (await gigs(jsonReq("PUT", `/api/gigs/${gig.id}`, { cover: "", baseVersion: changed.updatedAt }))).json();
+    expect(removed.cover).toBe("");
+    expect(await coverBytes(second)).toBeNull();
+  });
+
+  it("a change from an out-of-date page is a conflict: nothing changes, and its photo is not kept", async () => {
+    const { gigs, upload, createGig, coverBytes } = setup();
+    const kept = (await upload(jpeg(1))).id;
+    const { gig } = await createGig({ cover: kept });
+    await gigs(jsonReq("PUT", `/api/gigs/${gig.id}`, { name: "Renamed", baseVersion: gig.updatedAt }));
+
+    const late = (await upload(jpeg(2))).id;
+    const res = await gigs(jsonReq("PUT", `/api/gigs/${gig.id}`, { cover: late, baseVersion: gig.updatedAt }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).current).toMatchObject({ name: "Renamed", cover: kept });
+    expect(await coverBytes(kept)).toEqual(jpeg(1));
+    expect(await coverBytes(late)).toBeNull();
+  });
+
+  it("deleting a gig deletes its cover photo", async () => {
+    const { gigs, upload, createGig, coverBytes } = setup();
+    const { id } = await upload();
+    const { gig } = await createGig({ cover: id });
+    expect((await gigs(jsonReq("DELETE", `/api/gigs/${gig.id}`))).status).toBe(204);
+    expect(await coverBytes(id)).toBeNull();
+  });
+
+  it("Import Playlist fills in the cover only when the gig has none", async () => {
+    const fetchFn = spotifyServing(jpeg(9));
+    const { gigs, upload, createGig, coverBytes, kv } = setup(fetchFn);
+    const { gig: bare } = await createGig();
+    const filled = await (await gigs(jsonReq("PUT", `/api/gigs/${bare.id}`, { spotifyCover: SPOTIFY_COVER, baseVersion: bare.updatedAt }))).json();
+    expect(await coverBytes(filled.cover)).toEqual(jpeg(9));
+
+    const { id } = await upload(jpeg(2));
+    const { gig: withPhoto } = await createGig({ cover: id });
+    const before = (await kv.list("covers/")).length;
+    const kept = await (await gigs(jsonReq("PUT", `/api/gigs/${withPhoto.id}`, { spotifyCover: SPOTIFY_COVER, setlist: [] }))).json();
+    expect(kept.cover).toBe(id);
+    // Nothing copied and left lying around.
+    expect((await kv.list("covers/")).length).toBe(before);
+  });
+});
+
+describe("gig cover photo: the repo decides", () => {
+  it("checks the playlist cover link itself, whoever calls it", async () => {
+    const fetchFn = spotifyServing(jpeg());
+    const repo = makeRepo(memoryKV());
+    await expect(
+      repo.createGig({ name: "Pub", date: "2026-12-01", spotifyCover: "https://evil.example.com/x.jpg" }, fetchFn),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("an added photo wins: the repo doesn't fetch the playlist cover when the gig has or gets one", async () => {
+    const fetchFn = spotifyServing(jpeg(9));
+    const kv = memoryKV();
+    const repo = makeRepo(kv);
+    const id = await repo.saveCover(jpeg(2).buffer);
+    const gig = await repo.createGig({ name: "Pub", date: "2026-12-01", cover: id, spotifyCover: SPOTIFY_COVER }, fetchFn);
+    const kept = await repo.updateGig(gig.id, { spotifyCover: SPOTIFY_COVER }, fetchFn);
+    expect(kept.cover).toBe(id);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("an out-of-date Import Playlist is a conflict before anything is fetched from Spotify", async () => {
+    const fetchFn = spotifyServing(jpeg(9));
+    const { gigs, createGig, kv } = setup(fetchFn);
+    const { gig } = await createGig();
+    await gigs(jsonReq("PUT", `/api/gigs/${gig.id}`, { name: "Renamed", baseVersion: gig.updatedAt }));
+    const res = await gigs(jsonReq("PUT", `/api/gigs/${gig.id}`, { spotifyCover: SPOTIFY_COVER, baseVersion: gig.updatedAt }));
+    expect(res.status).toBe(409);
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(await kv.list("covers/")).toEqual([]);
+  });
+
+  it("refuses a file that isn't a picture with the same words the phone uses", async () => {
+    const { upload } = setup();
+    const { res } = await upload(new TextEncoder().encode("<html>"));
+    expect((await res.json()).message).toBe(COULD_NOT_READ_PHOTO);
+  });
+});
+
+describe("gig cover photo: nothing left behind", () => {
+  it("a new gig that fails to save doesn't keep the playlist cover it copied", async () => {
+    const kv = memoryKV();
+    const failing = { ...kv, setText: async (k: string, v: string) => (k.startsWith("gigs/") ? Promise.reject(new Error("disk full")) : kv.setText(k, v)) };
+    const repo = makeRepo(failing);
+    await expect(repo.createGig({ name: "Pub", date: "2026-12-01", spotifyCover: SPOTIFY_COVER }, spotifyServing(jpeg(9)))).rejects.toThrow();
+    expect(await kv.list("covers/")).toEqual([]);
+  });
+
+  describe("creating a gig clears out photos no gig uses", () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
+    afterEach(() => vi.useRealTimers());
+
+    it("deletes unused photos over a day old, and keeps newer ones and every photo a gig uses", async () => {
+      const start = new Date("2026-12-01T12:00:00Z").getTime();
+      vi.setSystemTime(start);
+      const { upload, createGig, coverBytes } = setup();
+      const lost = (await upload(jpeg(1))).id;
+      const used = (await upload(jpeg(2))).id;
+      await createGig({ cover: used });
+
+      vi.setSystemTime(start + DAY + 60_000);
+      const fresh = (await upload(jpeg(3))).id;
+      expect((await createGig()).res.status).toBe(201);
+      expect(await coverBytes(lost)).toBeNull();
+      expect(await coverBytes(used)).toEqual(jpeg(2));
+      expect(await coverBytes(fresh)).toEqual(jpeg(3));
+    });
+
+    it("still creates the gig when the clear-out fails", async () => {
+      vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+      const kv = memoryKV();
+      const repo = makeRepo({ ...kv, list: async (p: string) => (p === "covers/" ? Promise.reject(new Error("down")) : kv.list(p)) });
+      await expect(repo.createGig({ name: "Pub", date: "2026-12-01" })).resolves.toMatchObject({ name: "Pub" });
+    });
+  });
+});

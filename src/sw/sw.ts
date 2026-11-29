@@ -75,10 +75,10 @@ sw.addEventListener("fetch", (event) => {
     );
     return;
   }
-  const cacheName = route === "api" ? API_CACHE : SHELL_CACHE;
+  const cacheName = route === "api" || route === "cover" ? API_CACHE : SHELL_CACHE;
   event.respondWith(
     caches.open(cacheName).then((cache) => {
-      if (route === "asset") return cacheFirst(url.pathname, cache, () => fetch(req));
+      if (route === "asset" || route === "cover") return cacheFirst(url.pathname, cache, () => fetch(req));
       if (route === "api") {
         const timeout = req.headers.has(FRESH_HEADER) ? Infinity : NETWORK_TIMEOUT_MS;
         return networkFirst(url.pathname, cache, () => fetch(req), timeout);

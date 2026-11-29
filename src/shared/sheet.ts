@@ -1,4 +1,5 @@
-import { isChord, prefersFlats, semitonesBetween, transposeChord } from "./transpose";
+import { isChord, semitonesBetween, showsAsWritten, transposeChord, usesFlats } from "./transpose";
+import type { Spelling } from "./transpose";
 
 export type SheetPart = { type: "text"; text: string } | { type: "chord"; chord: string };
 export type SheetLine =
@@ -30,9 +31,14 @@ export function parseSheet(content: string): SheetLine[] {
   });
 }
 
-export function transposeContent(content: string, fromKey: string, toKey: string): string {
+/**
+ * The sheet in the band key and spelling (sharps when none is chosen). A sheet in its original key with no spelling
+ * chosen is returned exactly as written.
+ */
+export function transposeContent(content: string, fromKey: string, toKey: string, spelling: Spelling | null): string {
   const semitones = semitonesBetween(fromKey, toKey);
-  const useFlats = prefersFlats(toKey);
+  if (showsAsWritten(fromKey, toKey, spelling)) return content;
+  const useFlats = usesFlats(spelling);
   return content
     .split("\n")
     .map((line) =>

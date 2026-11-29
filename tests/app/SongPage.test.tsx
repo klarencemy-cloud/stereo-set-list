@@ -14,6 +14,7 @@ import { api, ApiError } from "../../src/app/api";
 import type { MetroSession } from "../../src/shared/metronome";
 import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, peekSong } from "../../src/app/songCache";
+import { clearLists } from "../../src/app/listCache";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -49,6 +50,7 @@ beforeEach(() => {
   localStorage.clear();
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   clearSongCache();
+  clearLists();
   Object.values(mocked).forEach((f) => f.mockReset());
   mocked.getSong.mockResolvedValue({ ...song });
   serve(mocked.getMetronome, null);
@@ -79,9 +81,47 @@ describe("SongPage", () => {
     expect(mocked.updateSong).toHaveBeenCalledWith("s1", { bandKey: "Bb" }, "x");
     await waitFor(() => {
       const chords = Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
-      expect(chords).toEqual(["Bb", "Eb"]);
+      expect(chords).toEqual(["A#", "D#"]);
     });
     expect(screen.getByText("Changes the key for the whole band.")).toBeInTheDocument();
+  });
+
+  it("spells a transposed song in sharps, and the ♯ button switches this phone to flats without saving", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, bandKey: "Bb" });
+    const chords = () => Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
+    const view = renderPage();
+    expect((await screen.findByText("No capo")).parentElement).toHaveTextContent("Key: A#");
+    expect(chords()).toEqual(["A#", "D#"]);
+    // In the main row: no need to open Transpose.
+    const pill = screen.getByRole("button", { name: "Show flats" });
+    expect(pill).toHaveTextContent("♯");
+    fireEvent.click(pill);
+    expect(chords()).toEqual(["Bb", "Eb"]);
+    fireEvent.click(screen.getByRole("button", { name: "Transpose" }));
+    expect(document.querySelector(".transpose-key")).toHaveTextContent("Bb");
+    expect(screen.getByText("No capo").parentElement).toHaveTextContent("Key: Bb");
+    expect(screen.getByRole("button", { name: "Show sharps" })).toHaveTextContent("♭");
+    expect(mocked.updateSong).not.toHaveBeenCalled();
+    // Remembered on this phone for the next visit.
+    view.unmount();
+    clearSongCache();
+    clearLists();
+    renderPage();
+    await screen.findByText("No capo");
+    expect(chords()).toEqual(["Bb", "Eb"]);
+  });
+
+  it("shows a song in its original key as written until the spelling button is pressed", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, bandKey: "G", content: "[ch]G[/ch] [ch]Bb[/ch] [ch]Gb[/ch]" });
+    const chords = () => Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
+    renderPage();
+    await screen.findByText("No capo");
+    expect(chords()).toEqual(["G", "Bb", "Gb"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show flats" }));
+    expect(chords()).toEqual(["G", "Bb", "Gb"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show sharps" }));
+    expect(chords()).toEqual(["G", "A#", "F#"]);
+    expect(screen.getByRole("button", { name: "Show flats" })).toHaveTextContent("♯");
   });
 
   it("disables the transpose buttons while a save is pending", async () => {
@@ -314,7 +354,7 @@ describe("SongPage", () => {
       await screen.findByRole("heading", { name: "Song sC" });
       fireEvent.click(await screen.findByRole("link", { name: /Previous song/ }));
       expect(await screen.findByText("No capo")).toBeInTheDocument();
-      expect(screen.getByText("No capo").parentElement).toHaveTextContent("Key: Bb");
+      expect(screen.getByText("No capo").parentElement).toHaveTextContent("Key: A#");
       expect(mocked.getSong.mock.calls.filter(([id]) => id === "s1")).toHaveLength(1);
     });
 
@@ -463,7 +503,7 @@ describe("SongPage lyrics mode", () => {
     await waitFor(() => expect(mocked.updateSong).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "Chords: off" }));
     await waitFor(() =>
-      expect(Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent)).toEqual(["Bb", "Eb"]),
+      expect(Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent)).toEqual(["A#", "D#"]),
     );
   });
 
@@ -473,6 +513,7 @@ describe("SongPage lyrics mode", () => {
     fireEvent.click(screen.getByRole("button", { name: "Chords: on" }));
     first.unmount();
     clearSongCache();
+    clearLists();
     mocked.getSong.mockResolvedValue({ ...song, id: "s2" });
     renderPage("/songs/s2");
     expect(await screen.findByRole("button", { name: "Chords: off" })).toBeInTheDocument();
@@ -641,5 +682,284 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     await waitFor(() => expect(pill()).toHaveTextContent("Metronome · 100"));
     expect(peekSong("s1")?.bpm).toBe(100);
+  });
+});
+
+describe("SongPage original recording", () => {
+  const ID = "4uLU6hMCjMI75M1A2tKUQC";
+  const player = () => screen.queryByTitle("Original recording on Spotify");
+  const setOnline = (on: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => on });
+
+  const realUserAgent = navigator.userAgent;
+  const realMatchMedia = window.matchMedia;
+  const CHROME =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const SAFARI =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+  const ANDROID =
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+  const setDevice = (touch: boolean, userAgent: string) => {
+    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent });
+    window.matchMedia = ((query: string) =>
+      ({ matches: query === "(pointer: coarse)" && touch, media: query }) as MediaQueryList) as typeof window.matchMedia;
+  };
+
+  afterEach(() => {
+    setOnline(true);
+    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => realUserAgent });
+    window.matchMedia = realMatchMedia;
+  });
+
+  it("on a phone, sends the listener to the Spotify app for the full song", async () => {
+    setDevice(true, ANDROID);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    await screen.findByTitle("Original recording on Spotify");
+    const app = screen.getByRole("link", { name: "Play the full song in the Spotify app" });
+    expect(app).toHaveAttribute("href", `https://open.spotify.com/track/${ID}`);
+    expect(app).toHaveAttribute("target", "_blank");
+    expect(screen.queryByRole("link", { name: "Open in Spotify" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /log in to spotify/i })).not.toBeInTheDocument();
+  });
+
+  it("on a Safari or Firefox laptop, says the player only plays a preview and links to spotify.com", async () => {
+    setDevice(false, SAFARI);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    await screen.findByTitle("Original recording on Spotify");
+    expect(screen.getByText(/your browser only plays a preview here/i)).toBeInTheDocument();
+    const web = screen.getByRole("link", { name: "Play the full song on spotify.com" });
+    expect(web).toHaveAttribute("href", `https://open.spotify.com/track/${ID}`);
+    expect(web).toHaveAttribute("target", "_blank");
+    expect(screen.queryByRole("link", { name: "Open in Spotify" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /log in to spotify/i })).not.toBeInTheDocument();
+  });
+
+  it("on a Chrome or Edge laptop, offers Spotify's login next to Open in Spotify, in a new tab", async () => {
+    setDevice(false, CHROME);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    await screen.findByTitle("Original recording on Spotify");
+    expect(screen.getByRole("link", { name: "Open in Spotify" })).toBeInTheDocument();
+    const login = screen.getByRole("link", { name: "Log in to Spotify to hear the full song" });
+    expect(login).toHaveAttribute(
+      "href",
+      `https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F${ID}`,
+    );
+    expect(login).toHaveAttribute("target", "_blank");
+    // Nothing to reload until they've gone to log in.
+    expect(screen.queryByRole("button", { name: "Logged in? Reload the player" })).not.toBeInTheDocument();
+  });
+
+  it("after the login tap, offers to reload the player once, then hides the offer", async () => {
+    setDevice(false, CHROME);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    const before = await screen.findByTitle("Original recording on Spotify");
+    fireEvent.click(screen.getByRole("link", { name: "Log in to Spotify to hear the full song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Logged in? Reload the player" }));
+    const after = screen.getByTitle("Original recording on Spotify") as HTMLIFrameElement;
+    // A fresh player asks Spotify again, so it now knows the listener is logged in.
+    expect(after).not.toBe(before);
+    expect(after.src).toBe(`https://open.spotify.com/embed/track/${ID}`);
+    expect(screen.queryByRole("button", { name: "Logged in? Reload the player" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Log in to Spotify to hear the full song" })).toBeInTheDocument();
+  });
+
+  it("doesn't offer a reload on the next song in the gig, where the listener hasn't gone to log in", async () => {
+    setDevice(false, CHROME);
+    const OTHER = "7qiZfU4dY1lWllzX7mPBI3";
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["s1", "sC"] });
+    mocked.listSongs.mockResolvedValue(["s1", "sC"].map((id) => ({ ...song, id, content: undefined })));
+    mocked.getSong.mockImplementation(async (id: string) =>
+      id === "s1" ? { ...song, spotifyTrackId: ID } : { ...song, id, title: `Song ${id}`, spotifyTrackId: OTHER },
+    );
+    renderPage("/songs/s1?gig=g1");
+    await screen.findByTitle("Original recording on Spotify");
+    fireEvent.click(screen.getByRole("link", { name: "Log in to Spotify to hear the full song" }));
+    expect(screen.getByRole("button", { name: "Logged in? Reload the player" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
+    await screen.findByRole("heading", { name: "Song sC" });
+    expect((screen.getByTitle("Original recording on Spotify") as HTMLIFrameElement).src).toBe(
+      `https://open.spotify.com/embed/track/${OTHER}`,
+    );
+    expect(screen.queryByRole("button", { name: "Logged in? Reload the player" })).not.toBeInTheDocument();
+  });
+
+  it("shows nothing when the song has no Spotify link, including copies saved before links existed", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: "" });
+    renderPage();
+    await screen.findByText("Test Song");
+    expect(player()).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open in Spotify" })).not.toBeInTheDocument();
+    cleanup();
+    clearSongCache();
+    clearLists();
+    mocked.getSong.mockResolvedValue({ ...song });
+    renderPage();
+    await screen.findByText("Test Song");
+    expect(player()).toBeNull();
+  });
+
+  it("plays the original recording in Spotify's player, with Open in Spotify linking to the song", async () => {
+    setDevice(false, CHROME);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    const frame = (await screen.findByTitle("Original recording on Spotify")) as HTMLIFrameElement;
+    expect(frame.src).toBe(`https://open.spotify.com/embed/track/${ID}`);
+    // Without encrypted-media Spotify only ever plays a preview.
+    expect(frame.getAttribute("allow")).toContain("encrypted-media");
+    const open = screen.getByRole("link", { name: "Open in Spotify" });
+    expect(open).toHaveAttribute("href", `https://open.spotify.com/track/${ID}`);
+    expect(open).toHaveAttribute("target", "_blank");
+  });
+
+  it("sits under the band recording when the song has both", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, trackId: "t1", spotifyTrackId: ID });
+    renderPage();
+    const frame = await screen.findByTitle("Original recording on Spotify");
+    const play = screen.getByRole("button", { name: "Play" });
+    expect(play.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(frame.compareDocumentPosition(screen.getByText("la la")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("says it needs internet while offline, and shows the player once back online", async () => {
+    setOnline(false);
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
+    renderPage();
+    expect(await screen.findByText(/needs internet/i)).toBeInTheDocument();
+    expect(player()).toBeNull();
+    setOnline(true);
+    fireEvent(window, new Event("online"));
+    expect(await screen.findByTitle("Original recording on Spotify")).toBeInTheDocument();
+    expect(screen.queryByText(/needs internet/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("SongPage reference videos", () => {
+  const live = { videoId: "dQw4w9WgXcQ", start: 0, title: "Live 1986" };
+  const lesson = { videoId: "9bZkp7q19f0", start: 95, title: "" };
+  const player = () => screen.queryByTitle("Reference video on YouTube") as HTMLIFrameElement | null;
+  const bar = () => screen.getByRole("button", { name: /^[▶▾] Reference video/ });
+
+  it("starts as a closed bar that opens YouTube's player on the first video", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live, lesson] });
+    renderPage();
+    await screen.findByText("Test Song");
+    expect(player()).toBeNull();
+    expect(bar()).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(bar());
+    expect(bar()).toHaveAttribute("aria-expanded", "true");
+    expect(player()!.src).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0");
+  });
+
+  it("switches videos with chips named by title, numbering a video with no title", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live, lesson] });
+    renderPage();
+    await screen.findByText("Test Song");
+    fireEvent.click(bar());
+    const first = screen.getByRole("button", { name: "Live 1986" });
+    const second = screen.getByRole("button", { name: "Reference video 2" });
+    expect(first).toHaveAttribute("aria-pressed", "true");
+    expect(second).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(second);
+    expect(second).toHaveAttribute("aria-pressed", "true");
+    expect(first).toHaveAttribute("aria-pressed", "false");
+    expect(player()!.src).toBe("https://www.youtube-nocookie.com/embed/9bZkp7q19f0?playsinline=1&rel=0&start=95");
+  });
+
+  it("shows no chips for a single video", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live] });
+    renderPage();
+    await screen.findByText("Test Song");
+    fireEvent.click(bar());
+    expect(player()).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Live 1986" })).not.toBeInTheDocument();
+  });
+
+  it("always offers Watch on YouTube for the video showing, at its start time, in a new tab", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live, lesson] });
+    renderPage();
+    await screen.findByText("Test Song");
+    fireEvent.click(bar());
+    const watch = () => screen.getByRole("link", { name: "Watch on YouTube" });
+    expect(watch()).toHaveAttribute("href", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(watch()).toHaveAttribute("target", "_blank");
+    fireEvent.click(screen.getByRole("button", { name: "Reference video 2" }));
+    expect(watch()).toHaveAttribute("href", "https://www.youtube.com/watch?v=9bZkp7q19f0&t=95s");
+  });
+
+  it("shows nothing when the song has no videos, including copies saved before videos existed", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [] });
+    renderPage();
+    await screen.findByText("Test Song");
+    expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+    cleanup();
+    clearSongCache();
+    clearLists();
+    mocked.getSong.mockResolvedValue({ ...song });
+    renderPage();
+    await screen.findByText("Test Song");
+    expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+  });
+
+  it("says it needs internet while offline, the same as the original recording", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    try {
+      mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live] });
+      renderPage();
+      expect(await screen.findByText("Reference video: needs internet.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
+    }
+  });
+
+  it("hides both players in stage mode, and brings them back after", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: "4uLU6hMCjMI75M1A2tKUQC", referenceVideos: [live] });
+    renderPage();
+    await screen.findByTitle("Original recording on Spotify");
+    fireEvent.click(bar());
+    fireEvent.click(screen.getByRole("button", { name: "Stage" }));
+    expect(screen.queryByTitle("Original recording on Spotify")).toBeNull();
+    expect(player()).toBeNull();
+    expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Exit stage" }));
+    expect(screen.getByTitle("Original recording on Spotify")).toBeInTheDocument();
+    expect(bar()).toBeInTheDocument();
+  });
+});
+
+describe("SongPage coming back to it", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("after 60 seconds, shows the song at once and then the copy the server has now", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const first = renderPage();
+    await screen.findByText("No capo");
+    first.unmount();
+
+    vi.setSystemTime(Date.now() + 60_001);
+    mocked.getSong.mockResolvedValue({ ...song, title: "Renamed Song", updatedAt: "y" });
+    renderPage();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Renamed Song" })).toBeInTheDocument();
+    expect(mocked.getSong).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps showing the song, without an error, when the refresh fails", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const first = renderPage();
+    await screen.findByText("No capo");
+    first.unmount();
+
+    vi.setSystemTime(Date.now() + 60_001);
+    mocked.getSong.mockRejectedValue(new ApiError(0, "offline"));
+    renderPage();
+    await waitFor(() => expect(mocked.getSong).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+    expect(screen.queryByText("offline")).not.toBeInTheDocument();
   });
 });

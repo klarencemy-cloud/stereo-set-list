@@ -2,11 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { loadSetlist, loadSong, peekSong, prefetchSong, rememberSong } from "../songCache";
+import { showThenRefresh } from "../cache";
 import type { Song, SongInput } from "../../shared/types";
 import { transposeContent } from "../../shared/sheet";
-import { transposeKey } from "../../shared/transpose";
+import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
+import { useSpelling } from "../components/useSpelling";
 import ChordSheet from "../components/ChordSheet";
 import TrackPlayer from "../components/TrackPlayer";
+import ExternalLink from "../components/ExternalLink";
+import OriginalRecording from "../components/OriginalRecording";
+import ReferenceVideos from "../components/ReferenceVideos";
 import TransposeControl from "../components/TransposeControl";
 import SaveNotice from "../components/SaveNotice";
 import { useAutoscroll } from "../components/useAutoscroll";
@@ -52,8 +57,7 @@ export default function SongPage() {
   useEffect(() => {
     let alive = true;
     // Moving between songs reuses this component: start each one fresh, at the top.
-    // A song fetched ahead of time shows straight away, with no loading screen.
-    songSave.load(peekSong(id) ?? null);
+    songSave.load(null);
     setError(null);
     setRunning(false);
     setShowTranspose(false);
@@ -68,12 +72,17 @@ export default function SongPage() {
         // Only the live dot depends on this; the panel checks again when opened.
       },
     );
-    loadSong(id).then(
-      (s) => alive && songSave.load(s),
-      (e) => alive && setError(e instanceof ApiError ? e.message : "Could not load this song."),
+    // A song fetched before (even long ago) shows straight away, with no loading screen;
+    // loadSong then brings a newer copy if this one is old.
+    const stopLoading = showThenRefresh(
+      peekSong(id),
+      () => loadSong(id),
+      songSave.load,
+      (e) => setError(e instanceof ApiError ? e.message : "Could not load this song."),
     );
     return () => {
       alive = false;
+      stopLoading();
     };
   }, [id]);
 
@@ -109,6 +118,7 @@ export default function SongPage() {
   // Keep the phone from dimming or locking for as long as a song is open.
   useWakeLock(true);
   const font = useFontSize();
+  const { spelling, toggle: toggleSpelling } = useSpelling(id);
   const navigate = useNavigate();
   const sheetRef = useRef<HTMLDivElement>(null);
   const { prev, next } = neighbours;
@@ -149,11 +159,13 @@ export default function SongPage() {
   let content = song.content;
   let keyUnknown = false;
   try {
-    content = transposeContent(song.content, song.originalKey, song.bandKey);
+    content = transposeContent(song.content, song.originalKey, song.bandKey, spelling);
   } catch {
     // A stored key we can't read: show the sheet as written rather than crash.
     keyUnknown = true;
   }
+  const shownKey = spellKey(song.bandKey, song.originalKey, spelling) || "?";
+  const showsFlats = usesFlats(spelling);
   const source = song.sourceUrl && /^https?:\/\//i.test(song.sourceUrl) ? song.sourceUrl : null;
   // Older offline copies have no tempo fields: that reads as unknown, shown as no number.
   const tempo = songTempo(song);
@@ -184,6 +196,15 @@ export default function SongPage() {
         </div>
         <button type="button" className="pill" aria-expanded={showTranspose} onClick={() => setShowTranspose((v) => !v)}>
           Transpose
+        </button>
+        {/* Shows this phone's spelling for the song; only this phone changes, so it never saves. */}
+        <button
+          type="button"
+          className="pill"
+          aria-label={showsFlats ? "Show sharps" : "Show flats"}
+          onClick={toggleSpelling}
+        >
+          {showsFlats ? "♭" : "♯"}
         </button>
         <button type="button" className="pill" aria-pressed={!chords.on} onClick={chords.toggle}>
           {chords.on ? "Chords: on" : "Chords: off"}
@@ -228,26 +249,33 @@ export default function SongPage() {
           saving={songSave.saving}
         />
       )}
-      {showTranspose && <TransposeControl bandKey={song.bandKey || "?"} onChange={transpose} busy={songSave.saving} />}
+      {showTranspose && <TransposeControl bandKey={shownKey} onChange={transpose} busy={songSave.saving} />}
       {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
       <SaveNotice error={songSave.error} conflict={songSave.conflict} onReload={songSave.reload} />
       {error && <p role="alert" className="error">{error}</p>}
       {setlistNote && <p className="setlist-note" role="note">{setlistNote}</p>}
       <p className="song-info">
-        <span>Key: <strong>{song.bandKey || "?"}</strong></span>
+        <span>Key: <strong>{shownKey}</strong></span>
         {" \u00b7 "}
         <span>{song.capo > 0 ? `Capo: ${song.capo}` : "No capo"}</span>
         {source && (
           <>
             {" \u00b7 "}
-            <a className="source-link" href={source} target="_blank" rel="noopener noreferrer">
-              Source
-            </a>
+            <ExternalLink href={source}>Source</ExternalLink>
           </>
         )}
       </p>
       {keyUnknown && <p className="muted key-note">{KEY_UNKNOWN}</p>}
       {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
+      {/* Copies saved before links existed have no spotifyTrackId: no player, the same as "". */}
+      {/* On stage only the chords show: neither player. */}
+      {!stage.on && song.spotifyTrackId && (
+        <OriginalRecording key={song.spotifyTrackId} spotifyTrackId={song.spotifyTrackId} />
+      )}
+      {/* Keyed by song, so the next song in a gig starts closed on its own first video. */}
+      {!stage.on && song.referenceVideos && song.referenceVideos.length > 0 && (
+        <ReferenceVideos key={song.id} videos={song.referenceVideos} />
+      )}
       {song.content.trim() === "" ? (
         <p className="muted">No lyrics or chords yet {"—"} tap Edit to add them.</p>
       ) : (

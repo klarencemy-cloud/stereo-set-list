@@ -1,11 +1,14 @@
-import { CHUNK_SIZE, MAX_AUDIO_BYTES } from "../../../src/shared/types";
-import type { BaseVersion, Gig, GigInput, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types";
+import { CHUNK_SIZE, COULD_NOT_READ_PHOTO, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types";
+import type { BaseVersion, Gig, GigInput, ReferenceVideo, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types";
 import { fromSongIds, setlistOf, songIdsOf } from "../../../src/shared/setlist";
 import { toSongSummary } from "../../../src/shared/song";
 import { isValidKey } from "../../../src/shared/transpose";
 import { applyChange, BEATS_PER_BAR, MAX_BPM, MIN_BPM, type MetroChange, type MetroGrid, type MetroSession } from "../../../src/shared/metronome";
 import { songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from "../../../src/shared/playlist";
+import { isSpotifyTrackId } from "../../../src/shared/spotify";
+import { isYoutubeVideoId, MAX_START } from "../../../src/shared/youtube";
 import type { KV } from "./kv";
+import { fetchSpotifyCover, isSpotifyImageUrl } from "./spotify";
 
 export class ValidationError extends Error {
   constructor(message: string) {
@@ -54,13 +57,42 @@ export const LIMITS = {
   setlistItems: 150,
   note: 200,
   breakLabel: 100,
+  videoTitle: 200,
   /** A synced metronome's leader: a device id. */
   metroLeader: 64,
 } as const;
 
-const SONG_FIELDS = ["title", "artist", "sourceUrl", "originalKey", "bandKey", "capo", "content", "bpm", "beatsPerBar"] as const;
-/** Song fields an older client may leave out of a create; they are stored as null (unknown). */
-const OPTIONAL_SONG_FIELDS: readonly string[] = ["bpm", "beatsPerBar"];
+const SONG_FIELDS = [
+  "title", "artist", "sourceUrl", "originalKey", "bandKey", "capo", "content", "bpm", "beatsPerBar", "spotifyTrackId",
+  "referenceVideos",
+] as const;
+/** Song fields an older client may leave out of a create, and what they are stored as (unknown). */
+const OPTIONAL_SONG_FIELDS: Partial<Record<(typeof SONG_FIELDS)[number], unknown>> = {
+  bpm: null,
+  beatsPerBar: null,
+  spotifyTrackId: "",
+  referenceVideos: [],
+};
+
+function checkReferenceVideos(v: unknown): ReferenceVideo[] {
+  if (!Array.isArray(v)) throw new ValidationError("referenceVideos must be a list");
+  if (v.length > MAX_REFERENCE_VIDEOS) {
+    throw new ValidationError(`a song can have at most ${MAX_REFERENCE_VIDEOS} reference videos`);
+  }
+  const seen = new Set<string>();
+  return v.map((raw) => {
+    if (!raw || typeof raw !== "object") throw new ValidationError("each reference video needs a video id");
+    const { videoId, start, title } = raw as Record<string, unknown>;
+    // The client turns a pasted link into the id and start time.
+    if (!isYoutubeVideoId(videoId)) throw new ValidationError("videoId must be a YouTube video id");
+    if (seen.has(videoId)) throw new ValidationError("That video has already been added");
+    seen.add(videoId);
+    if (typeof start !== "number" || !Number.isInteger(start) || start < 0 || start > MAX_START) {
+      throw new ValidationError("start must be a whole number of seconds");
+    }
+    return { videoId, start, title: checkString("video title", title, LIMITS.videoTitle).trim() };
+  });
+}
 
 function checkString(field: string, v: unknown, max: number): string {
   if (typeof v !== "string") throw new ValidationError(`${field} must be text`);
@@ -101,6 +133,12 @@ function checkSongField(field: (typeof SONG_FIELDS)[number], v: unknown): unknow
         throw new ValidationError(`beatsPerBar must be empty or a whole number from ${BEATS_PER_BAR[0]} to ${BEATS_PER_BAR[BEATS_PER_BAR.length - 1]}`);
       }
       return v;
+    case "spotifyTrackId":
+      // The client turns a pasted link into the id; "" means no original recording yet.
+      if (v !== "" && !isSpotifyTrackId(v)) throw new ValidationError("spotifyTrackId must be empty or a Spotify track id");
+      return v;
+    case "referenceVideos":
+      return checkReferenceVideos(v);
   }
 }
 
@@ -111,8 +149,8 @@ function cleanSong(input: unknown, partial: boolean): Partial<SongInput> {
   for (const f of SONG_FIELDS) {
     if (!(f in src)) {
       if (partial) continue;
-      if (OPTIONAL_SONG_FIELDS.includes(f)) {
-        out[f] = null;
+      if (f in OPTIONAL_SONG_FIELDS) {
+        out[f] = OPTIONAL_SONG_FIELDS[f];
         continue;
       }
       throw new ValidationError(`${f} is required`);
@@ -191,6 +229,58 @@ function checkGigField(field: "name" | "date", v: unknown): string {
   }
 }
 
+/** Gig cover photos are stored under random ids, so a cover id is also a safe storage key. */
+const COVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const COVERS = "covers/";
+const coverKey = (id: string) => `${COVERS}${id}`;
+
+/** A new cover id: random, but starting with the time it was made (a version 7 UUID), so its age is known. */
+function newCoverId(): string {
+  const time = Date.now().toString(16).padStart(12, "0");
+  const rand = crypto.randomUUID();
+  return `${time.slice(0, 8)}-${time.slice(8)}-7${rand.slice(15, 18)}-${rand.slice(19, 23)}-${rand.slice(24)}`;
+}
+
+/** When a cover photo was stored (ms), from its id; null for an id that doesn't say. */
+function storedAt(id: string): number | null {
+  return COVER_ID.test(id) && id[14] === "7" ? parseInt(id.slice(0, 8) + id.slice(9, 13), 16) : null;
+}
+
+/** How long an uploaded photo no gig uses is kept: long enough for any save that is still on its way. */
+const UNUSED_COVER_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The cover photo a gig ends up with: the one a save sets ("" removes it), else the one it has, else the playlist
+ * cover. An added photo always wins; the playlist cover only fills a gig that would have none.
+ */
+function coverAfter(clean: Partial<GigInput>, current: string | undefined, playlist?: string): string {
+  return clean.cover ?? (current || playlist || "");
+}
+
+/** The Spotify playlist cover a save offers, checked; undefined when it offers none. */
+function checkSpotifyCover(input: unknown): string | undefined {
+  const url = ((input ?? {}) as Record<string, unknown>).spotifyCover;
+  if (url === undefined || url === null || url === "") return undefined;
+  if (!isSpotifyImageUrl(url)) throw new ValidationError("spotifyCover must be a picture on Spotify's own servers");
+  return url;
+}
+
+function checkCover(v: unknown): string {
+  if (v === "") return "";
+  if (typeof v !== "string" || !COVER_ID.test(v)) throw new ValidationError("cover must be empty or an uploaded photo's id");
+  return v;
+}
+
+/** What kind of picture the bytes are, from their first bytes; null when they aren't one the site shows. */
+export function coverTypeOf(bytes: ArrayBuffer): string | null {
+  const b = new Uint8Array(bytes.slice(0, 12));
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  const ascii = (from: number, to: number) => String.fromCharCode(...b.slice(from, to));
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
 /**
  * Copies only known gig fields, validating each. With `partial`, missing fields are skipped.
  * A write with `songIds` instead of `setlist` (an old client) rebuilds the setlist from `current`.
@@ -205,6 +295,7 @@ function cleanGig(input: unknown, partial: boolean, current: SetlistItem[] = [])
     }
     out[f] = checkGigField(f, src[f]);
   }
+  if ("cover" in src) out.cover = checkCover(src.cover);
   if ("setlist" in src) out.setlist = checkSetlist(src.setlist);
   else if ("songIds" in src) out.setlist = fromSongIds(checkSongIds(src.songIds), current);
   else if (!partial) out.setlist = [];
@@ -242,15 +333,26 @@ function checkTracks(v: unknown): PlaylistTrack[] {
   if (v.length > LIMITS.gigSongs) throw new ValidationError(`a playlist import can hold at most ${LIMITS.gigSongs} songs`);
   return v.map((t) => {
     if (!t || typeof t !== "object") throw new ValidationError("each track needs a title and an artist");
-    const { title, artist } = t as Record<string, unknown>;
+    const { title, artist, spotifyTrackId } = t as Record<string, unknown>;
     const cleanTitle = checkString("title", title, LIMITS.title).trim();
     if (!cleanTitle) throw new ValidationError("title is required");
-    return { title: cleanTitle, artist: checkString("artist", artist, LIMITS.artist).trim() };
+    const track: PlaylistTrack = { title: cleanTitle, artist: checkString("artist", artist, LIMITS.artist).trim() };
+    if (spotifyTrackId !== undefined) {
+      if (!isSpotifyTrackId(spotifyTrackId)) throw new ValidationError("spotifyTrackId must be a Spotify track id");
+      track.spotifyTrackId = spotifyTrackId;
+    }
+    return track;
   });
 }
 
 /** A new song nobody has filled in yet. */
-function blankSong({ id, title, artist, trackId }: { id: string; title: string; artist: string; trackId?: string }): Song {
+function blankSong({ id, title, artist, trackId, spotifyTrackId = "" }: {
+  id: string;
+  title: string;
+  artist: string;
+  trackId?: string;
+  spotifyTrackId?: string;
+}): Song {
   return {
     id,
     title,
@@ -264,6 +366,8 @@ function blankSong({ id, title, artist, trackId }: { id: string; title: string; 
     // Nor its tempo.
     bpm: null,
     beatsPerBar: null,
+    spotifyTrackId,
+    referenceVideos: [],
     ...(trackId !== undefined ? { trackId } : {}),
     updatedAt: new Date().toISOString(),
   };
@@ -355,12 +459,18 @@ function toMetroSession(stored: MetroSession, nowMs: number): MetroSession {
   return prev ? { ...s, prev } : s;
 }
 
-/** A song as stored; songs saved before tempo existed have no bpm or beatsPerBar. */
+/** A song as stored; songs saved before tempo (or the original recording) existed lack those fields. */
 type StoredSong = Omit<Song, "bpm" | "beatsPerBar"> & Partial<Pick<Song, "bpm" | "beatsPerBar">>;
 
 /** Every song read goes through this, so get, list, update and import can't disagree. */
 function toSong(stored: StoredSong): Song {
-  return { ...stored, bpm: stored.bpm ?? null, beatsPerBar: stored.beatsPerBar ?? null };
+  return {
+    ...stored,
+    bpm: stored.bpm ?? null,
+    beatsPerBar: stored.beatsPerBar ?? null,
+    spotifyTrackId: stored.spotifyTrackId ?? "",
+    referenceVideos: stored.referenceVideos ?? [],
+  };
 }
 
 type StoredGig = {
@@ -369,6 +479,8 @@ type StoredGig = {
   date: string;
   setlist?: SetlistItem[];
   songIds?: string[];
+  /** Missing on gigs saved before cover photos existed. */
+  cover?: string;
   /** Missing on gigs saved before versions existed. */
   updatedAt?: string;
 };
@@ -381,8 +493,15 @@ function toGig(stored: StoredGig): Gig {
     date: stored.date,
     setlist,
     songIds: songIdsOf(setlist),
+    cover: stored.cover ?? "",
     ...(stored.updatedAt ? { updatedAt: stored.updatedAt } : {}),
   };
+}
+
+/** The photo a save asks the gig to have, when it names one (it may still be refused). */
+function addedCover(input: unknown): string | undefined {
+  const v = ((input ?? {}) as Record<string, unknown>).cover;
+  return typeof v === "string" && COVER_ID.test(v) ? v : undefined;
 }
 
 export function makeRepo(kv: KV) {
@@ -421,6 +540,49 @@ export function makeRepo(kv: KV) {
     const stored = await readJson<StoredSong>(`songs/${id}`);
     return stored && toSong(stored);
   }
+  /** Gives a song its original recording, unless a bandmate gave it one (or deleted it) meanwhile. */
+  async function fillSpotifyTrack(song: Song, spotifyTrackId: string): Promise<Song> {
+    const next = await modify<StoredSong>(`songs/${song.id}`, (stored) => {
+      const cur = toSong(stored);
+      return cur.spotifyTrackId ? null : { ...cur, spotifyTrackId, updatedAt: nextStamp(cur.updatedAt) };
+    });
+    return next ? toSong(next) : song;
+  }
+  /** Stores a gig cover photo under a new id. Throws ValidationError when it is empty, too big or not a picture. */
+  async function saveCover(bytes: ArrayBuffer): Promise<string> {
+    if (bytes.byteLength === 0) throw new ValidationError("The photo is empty.");
+    if (bytes.byteLength > MAX_COVER_BYTES) throw new ValidationError("That photo is too big, even after shrinking.");
+    if (!coverTypeOf(bytes)) throw new ValidationError(COULD_NOT_READ_PHOTO);
+    const id = newCoverId();
+    await kv.setBytes(coverKey(id), bytes);
+    return id;
+  }
+  async function assertCoverExists(id: string | undefined) {
+    if (id && !(await kv.list(coverKey(id))).includes(coverKey(id))) {
+      throw new ValidationError("That photo didn't upload. Add it again.");
+    }
+  }
+  /** Removes a cover photo nothing uses any more. Never fails the change that made it unused. */
+  async function dropCover(id: string | undefined) {
+    if (id) await kv.delete(coverKey(id)).catch(() => {});
+  }
+  /** The playlist cover copied from Spotify; undefined when it can't be: the gig then saves without one. */
+  async function copyPlaylistCover(url: string, fetchFn: typeof fetch): Promise<string | undefined> {
+    const bytes = await fetchSpotifyCover(url, MAX_COVER_BYTES, fetchFn);
+    return bytes ? saveCover(bytes).catch(() => undefined) : undefined;
+  }
+  /** Deletes stored photos no gig uses that are older than UNUSED_COVER_MS (left by saves that never arrived). */
+  async function clearUnusedCovers() {
+    const [keys, gigs] = await Promise.all([kv.list(COVERS), readAll<StoredGig>("gigs/")]);
+    const used = new Set(gigs.map((g) => g.cover));
+    const cutoff = Date.now() - UNUSED_COVER_MS;
+    for (const key of keys) {
+      const id = key.slice(COVERS.length);
+      const at = storedAt(id);
+      if (at !== null && at < cutoff && !used.has(id)) await dropCover(id);
+    }
+  }
+
   const readSongs = async () => (await readAll<StoredSong>("songs/")).map(toSong);
   const getTrack = (id: string) => readJson<Track>(`tracks/${id}`);
 
@@ -578,6 +740,7 @@ export function makeRepo(kv: KV) {
      * Turns a playlist into songs: a track matching an existing song (same title and artist,
      * ignoring case and spacing) reuses it; the rest become songs with no key or chords yet.
      * Returns one song per distinct track, in playlist order. Safe to repeat.
+     * A reused song with no original recording gets the track's; one it already has is never replaced.
      */
     async importSongs(input: unknown): Promise<Song[]> {
       const tracks = uniqueTracks(checkTracks(input));
@@ -586,10 +749,10 @@ export function makeRepo(kv: KV) {
       for (const t of tracks) {
         const found = byKey.get(songMatchKey(t.title, t.artist));
         if (found) {
-          out.push(found);
+          out.push(t.spotifyTrackId && !found.spotifyTrackId ? await fillSpotifyTrack(found, t.spotifyTrackId) : found);
           continue;
         }
-        const song = blankSong({ id: crypto.randomUUID(), title: t.title, artist: t.artist });
+        const song = blankSong({ id: crypto.randomUUID(), title: t.title, artist: t.artist, spotifyTrackId: t.spotifyTrackId });
         await writeJson(`songs/${song.id}`, song);
         out.push(song);
       }
@@ -627,45 +790,100 @@ export function makeRepo(kv: KV) {
         .sort((a, b) => b.date.localeCompare(a.date));
     },
     getGig,
-    async createGig(input: GigInput): Promise<Gig> {
-      const clean = cleanGig(input, false);
-      const stored: StoredGig = {
-        id: crypto.randomUUID(),
-        name: clean.name!,
-        date: clean.date!,
-        setlist: clean.setlist!,
-        updatedAt: nextStamp(),
-      };
-      await writeJson(`gigs/${stored.id}`, stored);
+    saveCover,
+    /** A stored cover photo and its picture type, or null. */
+    async getCover(id: string): Promise<{ bytes: ArrayBuffer; type: string } | null> {
+      if (!COVER_ID.test(id)) return null;
+      const bytes = await kv.getBytes(coverKey(id));
+      const type = bytes && coverTypeOf(bytes);
+      return bytes && type ? { bytes, type } : null;
+    },
+    /**
+     * `spotifyCover` is copied from Spotify (with `fetchFn`) only when no photo was added. A photo the gig doesn't
+     * end up with is deleted, so a failed save leaves nothing behind (the page uploads it again). Each new gig
+     * also clears out old photos that no gig uses.
+     */
+    async createGig(input: GigInput, fetchFn: typeof fetch = fetch): Promise<Gig> {
+      const added = addedCover(input);
+      let fromPlaylist: string | undefined;
+      let stored: StoredGig;
+      try {
+        const clean = cleanGig(input, false);
+        const url = checkSpotifyCover(input);
+        await assertCoverExists(clean.cover);
+        if (url && !coverAfter(clean, "")) fromPlaylist = await copyPlaylistCover(url, fetchFn);
+        stored = {
+          id: crypto.randomUUID(),
+          name: clean.name!,
+          date: clean.date!,
+          setlist: clean.setlist!,
+          cover: coverAfter(clean, "", fromPlaylist),
+          updatedAt: nextStamp(),
+        };
+        await writeJson(`gigs/${stored.id}`, stored);
+      } catch (e) {
+        await dropCover(added);
+        await dropCover(fromPlaylist);
+        throw e;
+      }
+      // The gig is saved whether or not this works.
+      await clearUnusedCovers().catch(() => {});
       return toGig(stored);
     },
-    /** With `baseVersion` (the `updatedAt` the client loaded), refuses to save over someone else's change. */
-    async updateGig(id: string, patch: Partial<GigInput> & BaseVersion): Promise<Gig> {
+    /**
+     * With `baseVersion` (the `updatedAt` the client loaded), refuses to save over someone else's change.
+     * `cover` replaces the cover photo (the old one is deleted); `spotifyCover` fills it in only when the gig
+     * has none. A photo the gig doesn't end up with is deleted, as in createGig.
+     */
+    async updateGig(id: string, patch: Partial<GigInput> & BaseVersion, fetchFn: typeof fetch = fetch): Promise<Gig> {
       const base = checkBaseVersion(patch);
+      const url = checkSpotifyCover(patch);
+      const added = addedCover(patch);
+      let fromPlaylist: string | undefined;
+      // The cover the gig had when the write landed: deleted afterwards if it was replaced.
+      let before: string | undefined;
       let next: StoredGig | null;
       try {
+        await assertCoverExists(added);
+        if (url) {
+          // Copied only when it would be used, and never for a page that is out of date (the write checks both again).
+          const seen = await readJson<StoredGig>(`gigs/${id}`);
+          if (seen) {
+            checkVersion(seen.updatedAt, base, "gig", null);
+            if (!coverAfter(cleanGig(patch, true, setlistOf(seen)), seen.cover)) fromPlaylist = await copyPlaylistCover(url, fetchFn);
+          }
+        }
         next = await modify<StoredGig>(`gigs/${id}`, (cur) => {
           checkVersion(cur.updatedAt, base, "gig", null);
           const clean = cleanGig(patch, true, setlistOf(cur));
+          before = cur.cover || undefined;
           return {
             id,
             name: clean.name ?? cur.name,
             date: clean.date ?? cur.date,
             setlist: clean.setlist ?? setlistOf(cur),
+            cover: coverAfter(clean, cur.cover, fromPlaylist),
             updatedAt: nextStamp(cur.updatedAt),
           };
         });
       } catch (e) {
+        // Unless it is the photo the gig already has (a save that sent it unchanged).
+        if (added !== (await readJson<StoredGig>(`gigs/${id}`))?.cover) await dropCover(added);
+        await dropCover(fromPlaylist);
         // Send back the gig the way getGig shows it, so a reload and a conflict can't disagree.
         if (e instanceof ConflictError) throw new ConflictError(e.message, await getGig(id));
         throw e;
       }
+      const kept = next?.cover || undefined;
+      for (const unused of new Set([added, fromPlaylist, before])) if (unused !== kept) await dropCover(unused);
       if (!next) throw new NotFoundError("gig not found");
       return toGig(next);
     },
     async deleteGig(id: string): Promise<void> {
-      if ((await kv.getText(`gigs/${id}`)) === null) throw new NotFoundError("gig not found");
+      const stored = await readJson<StoredGig>(`gigs/${id}`);
+      if (stored === null) throw new NotFoundError("gig not found");
       await kv.delete(`gigs/${id}`);
+      await dropCover(stored.cover);
     },
 
     async listTracks(): Promise<Track[]> {

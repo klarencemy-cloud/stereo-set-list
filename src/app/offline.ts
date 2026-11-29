@@ -36,8 +36,8 @@ export function canSaveOffline(): boolean {
 }
 
 /**
- * Loads everything a gig needs so the service worker keeps a copy: the gig list, the gig,
- * the song list and each song in the setlist. Songs load one at a time, since signal at a
+ * Loads everything a gig needs so the service worker keeps a copy: the gig list, the gig, its cover
+ * photo, the song list and each song in the setlist. Songs load one at a time, since signal at a
  * venue is often weak.
  */
 export async function saveGigForOffline(gigId: string): Promise<{ saved: number; total: number }> {
@@ -45,6 +45,8 @@ export async function saveGigForOffline(gigId: string): Promise<{ saved: number;
   // Ask the browser not to clear the saved copies when space runs low (ignored if refused).
   navigator.storage?.persist?.().catch(() => {});
   const [, gig, all] = await Promise.all([api.listGigs(), api.getGig(gigId), api.listSongs()]);
+  // Without it the gig shows the band logo offline, so a failure doesn't count against the save.
+  if (gig.cover) await api.getCover(gig.cover).catch(() => {});
   const exists = new Set(all.map((s) => s.id));
   const ids = gig.songIds.filter((sid) => exists.has(sid));
   let saved = 0;

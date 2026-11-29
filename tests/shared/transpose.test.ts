@@ -6,6 +6,7 @@ import {
   prefersFlats,
   semitonesBetween,
   transposeChord,
+  spellKey,
   transposeKey,
 } from "../../src/shared/transpose";
 
@@ -103,5 +104,38 @@ describe("isChord", () => {
   });
   it("rejects non-chords", () => {
     for (const t of ["x2", "|", "-", "day", "[Verse", "Bed", "Dead", "Dog", "Game", "Cat", "Chorus", "Bridge", "Coda", "Fade"]) expect(isChord(t)).toBe(false);
+  });
+});
+
+describe("spellKey", () => {
+  it("spells a transposed band key in sharps or flats", () => {
+    expect(spellKey("Db", "D", "sharps")).toBe("C#");
+    expect(spellKey("Bbm", "Bm", "sharps")).toBe("A#m");
+    expect(spellKey("F#", "G", "flats")).toBe("Gb");
+    expect(spellKey("D#m", "Em", "flats")).toBe("Ebm");
+  });
+  it("leaves natural keys alone", () => {
+    expect(spellKey("A", "G", "flats")).toBe("A");
+  });
+  it("spells a transposed key in sharps when this phone has not chosen", () => {
+    expect(spellKey("Db", "D", null)).toBe("C#");
+  });
+  it("shows the original key as written until this phone chooses a spelling", () => {
+    expect(spellKey("Bb", "Bb", null)).toBe("Bb");
+    expect(spellKey("F#", "Gb", null)).toBe("Gb");
+  });
+  it("re-spells the original key once this phone has chosen", () => {
+    expect(spellKey("Bb", "Bb", "sharps")).toBe("A#");
+    expect(spellKey("F#", "Gb", "sharps")).toBe("F#");
+    expect(spellKey("F#", "F#", "flats")).toBe("Gb");
+  });
+  it("keeps the band key's own major or minor when it shares a root with the original key", () => {
+    expect(spellKey("C", "Cm", null)).toBe("C");
+    expect(spellKey("Gbm", "F#", null)).toBe("F#m");
+  });
+  it("returns an empty or unreadable key unchanged", () => {
+    expect(spellKey("", "", "sharps")).toBe("");
+    expect(spellKey("H", "G", "sharps")).toBe("H");
+    expect(spellKey("Db", "", "sharps")).toBe("C#");
   });
 });

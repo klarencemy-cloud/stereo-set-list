@@ -18,6 +18,7 @@ vi.mock("../../src/app/api", async () => {
 import SongPage from "../../src/app/pages/SongPage";
 import SongMetronome from "../../src/app/components/SongMetronome";
 import { clearSongCache } from "../../src/app/songCache";
+import { clearLists } from "../../src/app/listCache";
 import type { Song } from "../../src/shared/types";
 import { advance, dropWakeLock, FakeAudioContext, setHidden, setupWorld, soundingAt, teardownWorld, world } from "./harness";
 
@@ -47,6 +48,7 @@ const liveDot = () => pill().querySelector(".live-dot") !== null;
 beforeEach(async () => {
   w = await setupWorld();
   clearSongCache();
+  clearLists();
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   world.latency = { getTime: [10, 10], getMetronome: [10, 10], putMetronome: [10, 10] };
   songB = await w.repo.createSong({

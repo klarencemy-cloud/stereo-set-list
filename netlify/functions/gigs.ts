@@ -4,20 +4,25 @@ import { guard, json, methodNotAllowed, noContent, notFound, readBody, routePart
 import { blobsKV } from "./lib/kv";
 import { makeRepo, type Repo } from "./lib/repo";
 
-export function makeGigsHandler(repo: Repo) {
+/** `fetchFn` copies Spotify playlist covers; tests pass a fake. */
+export function makeGigsHandler(repo: Repo, fetchFn: typeof fetch = fetch) {
   return guard(async (req) => {
     const [id, extra] = routeParts(req);
     if (extra !== undefined) return notFound();
     if (id === undefined) {
       if (req.method === "GET") return json(await repo.listGigs());
-      if (req.method === "POST") return json(await repo.createGig(await readBody<GigInput>(req)), 201);
+      if (req.method === "POST") {
+        return json(await repo.createGig(await readBody<GigInput>(req), fetchFn), 201);
+      }
       return methodNotAllowed();
     }
     if (req.method === "GET") {
       const g = await repo.getGig(id);
       return g ? json(g) : notFound();
     }
-    if (req.method === "PUT") return json(await repo.updateGig(id, await readBody<Partial<GigInput> & BaseVersion>(req)));
+    if (req.method === "PUT") {
+      return json(await repo.updateGig(id, await readBody<Partial<GigInput> & BaseVersion>(req), fetchFn));
+    }
     if (req.method === "DELETE") {
       await repo.deleteGig(id);
       return noContent();

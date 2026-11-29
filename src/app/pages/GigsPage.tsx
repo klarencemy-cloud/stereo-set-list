@@ -4,14 +4,15 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
+import { loadList, useList } from "../listCache";
 import PlaylistImport from "../components/PlaylistImport";
+import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
 import type { PlaylistTrack } from "../../shared/playlist";
-import type { Gig, SongSummary } from "../../shared/types";
+import type { Gig, GigInput, SongSummary } from "../../shared/types";
 
 export default function GigsPage() {
   const navigate = useNavigate();
-  const [gigs, setGigs] = useState<Gig[] | null>(null);
-  const [error, setError] = useState("");
+  const { list: gigs, error } = useList("gigs");
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -21,16 +22,20 @@ export default function GigsPage() {
   const [allSongs, setAllSongs] = useState<SongSummary[] | null>(null);
   const [showPlaylist, setShowPlaylist] = useState(false);
   const [ticked, setTicked] = useState<PlaylistTrack[]>([]);
+  // The gig cover photo: a photo added here wins over the loaded playlist's cover.
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [playlistCover, setPlaylistCover] = useState("");
+  const [coverError, setCoverError] = useState("");
+  const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
 
-  useEffect(() => {
-    api.listGigs().then(setGigs, (e: Error) => setError(e.message));
-  }, []);
+  // The preview of an added photo is freed once it is replaced, removed or the page closes.
+  useEffect(() => (photo ? () => URL.revokeObjectURL(photo.url) : undefined), [photo]);
 
   function openPlaylist() {
     setShowPlaylist(true);
     if (allSongs === null) {
       setAllSongs([]);
-      api.listSongs().then(setAllSongs, () => {
+      loadList("songs").then(setAllSongs, () => {
         // Only the "in Songs" markers need it; the import itself still works and reuses songs.
       });
     }
@@ -54,7 +59,12 @@ export default function GigsPage() {
       // Reuses songs that already exist, so trying again after a failed save makes no copies.
       const songs = tracks.length > 0 ? await api.importSongs(tracks) : [];
       const setlist = songs.map((s) => ({ type: "song" as const, songId: s.id }));
-      const gig = await api.createGig({ name: name.trim(), date, setlist });
+      const input: GigInput = { name: name.trim(), date, setlist };
+      // Uploaded on every try: the server throws away the photo of a save that failed.
+      if (photo) input.cover = await api.uploadCover(photo.blob);
+      // The server uses it only when no photo was added.
+      if (showPlaylist && playlistCover) input.spotifyCover = playlistCover;
+      const gig = await api.createGig(input);
       navigate(`/gigs/${gig.id}`);
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Could not create the gig.");
@@ -74,6 +84,17 @@ export default function GigsPage() {
       </div>
       {creating && (
         <form onSubmit={create} noValidate>
+          <div className="gig-head">
+            <GigCover src={shownCover} size={120} />
+            <CoverButtons
+              hasPhoto={!!photo}
+              busy={saving}
+              onPicked={(blob) => setPhoto({ blob, url: URL.createObjectURL(blob) })}
+              onRemove={() => setPhoto(null)}
+              onError={setCoverError}
+            />
+          </div>
+          {coverError && <p className="error" role="alert">{coverError}</p>}
           <label className="field">
             Name
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -83,7 +104,7 @@ export default function GigsPage() {
             <input className="input" type="date" min={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           {showPlaylist ? (
-            <PlaylistImport songs={allSongs ?? []} onTicked={setTicked} disabled={saving} />
+            <PlaylistImport songs={allSongs ?? []} onTicked={setTicked} onCover={setPlaylistCover} disabled={saving} />
           ) : (
             <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
           )}
@@ -125,6 +146,7 @@ function GigRows({ gigs }: { gigs: Gig[] }) {
       {gigs.map((g) => (
         <li key={g.id}>
           <Link className="list-row" to={`/gigs/${g.id}`}>
+            <GigCover src={gigCoverSrc(g)} size={72} />
             <span className="grow">
               <strong>{g.name}</strong>
               <span className="muted block">{formatGigDate(g.date)}</span>
