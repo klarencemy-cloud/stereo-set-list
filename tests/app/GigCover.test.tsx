@@ -1,0 +1,276 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+
+vi.mock("../../src/app/api", async () => {
+  const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
+  return {
+    ...actual,
+    api: {
+      listGigs: vi.fn(),
+      getGig: vi.fn(),
+      createGig: vi.fn(),
+      updateGig: vi.fn(),
+      listSongs: vi.fn(),
+      importSongs: vi.fn(),
+      readPlaylist: vi.fn(),
+      uploadCover: vi.fn(),
+    },
+  };
+});
+
+// The phone's shrinking needs a real canvas, which the test browser doesn't have.
+vi.mock("../../src/app/cover", async () => {
+  const actual = await vi.importActual<typeof import("../../src/app/cover")>("../../src/app/cover");
+  return { ...actual, shrinkPhoto: vi.fn() };
+});
+
+import { api, ApiError } from "../../src/app/api";
+import { shrinkPhoto } from "../../src/app/cover";
+import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
+import GigsPage from "../../src/app/pages/GigsPage";
+import GigPage from "../../src/app/pages/GigPage";
+import { clearLists } from "../../src/app/listCache";
+import { clearSongCache } from "../../src/app/songCache";
+
+const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const shrink = shrinkPhoto as unknown as ReturnType<typeof vi.fn>;
+const SPOTIFY_COVER = "https://i.scdn.co/image/playlist-cover";
+const LOGO = "/logo-192.png";
+const ID = "11111111-1111-4111-8111-111111111111";
+const tracks = [{ title: "Yellow", artist: "Coldplay" }];
+const song = { id: "s1", title: "Yellow", artist: "Coldplay", sourceUrl: null, originalKey: "", bandKey: "", capo: 0, content: "", updatedAt: "x" };
+const gig = { id: "g1", name: "Winter Show", date: "2026-12-20", setlist: [], songIds: [], cover: "", updatedAt: "v1" };
+
+/** The picture a cover shows: a photo's address, or the band logo. */
+const coverShown = (scope: ParentNode = document) =>
+  (scope.querySelector(".gig-cover img") as HTMLImageElement | null)?.getAttribute("src");
+const pickPhoto = (label: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { files: [new File(["x"], "me.heic", { type: "image/heic" })] } });
+
+beforeEach(() => {
+  clearSongCache();
+  clearLists();
+  Object.values(mocked).forEach((f) => f.mockReset());
+  shrink.mockReset();
+  shrink.mockResolvedValue(new Blob(["small"], { type: "image/jpeg" }));
+  URL.createObjectURL = vi.fn(() => "blob:shrunk-photo");
+  URL.revokeObjectURL = vi.fn();
+  mocked.listGigs.mockResolvedValue([]);
+  mocked.listSongs.mockResolvedValue([song]);
+  mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks, truncated: false, cover: SPOTIFY_COVER });
+  mocked.importSongs.mockResolvedValue([song]);
+  mocked.createGig.mockResolvedValue({ ...gig, id: "g9" });
+  mocked.uploadCover.mockResolvedValue(ID);
+  mocked.getGig.mockResolvedValue({ ...gig });
+  mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v2" }));
+});
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/" element={<GigsPage />} />
+        <Route path="/gigs/:id" element={path === "/" ? <div>gig page</div> : <GigPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+async function openForm() {
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "New gig" }));
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pub" } });
+  fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-12-31" } });
+}
+
+async function loadPlaylist() {
+  fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+  fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
+  fireEvent.click(screen.getByRole("button", { name: "Load" }));
+  await screen.findByText("Yellow — Coldplay");
+}
+
+describe("Gigs list cover photos", () => {
+  it("shows each gig's cover photo beside it, and the band logo for a gig without one", async () => {
+    mocked.listGigs.mockResolvedValue([
+      { ...gig, id: "a", name: "With photo", date: "2099-01-02", cover: ID },
+      { ...gig, id: "b", name: "Without", date: "2099-01-01", cover: "" },
+      // An offline copy saved before cover photos existed.
+      { ...gig, id: "c", name: "Old copy", date: "2099-01-01", cover: undefined },
+    ]);
+    renderAt("/");
+    const row = (name: string) => screen.getByText(name).closest("a")!;
+    await screen.findByText("With photo");
+    expect(coverShown(row("With photo"))).toBe(`/api/covers/${ID}`);
+    expect(coverShown(row("Without"))).toBe(LOGO);
+    expect(coverShown(row("Old copy"))).toBe(LOGO);
+  });
+
+  it("shows the logo when a cover photo can't load (offline and not saved on this phone)", async () => {
+    mocked.listGigs.mockResolvedValue([{ ...gig, cover: ID }]);
+    renderAt("/");
+    await screen.findByText("Winter Show");
+    fireEvent.error(document.querySelector(".gig-cover img")!);
+    expect(coverShown()).toBe(LOGO);
+  });
+});
+
+describe("New gig cover photo", () => {
+  it("starts with the logo, then shows the playlist's cover once the playlist loads, and saves it", async () => {
+    await openForm();
+    expect(coverShown()).toBe(LOGO);
+    await loadPlaylist();
+    expect(coverShown()).toBe(SPOTIFY_COVER);
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    await screen.findByText("gig page");
+    expect(mocked.uploadCover).not.toHaveBeenCalled();
+    expect(mocked.createGig).toHaveBeenCalledWith(expect.objectContaining({ name: "Pub", spotifyCover: SPOTIFY_COVER }));
+    expect(mocked.createGig.mock.calls[0][0]).not.toHaveProperty("cover");
+  });
+
+  // The server keeps the added photo over the playlist cover it is also offered (tests/server/covers.test.ts).
+  it("an added photo replaces the playlist cover on screen, whichever comes first, and is saved", async () => {
+    await openForm();
+    pickPhoto("Add photo");
+    await waitFor(() => expect(coverShown()).toBe("blob:shrunk-photo"));
+    await loadPlaylist();
+    expect(coverShown()).toBe("blob:shrunk-photo");
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    await screen.findByText("gig page");
+    expect(mocked.uploadCover).toHaveBeenCalledWith(await shrink.mock.results[0].value);
+    expect(mocked.createGig.mock.calls[0][0]).toMatchObject({ cover: ID, spotifyCover: SPOTIFY_COVER });
+  });
+
+  it("removing the added photo brings back the playlist cover", async () => {
+    await openForm();
+    await loadPlaylist();
+    pickPhoto("Add photo");
+    await waitFor(() => expect(coverShown()).toBe("blob:shrunk-photo"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    expect(coverShown()).toBe(SPOTIFY_COVER);
+  });
+
+  it("says so when the photo can't be read, and keeps the cover it had", async () => {
+    shrink.mockRejectedValue(new Error(COULD_NOT_READ_PHOTO));
+    await openForm();
+    pickPhoto("Add photo");
+    expect(await screen.findByText("Couldn't read that photo. Try a JPEG or PNG.")).toBeInTheDocument();
+    expect(coverShown()).toBe(LOGO);
+  });
+
+  it("keeps the added photo when the gig can't be saved, and uploads it again on retry", async () => {
+    mocked.createGig.mockRejectedValueOnce(new ApiError(500, "Server is down"));
+    await openForm();
+    pickPhoto("Add photo");
+    await waitFor(() => expect(coverShown()).toBe("blob:shrunk-photo"));
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    expect(await screen.findByText("Server is down")).toBeInTheDocument();
+    expect(coverShown()).toBe("blob:shrunk-photo");
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    await screen.findByText("gig page");
+    expect(mocked.uploadCover).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Gig page cover photo", () => {
+  it("shows the cover photo beside the name, or the logo", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    expect(coverShown()).toBe(`/api/covers/${ID}`);
+    expect(screen.getByRole("button", { name: "Remove photo" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Change photo")).toBeInTheDocument();
+  });
+
+  it("Add photo uploads it and saves it on the gig, from the version this page loaded", async () => {
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    expect(coverShown()).toBe(LOGO);
+    expect(screen.queryByRole("button", { name: "Remove photo" })).not.toBeInTheDocument();
+    pickPhoto("Add photo");
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { cover: ID }, "v1"));
+    await waitFor(() => expect(coverShown()).toBe(`/api/covers/${ID}`));
+  });
+
+  it("Remove photo goes back to the logo", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { cover: "" }, "v1"));
+    expect(coverShown()).toBe(LOGO);
+  });
+
+  it("a change a bandmate beat you to is a conflict, offering Reload", async () => {
+    mocked.updateGig.mockRejectedValue(
+      new ApiError(409, "Someone else changed this gig. Reload to see their changes.", { ...gig, name: "Their name", updatedAt: "v2" }),
+    );
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Add photo");
+    expect(await screen.findByText(/Someone else changed this gig/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+    expect(coverShown()).toBe(LOGO);
+  });
+
+  async function importPlaylist() {
+    fireEvent.click(await screen.findByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    await screen.findByText("Yellow — Coldplay");
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
+    return mocked.updateGig.mock.calls[0][1];
+  }
+
+  // The server decides whether it is used: only for a gig with no cover photo (tests/server/covers.test.ts).
+  it("Import Playlist offers the playlist's cover with the setlist", async () => {
+    renderAt("/gigs/g1");
+    expect(await importPlaylist()).toMatchObject({ spotifyCover: SPOTIFY_COVER });
+  });
+
+  it("keeps the picked photo when it can't be uploaded, and Try again saves it", async () => {
+    mocked.uploadCover.mockRejectedValueOnce(new ApiError(0, "Can't reach the server. Check your connection."));
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Add photo");
+    expect(await screen.findByText(/Can't reach the server/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { cover: ID }, "v1"));
+    expect(mocked.uploadCover).toHaveBeenNthCalledWith(2, await shrink.mock.results[0].value);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument());
+  });
+
+  it("after a conflict and Reload, Try again puts the photo on the bandmate's version", async () => {
+    mocked.updateGig.mockRejectedValueOnce(
+      new ApiError(409, "Someone else changed this gig. Reload to see their changes.", { ...gig, name: "Their name", updatedAt: "v2" }),
+    );
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Add photo");
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    expect(await screen.findByRole("heading", { name: "Their name" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v2"));
+  });
+
+  it("a new pick or Remove photo drops the photo that wasn't saved", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
+    mocked.uploadCover.mockRejectedValueOnce(new ApiError(500, "Server is down"));
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Change photo");
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { cover: "" }, "v1"));
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+
+    mocked.uploadCover.mockRejectedValueOnce(new ApiError(500, "Server is down"));
+    pickPhoto("Add photo");
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    pickPhoto("Add photo");
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v2"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument());
+  });
+});

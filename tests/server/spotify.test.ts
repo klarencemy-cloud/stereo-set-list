@@ -50,7 +50,25 @@ describe("parseSpotifyEmbedHtml", () => {
         { title: "Lighthouse - Live", artist: "The Made Up Band", spotifyTrackId: "0000000000000000000003" },
       ],
       truncated: false,
+      cover: "https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da840000000000000000000000a3",
     });
+  });
+
+  it("takes the largest cover the page offers, else its cover art, else none", () => {
+    const data = fixtureData();
+    const entity = data.props.pageProps.state.data.entity;
+    delete entity.visualIdentity;
+    expect(parseSpotifyEmbedHtml(pageWith(data)).cover).toBe("https://i.scdn.co/image/ab67706f0000000200000000000000000000000a");
+    delete entity.coverArt;
+    expect(parseSpotifyEmbedHtml(pageWith(data)).cover).toBe("");
+  });
+
+  it("ignores a cover that isn't on Spotify's own image servers", () => {
+    const data = fixtureData();
+    const entity = data.props.pageProps.state.data.entity;
+    delete entity.visualIdentity;
+    entity.coverArt.sources[0].url = "https://evil.example.com/image/x";
+    expect(parseSpotifyEmbedHtml(pageWith(data)).cover).toBe("");
   });
 
   it("leaves out a track id that isn't a Spotify track", () => {

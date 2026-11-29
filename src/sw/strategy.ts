@@ -14,9 +14,12 @@ export interface CacheLike {
   put(key: string, res: Response): Promise<void>;
 }
 
-export type Route = "asset" | "api" | "mutate" | "navigate" | "pass";
+export type Route = "asset" | "api" | "cover" | "mutate" | "navigate" | "pass";
 
 const CACHED_API = /^\/api\/(songs|gigs)(\/[^/]+)?$/;
+
+/** A gig cover photo. Its id changes whenever the photo does, so a saved copy never goes out of date. */
+const COVER = /^\/api\/covers\/[^/]+$/;
 
 /** Changes to a recording: they also change its song page and the song list. */
 const TRACK_CHANGE = /^\/api\/tracks\/[^/]+(\/(song|parts\/\d+))?$/;
@@ -28,6 +31,7 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
   const cachedApi = CACHED_API.test(url.pathname);
   if (method !== "GET") return cachedApi || TRACK_CHANGE.test(url.pathname) ? "mutate" : "pass";
   if (url.pathname.startsWith("/assets/")) return "asset";
+  if (COVER.test(url.pathname)) return "cover";
   if (cachedApi) return "api";
   // Other /api/ paths opened in a tab (an mp3 part, say) are not the app page.
   return isNavigation && !url.pathname.startsWith("/api/") ? "navigate" : "pass";

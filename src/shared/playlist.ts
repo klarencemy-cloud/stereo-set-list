@@ -12,6 +12,8 @@ export interface PlaylistResult {
   tracks: PlaylistTrack[];
   /** Spotify's page shows at most this many tracks; a full page may mean more were left out. */
   truncated: boolean;
+  /** The playlist's cover picture on Spotify's image servers; "" when the page shows none. */
+  cover: string;
 }
 
 /** Most tracks Spotify's public playlist page shows. */
