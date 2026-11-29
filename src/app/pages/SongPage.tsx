@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { loadSetlist, loadSong, peekSong, prefetchSong, rememberSong } from "../songCache";
+import { showThenRefresh } from "../cache";
 import type { Song, SongInput } from "../../shared/types";
 import { transposeContent } from "../../shared/sheet";
 import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
@@ -56,8 +57,7 @@ export default function SongPage() {
   useEffect(() => {
     let alive = true;
     // Moving between songs reuses this component: start each one fresh, at the top.
-    // A song fetched ahead of time shows straight away, with no loading screen.
-    songSave.load(peekSong(id) ?? null);
+    songSave.load(null);
     setError(null);
     setRunning(false);
     setShowTranspose(false);
@@ -72,12 +72,17 @@ export default function SongPage() {
         // Only the live dot depends on this; the panel checks again when opened.
       },
     );
-    loadSong(id).then(
-      (s) => alive && songSave.load(s),
-      (e) => alive && setError(e instanceof ApiError ? e.message : "Could not load this song."),
+    // A song fetched before (even long ago) shows straight away, with no loading screen;
+    // loadSong then brings a newer copy if this one is old.
+    const stopLoading = showThenRefresh(
+      peekSong(id),
+      () => loadSong(id),
+      songSave.load,
+      (e) => setError(e instanceof ApiError ? e.message : "Could not load this song."),
     );
     return () => {
       alive = false;
+      stopLoading();
     };
   }, [id]);
 

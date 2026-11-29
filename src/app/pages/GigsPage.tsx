@@ -1,17 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
+import { loadList, useList } from "../listCache";
 import PlaylistImport from "../components/PlaylistImport";
 import type { PlaylistTrack } from "../../shared/playlist";
 import type { Gig, SongSummary } from "../../shared/types";
 
 export default function GigsPage() {
   const navigate = useNavigate();
-  const [gigs, setGigs] = useState<Gig[] | null>(null);
-  const [error, setError] = useState("");
+  const { list: gigs, error } = useList("gigs");
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -22,15 +22,11 @@ export default function GigsPage() {
   const [showPlaylist, setShowPlaylist] = useState(false);
   const [ticked, setTicked] = useState<PlaylistTrack[]>([]);
 
-  useEffect(() => {
-    api.listGigs().then(setGigs, (e: Error) => setError(e.message));
-  }, []);
-
   function openPlaylist() {
     setShowPlaylist(true);
     if (allSongs === null) {
       setAllSongs([]);
-      api.listSongs().then(setAllSongs, () => {
+      loadList("songs").then(setAllSongs, () => {
         // Only the "in Songs" markers need it; the import itself still works and reuses songs.
       });
     }

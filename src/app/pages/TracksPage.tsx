@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { useList } from "../listCache";
 import { downloadFileName, loadTrackUrl, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 
 export default function TracksPage() {
-  const [tracks, setTracks] = useState<Track[] | null>(null);
+  const { list: tracks, setList: setTracks, error: loadError, reload } = useList("tracks");
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -23,10 +24,7 @@ export default function TracksPage() {
   // The title we filled in from a file name; only that (or an empty title) may be replaced by a later pick.
   const autoTitle = useRef("");
 
-  const refresh = () => api.listTracks().then(setTracks, (e: Error) => setError(e.message));
-
   useEffect(() => {
-    refresh();
     return () => {
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     };
@@ -50,7 +48,7 @@ export default function TracksPage() {
       setFile(null);
       autoTitle.current = "";
       if (fileInput.current) fileInput.current.value = "";
-      await refresh();
+      await reload();
     } catch (err) {
       setUploadError((err as Error).message);
     } finally {
@@ -125,11 +123,14 @@ export default function TracksPage() {
     try {
       await api.deleteTrack(t.id);
       if (playing?.id === t.id) stopPlaying();
-      await refresh();
+      await reload();
     } catch (err) {
       setError((err as Error).message);
     }
   };
+
+  // What went wrong with the last action here, else why the list couldn't be loaded.
+  const shownError = error || loadError;
 
   return (
     <main className="page">
@@ -164,8 +165,8 @@ export default function TracksPage() {
         </button>
       </form>
 
-      {error && <p className="error" role="alert">{error}</p>}
-      {tracks === null && !error && <p className="muted">Loading…</p>}
+      {shownError && <p className="error" role="alert">{shownError}</p>}
+      {tracks === null && !shownError && <p className="muted">Loading…</p>}
       {tracks !== null && tracks.length === 0 && <p className="muted">No songs yet. Upload the first one.</p>}
       <ul className="list">
         {(tracks ?? []).map((t) => (
