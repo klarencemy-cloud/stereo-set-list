@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { printableSong } from "../../shared/print";
 import type { PrintableSong, PrintSource } from "../../shared/print";
+import { readSpelling } from "./useSpelling";
 
 /** Loads the songs for lyric sheets, laid out with or without their chords, for the print editor to open. */
 export function usePrintLyrics() {
@@ -14,7 +15,8 @@ export function usePrintLyrics() {
     setError("");
     try {
       const list = await from();
-      return list.map((s) => printableSong(s, withChords));
+      // Each song prints in this phone's spelling for it.
+      return list.map((s) => printableSong(s, withChords, readSpelling(s.id)));
     } catch {
       setError("Could not load the lyrics to print. Check your connection and try again.");
       return null;

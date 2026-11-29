@@ -18,34 +18,34 @@ const chordsOf = (p: ReturnType<typeof printableSong>) =>
 
 describe("printableSong", () => {
   it("prints chords in the band key", () => {
-    const p = printableSong(base, true);
+    const p = printableSong(base, true, "sharps");
     expect(chordsOf(p).map((c) => (c.type === "chord" ? c.chord : ""))).toEqual(["A", "D"]);
     expect(p.empty).toBe(false);
   });
 
   it("prints lyrics only, with the section labels", () => {
-    const p = printableSong(base, false);
+    const p = printableSong(base, false, "sharps");
     expect(chordsOf(p)).toEqual([]);
     expect(p.blocks).toEqual([{ label: "Verse", rows: [{ kind: "line", parts: [{ type: "text", text: "la la" }] }] }]);
   });
 
   it("groups lines into blocks by section, with an unlabelled block for lines before the first label", () => {
-    const p = printableSong({ ...base, content: "intro words\n[Chorus]\nsing\n[Bridge]\nhum" }, false);
+    const p = printableSong({ ...base, content: "intro words\n[Chorus]\nsing\n[Bridge]\nhum" }, false, "sharps");
     expect(p.blocks.map((b) => b.label)).toEqual([null, "Chorus", "Bridge"]);
   });
 
   it("shows the key and capo when known, and nothing made up when not", () => {
-    expect(printableSong({ ...base, capo: 2 }, true).meta).toBe("The Band · Key: A · Capo 2");
-    expect(printableSong({ ...base, artist: "", bandKey: "", originalKey: "" }, true).meta).toBe("");
+    expect(printableSong({ ...base, capo: 2 }, true, "sharps").meta).toBe("The Band · Key: A · Capo 2");
+    expect(printableSong({ ...base, artist: "", bandKey: "", originalKey: "" }, true, "sharps").meta).toBe("");
   });
 
   it("falls back to the sheet as written when the key can't be read", () => {
-    const p = printableSong({ ...base, originalKey: "", bandKey: "" }, true);
+    const p = printableSong({ ...base, originalKey: "", bandKey: "" }, true, "sharps");
     expect(chordsOf(p).map((c) => (c.type === "chord" ? c.chord : ""))).toEqual(["G", "C"]);
   });
 
   it("marks a song with no content as empty, with no blocks", () => {
-    const p = printableSong({ ...base, content: "  \n " }, true);
+    const p = printableSong({ ...base, content: "  \n " }, true, "sharps");
     expect(p.empty).toBe(true);
     expect(p.blocks).toEqual([]);
   });
@@ -53,7 +53,7 @@ describe("printableSong", () => {
 
 describe("printableSong chord and lyric pairs", () => {
   const rowsOf = (content: string) =>
-    printableSong({ ...base, originalKey: "", bandKey: "", content }, true).blocks[0].rows;
+    printableSong({ ...base, originalKey: "", bandKey: "", content }, true, "sharps").blocks[0].rows;
   const chord = (c: string) => ({ type: "chord", chord: c });
   const text = (t: string) => ({ type: "text", text: t });
 
@@ -105,7 +105,7 @@ describe("printableSong chord and lyric pairs", () => {
   });
 
   it("prints lyrics only as plain lines, with no pairs", () => {
-    const p = printableSong({ ...base, content: "[ch]G[/ch]\nHello world" }, false);
+    const p = printableSong({ ...base, content: "[ch]G[/ch]\nHello world" }, false, "sharps");
     expect(p.blocks[0].rows).toEqual([{ kind: "line", parts: [text("Hello world")] }]);
   });
 });

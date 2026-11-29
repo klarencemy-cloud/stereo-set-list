@@ -16,6 +16,7 @@ import { useVersionedRecord } from "../components/useVersionedRecord";
 import type { PlaylistTrack } from "../../shared/playlist";
 import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
+import { shownBandKey } from "../components/useSpelling";
 
 export default function GigPage() {
   const { id = "" } = useParams();
@@ -294,7 +295,7 @@ export default function GigPage() {
                   <li key={`song:${item.songId}`}>
                     <Link className="list-row" to={`/songs/${s.id}?gig=${gig.id}`}>
                       <span className="grow">
-                        <span>{`${n}. ${s.title}${s.bandKey ? ` — Key: ${s.bandKey}` : ""}`}</span>
+                        <span>{`${n}. ${s.title}${s.bandKey ? ` — Key: ${shownBandKey(s)}` : ""}`}</span>
                         {s.hasChords === false && <span className="badge muted">No chords yet</span>}
                         {item.note && <span className="setlist-note muted block">{item.note}</span>}
                       </span>

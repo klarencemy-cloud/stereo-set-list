@@ -2,6 +2,15 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: Sharps and flats
+
+### Added
+
+- **Sharps or flats, your choice.** A song's page has a ♯/♭ button next to Transpose. It shows how this phone writes the song's notes, and one tap switches between sharps (F#) and flats (Gb). Your phone remembers the choice for each song; it doesn't change anything for your bandmates. The key name, the Songs list, gigs and printed lyric sheets follow it too.
+
+### Changed
+
+- **Transposed songs are in sharps.** A transposed song now shows C#, D#, F#, G# and A# until you switch it to flats, so a song moved down from B shows A#, not Bb. A song in its original key shows its chords as written until you press the button.
 ## Unreleased: Hear the original recording
 
 ### Added
