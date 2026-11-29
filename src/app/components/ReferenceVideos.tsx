@@ -50,7 +50,8 @@ export default function ReferenceVideos({ videos }: { videos: ReferenceVideo[] }
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
             allowFullScreen
           />
-          {/* Always there: a video whose owner turned off embedding still plays on YouTube itself. */}
+          {/* Always under the player: a video whose owner turned off embedding still plays on YouTube itself.
+              Hidden with the player while the bar is closed, since there is no video showing to open. */}
           <ExternalLink href={youtubeWatchUrl(current)}>Watch on YouTube</ExternalLink>
         </>
       )}

@@ -615,6 +615,7 @@ describe("SongFormPage Spotify link", () => {
 describe("SongFormPage reference videos", () => {
   const A = "dQw4w9WgXcQ";
   const B = "9bZkp7q19f0";
+  const SAVE_HINT = "To save, clear the YouTube link box, or fix the link so its video is added.";
 
   async function edit(over: Record<string, unknown> = {}) {
     mocked.getSong.mockResolvedValue({ ...stored, ...over });
@@ -651,8 +652,10 @@ describe("SongFormPage reference videos", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(mocked.lookupVideo).not.toHaveBeenCalled();
     expect(titles()).toEqual(["Live"]);
+    expect(screen.getByText(SAVE_HINT)).toBeInTheDocument();
     paste("");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.queryByText(SAVE_HINT)).not.toBeInTheDocument();
   });
 
   it("warns that a video can't play in the page, and still adds and saves it", async () => {
@@ -664,6 +667,20 @@ describe("SongFormPage reference videos", () => {
     save();
     await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
     expect(mocked.updateSong.mock.calls[0][1]).toEqual({ referenceVideos: [{ videoId: A, start: 0, title: "" }] });
+  });
+
+  it("waits for typing to stop before adding a typed link, so its start time isn't cut off", async () => {
+    mocked.lookupVideo.mockResolvedValue({ status: "ok", title: "Typed" });
+    await edit();
+    const link = `https://youtu.be/${A}?t=95`;
+    for (let i = 1; i <= link.length; i++) paste(link.slice(0, i));
+    expect(mocked.lookupVideo).not.toHaveBeenCalled();
+    expect(screen.queryByText(/one video's link/)).not.toBeInTheDocument();
+    await waitFor(() => expect(titles()).toEqual(["Typed"]), { timeout: 3000 });
+    expect(mocked.lookupVideo).toHaveBeenCalledTimes(1);
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0][1]).toEqual({ referenceVideos: [{ videoId: A, start: 95, title: "Typed" }] });
   });
 
   it("adds the video with an empty title to type when YouTube can't be asked", async () => {

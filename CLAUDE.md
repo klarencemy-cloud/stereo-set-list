@@ -13,12 +13,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Private band site (setlists, chord sheets, mp3s). React 18 + react-router SPA on Netlify, with Netlify Functions as the API and Netlify Blobs as the only storage. There is no auth by design.
 
-- `src/shared/` — code imported by BOTH the client and the functions (`types.ts`, `transpose.ts`, `sheet.ts`). Keep it free of browser/Node-specific APIs. Functions import it via relative paths (`../../src/shared/...`).
-- `netlify/functions/*.ts` — one function per resource (`songs`, `gigs`, `tracks`, `import`), each mapped to `/api/...` via its exported `config.path`. Each exports `makeXHandler(repo)` for testing plus a default export wired to `blobsKV()`. Shared plumbing is in `lib/`:
+- `src/shared/` — code imported by BOTH the client and the functions (`types.ts`, `transpose.ts`, `sheet.ts`, `spotify.ts`/`youtube.ts` link parsing, and more). Keep it free of browser/Node-specific APIs. Functions import it via relative paths (`../../src/shared/...`).
+- `netlify/functions/*.ts` — one function per resource (`songs`, `gigs`, `tracks`, `import`, `playlist`, `metronome`, `time`, `video`), each mapped to `/api/...` via its exported `config.path`. Each exports `makeXHandler(repo)` for testing plus a default export wired to `blobsKV()`. Shared plumbing is in `lib/`:
   - `kv.ts`: `KV` interface with `memoryKV()` (tests) and `blobsKV()` (strong consistency, store `band`).
   - `repo.ts`: all validation (`ValidationError`/`NotFoundError`, `LIMITS`) and persistence logic over a `KV`. Add field validation here.
   - `http.ts`: `guard`, `json`, `routeParts`, etc.
   - `ug.ts`: Ultimate Guitar chord-page scraper (fixture in `tests/fixtures/ug-chords.html`); UG may block Netlify, so the UI falls back to pasting chords.
+  - `youtube.ts`: asks YouTube's oEmbed for a reference video's title and whether it may play in other sites (the browser can't: no CORS). Served by `video.ts` (`GET /api/video/:videoId`), which stores nothing, so it exports `makeVideoHandler(fetchFn)` instead of taking a repo. The edit form calls it once per pasted link; the song page never does.
 - mp3 tracks are uploaded in chunks (`CHUNK_SIZE`, `MAX_AUDIO_BYTES` in `types.ts`; client side in `src/app/upload.ts`), tracked by `parts`/`uploadedParts` on `Track`.
 - `src/app/` — the SPA: `api.ts` (fetch wrapper), `pages/`, `components/` (including hooks like `useAutoscroll`, `useWakeLock`, `useFontSize`, `useSwipe`), `offline.ts` / `songCache.ts` (offline song caching).
 - `src/app/tuner/` and `src/app/metronome/` — the `/tools` page's audio tools. The maths (`pitch.ts`, `schedule.ts`) is pure and unit-tested; the Web Audio and microphone code lives in the `use*` hooks (shared helpers in `src/app/audio.ts`).
@@ -35,7 +36,7 @@ Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app
 - When the same resource can be read more than one way (e.g. `getGig` and `listGigs`), every read path goes through the same normalising helper, so the responses can't disagree.
 - Don't invent placeholder data. If a value isn't known, store it empty and show it as unknown in the UI (an original song with no key has `originalKey: ""`; the app shows `?` or nothing, never a made-up `C`).
 - When a key/field can be empty, check every place that displays or transposes it (Songs list, gig view/edit, AddSongsPicker, SongPage, TransposeControl).
-- Things of the same kind behave the same way across the site. Embedded players (the Spotify original recording, the YouTube reference video) share one look and one set of rules: the same "needs internet" line when offline, an always-visible link to open it on the service itself, the same card spacing. When you add or change one, bring the others in line, or say why they differ.
+- Things of the same kind behave the same way across the site. Embedded players (the Spotify original recording, the YouTube reference video) share one look and one set of rules: the same "needs internet" line when offline, a link to open it on the service itself whenever the player is showing (the reference video bar starts closed, and its link opens with it), the same card spacing. When you add or change one, bring the others in line, or say why they differ.
 - Code-review findings: reproduce the claim first (a throwaway test is fine) before fixing; several past findings described a bug that couldn't actually happen.
 
 ## Environment quirks

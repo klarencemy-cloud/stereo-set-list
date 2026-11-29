@@ -227,7 +227,8 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
 .reference-video-chips .pill { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: inline-block; line-height: 42px; }
 .reference-video-chips .pill[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .reference-videos iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: 12px; margin-top: 8px; }
-.reference-videos > a { display: inline-block; margin-top: 8px; }
+/* Straight under the player, like "Open in Spotify" under the original recording. */
+.reference-videos > a { display: inline-block; }
 .reference-videos-editor { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 .reference-videos-editor legend { padding: 0; font-weight: 600; }
 .reference-video-warning { display: block; margin-top: 4px; font-size: 0.9em; }

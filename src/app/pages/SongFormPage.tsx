@@ -427,6 +427,9 @@ export default function SongFormPage() {
       <button type="button" className="btn primary" disabled={!canSave} onClick={save}>
         Save
       </button>
+      {videoLink.trim() !== "" && (
+        <p className="muted">To save, clear the YouTube link box, or fix the link so its video is added.</p>
+      )}
 
       {editing && (
         <p className="danger-zone">

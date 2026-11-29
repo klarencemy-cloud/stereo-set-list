@@ -24,7 +24,7 @@ _Avoid_: Reference recording, Spotify song, the original
 
 **Reference video**:
 A YouTube video that helps the band learn or play a song: an official video, a live version, a lesson. It is kept apart from the original recording, even when it plays the same song.
-_Avoid_: YouTube link, tutorial, video (on its own)
+_Avoid_: YouTube link, tutorial. Plain "video" is fine in on-screen text where the song makes it clear.
 
 **Preview**:
 A short clip of an original recording, as opposed to the full song.

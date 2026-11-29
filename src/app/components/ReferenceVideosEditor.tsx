@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { api } from "../api";
@@ -10,6 +10,9 @@ const LINK_HELP = "Paste one video's link from YouTube (Share, then Copy link), 
 const BLOCKED = "This video can't play inside the page; it will open on YouTube instead.";
 // Only a warning: YouTube can wrongly say "not found" (to a server it doesn't trust, say), and that must never block a video.
 const MISSING = "YouTube couldn't find this video. Check the link is right; if it is, keep it.";
+// How long typing has to stop before a typed link is checked: checked sooner, a link would be added the moment
+// its video id was complete, cutting off a start time still being typed.
+const TYPING_PAUSE_MS = 800;
 
 interface Props {
   videos: ReferenceVideo[];
@@ -26,9 +29,11 @@ interface Props {
 export default function ReferenceVideosEditor({ videos, onVideosChange, draft, onDraftChange }: Props) {
   const [problem, setProblem] = useState("");
   const [checking, setChecking] = useState(false);
-  // What YouTube said was wrong with a video (it can't play in the page, or it wasn't found), warned
-  // about until the form closes. Not saved.
+  // What YouTube said was wrong with a video (it can't play in the page, or it wasn't found), warned about
+  // until the form closes. Not saved: an owner can allow playing on other sites later, so the song page always tries.
   const [warnings, setWarnings] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const typing = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(typing.current), []);
   // Only the latest pasted link may add itself: an earlier lookup that answers late is ignored.
   const latest = useRef(0);
   // The list as it is now, for a lookup that finishes after other changes.
@@ -40,11 +45,21 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  async function pasted(text: string) {
+  /** A paste (or autofill) arrives all at once and is checked straight away; typing waits for a pause. */
+  function changed(text: string) {
+    const typed = text.length === draft.length + 1 && text.startsWith(draft);
     onDraftChange(text);
-    const call = ++latest.current;
+    clearTimeout(typing.current);
+    ++latest.current;
     setChecking(false);
-    if (!text.trim()) return setProblem("");
+    setProblem("");
+    if (typed) typing.current = setTimeout(() => void check(text), TYPING_PAUSE_MS);
+    else void check(text);
+  }
+
+  async function check(text: string) {
+    const call = ++latest.current;
+    if (!text.trim()) return;
     const link = youtubeVideoFrom(text);
     if (!link) return setProblem(LINK_HELP);
     if (current.current.some((v) => v.videoId === link.videoId)) return setProblem("That video has already been added.");
@@ -116,7 +131,7 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
             value={draft}
             placeholder="https://youtu.be/..."
             aria-invalid={problem !== ""}
-            onChange={(e) => void pasted(e.target.value)}
+            onChange={(e) => changed(e.target.value)}
           />
         </label>
       )}
