@@ -9,6 +9,10 @@ vi.mock("../../src/app/api", async () => {
 import { api } from "../../src/app/api";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import TracksPage from "../../src/app/pages/TracksPage";
+import { clearLists } from "../../src/app/listCache";
+
+// The tab lists are kept between visits; each test starts with none.
+beforeEach(() => clearLists());
 import { downloadFileName } from "../../src/app/upload";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;

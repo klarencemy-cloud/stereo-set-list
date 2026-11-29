@@ -56,8 +56,10 @@ export default function SongPage() {
   useEffect(() => {
     let alive = true;
     // Moving between songs reuses this component: start each one fresh, at the top.
-    // A song fetched ahead of time shows straight away, with no loading screen.
-    songSave.load(peekSong(id) ?? null);
+    // A song fetched before (even long ago) shows straight away, with no loading screen;
+    // loadSong then brings a newer copy if this one is old.
+    const shown = peekSong(id);
+    songSave.load(shown ?? null);
     setError(null);
     setRunning(false);
     setShowTranspose(false);
@@ -74,7 +76,10 @@ export default function SongPage() {
     );
     loadSong(id).then(
       (s) => alive && songSave.load(s),
-      (e) => alive && setError(e instanceof ApiError ? e.message : "Could not load this song."),
+      (e) => {
+        // With a copy on screen, a failed refresh (a weak signal, say) leaves it there quietly.
+        if (alive && !shown) setError(e instanceof ApiError ? e.message : "Could not load this song.");
+      },
     );
     return () => {
       alive = false;

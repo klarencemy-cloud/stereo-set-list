@@ -923,3 +923,37 @@ describe("SongPage reference videos", () => {
     expect(bar()).toBeInTheDocument();
   });
 });
+
+describe("SongPage coming back to it", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("after 60 seconds, shows the song at once and then the copy the server has now", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const first = renderPage();
+    await screen.findByText("No capo");
+    first.unmount();
+
+    vi.setSystemTime(Date.now() + 60_001);
+    mocked.getSong.mockResolvedValue({ ...song, title: "Renamed Song", updatedAt: "y" });
+    renderPage();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Renamed Song" })).toBeInTheDocument();
+    expect(mocked.getSong).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps showing the song, without an error, when the refresh fails", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const first = renderPage();
+    await screen.findByText("No capo");
+    first.unmount();
+
+    vi.setSystemTime(Date.now() + 60_001);
+    mocked.getSong.mockRejectedValue(new ApiError(0, "offline"));
+    renderPage();
+    await waitFor(() => expect(mocked.getSong).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+    expect(screen.queryByText("offline")).not.toBeInTheDocument();
+  });
+});

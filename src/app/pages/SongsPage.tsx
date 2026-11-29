@@ -1,17 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
-import type { SongSummary } from "../../shared/types";
+import { useList } from "../listCache";
 import { shownBandKey } from "../components/useSpelling";
 
 export default function SongsPage() {
-  const [songs, setSongs] = useState<SongSummary[] | null>(null);
-  const [error, setError] = useState("");
+  const { list: songs, error } = useList("songs");
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    api.listSongs().then(setSongs, (e: Error) => setError(e.message));
-  }, []);
 
   const q = query.trim().toLowerCase();
   const shown = (songs ?? [])

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { useList } from "../listCache";
 import { downloadFileName, loadTrackUrl, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 
 export default function TracksPage() {
-  const [tracks, setTracks] = useState<Track[] | null>(null);
+  const { list: tracks, setList: setTracks, error: loadError, reload: refresh } = useList("tracks");
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -23,10 +24,7 @@ export default function TracksPage() {
   // The title we filled in from a file name; only that (or an empty title) may be replaced by a later pick.
   const autoTitle = useRef("");
 
-  const refresh = () => api.listTracks().then(setTracks, (e: Error) => setError(e.message));
-
   useEffect(() => {
-    refresh();
     return () => {
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     };
@@ -164,8 +162,8 @@ export default function TracksPage() {
         </button>
       </form>
 
-      {error && <p className="error" role="alert">{error}</p>}
-      {tracks === null && !error && <p className="muted">Loading…</p>}
+      {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
+      {tracks === null && !error && !loadError && <p className="muted">Loading…</p>}
       {tracks !== null && tracks.length === 0 && <p className="muted">No songs yet. Upload the first one.</p>}
       <ul className="list">
         {(tracks ?? []).map((t) => (

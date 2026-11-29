@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
@@ -29,6 +29,7 @@ import { api, ApiError } from "../../src/app/api";
 import { NOT_READY, canSaveOffline, saveGigForOffline } from "../../src/app/offline";
 import GigPage from "../../src/app/pages/GigPage";
 import GigsPage from "../../src/app/pages/GigsPage";
+import { clearLists, loadList } from "../../src/app/listCache";
 import { clearSongCache } from "../../src/app/songCache";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -59,6 +60,7 @@ function renderGig() {
 
 beforeEach(() => {
   clearSongCache();
+  clearLists();
   Object.values(mocked).forEach((f) => f.mockReset());
   mocked.getGig.mockResolvedValue({ ...gig });
   mocked.listSongs.mockResolvedValue(songs.map((s) => ({ ...s })));
@@ -991,5 +993,69 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Enter a name and a date.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+});
+
+describe("GigPage coming back to it", () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function visitOnce() {
+    const first = renderGig();
+    await screen.findByText("1. Alpha — Key: A");
+    first.unmount();
+  }
+
+  it("shows the gig at once, without Loading or asking the server again", async () => {
+    await visitOnce();
+    renderGig();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+    expect(screen.getByText("1. Alpha — Key: A")).toBeInTheDocument();
+    await waitFor(() => expect(mocked.getGig).toHaveBeenCalledTimes(1));
+    expect(mocked.listSongs).toHaveBeenCalledTimes(1);
+  });
+
+  it("opened from the Gigs list, shows the gig at once", async () => {
+    mocked.listGigs.mockResolvedValue([{ ...gig }]);
+    await loadList("gigs");
+    await loadList("songs");
+    renderGig();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
+  });
+
+  it("after 60 seconds, shows the old copy and then the one the server has now", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await visitOnce();
+    vi.setSystemTime(Date.now() + 60_001);
+    mocked.getGig.mockResolvedValue({ ...gig, name: "Summer Show", updatedAt: "v2" });
+    renderGig();
+    expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Summer Show" })).toBeInTheDocument();
+  });
+
+  it("keeps showing the old copy, without an error, when the refresh fails", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await visitOnce();
+    vi.setSystemTime(Date.now() + 60_001);
+    mocked.getGig.mockRejectedValue(new ApiError(0, "offline"));
+    renderGig();
+    await waitFor(() => expect(mocked.getGig).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("after saving the setlist, coming back shows the saved setlist at once", async () => {
+    const first = renderGig();
+    await screen.findByText("1. Alpha — Key: A");
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalled());
+    await act(async () => {});
+    first.unmount();
+
+    renderGig();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+    expect(screen.getByText("1. Beta — Key: C")).toBeInTheDocument();
   });
 });

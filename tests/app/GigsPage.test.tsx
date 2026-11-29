@@ -12,6 +12,10 @@ vi.mock("../../src/app/api", async () => {
 
 import { api, ApiError } from "../../src/app/api";
 import GigsPage from "../../src/app/pages/GigsPage";
+import { clearLists } from "../../src/app/listCache";
+
+// The tab lists are kept between visits; each test starts with none.
+beforeEach(() => clearLists());
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const song = (id: string, title: string, artist: string) => ({
