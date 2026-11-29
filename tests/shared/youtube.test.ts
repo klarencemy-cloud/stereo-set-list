@@ -15,6 +15,7 @@ describe("youtubeVideoFrom", () => {
       `https://www.youtube.com/shorts/${ID}`,
       `https://www.youtube.com/embed/${ID}`,
       `https://www.youtube-nocookie.com/embed/${ID}`,
+      `https://youtube-nocookie.com/embed/${ID}`,
       `  https://www.youtube.com/watch?v=${ID}  `,
     ]) {
       expect(youtubeVideoFrom(link), link).toEqual({ videoId: ID, start: 0 });
@@ -47,9 +48,22 @@ describe("youtubeVideoFrom", () => {
     expect(youtubeVideoFrom(`https://www.youtube.com/embed/${ID}?start=40`)).toEqual({ videoId: ID, start: 40 });
   });
 
+  it("reads a start time written with a fraction or as a clock, to the whole second", () => {
+    expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=95.5`)).toEqual({ videoId: ID, start: 95 });
+    expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=95.9s`)).toEqual({ videoId: ID, start: 95 });
+    expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=1m35.5s`)).toEqual({ videoId: ID, start: 95 });
+    expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=1:35`)).toEqual({ videoId: ID, start: 95 });
+    expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=0:05`)).toEqual({ videoId: ID, start: 5 });
+    expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=1:02:03`)).toEqual({ videoId: ID, start: 3723 });
+  });
+
   it("starts from the beginning when the start time can't be read", () => {
     expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=soon`)).toEqual({ videoId: ID, start: 0 });
     expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=-5`)).toEqual({ videoId: ID, start: 0 });
+    // Not a clock: seconds past 59, or too many parts.
+    expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=1:75`)).toEqual({ videoId: ID, start: 0 });
+    expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=1:2:3:4`)).toEqual({ videoId: ID, start: 0 });
+    expect(youtubeVideoFrom(`https://youtu.be/${ID}?t=.5`)).toEqual({ videoId: ID, start: 0 });
   });
 });
 

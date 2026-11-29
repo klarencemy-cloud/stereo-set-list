@@ -31,6 +31,22 @@ export function spotifyTrackIdFrom(input: string): string | null {
   return m && isSpotifyTrackId(m[1]) ? m[1] : null;
 }
 
+/** The short links Spotify's phone apps share. They don't say which song until Spotify is asked. */
+const SHORT_LINK_HOSTS = new Set(["spotify.link", "spotify.app.link"]);
+
+/**
+ * Whether the text is a short Spotify link (spotify.link/…). The form can't read the song from one,
+ * so it says how to get the full link instead of the usual "one song's link" help.
+ */
+export function isSpotifyShortLink(input: string): boolean {
+  try {
+    const u = new URL(input.trim());
+    return u.protocol === "https:" && SHORT_LINK_HOSTS.has(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** The track's page: on a phone it opens the Spotify app. */
 export const spotifyTrackUrl = (id: string) => `https://open.spotify.com/track/${id}`;
 

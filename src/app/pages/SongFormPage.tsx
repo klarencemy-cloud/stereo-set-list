@@ -10,7 +10,7 @@ import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
 import type { ReferenceVideo, Song, SongInput } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
 import { songTempo } from "../../shared/song";
-import { spotifyTrackIdFrom, spotifyTrackUrl } from "../../shared/spotify";
+import { isSpotifyShortLink, spotifyTrackIdFrom, spotifyTrackUrl } from "../../shared/spotify";
 
 const ALL_KEYS = KEYS.flatMap((k) => [k, `${k}m`]);
 
@@ -35,6 +35,9 @@ const SONG_FIELDS = [
 ] as const;
 
 const SPOTIFY_LINK_HELP = "Paste one song's link from Spotify (Share, then Copy Song Link), not an album or playlist.";
+const SPOTIFY_SHORT_LINK_HELP =
+  "Short spotify.link links can't be read here. Open the song on open.spotify.com or in Spotify on a computer, " +
+  "then Share, then Copy Song Link, and paste that.";
 
 /** The typed Spotify link as a track id: "" when empty, null when it isn't a link to one song. */
 function parseSpotifyLink(text: string): string | null {
@@ -336,7 +339,9 @@ export default function SongFormPage() {
           onChange={(e) => setSpotify(e.target.value)}
         />
       </label>
-      {spotifyTrackId === null && <p className="error">{SPOTIFY_LINK_HELP}</p>}
+      {spotifyTrackId === null && (
+        <p className="error">{isSpotifyShortLink(spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}</p>
+      )}
       <ReferenceVideosEditor videos={videos} onVideosChange={setVideos} draft={videoLink} onDraftChange={setVideoLink} />
 
       <label className="field">

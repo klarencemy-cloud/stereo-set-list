@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fullSongRoute, spotifyEmbedUrl, spotifyLoginUrl, spotifyTrackIdFrom, spotifyTrackUrl } from "../../src/shared/spotify";
+import { fullSongRoute, isSpotifyShortLink, spotifyEmbedUrl, spotifyLoginUrl, spotifyTrackIdFrom, spotifyTrackUrl } from "../../src/shared/spotify";
 
 const ID = "4uLU6hMCjMI75M1A2tKUQC";
 
@@ -33,6 +33,29 @@ describe("spotifyTrackIdFrom", () => {
       "",
     ]) {
       expect(spotifyTrackIdFrom(link), link).toBeNull();
+    }
+  });
+});
+
+describe("isSpotifyShortLink", () => {
+  it("spots the short links Spotify's phone apps share", () => {
+    for (const link of ["https://spotify.link/AbC123xYz", "  https://spotify.link/AbC123xYz?x=1  ", "https://spotify.app.link/AbC123"]) {
+      expect(isSpotifyShortLink(link), link).toBe(true);
+      // Still not a track id: a short link only says which song once Spotify is asked.
+      expect(spotifyTrackIdFrom(link), link).toBeNull();
+    }
+  });
+
+  it("leaves full links, look-alike hosts and other text alone", () => {
+    for (const link of [
+      `https://open.spotify.com/track/${ID}`,
+      "https://spotify.link.evil.com/AbC",
+      "https://evilspotify.link/AbC",
+      "http://spotify.link/AbC123xYz",
+      "spotify.link/AbC123xYz",
+      "",
+    ]) {
+      expect(isSpotifyShortLink(link), link).toBe(false);
     }
   });
 });

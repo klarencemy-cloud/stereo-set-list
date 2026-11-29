@@ -8,6 +8,8 @@ import SortableRow from "./SortableRow";
 
 const LINK_HELP = "Paste one video's link from YouTube (Share, then Copy link), not a playlist or channel.";
 const BLOCKED = "This video can't play inside the page; it will open on YouTube instead.";
+// Only a warning: YouTube can wrongly say "not found" (to a server it doesn't trust, say), and that must never block a video.
+const MISSING = "YouTube couldn't find this video. Check the link is right; if it is, keep it.";
 
 interface Props {
   videos: ReferenceVideo[];
@@ -24,8 +26,9 @@ interface Props {
 export default function ReferenceVideosEditor({ videos, onVideosChange, draft, onDraftChange }: Props) {
   const [problem, setProblem] = useState("");
   const [checking, setChecking] = useState(false);
-  // Videos YouTube said can't play in the page, warned about until the form closes. Not saved.
-  const [blocked, setBlocked] = useState<Set<string>>(() => new Set());
+  // What YouTube said was wrong with a video (it can't play in the page, or it wasn't found), warned
+  // about until the form closes. Not saved.
+  const [warnings, setWarnings] = useState<ReadonlyMap<string, string>>(() => new Map());
   // Only the latest pasted link may add itself: an earlier lookup that answers late is ignored.
   const latest = useRef(0);
   // The list as it is now, for a lookup that finishes after other changes.
@@ -51,9 +54,9 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
     const found = await api.lookupVideo(link.videoId).catch(() => ({ status: "unknown" as const }));
     if (call !== latest.current) return;
     setChecking(false);
-    if (found.status === "missing") return setProblem("YouTube has no video at that link.");
     if (current.current.some((v) => v.videoId === link.videoId)) return setProblem("That video has already been added.");
-    if (found.status === "blocked") setBlocked((s) => new Set(s).add(link.videoId));
+    const warning = found.status === "blocked" ? BLOCKED : found.status === "missing" ? MISSING : "";
+    if (warning) setWarnings((w) => new Map(w).set(link.videoId, warning));
     onVideosChange([...current.current, { ...link, title: found.status === "ok" ? found.title : "" }]);
     onDraftChange("");
   }
@@ -84,7 +87,9 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
                       placeholder={`Reference video ${i + 1}`}
                       onChange={(e) => onVideosChange(videos.map((x) => (x === v ? { ...x, title: e.target.value } : x)))}
                     />
-                    {blocked.has(v.videoId) && <span className="muted reference-video-warning">{BLOCKED}</span>}
+                    {warnings.has(v.videoId) && (
+                      <span className="muted reference-video-warning">{warnings.get(v.videoId)}</span>
+                    )}
                   </span>
                   <button
                     type="button"

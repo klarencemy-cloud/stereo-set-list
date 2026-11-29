@@ -592,6 +592,16 @@ describe("SongFormPage Spotify link", () => {
     expect(screen.getByLabelText("Spotify link")).toHaveValue(album);
   });
 
+  it("says how to get a link that works when a short spotify.link link is pasted", async () => {
+    await edit();
+    const short = "https://spotify.link/AbC123xYz";
+    fireEvent.change(screen.getByLabelText("Spotify link"), { target: { value: short } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByText(/short spotify\.link links can't be read here/i)).toBeInTheDocument();
+    expect(screen.queryByText(/one song's link/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Spotify link")).toHaveValue(short);
+  });
+
   it("sends an empty link for a new song with none", async () => {
     mocked.createSong.mockResolvedValue({ id: "s2" });
     renderForm();
@@ -664,14 +674,18 @@ describe("SongFormPage reference videos", () => {
     expect(screen.queryByText(/can't play inside the page/)).not.toBeInTheDocument();
   });
 
-  it("refuses a link YouTube has no video for, keeping it in the box", async () => {
+  it("warns when YouTube says it has no such video, but still adds and saves it", async () => {
+    // YouTube can answer "not found" wrongly (to a server it doesn't trust, say): that must never block the video.
     mocked.lookupVideo.mockResolvedValue({ status: "missing" });
     await edit();
-    paste(`https://youtu.be/${A}`);
-    expect(await screen.findByText("YouTube has no video at that link.")).toBeInTheDocument();
-    expect(titles()).toEqual([]);
-    expect(screen.getByLabelText("YouTube link")).toHaveValue(`https://youtu.be/${A}`);
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    paste(`https://youtu.be/${A}?t=30`);
+    expect(await screen.findByText(/YouTube couldn't find this video/)).toBeInTheDocument();
+    expect(titles()).toEqual([""]);
+    expect(screen.getByLabelText("YouTube link")).toHaveValue("");
+    expect(screen.queryByText(/can't play inside the page/)).not.toBeInTheDocument();
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0][1]).toEqual({ referenceVideos: [{ videoId: A, start: 30, title: "" }] });
   });
 
   it("refuses a playlist or channel link without asking YouTube", async () => {
