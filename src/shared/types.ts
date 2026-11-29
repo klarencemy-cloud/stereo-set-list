@@ -11,11 +11,30 @@ export interface Song {
   bpm: number | null;
   /** Beats in a bar (2-7), or null when unknown. Missing on songs saved before it existed. */
   beatsPerBar: number | null;
+  /**
+   * The song's original recording on Spotify, as a track id; "" when nobody has added one. Optional
+   * because offline copies and older clients don't have it; the server always returns it.
+   */
+  spotifyTrackId?: string;
+  /**
+   * YouTube videos that help the band learn or play the song, at most MAX_REFERENCE_VIDEOS, the first
+   * one shown first; [] when there are none. Optional for the same reason as spotifyTrackId.
+   */
+  referenceVideos?: ReferenceVideo[];
   /** The mp3 of an original song. Set by the server only; missing on regular songs. */
   trackId?: string | null;
   updatedAt: string;
 }
-export type SongInput = Omit<Song, "id" | "updatedAt" | "trackId">;
+export interface ReferenceVideo {
+  videoId: string;
+  /** Seconds into the video to start at; 0 for the beginning. */
+  start: number;
+  /** "" when YouTube didn't say and nobody typed one; the page then numbers it. */
+  title: string;
+}
+export const MAX_REFERENCE_VIDEOS = 5;
+
+export type SongInput =Omit<Song, "id" | "updatedAt" | "trackId">;
 /** What the song list returns: everything except the chord sheet, plus whether it has one. */
 export type SongSummary = Omit<Song, "content"> & {
   /** False when the chord sheet is empty. Missing on copies saved before this field existed. */

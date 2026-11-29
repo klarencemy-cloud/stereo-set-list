@@ -7,6 +7,9 @@ import { transposeContent } from "../../shared/sheet";
 import { transposeKey } from "../../shared/transpose";
 import ChordSheet from "../components/ChordSheet";
 import TrackPlayer from "../components/TrackPlayer";
+import ExternalLink from "../components/ExternalLink";
+import OriginalRecording from "../components/OriginalRecording";
+import ReferenceVideos from "../components/ReferenceVideos";
 import TransposeControl from "../components/TransposeControl";
 import SaveNotice from "../components/SaveNotice";
 import { useAutoscroll } from "../components/useAutoscroll";
@@ -240,14 +243,21 @@ export default function SongPage() {
         {source && (
           <>
             {" \u00b7 "}
-            <a className="source-link" href={source} target="_blank" rel="noopener noreferrer">
-              Source
-            </a>
+            <ExternalLink href={source}>Source</ExternalLink>
           </>
         )}
       </p>
       {keyUnknown && <p className="muted key-note">{KEY_UNKNOWN}</p>}
       {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
+      {/* Copies saved before links existed have no spotifyTrackId: no player, the same as "". */}
+      {/* On stage only the chords show: neither player. */}
+      {!stage.on && song.spotifyTrackId && (
+        <OriginalRecording key={song.spotifyTrackId} spotifyTrackId={song.spotifyTrackId} />
+      )}
+      {/* Keyed by song, so the next song in a gig starts closed on its own first video. */}
+      {!stage.on && song.referenceVideos && song.referenceVideos.length > 0 && (
+        <ReferenceVideos key={song.id} videos={song.referenceVideos} />
+      )}
       {song.content.trim() === "" ? (
         <p className="muted">No lyrics or chords yet {"—"} tap Edit to add them.</p>
       ) : (
