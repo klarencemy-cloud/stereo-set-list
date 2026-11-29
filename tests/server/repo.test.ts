@@ -736,6 +736,75 @@ describe("original recording (Spotify track)", () => {
   });
 });
 
+describe("reference videos (YouTube)", () => {
+  const a = { videoId: "dQw4w9WgXcQ", start: 0, title: "Official video" };
+  const b = { videoId: "9bZkp7q19f0", start: 95, title: "" };
+
+  it("are none unless given, and can be set, reordered and cleared", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song());
+    expect(s.referenceVideos).toEqual([]);
+    expect((await repo.createSong(song({ referenceVideos: [a] }))).referenceVideos).toEqual([a]);
+    expect((await repo.updateSong(s.id, { referenceVideos: [a, b] })).referenceVideos).toEqual([a, b]);
+    expect((await repo.updateSong(s.id, { referenceVideos: [b, a] })).referenceVideos).toEqual([b, a]);
+    expect((await repo.getSong(s.id))!.referenceVideos).toEqual([b, a]);
+    expect((await repo.updateSong(s.id, { referenceVideos: [] })).referenceVideos).toEqual([]);
+  });
+
+  it("trims titles", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song({ referenceVideos: [{ ...a, title: "  Live 1986 " }] }));
+    expect(s.referenceVideos![0].title).toBe("Live 1986");
+  });
+
+  it("holds at most 5 per song", async () => {
+    const repo = makeRepo(memoryKV());
+    const ids = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd", "eeeeeeeeeee", "fffffffffff"];
+    const videos = ids.map((videoId) => ({ videoId, start: 0, title: "" }));
+    expect((await repo.createSong(song({ referenceVideos: videos.slice(0, 5) }))).referenceVideos).toHaveLength(5);
+    await expect(repo.createSong(song({ referenceVideos: videos }))).rejects.toThrow("at most 5");
+  });
+
+  it("rejects the same video twice, even at another start time", async () => {
+    const repo = makeRepo(memoryKV());
+    await expect(repo.createSong(song({ referenceVideos: [a, { ...a, start: 30 }] }))).rejects.toThrow(
+      "already been added",
+    );
+  });
+
+  it("accepts only a video id, a whole-second start and a short title", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song());
+    for (const bad of [
+      "not a list",
+      [null],
+      [{ ...a, videoId: "https://youtu.be/dQw4w9WgXcQ" }],
+      [{ ...a, videoId: "short" }],
+      [{ ...a, start: -1 }],
+      [{ ...a, start: 1.5 }],
+      [{ ...a, start: "95" }],
+      [{ ...a, start: 24 * 3600 + 1 }],
+      [{ ...a, title: 5 }],
+      [{ ...a, title: "x".repeat(LIMITS.videoTitle + 1) }],
+    ]) {
+      await expect(repo.updateSong(s.id, { referenceVideos: bad } as never), JSON.stringify(bad)).rejects.toThrow(
+        ValidationError,
+      );
+    }
+  });
+
+  it("reads a song stored before they existed as none through get, list, update and import", async () => {
+    const kv = memoryKV();
+    await kv.setText("songs/old", JSON.stringify({ ...song(), id: "old", updatedAt: "2026-01-01T00:00:00.000Z" }));
+    const repo = makeRepo(kv);
+    expect((await repo.getSong("old"))!.referenceVideos).toEqual([]);
+    expect((await repo.listSongs())[0].referenceVideos).toEqual([]);
+    const [imported] = await repo.importSongs([{ title: "Wonderwall", artist: "Oasis" }]);
+    expect(imported.referenceVideos).toEqual([]);
+    expect((await repo.updateSong("old", { capo: 1 })).referenceVideos).toEqual([]);
+  });
+});
+
 describe("importSongs", () => {
   it("reuses matching songs, creates the rest empty, and keeps playlist order", async () => {
     const repo = makeRepo(memoryKV());

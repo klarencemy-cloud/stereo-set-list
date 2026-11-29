@@ -1,11 +1,12 @@
-import { CHUNK_SIZE, MAX_AUDIO_BYTES } from "../../../src/shared/types";
-import type { BaseVersion, Gig, GigInput, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types";
+import { CHUNK_SIZE, MAX_AUDIO_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types";
+import type { BaseVersion, Gig, GigInput, ReferenceVideo, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types";
 import { fromSongIds, setlistOf, songIdsOf } from "../../../src/shared/setlist";
 import { toSongSummary } from "../../../src/shared/song";
 import { isValidKey } from "../../../src/shared/transpose";
 import { applyChange, BEATS_PER_BAR, MAX_BPM, MIN_BPM, type MetroChange, type MetroGrid, type MetroSession } from "../../../src/shared/metronome";
 import { songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from "../../../src/shared/playlist";
 import { isSpotifyTrackId } from "../../../src/shared/spotify";
+import { isYoutubeVideoId, MAX_START } from "../../../src/shared/youtube";
 import type { KV } from "./kv";
 
 export class ValidationError extends Error {
@@ -55,19 +56,42 @@ export const LIMITS = {
   setlistItems: 150,
   note: 200,
   breakLabel: 100,
+  videoTitle: 200,
   /** A synced metronome's leader: a device id. */
   metroLeader: 64,
 } as const;
 
 const SONG_FIELDS = [
   "title", "artist", "sourceUrl", "originalKey", "bandKey", "capo", "content", "bpm", "beatsPerBar", "spotifyTrackId",
+  "referenceVideos",
 ] as const;
 /** Song fields an older client may leave out of a create, and what they are stored as (unknown). */
 const OPTIONAL_SONG_FIELDS: Partial<Record<(typeof SONG_FIELDS)[number], unknown>> = {
   bpm: null,
   beatsPerBar: null,
   spotifyTrackId: "",
+  referenceVideos: [],
 };
+
+function checkReferenceVideos(v: unknown): ReferenceVideo[] {
+  if (!Array.isArray(v)) throw new ValidationError("referenceVideos must be a list");
+  if (v.length > MAX_REFERENCE_VIDEOS) {
+    throw new ValidationError(`a song can have at most ${MAX_REFERENCE_VIDEOS} reference videos`);
+  }
+  const seen = new Set<string>();
+  return v.map((raw) => {
+    if (!raw || typeof raw !== "object") throw new ValidationError("each reference video needs a video id");
+    const { videoId, start, title } = raw as Record<string, unknown>;
+    // The client turns a pasted link into the id and start time.
+    if (!isYoutubeVideoId(videoId)) throw new ValidationError("videoId must be a YouTube video id");
+    if (seen.has(videoId)) throw new ValidationError("That video has already been added");
+    seen.add(videoId);
+    if (typeof start !== "number" || !Number.isInteger(start) || start < 0 || start > MAX_START) {
+      throw new ValidationError("start must be a whole number of seconds");
+    }
+    return { videoId, start, title: checkString("video title", title, LIMITS.videoTitle).trim() };
+  });
+}
 
 function checkString(field: string, v: unknown, max: number): string {
   if (typeof v !== "string") throw new ValidationError(`${field} must be text`);
@@ -112,6 +136,8 @@ function checkSongField(field: (typeof SONG_FIELDS)[number], v: unknown): unknow
       // The client turns a pasted link into the id; "" means no original recording yet.
       if (v !== "" && !isSpotifyTrackId(v)) throw new ValidationError("spotifyTrackId must be empty or a Spotify track id");
       return v;
+    case "referenceVideos":
+      return checkReferenceVideos(v);
   }
 }
 
@@ -287,6 +313,7 @@ function blankSong({ id, title, artist, trackId, spotifyTrackId = "" }: {
     bpm: null,
     beatsPerBar: null,
     spotifyTrackId,
+    referenceVideos: [],
     ...(trackId !== undefined ? { trackId } : {}),
     updatedAt: new Date().toISOString(),
   };
@@ -388,6 +415,7 @@ function toSong(stored: StoredSong): Song {
     bpm: stored.bpm ?? null,
     beatsPerBar: stored.beatsPerBar ?? null,
     spotifyTrackId: stored.spotifyTrackId ?? "",
+    referenceVideos: stored.referenceVideos ?? [],
   };
 }
 

@@ -12,6 +12,8 @@ What's new on Stereo Set, newest first.
   - **On a phone or tablet**, Spotify only plays the preview there, so tap **Play the full song in the Spotify app**.
 
   Offline, the page says the original recording needs internet.
+- **Reference videos from YouTube.** On Edit song, paste up to 5 YouTube links (a live version, a lesson, the official video). Each fills in its YouTube title, which you can change, and you drag them into order. On the song page, tap **Reference video** under the Spotify player to watch the top one there, full length, phones included; chips switch between them. **Watch on YouTube** is always underneath, for videos whose owner doesn't let them play on other sites (Edit song warns you about those). Offline, the page says the video needs internet.
+- **Stage mode hides both players**, so only the chords show on stage.
 - **Playlist imports keep the link.** Songs made from a Spotify playlist get each track's link. Importing a playlist again also adds the link to songs you already have, but only to songs that don't have one yet. It never replaces a link.
 
 ## Unreleased: A steadier band metronome

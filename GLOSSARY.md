@@ -22,6 +22,10 @@ _Avoid_: Track, mp3, demo
 The released version of a song, by whoever first put it out, that the band listens to in order to learn it. For an original song it is the band's own release. A song's original key is the key of its original recording.
 _Avoid_: Reference recording, Spotify song, the original
 
+**Reference video**:
+A YouTube video that helps the band learn or play a song: an official video, a live version, a lesson. It is kept apart from the original recording, even when it plays the same song.
+_Avoid_: YouTube link, tutorial, video (on its own)
+
 **Preview**:
 A short clip of an original recording, as opposed to the full song.
 _Avoid_: Sample, snippet

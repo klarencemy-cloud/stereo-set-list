@@ -793,3 +793,96 @@ describe("SongPage original recording", () => {
     expect(screen.queryByText(/needs internet/i)).not.toBeInTheDocument();
   });
 });
+
+describe("SongPage reference videos", () => {
+  const live = { videoId: "dQw4w9WgXcQ", start: 0, title: "Live 1986" };
+  const lesson = { videoId: "9bZkp7q19f0", start: 95, title: "" };
+  const player = () => screen.queryByTitle("Reference video on YouTube") as HTMLIFrameElement | null;
+  const bar = () => screen.getByRole("button", { name: /^[▶▾] Reference video/ });
+
+  it("starts as a closed bar that opens YouTube's player on the first video", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live, lesson] });
+    renderPage();
+    await screen.findByText("Test Song");
+    expect(player()).toBeNull();
+    expect(bar()).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(bar());
+    expect(bar()).toHaveAttribute("aria-expanded", "true");
+    expect(player()!.src).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0");
+  });
+
+  it("switches videos with chips named by title, numbering a video with no title", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live, lesson] });
+    renderPage();
+    await screen.findByText("Test Song");
+    fireEvent.click(bar());
+    const first = screen.getByRole("button", { name: "Live 1986" });
+    const second = screen.getByRole("button", { name: "Reference video 2" });
+    expect(first).toHaveAttribute("aria-pressed", "true");
+    expect(second).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(second);
+    expect(second).toHaveAttribute("aria-pressed", "true");
+    expect(first).toHaveAttribute("aria-pressed", "false");
+    expect(player()!.src).toBe("https://www.youtube-nocookie.com/embed/9bZkp7q19f0?playsinline=1&rel=0&start=95");
+  });
+
+  it("shows no chips for a single video", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live] });
+    renderPage();
+    await screen.findByText("Test Song");
+    fireEvent.click(bar());
+    expect(player()).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Live 1986" })).not.toBeInTheDocument();
+  });
+
+  it("always offers Watch on YouTube for the video showing, at its start time, in a new tab", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live, lesson] });
+    renderPage();
+    await screen.findByText("Test Song");
+    fireEvent.click(bar());
+    const watch = () => screen.getByRole("link", { name: "Watch on YouTube" });
+    expect(watch()).toHaveAttribute("href", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(watch()).toHaveAttribute("target", "_blank");
+    fireEvent.click(screen.getByRole("button", { name: "Reference video 2" }));
+    expect(watch()).toHaveAttribute("href", "https://www.youtube.com/watch?v=9bZkp7q19f0&t=95s");
+  });
+
+  it("shows nothing when the song has no videos, including copies saved before videos existed", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [] });
+    renderPage();
+    await screen.findByText("Test Song");
+    expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+    cleanup();
+    clearSongCache();
+    mocked.getSong.mockResolvedValue({ ...song });
+    renderPage();
+    await screen.findByText("Test Song");
+    expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+  });
+
+  it("says it needs internet while offline, the same as the original recording", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    try {
+      mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live] });
+      renderPage();
+      expect(await screen.findByText("Reference video: needs internet.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
+    }
+  });
+
+  it("hides both players in stage mode, and brings them back after", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: "4uLU6hMCjMI75M1A2tKUQC", referenceVideos: [live] });
+    renderPage();
+    await screen.findByTitle("Original recording on Spotify");
+    fireEvent.click(bar());
+    fireEvent.click(screen.getByRole("button", { name: "Stage" }));
+    expect(screen.queryByTitle("Original recording on Spotify")).toBeNull();
+    expect(player()).toBeNull();
+    expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Exit stage" }));
+    expect(screen.getByTitle("Original recording on Spotify")).toBeInTheDocument();
+    expect(bar()).toBeInTheDocument();
+  });
+});

@@ -35,6 +35,7 @@ Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app
 - When the same resource can be read more than one way (e.g. `getGig` and `listGigs`), every read path goes through the same normalising helper, so the responses can't disagree.
 - Don't invent placeholder data. If a value isn't known, store it empty and show it as unknown in the UI (an original song with no key has `originalKey: ""`; the app shows `?` or nothing, never a made-up `C`).
 - When a key/field can be empty, check every place that displays or transposes it (Songs list, gig view/edit, AddSongsPicker, SongPage, TransposeControl).
+- Things of the same kind behave the same way across the site. Embedded players (the Spotify original recording, the YouTube reference video) share one look and one set of rules: the same "needs internet" line when offline, an always-visible link to open it on the service itself, the same card spacing. When you add or change one, bring the others in line, or say why they differ.
 - Code-review findings: reproduce the claim first (a throwaway test is fine) before fixing; several past findings described a bug that couldn't actually happen.
 
 ## Environment quirks

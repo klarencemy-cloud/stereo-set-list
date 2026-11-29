@@ -6,7 +6,8 @@ import { KEYS } from "../../shared/transpose";
 import { markupFromPlainText, mergeEditedText, plainTextFromMarkup } from "../../shared/sheet";
 import ChordSheet from "../components/ChordSheet";
 import ConflictNotice from "../components/ConflictNotice";
-import type { Song, SongInput } from "../../shared/types";
+import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
+import type { ReferenceVideo, Song, SongInput } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
 import { songTempo } from "../../shared/song";
 import { spotifyTrackIdFrom, spotifyTrackUrl } from "../../shared/spotify";
@@ -24,10 +25,13 @@ interface FormValues {
   bpm: string;
   beatsPerBar: string;
   pasted: string;
+  videos: ReferenceVideo[];
+  videoLink: string;
 }
 
 const SONG_FIELDS = [
   "title", "artist", "sourceUrl", "originalKey", "bandKey", "capo", "content", "bpm", "beatsPerBar", "spotifyTrackId",
+  "referenceVideos",
 ] as const;
 
 const SPOTIFY_LINK_HELP = "Paste one song's link from Spotify (Share, then Copy Song Link), not an album or playlist.";
@@ -51,13 +55,20 @@ function parseBpm(text: string): number | null | undefined {
 function changedFields(input: SongInput, loaded: Song): Partial<SongInput> {
   const out: Partial<Record<keyof SongInput, unknown>> = {};
   // A copy saved before tempo (or links) existed has no bpm, beatsPerBar or spotifyTrackId: that's the same as empty.
-  const was = { ...loaded, ...songTempo(loaded), spotifyTrackId: loaded.spotifyTrackId ?? "" };
-  for (const f of SONG_FIELDS) if (input[f] !== was[f]) out[f] = input[f];
+  const was = {
+    ...loaded,
+    ...songTempo(loaded),
+    spotifyTrackId: loaded.spotifyTrackId ?? "",
+    referenceVideos: loaded.referenceVideos ?? [],
+  };
+  // Compared as JSON: the video list is a new array on every render, even unchanged.
+  for (const f of SONG_FIELDS) if (JSON.stringify(input[f]) !== JSON.stringify(was[f])) out[f] = input[f];
   return out as Partial<SongInput>;
 }
 
 const BLANK: FormValues = {
   title: "", artist: "", link: "", spotify: "", originalKey: "", bandKey: "", capo: 0, bpm: "", beatsPerBar: "", pasted: "",
+  videos: [], videoLink: "",
 };
 
 /** A comparable picture of the fields the user can change, to tell whether anything is unsaved. */
@@ -83,6 +94,8 @@ export default function SongFormPage() {
   const [bpm, setBpm] = useState("");
   const [beatsPerBar, setBeatsPerBar] = useState("");
   const [pasted, setPasted] = useState("");
+  const [videos, setVideos] = useState<ReferenceVideo[]>([]);
+  const [videoLink, setVideoLink] = useState("");
   const [imported, setImported] = useState<string | null>(null);
   const [existing, setExisting] = useState<string | null>(null);
   const [initialPlain, setInitialPlain] = useState("");
@@ -115,6 +128,9 @@ export default function SongFormPage() {
     setArtist(s.artist);
     const spotifyText = s.spotifyTrackId ? spotifyTrackUrl(s.spotifyTrackId) : "";
     setSpotify(spotifyText);
+    const videoList = s.referenceVideos ?? [];
+    setVideos(videoList);
+    setVideoLink("");
     setOriginalKey(s.originalKey);
     setBandKey(s.bandKey);
     setCapo(s.capo);
@@ -140,6 +156,8 @@ export default function SongFormPage() {
         bpm: bpmText,
         beatsPerBar: beatsText,
         pasted: plain,
+        videos: videoList,
+        videoLink: "",
       }),
     );
   }
@@ -190,12 +208,15 @@ export default function SongFormPage() {
         : (imported ?? existing ?? "");
   const dirty =
     baseline !== null &&
-    snapshotOf({ title, artist, link, spotify, originalKey, bandKey, capo, bpm, beatsPerBar, pasted }) !== baseline;
+    snapshotOf({ title, artist, link, spotify, originalKey, bandKey, capo, bpm, beatsPerBar, pasted, videos, videoLink }) !==
+      baseline;
   const { allowNavigation } = useUnsavedChanges(dirty);
   // A song may have no key yet (an original nobody has worked out, or a song imported from a playlist).
   const bpmValue = parseBpm(bpm);
   const spotifyTrackId = parseSpotifyLink(spotify);
-  const canSave = title.trim() !== "" && bpmValue !== undefined && spotifyTrackId !== null && !saving;
+  // A YouTube link still in its box isn't in the list yet (being checked, or not a video): saving would drop it.
+  const canSave =
+    title.trim() !== "" && bpmValue !== undefined && spotifyTrackId !== null && videoLink.trim() === "" && !saving;
 
   async function save() {
     setSaving(true);
@@ -215,6 +236,7 @@ export default function SongFormPage() {
       beatsPerBar: beatsPerBar ? Number(beatsPerBar) : null,
       // Save is off while the link isn't a song's link, so null never gets here.
       spotifyTrackId: spotifyTrackId ?? "",
+      referenceVideos: videos.map((v) => ({ ...v, title: v.title.trim() })),
     };
     const patch = loaded ? changedFields(input, loaded) : input;
     if (id && Object.keys(patch).length === 0) {
@@ -315,6 +337,8 @@ export default function SongFormPage() {
         />
       </label>
       {spotifyTrackId === null && <p className="error">{SPOTIFY_LINK_HELP}</p>}
+      <ReferenceVideosEditor videos={videos} onVideosChange={setVideos} draft={videoLink} onDraftChange={setVideoLink} />
+
       <label className="field">
         Original key
         <select

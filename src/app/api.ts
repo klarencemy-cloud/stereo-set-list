@@ -1,6 +1,7 @@
 import type { PlaylistResult, PlaylistTrack } from "../shared/playlist";
 import type { MetroAnswer, MetroChange } from "../shared/metronome";
 import type { Gig, GigInput, ImportedSong, Song, SongInput, SongSummary, Track } from "../shared/types";
+import type { VideoLookup } from "../shared/youtube";
 
 export class ApiError extends Error {
   status: number;
@@ -129,6 +130,9 @@ export const api = {
     changing({ songs: [id], setlists: "all" }, async () => {
       await request(`/api/songs/${id}`, { method: "DELETE" });
     }),
+
+  /** What YouTube says about a reference video: its title, and whether it plays in the page. */
+  lookupVideo: (videoId: string) => json<VideoLookup>(`/api/video/${encodeURIComponent(videoId)}`),
 
   listGigs: () => json<Gig[]>("/api/gigs"),
   getGig: (id: string) => json<Gig>(`/api/gigs/${id}`),
