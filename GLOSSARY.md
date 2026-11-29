@@ -4,6 +4,12 @@ A private site for one band: its songs, chord sheets, gigs and recordings, and t
 
 ## Language
 
+### Transposing
+
+**Spelling**:
+Whether a song's notes are written as sharps (F#) or flats (Gb), two ways of writing the same pitch. Each phone chooses it for each song. Until it does, a transposed song is in sharps and a song in its original key keeps the spelling its sheet was written in.
+_Avoid_: Accidentals, sharps or flats, enharmonic choice, notation
+
 ### Synced metronome
 
 **Session**:

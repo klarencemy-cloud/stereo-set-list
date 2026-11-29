@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { SongSummary } from "../../shared/types";
+import { shownBandKey } from "./useSpelling";
 
 interface Props {
   /** Songs not in the setlist yet, sorted by title. */
@@ -50,7 +51,7 @@ export default function AddSongsPicker({ songs, busy, onAdd }: Props) {
           <li key={s.id}>
             <label className="add-songs-row">
               <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-              <span>{s.bandKey ? `${s.title} — ${s.bandKey}` : s.title}</span>
+              <span>{s.bandKey ? `${s.title} — ${shownBandKey(s)}` : s.title}</span>
               {s.hasChords === false && <span className="badge muted">No chords yet</span>}
             </label>
           </li>

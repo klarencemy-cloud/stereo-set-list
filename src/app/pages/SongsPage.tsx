@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import type { SongSummary } from "../../shared/types";
+import { shownBandKey } from "../components/useSpelling";
 
 export default function SongsPage() {
   const [songs, setSongs] = useState<SongSummary[] | null>(null);
@@ -46,7 +47,7 @@ export default function SongsPage() {
                 {s.trackId && <span className="badge">Original</span>}
                 {s.hasChords === false && <span className="badge muted">No chords yet</span>}
               </span>
-              {s.bandKey && <span className="pill">{s.bandKey}</span>}
+              {s.bandKey && <span className="pill">{shownBandKey(s)}</span>}
             </Link>
           </li>
         ))}

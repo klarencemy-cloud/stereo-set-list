@@ -37,28 +37,46 @@ describe("parseSheet", () => {
 
 describe("transposeContent", () => {
   it("keeps columns aligned when chords get longer", () => {
-    expect(transposeContent("[ch]G[/ch]    [ch]C[/ch]", "G", "Bb")).toBe(
+    expect(transposeContent("[ch]G[/ch]    [ch]C[/ch]", "G", "Bb", "flats")).toBe(
       "[ch]Bb[/ch]   [ch]Eb[/ch]",
     );
   });
   it("keeps columns aligned when chords get shorter", () => {
-    expect(transposeContent("[ch]Bb[/ch]   [ch]Eb[/ch]", "Bb", "G")).toBe(
+    expect(transposeContent("[ch]Bb[/ch]   [ch]Eb[/ch]", "Bb", "G", "flats")).toBe(
       "[ch]G[/ch]    [ch]C[/ch]",
     );
   });
   it("keeps at least one space between chords when they get longer", () => {
-    const out = transposeContent("[ch]G[/ch] [ch]D[/ch] [ch]Em[/ch] [ch]C[/ch]", "G", "Bb");
+    const out = transposeContent("[ch]G[/ch] [ch]D[/ch] [ch]Em[/ch] [ch]C[/ch]", "G", "Bb", "flats");
     expect(out).toBe("[ch]Bb[/ch] [ch]F[/ch] [ch]Gm[/ch] [ch]Eb[/ch]");
     expect(out).not.toMatch(/\[\/ch\]\[ch\]/);
   });
   it("still closes up extra spaces down to one", () => {
-    expect(transposeContent("[ch]G[/ch]  [ch]D[/ch]", "G", "Bb")).toBe("[ch]Bb[/ch] [ch]F[/ch]");
+    expect(transposeContent("[ch]G[/ch]  [ch]D[/ch]", "G", "Bb", "flats")).toBe("[ch]Bb[/ch] [ch]F[/ch]");
   });
   it("never adds trailing spaces", () => {
-    expect(transposeContent("[ch]Bb[/ch]", "Bb", "G")).toBe("[ch]G[/ch]");
+    expect(transposeContent("[ch]Bb[/ch]", "Bb", "G", "flats")).toBe("[ch]G[/ch]");
   });
   it("is unchanged for same key", () => {
-    expect(transposeContent("[ch]G[/ch]", "G", "G")).toBe("[ch]G[/ch]");
+    expect(transposeContent("[ch]G[/ch]", "G", "G", "sharps")).toBe("[ch]G[/ch]");
+  });
+  it("spells a transposed sheet in sharps, even in a key that used to get flats", () => {
+    expect(transposeContent("[ch]D[/ch] [ch]G[/ch]", "D", "Db", "sharps")).toBe("[ch]C#[/ch] [ch]F#[/ch]");
+  });
+  it("spells a transposed sheet in flats when asked", () => {
+    expect(transposeContent("[ch]G[/ch] [ch]D[/ch]", "G", "F#", "flats")).toBe("[ch]Gb[/ch] [ch]Db[/ch]");
+  });
+  it("spells a transposed sheet in sharps when this phone has not chosen", () => {
+    expect(transposeContent("[ch]D[/ch] [ch]G[/ch]", "D", "Db", null)).toBe("[ch]C#[/ch] [ch]F#[/ch]");
+  });
+  it("leaves a sheet in its original key exactly as written until this phone chooses a spelling", () => {
+    const sheet = "[ch]C[/ch] [ch]Bb[/ch] [ch]F#m[/ch]";
+    expect(transposeContent(sheet, "C", "C", null)).toBe(sheet);
+  });
+  it("re-spells a sheet in its original key once this phone has chosen", () => {
+    const sheet = "[ch]C[/ch] [ch]Bb[/ch] [ch]F#m[/ch]";
+    expect(transposeContent(sheet, "C", "C", "sharps")).toBe("[ch]C[/ch] [ch]A#[/ch] [ch]F#m[/ch]");
+    expect(transposeContent(sheet, "C", "C", "flats")).toBe("[ch]C[/ch] [ch]Bb[/ch] [ch]Gbm[/ch]");
   });
 });
 

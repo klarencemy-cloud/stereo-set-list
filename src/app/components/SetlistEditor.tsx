@@ -14,6 +14,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { itemKey, reorderByKeys, songIdsOf } from "../../shared/setlist";
 import AddSongsPicker from "./AddSongsPicker";
 import type { SetlistItem, SongSummary } from "../../shared/types";
+import { shownBandKey } from "./useSpelling";
 
 interface Props {
   items: SetlistItem[];
@@ -183,7 +184,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
               songNumber++;
               return (
                 <SortableRow key={itemKey(item)} id={itemKey(item)} dragLabel={`Drag ${song.title}`} disabled={busy}>
-                  <span className="grow">{`${songNumber}. ${song.title}${song.bandKey ? ` — Key: ${song.bandKey}` : ""}`}</span>
+                  <span className="grow">{`${songNumber}. ${song.title}${song.bandKey ? ` — Key: ${shownBandKey(song)}` : ""}`}</span>
                   {buttons}
                   <span className="setlist-note-edit">
                     <BlurField

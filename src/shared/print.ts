@@ -1,5 +1,7 @@
 import { isTabLine, lyricsOnly, parseSheet, transposeContent } from "./sheet";
 import type { SheetLine, SheetPart } from "./sheet";
+import { spellKey } from "./transpose";
+import type { Spelling } from "./transpose";
 import type { Song } from "./types";
 
 type Line = Extract<SheetLine, { kind: "line" }>;
@@ -98,9 +100,10 @@ function isLyric(line: SheetLine | undefined): line is Line {
   return plainOf(line.parts).trim() !== "" && !isTabLine(line);
 }
 
-/** One song laid out for the printed lyrics sheet, in the band key, with or without the chords. */
-export function printableSong(song: PrintSource, withChords: boolean): PrintableSong {
-  const meta = [song.artist, song.bandKey ? `Key: ${song.bandKey}` : "", song.capo > 0 ? `Capo ${song.capo}` : ""]
+/** One song laid out for the printed lyrics sheet, in the band key and the given spelling, with or without the chords. */
+export function printableSong(song: PrintSource, withChords: boolean, spelling: Spelling | null): PrintableSong {
+  const key = spellKey(song.bandKey, song.originalKey, spelling);
+  const meta = [song.artist, key ? `Key: ${key}` : "", song.capo > 0 ? `Capo ${song.capo}` : ""]
     .filter((s) => s)
     .join(" · ");
   const base = { id: song.id, title: song.title, meta };
@@ -108,7 +111,7 @@ export function printableSong(song: PrintSource, withChords: boolean): Printable
 
   let content = song.content;
   try {
-    content = transposeContent(song.content, song.originalKey, song.bandKey);
+    content = transposeContent(song.content, song.originalKey, song.bandKey, spelling);
   } catch {
     // A key we can't read: print the sheet as written, the same as the song page shows it.
   }

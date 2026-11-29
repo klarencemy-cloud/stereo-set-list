@@ -4,7 +4,8 @@ import { api, ApiError } from "../api";
 import { loadSetlist, loadSong, peekSong, prefetchSong, rememberSong } from "../songCache";
 import type { Song, SongInput } from "../../shared/types";
 import { transposeContent } from "../../shared/sheet";
-import { transposeKey } from "../../shared/transpose";
+import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
+import { useSpelling } from "../components/useSpelling";
 import ChordSheet from "../components/ChordSheet";
 import TrackPlayer from "../components/TrackPlayer";
 import TransposeControl from "../components/TransposeControl";
@@ -109,6 +110,7 @@ export default function SongPage() {
   // Keep the phone from dimming or locking for as long as a song is open.
   useWakeLock(true);
   const font = useFontSize();
+  const { spelling, toggle: toggleSpelling } = useSpelling(id);
   const navigate = useNavigate();
   const sheetRef = useRef<HTMLDivElement>(null);
   const { prev, next } = neighbours;
@@ -149,11 +151,13 @@ export default function SongPage() {
   let content = song.content;
   let keyUnknown = false;
   try {
-    content = transposeContent(song.content, song.originalKey, song.bandKey);
+    content = transposeContent(song.content, song.originalKey, song.bandKey, spelling);
   } catch {
     // A stored key we can't read: show the sheet as written rather than crash.
     keyUnknown = true;
   }
+  const shownKey = spellKey(song.bandKey, song.originalKey, spelling) || "?";
+  const showsFlats = usesFlats(spelling);
   const source = song.sourceUrl && /^https?:\/\//i.test(song.sourceUrl) ? song.sourceUrl : null;
   // Older offline copies have no tempo fields: that reads as unknown, shown as no number.
   const tempo = songTempo(song);
@@ -184,6 +188,15 @@ export default function SongPage() {
         </div>
         <button type="button" className="pill" aria-expanded={showTranspose} onClick={() => setShowTranspose((v) => !v)}>
           Transpose
+        </button>
+        {/* Shows this phone's spelling for the song; only this phone changes, so it never saves. */}
+        <button
+          type="button"
+          className="pill"
+          aria-label={showsFlats ? "Show sharps" : "Show flats"}
+          onClick={toggleSpelling}
+        >
+          {showsFlats ? "♭" : "♯"}
         </button>
         <button type="button" className="pill" aria-pressed={!chords.on} onClick={chords.toggle}>
           {chords.on ? "Chords: on" : "Chords: off"}
@@ -228,13 +241,13 @@ export default function SongPage() {
           saving={songSave.saving}
         />
       )}
-      {showTranspose && <TransposeControl bandKey={song.bandKey || "?"} onChange={transpose} busy={songSave.saving} />}
+      {showTranspose && <TransposeControl bandKey={shownKey} onChange={transpose} busy={songSave.saving} />}
       {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
       <SaveNotice error={songSave.error} conflict={songSave.conflict} onReload={songSave.reload} />
       {error && <p role="alert" className="error">{error}</p>}
       {setlistNote && <p className="setlist-note" role="note">{setlistNote}</p>}
       <p className="song-info">
-        <span>Key: <strong>{song.bandKey || "?"}</strong></span>
+        <span>Key: <strong>{shownKey}</strong></span>
         {" \u00b7 "}
         <span>{song.capo > 0 ? `Capo: ${song.capo}` : "No capo"}</span>
         {source && (

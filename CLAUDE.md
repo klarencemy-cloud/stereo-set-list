@@ -35,6 +35,7 @@ Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app
 - When the same resource can be read more than one way (e.g. `getGig` and `listGigs`), every read path goes through the same normalising helper, so the responses can't disagree.
 - Don't invent placeholder data. If a value isn't known, store it empty and show it as unknown in the UI (an original song with no key has `originalKey: ""`; the app shows `?` or nothing, never a made-up `C`).
 - When a key/field can be empty, check every place that displays or transposes it (Songs list, gig view/edit, AddSongsPicker, SongPage, TransposeControl).
+- Give each rule one home. Before writing a check, a condition or a small calculation, search for one that already does it (`src/shared/` first) and call it; when a second place needs logic you just wrote, move it into one named helper and call it from both. A rule written twice drifts: past reviews found the same "sharps unless flats" check in four files and one "shown as written" rule coded two different ways.
 - Code-review findings: reproduce the claim first (a throwaway test is fine) before fixing; several past findings described a bug that couldn't actually happen.
 
 ## Environment quirks

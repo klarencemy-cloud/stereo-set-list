@@ -79,9 +79,46 @@ describe("SongPage", () => {
     expect(mocked.updateSong).toHaveBeenCalledWith("s1", { bandKey: "Bb" }, "x");
     await waitFor(() => {
       const chords = Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
-      expect(chords).toEqual(["Bb", "Eb"]);
+      expect(chords).toEqual(["A#", "D#"]);
     });
     expect(screen.getByText("Changes the key for the whole band.")).toBeInTheDocument();
+  });
+
+  it("spells a transposed song in sharps, and the ♯ button switches this phone to flats without saving", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, bandKey: "Bb" });
+    const chords = () => Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
+    const view = renderPage();
+    expect((await screen.findByText("No capo")).parentElement).toHaveTextContent("Key: A#");
+    expect(chords()).toEqual(["A#", "D#"]);
+    // In the main row: no need to open Transpose.
+    const pill = screen.getByRole("button", { name: "Show flats" });
+    expect(pill).toHaveTextContent("♯");
+    fireEvent.click(pill);
+    expect(chords()).toEqual(["Bb", "Eb"]);
+    fireEvent.click(screen.getByRole("button", { name: "Transpose" }));
+    expect(document.querySelector(".transpose-key")).toHaveTextContent("Bb");
+    expect(screen.getByText("No capo").parentElement).toHaveTextContent("Key: Bb");
+    expect(screen.getByRole("button", { name: "Show sharps" })).toHaveTextContent("♭");
+    expect(mocked.updateSong).not.toHaveBeenCalled();
+    // Remembered on this phone for the next visit.
+    view.unmount();
+    clearSongCache();
+    renderPage();
+    await screen.findByText("No capo");
+    expect(chords()).toEqual(["Bb", "Eb"]);
+  });
+
+  it("shows a song in its original key as written until the spelling button is pressed", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, bandKey: "G", content: "[ch]G[/ch] [ch]Bb[/ch] [ch]Gb[/ch]" });
+    const chords = () => Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
+    renderPage();
+    await screen.findByText("No capo");
+    expect(chords()).toEqual(["G", "Bb", "Gb"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show flats" }));
+    expect(chords()).toEqual(["G", "Bb", "Gb"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show sharps" }));
+    expect(chords()).toEqual(["G", "A#", "F#"]);
+    expect(screen.getByRole("button", { name: "Show flats" })).toHaveTextContent("♯");
   });
 
   it("disables the transpose buttons while a save is pending", async () => {
@@ -314,7 +351,7 @@ describe("SongPage", () => {
       await screen.findByRole("heading", { name: "Song sC" });
       fireEvent.click(await screen.findByRole("link", { name: /Previous song/ }));
       expect(await screen.findByText("No capo")).toBeInTheDocument();
-      expect(screen.getByText("No capo").parentElement).toHaveTextContent("Key: Bb");
+      expect(screen.getByText("No capo").parentElement).toHaveTextContent("Key: A#");
       expect(mocked.getSong.mock.calls.filter(([id]) => id === "s1")).toHaveLength(1);
     });
 
@@ -463,7 +500,7 @@ describe("SongPage lyrics mode", () => {
     await waitFor(() => expect(mocked.updateSong).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "Chords: off" }));
     await waitFor(() =>
-      expect(Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent)).toEqual(["Bb", "Eb"]),
+      expect(Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent)).toEqual(["A#", "D#"]),
     );
   });
 

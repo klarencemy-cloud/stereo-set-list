@@ -1,3 +1,15 @@
+/**
+ * Whether a song's notes are written as sharps (F#) or flats (Gb). Where a phone hasn't chosen one for a song it is
+ * null: a transposed song then gets DEFAULT_SPELLING, and a song in its original key is shown as written.
+ */
+export type Spelling = "sharps" | "flats";
+export const DEFAULT_SPELLING: Spelling = "sharps";
+
+/** Whether notes are written as flats: a spelling not yet chosen counts as DEFAULT_SPELLING. */
+export function usesFlats(spelling: Spelling | null): boolean {
+  return (spelling ?? DEFAULT_SPELLING) === "flats";
+}
+
 export const KEYS: string[] = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
 const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -68,4 +80,29 @@ export function transposeChord(chord: string, semitones: number, useFlats: boole
   const newBass = bass ? "/" + shiftNote(bass, semitones, useFlats) : "";
   const out = shiftNote(root, semitones, useFlats) + suffix + newBass;
   return bracketed ? `(${out})` : out;
+}
+
+/**
+ * How this phone writes a song's band key. In its original key, with no spelling chosen, the song shows that key as
+ * written; otherwise the key takes the spelling (sharps when none is chosen). A key that can't be read is unchanged.
+ */
+export function spellKey(bandKey: string, originalKey: string, spelling: Spelling | null): string {
+  const m = /^([A-G][#b]?)(.*)$/.exec(bandKey);
+  if (!m || noteIndex(m[1]) < 0) return bandKey;
+  if (showsAsWritten(originalKey, bandKey, spelling)) return originalKey;
+  return shiftNote(m[1], 0, usesFlats(spelling)) + m[2];
+}
+
+/**
+ * True when a song is shown exactly as its sheet is written: it is in its original key (same note, same major or
+ * minor) and this phone hasn't chosen a spelling for it. The one rule both the chords and the key name follow.
+ */
+export function showsAsWritten(originalKey: string, bandKey: string, spelling: Spelling | null): boolean {
+  return (
+    spelling === null &&
+    isValidKey(originalKey) &&
+    isValidKey(bandKey) &&
+    semitonesBetween(originalKey, bandKey) === 0 &&
+    originalKey.endsWith("m") === bandKey.endsWith("m")
+  );
 }
