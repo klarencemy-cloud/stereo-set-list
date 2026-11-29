@@ -11,6 +11,19 @@ What's new on Stereo Set, newest first.
 ### Changed
 
 - **Transposed songs are in sharps.** A transposed song now shows C#, D#, F#, G# and A# until you switch it to flats, so a song moved down from B shows A#, not Bb. A song in its original key shows its chords as written until you press the button.
+## Unreleased: Hear the original recording
+
+### Added
+
+- **Play a song's original recording from Spotify.** Paste a song's Spotify link on Edit song (in Spotify: Share, then Copy Song Link) and the song page shows Spotify's player, under the band recording if the song has one. Often it plays only a short preview, so the page shows each device how to hear the full song:
+  - **On a laptop in Chrome or Edge**, click **Log in to Spotify to hear the full song**. Spotify's login opens in a new tab and then shows the song there. Back on the song page, click **Logged in? Reload the player** and the player plays the full song.
+  - **On a laptop in Safari or Firefox**, the browser keeps Spotify's player on the preview even when you're logged in, so the page says so and links to the song on spotify.com.
+  - **On a phone or tablet**, Spotify only plays the preview there, so tap **Play the full song in the Spotify app**.
+
+  Offline, the page says the original recording needs internet.
+- **Reference videos from YouTube.** On Edit song, paste up to 5 YouTube links (a live version, a lesson, the official video). Each fills in its YouTube title, which you can change, and you drag them into order. On the song page, tap **Reference video** under the Spotify player to watch the top one there, full length, phones included; chips switch between them. **Watch on YouTube** is always underneath, for videos whose owner doesn't let them play on other sites (Edit song warns you about those, and about a link YouTube says it can't find, but still adds the video; the song page always tries the player, in case the owner allows it later). A link typed by hand is added once you stop typing, so a start time at its end isn't cut off. Start times in the link are kept, written as `95`, `1m35s` or `1:35`. A short `spotify.link` link gets a message saying how to copy the full song link instead. Offline, the page says the video needs internet.
+- **Stage mode hides both players**, so only the chords show on stage.
+- **Playlist imports keep the link.** Songs made from a Spotify playlist get each track's link. Importing a playlist again also adds the link to songs you already have, but only to songs that don't have one yet. It never replaces a link.
 
 ## Unreleased: A steadier band metronome
 

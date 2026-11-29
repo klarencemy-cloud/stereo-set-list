@@ -7,7 +7,9 @@ vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
   return {
     ...actual,
-    api: { importSong: vi.fn(), createSong: vi.fn(), updateSong: vi.fn(), getSong: vi.fn(), deleteSong: vi.fn() },
+    api: {
+      importSong: vi.fn(), createSong: vi.fn(), updateSong: vi.fn(), getSong: vi.fn(), deleteSong: vi.fn(), lookupVideo: vi.fn(),
+    },
   };
 });
 
@@ -542,5 +544,205 @@ describe("SongFormPage tempo", () => {
     fireEvent.change(screen.getByLabelText("Tempo (BPM)"), { target: { value: "500" } });
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.getByText("Tempo must be a whole number from 30 to 300.")).toBeInTheDocument();
+  });
+});
+
+describe("SongFormPage Spotify link", () => {
+  const ID = "4uLU6hMCjMI75M1A2tKUQC";
+  const NEW = "0000000000000000000009";
+
+  async function edit(over: Record<string, unknown> = {}) {
+    mocked.getSong.mockResolvedValue({ ...stored, ...over });
+    mocked.updateSong.mockResolvedValue({ ...stored, id: "s1" });
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+  }
+  const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  it("shows the song's Spotify link", async () => {
+    await edit({ spotifyTrackId: ID });
+    expect(screen.getByLabelText("Spotify link")).toHaveValue(`https://open.spotify.com/track/${ID}`);
+  });
+
+  it("saves a pasted share link as the track it points to", async () => {
+    await edit();
+    expect(screen.getByLabelText("Spotify link")).toHaveValue("");
+    fireEvent.change(screen.getByLabelText("Spotify link"), {
+      target: { value: `https://open.spotify.com/intl-de/track/${NEW}?si=abc123` },
+    });
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0]).toEqual(["s1", { spotifyTrackId: NEW }, "x"]);
+  });
+
+  it("clears the link when the box is emptied", async () => {
+    await edit({ spotifyTrackId: ID });
+    fireEvent.change(screen.getByLabelText("Spotify link"), { target: { value: "  " } });
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0]).toEqual(["s1", { spotifyTrackId: "" }, "x"]);
+  });
+
+  it("refuses an album or playlist link and keeps what was typed", async () => {
+    await edit();
+    const album = `https://open.spotify.com/album/${ID}`;
+    fireEvent.change(screen.getByLabelText("Spotify link"), { target: { value: album } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByText(/one song's link/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Spotify link")).toHaveValue(album);
+  });
+
+  it("says how to get a link that works when a short spotify.link link is pasted", async () => {
+    await edit();
+    const short = "https://spotify.link/AbC123xYz";
+    fireEvent.change(screen.getByLabelText("Spotify link"), { target: { value: short } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByText(/short spotify\.link links can't be read here/i)).toBeInTheDocument();
+    expect(screen.queryByText(/one song's link/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Spotify link")).toHaveValue(short);
+  });
+
+  it("sends an empty link for a new song with none", async () => {
+    mocked.createSong.mockResolvedValue({ id: "s2" });
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Hello" } });
+    save();
+    await waitFor(() => expect(mocked.createSong).toHaveBeenCalledTimes(1));
+    expect(mocked.createSong.mock.calls[0][0].spotifyTrackId).toBe("");
+  });
+});
+
+describe("SongFormPage reference videos", () => {
+  const A = "dQw4w9WgXcQ";
+  const B = "9bZkp7q19f0";
+  const SAVE_HINT = "To save, clear the YouTube link box, or fix the link so its video is added.";
+
+  async function edit(over: Record<string, unknown> = {}) {
+    mocked.getSong.mockResolvedValue({ ...stored, ...over });
+    mocked.updateSong.mockResolvedValue({ ...stored, id: "s1" });
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+  }
+  const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  const paste = (link: string) => fireEvent.change(screen.getByLabelText("YouTube link"), { target: { value: link } });
+  const titles = () => screen.queryAllByLabelText(/^Video title/).map((el) => (el as HTMLInputElement).value);
+
+  it("fills in YouTube's title as soon as a link is pasted, editable, and saves it", async () => {
+    mocked.lookupVideo.mockResolvedValue({ status: "ok", title: "The Cure - Just Like Heaven (Official Video)" });
+    await edit();
+    paste(`https://youtu.be/${A}?t=95`);
+    await waitFor(() => expect(titles()).toEqual(["The Cure - Just Like Heaven (Official Video)"]));
+    expect(mocked.lookupVideo).toHaveBeenCalledWith(A);
+    expect(screen.getByLabelText("YouTube link")).toHaveValue("");
+    fireEvent.change(screen.getByLabelText(/^Video title/), { target: { value: "Official video" } });
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0]).toEqual([
+      "s1",
+      { referenceVideos: [{ videoId: A, start: 95, title: "Official video" }] },
+      "x",
+    ]);
+  });
+
+  it("says a video is already added, keeps the link in the box, and won't save until it's cleared", async () => {
+    await edit({ referenceVideos: [{ videoId: A, start: 0, title: "Live" }] });
+    paste(`https://www.youtube.com/watch?v=${A}&t=30s`);
+    expect(screen.getByText("That video has already been added.")).toBeInTheDocument();
+    expect(screen.getByLabelText("YouTube link")).toHaveValue(`https://www.youtube.com/watch?v=${A}&t=30s`);
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(mocked.lookupVideo).not.toHaveBeenCalled();
+    expect(titles()).toEqual(["Live"]);
+    expect(screen.getByText(SAVE_HINT)).toBeInTheDocument();
+    paste("");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.queryByText(SAVE_HINT)).not.toBeInTheDocument();
+  });
+
+  it("warns that a video can't play in the page, and still adds and saves it", async () => {
+    mocked.lookupVideo.mockResolvedValue({ status: "blocked" });
+    await edit();
+    paste(`https://youtu.be/${A}`);
+    expect(await screen.findByText(/can't play inside the page/)).toBeInTheDocument();
+    expect(titles()).toEqual([""]);
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0][1]).toEqual({ referenceVideos: [{ videoId: A, start: 0, title: "" }] });
+  });
+
+  it("waits for typing to stop before adding a typed link, so its start time isn't cut off", async () => {
+    mocked.lookupVideo.mockResolvedValue({ status: "ok", title: "Typed" });
+    await edit();
+    const link = `https://youtu.be/${A}?t=95`;
+    for (let i = 1; i <= link.length; i++) paste(link.slice(0, i));
+    expect(mocked.lookupVideo).not.toHaveBeenCalled();
+    expect(screen.queryByText(/one video's link/)).not.toBeInTheDocument();
+    await waitFor(() => expect(titles()).toEqual(["Typed"]), { timeout: 3000 });
+    expect(mocked.lookupVideo).toHaveBeenCalledTimes(1);
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0][1]).toEqual({ referenceVideos: [{ videoId: A, start: 95, title: "Typed" }] });
+  });
+
+  it("adds the video with an empty title to type when YouTube can't be asked", async () => {
+    mocked.lookupVideo.mockRejectedValue(new Error("offline"));
+    await edit();
+    paste(`https://youtu.be/${A}`);
+    await waitFor(() => expect(titles()).toEqual([""]));
+    expect(screen.queryByText(/can't play inside the page/)).not.toBeInTheDocument();
+  });
+
+  it("warns when YouTube says it has no such video, but still adds and saves it", async () => {
+    // YouTube can answer "not found" wrongly (to a server it doesn't trust, say): that must never block the video.
+    mocked.lookupVideo.mockResolvedValue({ status: "missing" });
+    await edit();
+    paste(`https://youtu.be/${A}?t=30`);
+    expect(await screen.findByText(/YouTube couldn't find this video/)).toBeInTheDocument();
+    expect(titles()).toEqual([""]);
+    expect(screen.getByLabelText("YouTube link")).toHaveValue("");
+    expect(screen.queryByText(/can't play inside the page/)).not.toBeInTheDocument();
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0][1]).toEqual({ referenceVideos: [{ videoId: A, start: 30, title: "" }] });
+  });
+
+  it("refuses a playlist or channel link without asking YouTube", async () => {
+    await edit();
+    paste("https://www.youtube.com/playlist?list=PL123");
+    expect(screen.getByText(/one video's link/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(mocked.lookupVideo).not.toHaveBeenCalled();
+  });
+
+  it("stops offering the link box at 5 videos", async () => {
+    const five = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd", "eeeeeeeeeee"].map((videoId) => ({
+      videoId, start: 0, title: videoId,
+    }));
+    await edit({ referenceVideos: five });
+    expect(screen.queryByLabelText("YouTube link")).not.toBeInTheDocument();
+    expect(screen.getByText(/up to 5 videos/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove video 5" }));
+    expect(screen.getByLabelText("YouTube link")).toBeInTheDocument();
+  });
+
+  it("removes a video and saves the rest in their order", async () => {
+    await edit({
+      referenceVideos: [
+        { videoId: A, start: 0, title: "First" },
+        { videoId: B, start: 0, title: "Second" },
+      ],
+    });
+    expect(titles()).toEqual(["First", "Second"]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove video 1" }));
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0][1]).toEqual({ referenceVideos: [{ videoId: B, start: 0, title: "Second" }] });
+  });
+
+  it("sends nothing about videos when they weren't changed, including on a song saved before they existed", async () => {
+    await edit();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
+    save();
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    expect(mocked.updateSong.mock.calls[0][1]).toEqual({ title: "Renamed" });
   });
 });

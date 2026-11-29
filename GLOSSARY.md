@@ -9,6 +9,31 @@ A private site for one band: its songs, chord sheets, gigs and recordings, and t
 **Spelling**:
 Whether a song's notes are written as sharps (F#) or flats (Gb), two ways of writing the same pitch. Each phone chooses it for each song. Until it does, a transposed song is in sharps and a song in its original key keeps the spelling its sheet was written in.
 _Avoid_: Accidentals, sharps or flats, enharmonic choice, notation
+### Songs
+
+**Original song**:
+A song the band wrote.
+_Avoid_: Own song, the original (that suggests another artist's version)
+
+**Cover song**:
+A song by another artist that the band plays.
+_Avoid_: Regular song, cover (on its own)
+
+**Band recording**:
+An uploaded audio file of the band playing a song. Any song can have one, but usually only original songs do.
+_Avoid_: Track, mp3, demo
+
+**Original recording**:
+The released version of a song, by whoever first put it out, that the band listens to in order to learn it. For an original song it is the band's own release. A song's original key is the key of its original recording.
+_Avoid_: Reference recording, Spotify song, the original
+
+**Reference video**:
+A YouTube video that helps the band learn or play a song: an official video, a live version, a lesson. It is kept apart from the original recording, even when it plays the same song.
+_Avoid_: YouTube link, tutorial. Plain "video" is fine in on-screen text where the song makes it clear.
+
+**Preview**:
+A short clip of an original recording, as opposed to the full song.
+_Avoid_: Sample, snippet
 
 ### Synced metronome
 
