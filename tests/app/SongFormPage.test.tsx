@@ -17,6 +17,7 @@ import { api, ApiError } from "../../src/app/api";
 import SongFormPage from "../../src/app/pages/SongFormPage";
 import { UNSAVED_MESSAGE } from "../../src/app/components/useUnsavedChanges";
 import { clearSongCache } from "../../src/app/songCache";
+import { clearLists } from "../../src/app/listCache";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -52,6 +53,7 @@ beforeEach(() => {
   Object.values(mocked).forEach((f) => f.mockReset());
   vi.restoreAllMocks();
   clearSongCache();
+  clearLists();
 });
 
 describe("SongFormPage", () => {

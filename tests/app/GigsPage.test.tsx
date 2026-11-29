@@ -12,7 +12,7 @@ vi.mock("../../src/app/api", async () => {
 
 import { api, ApiError } from "../../src/app/api";
 import GigsPage from "../../src/app/pages/GigsPage";
-import { clearLists } from "../../src/app/listCache";
+import { clearLists, loadList } from "../../src/app/listCache";
 
 // The tab lists are kept between visits; each test starts with none.
 beforeEach(() => clearLists());
@@ -61,6 +61,14 @@ describe("GigsPage playlist import", () => {
   it("loads the songs list once when the playlist section is opened", async () => {
     await openForm();
     expect(mocked.listSongs).not.toHaveBeenCalled();
+    await loadPlaylist();
+    expect(mocked.listSongs).toHaveBeenCalledTimes(1);
+    expect(within(screen.getByText("Wonderwall — Oasis").closest("label")!).getByText("in Songs")).toBeInTheDocument();
+  });
+
+  it("uses the songs list the app already has, without asking the server again", async () => {
+    await loadList("songs");
+    await openForm();
     await loadPlaylist();
     expect(mocked.listSongs).toHaveBeenCalledTimes(1);
     expect(within(screen.getByText("Wonderwall — Oasis").closest("label")!).getByText("in Songs")).toBeInTheDocument();

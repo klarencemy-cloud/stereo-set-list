@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
-import { useList } from "../listCache";
+import { loadList, useList } from "../listCache";
 import PlaylistImport from "../components/PlaylistImport";
 import type { PlaylistTrack } from "../../shared/playlist";
 import type { Gig, SongSummary } from "../../shared/types";
@@ -26,7 +26,7 @@ export default function GigsPage() {
     setShowPlaylist(true);
     if (allSongs === null) {
       setAllSongs([]);
-      api.listSongs().then(setAllSongs, () => {
+      loadList("songs").then(setAllSongs, () => {
         // Only the "in Songs" markers need it; the import itself still works and reuses songs.
       });
     }

@@ -76,11 +76,15 @@ function send(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-/** What a change on the server made stale: song ids, gig ids (their setlists) and track ids, or "all". */
+/**
+ * What a change on the server made stale: song ids, gig ids (their setlists) and band recording
+ * ids, or "all". `deleted` names the ones that no longer exist at all.
+ */
 export interface Change {
   songs?: string[] | "all";
   setlists?: string[] | "all";
   tracks?: string[] | "all";
+  deleted?: { songs?: string[]; gigs?: string[]; tracks?: string[] };
 }
 
 const listeners = new Set<(change: Change) => void>();
@@ -128,7 +132,7 @@ export const api = {
     changing({ songs: [id] }, () => json<Song>(`/api/songs/${id}`, send("PUT", { ...patch, baseVersion }))),
   // The server also takes the song out of every setlist.
   deleteSong: (id: string): Promise<void> =>
-    changing({ songs: [id], setlists: "all" }, async () => {
+    changing({ songs: [id], setlists: "all", deleted: { songs: [id] } }, async () => {
       await request(`/api/songs/${id}`, { method: "DELETE" });
     }),
 
@@ -143,13 +147,13 @@ export const api = {
   updateGig: (id: string, patch: Partial<GigInput>, baseVersion?: string) =>
     changing({ setlists: [id] }, () => json<Gig>(`/api/gigs/${id}`, send("PUT", { ...patch, baseVersion }))),
   deleteGig: (id: string): Promise<void> =>
-    changing({ setlists: [id] }, async () => {
+    changing({ setlists: [id], deleted: { gigs: [id] } }, async () => {
       await request(`/api/gigs/${id}`, { method: "DELETE" });
     }),
 
   listTracks: () => json<Track[]>("/api/tracks"),
   getTrack: (id: string) => json<Track>(`/api/tracks/${id}`),
-  // May make the track its song, and records the song on the track.
+  // May make the band recording its own song, and records the song on the band recording.
   linkTrackSong: (id: string) =>
     changing(
       (s: Song) => ({ songs: [s.id], tracks: [id] }),
@@ -163,7 +167,7 @@ export const api = {
       (t: Track) => ({ songs: t.songId ? [t.songId] : [], tracks: [id] }),
       () => json<Track>(`/api/tracks/${id}`, send("PUT", { title })),
     ),
-  // Each part changes the track's upload progress in the tracks list.
+  // Each part changes the band recording's upload progress in the Original Songs list.
   putTrackPart: (id: string, n: number, bytes: Blob | ArrayBuffer): Promise<void> =>
     changing({ tracks: [id] }, async () => {
       await request(`/api/tracks/${id}/parts/${n}`, {
@@ -176,7 +180,7 @@ export const api = {
     (await request(`/api/tracks/${id}/parts/${n}`)).arrayBuffer(),
   // The server also deletes the linked song (whose id isn't known here) and takes it out of setlists.
   deleteTrack: (id: string): Promise<void> =>
-    changing({ songs: "all", setlists: "all", tracks: [id] }, async () => {
+    changing({ songs: "all", setlists: "all", tracks: [id], deleted: { tracks: [id] } }, async () => {
       await request(`/api/tracks/${id}`, { method: "DELETE" });
     }),
 

@@ -14,6 +14,7 @@ import { api, ApiError } from "../../src/app/api";
 import type { MetroSession } from "../../src/shared/metronome";
 import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, peekSong } from "../../src/app/songCache";
+import { clearLists } from "../../src/app/listCache";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -49,6 +50,7 @@ beforeEach(() => {
   localStorage.clear();
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   clearSongCache();
+  clearLists();
   Object.values(mocked).forEach((f) => f.mockReset());
   mocked.getSong.mockResolvedValue({ ...song });
   serve(mocked.getMetronome, null);
@@ -103,6 +105,7 @@ describe("SongPage", () => {
     // Remembered on this phone for the next visit.
     view.unmount();
     clearSongCache();
+    clearLists();
     renderPage();
     await screen.findByText("No capo");
     expect(chords()).toEqual(["Bb", "Eb"]);
@@ -510,6 +513,7 @@ describe("SongPage lyrics mode", () => {
     fireEvent.click(screen.getByRole("button", { name: "Chords: on" }));
     first.unmount();
     clearSongCache();
+    clearLists();
     mocked.getSong.mockResolvedValue({ ...song, id: "s2" });
     renderPage("/songs/s2");
     expect(await screen.findByRole("button", { name: "Chords: off" })).toBeInTheDocument();
@@ -790,6 +794,7 @@ describe("SongPage original recording", () => {
     expect(screen.queryByRole("link", { name: "Open in Spotify" })).not.toBeInTheDocument();
     cleanup();
     clearSongCache();
+    clearLists();
     mocked.getSong.mockResolvedValue({ ...song });
     renderPage();
     await screen.findByText("Test Song");
@@ -891,6 +896,7 @@ describe("SongPage reference videos", () => {
     expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
     cleanup();
     clearSongCache();
+    clearLists();
     mocked.getSong.mockResolvedValue({ ...song });
     renderPage();
     await screen.findByText("Test Song");

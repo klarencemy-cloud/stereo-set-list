@@ -8,7 +8,7 @@ vi.mock("../../src/app/api", async () => {
 
 import { api, ApiError } from "../../src/app/api";
 import { clearLists, loadList, peekList, useList } from "../../src/app/listCache";
-import { CACHE_TTL_MS } from "../../src/app/songCache";
+import { CACHE_TTL_MS } from "../../src/app/cache";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const summary = (id: string) => ({
@@ -139,9 +139,10 @@ describe("a change through api.ts", () => {
   }
   afterEach(() => vi.unstubAllGlobals());
 
-  // Songs and tracks are tied together on the server (an original song is its track: renaming or
-  // deleting one changes the other), so a change to either makes both lists stale. Gigs hold songs
-  // only by id, so they go stale when a gig changes or a song is taken out of setlists.
+  // Songs and band recordings are tied together on the server (an original song is its band
+  // recording: renaming or deleting one changes the other), so a change to either makes both lists
+  // out of date. Gigs hold songs only by id, so they go out of date when a gig changes or a song is
+  // taken out of setlists.
   const changes: [string, () => Promise<unknown>, ("songs" | "gigs" | "tracks")[], unknown?][] = [
     ["createSong", () => api.createSong({} as never), ["songs", "tracks"]],
     ["updateSong", () => api.updateSong("s1", {}), ["songs", "tracks"]],
@@ -156,14 +157,42 @@ describe("a change through api.ts", () => {
     ["linkTrackSong", () => api.linkTrackSong("t1"), ["songs", "tracks"]],
     ["deleteTrack", () => api.deleteTrack("t1"), ["songs", "gigs", "tracks"]],
   ];
+  const fetcherOf = { songs: "listSongs", gigs: "listGigs", tracks: "listTracks" } as const;
 
-  it.each(changes)("%s forgets the lists it changes, and only those", async (_name, run, stale, body) => {
+  it.each(changes)("%s marks the lists it changes out of date, and only those", async (_name, run, stale, body) => {
     await cacheAll();
     fakeFetch(body);
     await run();
     for (const name of ["songs", "gigs", "tracks"] as const) {
-      expect(peekList(name) === undefined, name).toBe(stale.includes(name));
+      // Still there to show at once...
+      expect(peekList(name), name).toBeDefined();
+      // ...but asked for again if it is out of date.
+      await loadList(name);
+      expect(mocked[fetcherOf[name]], name).toHaveBeenCalledTimes(stale.includes(name) ? 2 : 1);
     }
+  });
+
+  it("after a save, a page opening the list shows it at once and refreshes it quietly", async () => {
+    await cacheAll();
+    fakeFetch();
+    await api.updateSong("s1", {});
+    mocked.listSongs.mockResolvedValue([summary("s1"), summary("s2")]);
+    const h = renderHook(() => useList("songs"));
+    expect(h.result.current.list).toEqual([summary("s1")]);
+    await waitFor(() => expect(h.result.current.list).toHaveLength(2));
+  });
+
+  it("a delete takes its row out of the saved list at once", async () => {
+    mocked.listGigs.mockResolvedValue([{ id: "g1" }, { id: "g2" }]);
+    mocked.listTracks.mockResolvedValue([{ id: "t1" }, { id: "t2" }]);
+    await cacheAll();
+    fakeFetch();
+    await api.deleteGig("g1");
+    await api.deleteSong("s1");
+    await api.deleteTrack("t1");
+    expect(peekList("gigs")).toEqual([{ id: "g2" }]);
+    expect(peekList("songs")).toEqual([]);
+    expect(peekList("tracks")).toEqual([{ id: "t2" }]);
   });
 
   it("a load that started before the change does not put the old list back", async () => {

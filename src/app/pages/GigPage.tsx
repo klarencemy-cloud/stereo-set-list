@@ -11,7 +11,8 @@ import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
 import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
 import { loadGig, loadSong, peekGig, rememberGig } from "../songCache";
-import { loadList, peekList } from "../listCache";
+import { loadList, peekList, refreshList } from "../listCache";
+import { showThenRefresh } from "../cache";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
 import { useVersionedRecord } from "../components/useVersionedRecord";
 import type { PlaylistTrack } from "../../shared/playlist";
@@ -42,31 +43,20 @@ export default function GigPage() {
   const [printJob, setPrintJob] = useState<PrintJob | null>(null);
 
   useEffect(() => {
-    let alive = true;
     // A gig seen before (here, or in the Gigs list) shows straight away, with no loading screen,
     // as long as the songs are known too (without them the setlist would look empty);
     // loadGig and loadList then bring newer copies if these are old.
     const seenGig = peekGig(id) ?? peekList("gigs")?.find((g) => g.id === id);
     const seenSongs = peekList("songs");
-    const shown = !!seenGig && !!seenSongs;
-    if (seenGig && seenSongs) {
-      gigSave.load(seenGig);
-      setSongs(seenSongs);
-    }
-    Promise.all([loadGig(id), loadList("songs")]).then(
+    return showThenRefresh<[Gig, SongSummary[]]>(
+      seenGig && seenSongs ? [seenGig, seenSongs] : undefined,
+      () => Promise.all([loadGig(id), loadList("songs")]),
       ([g, s]) => {
-        if (!alive) return;
         gigSave.load(g);
         setSongs(s);
       },
-      (e) => {
-        // With a copy on screen, a failed refresh (a weak signal, say) leaves it there quietly.
-        if (alive && !shown) setError(e instanceof ApiError ? e.message : "Could not load this gig.");
-      },
+      (e) => setError(e instanceof ApiError ? e.message : "Could not load this gig."),
     );
-    return () => {
-      alive = false;
-    };
   }, [id]);
 
   if (!gig) {
@@ -142,7 +132,7 @@ export default function GigPage() {
     setError("");
     setEditingDetails(false);
     // Their setlist may have songs this page hasn't loaded yet.
-    api.listSongs().then(setSongs, () => {});
+    refreshList("songs").then(setSongs, () => {});
   }
 
   async function saveOffline() {

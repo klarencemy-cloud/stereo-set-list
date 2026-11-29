@@ -2,12 +2,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
-  return { ...actual, api: { ...actual.api, getSong: vi.fn(), getGig: vi.fn(), listSongs: vi.fn() } };
+  return {
+    ...actual,
+    api: { ...actual.api, getSong: vi.fn(), getGig: vi.fn(), listSongs: vi.fn(), listGigs: vi.fn() },
+  };
 });
 
 import { api, ApiError } from "../../src/app/api";
+import { CACHE_TTL_MS } from "../../src/app/cache";
+import { clearLists, loadList, peekList } from "../../src/app/listCache";
+import { toSongSummary } from "../../src/shared/song";
 import {
-  CACHE_TTL_MS,
   clearSongCache,
   loadGig,
   loadSetlist,
@@ -26,6 +31,7 @@ const song = (id: string, bandKey = "A") => ({
 
 beforeEach(() => {
   clearSongCache();
+  clearLists();
   Object.values(mocked).filter((f) => vi.isMockFunction(f)).forEach((f) => f.mockReset());
   mocked.getSong.mockImplementation(async (id: string) => song(id));
 });
@@ -126,6 +132,23 @@ describe("songCache", () => {
     expect(mocked.getSong).toHaveBeenCalledTimes(1);
   });
 
+  it("rememberSong also updates the song's row in the songs list, so the Songs tab shows the new key", async () => {
+    mocked.listSongs.mockResolvedValue([toSongSummary(song("s1")), toSongSummary(song("s2"))]);
+    await loadList("songs");
+    rememberSong(song("s1", "Bb"));
+    expect(peekList("songs")?.map((s) => s.bandKey)).toEqual(["Bb", "A"]);
+  });
+
+  it("loadSetlist uses the gig and songs list the app already has", async () => {
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a"] });
+    mocked.listSongs.mockResolvedValue([song("a")]);
+    await loadGig("g1");
+    await loadList("songs");
+    expect((await loadSetlist("g1")).ids).toEqual(["a"]);
+    expect(mocked.getGig).toHaveBeenCalledTimes(1);
+    expect(mocked.listSongs).toHaveBeenCalledTimes(1);
+  });
+
   it("loadSetlist drops deleted songs and is fetched once", async () => {
     mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a", "gone", "b"] });
     mocked.listSongs.mockResolvedValue([song("a"), song("b")]);
@@ -194,6 +217,13 @@ describe("songCache", () => {
       expect(mocked.getGig).toHaveBeenCalledTimes(1);
     });
 
+    it("rememberGig also updates the gig's row in the Gigs list", async () => {
+      mocked.listGigs.mockResolvedValue([gig("g1"), gig("g2")]);
+      await loadList("gigs");
+      rememberGig(gig("g1", "Renamed"));
+      expect(peekList("gigs")?.map((g) => g.name)).toEqual(["Renamed", "G"]);
+    });
+
     it("a change to the gig's setlist forgets it", async () => {
       await loadGig("g1");
       await loadGig("g2");
@@ -220,6 +250,7 @@ describe("songCache", () => {
     await loadSong("s1");
     await loadSetlist("g1");
     expect(mocked.getSong).toHaveBeenCalledTimes(2);
-    expect(mocked.getGig).toHaveBeenCalledTimes(3);
+    // loadSetlist reads the gig through loadGig, so the first two loads asked once.
+    expect(mocked.getGig).toHaveBeenCalledTimes(2);
   });
 });
