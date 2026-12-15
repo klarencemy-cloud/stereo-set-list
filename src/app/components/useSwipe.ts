@@ -7,11 +7,12 @@ export const SWIPE_MAX_MS = 600;
 /**
  * Calls onLeft when the finger moves left across the element (and onRight for right),
  * for a quick, mostly sideways swipe. Content that can still scroll sideways in that
- * direction scrolls instead, so wide chord lines stay readable.
+ * direction scrolls instead, so wide chord lines stay readable. A touch that starts inside an element matching
+ * `ignore` (something dragged by its own handler) is never a swipe.
  */
 export function useSwipe(
   ref: RefObject<HTMLElement>,
-  handlers: { onLeft?: () => void; onRight?: () => void },
+  handlers: { onLeft?: () => void; onRight?: () => void; ignore?: string },
 ): void {
   const latest = useRef(handlers);
   latest.current = handlers;
@@ -31,6 +32,11 @@ export function useSwipe(
         return;
       }
       multiTouch = false;
+      const ignore = latest.current.ignore;
+      if (ignore && e.target instanceof Element && e.target.closest(ignore)) {
+        start = null;
+        return;
+      }
       const t = e.touches[0];
       // Read the edges now: by touchend the drag itself may have scrolled the line to an edge.
       start = t

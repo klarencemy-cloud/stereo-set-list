@@ -93,6 +93,30 @@ _Avoid_: Clash, merge error, stale write
 The choice, offered after a conflict, to see the bandmate's saved version in place of your unsaved change. Never made for you.
 _Avoid_: Refresh, sync, merge
 
+### Stage
+
+**Stage**:
+A song shown full screen as a slideshow, to read from while playing live. From a gig it runs on through the setlist, song after song.
+_Avoid_: Teleprompter, presentation mode, full screen
+
+**Part**:
+A labelled piece of a song's sheet, such as Verse 1, Chorus or Bridge, as the sheet writes it. A part written once is shown once: a "[Chorus]" cue is not filled in.
+_Avoid_: Section, block, stanza
+
+**Slide**:
+One screen of a song in stage. Each part starts a new slide; a part too long for the screen carries on onto the next.
+_Avoid_: Page, screen, card
+
+**Setlist note**:
+A short note on one song in one gig's setlist, written by whoever makes the setlist and seen by the whole band. In stage it shows on that song's first slide.
+_Avoid_: Gig note, song note
+
+**Stage note**:
+A personal reminder typed onto a slide and dragged beside the lyric it is about. It belongs to one song, is kept on this device only, and no bandmate sees it.
+_Avoid_: Annotation, comment, sticky note, setlist note
+
+Everything changed in stage (columns, lyrics and chords, colours, stage notes) is kept on this device only and never shared with the band.
+
 ### Printing
 
 **Floor sheet**:

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
@@ -183,7 +183,6 @@ describe("SongPage", () => {
     expect(screen.queryByRole("button", { name: "Exit stage" })).not.toBeInTheDocument();
     fireEvent.click(stage);
     expect(document.body.classList.contains("stage")).toBe(true);
-    expect(screen.getByRole("button", { name: "Stage" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Exit stage" }));
     expect(document.body.classList.contains("stage")).toBe(false);
     expect(screen.queryByRole("button", { name: "Exit stage" })).not.toBeInTheDocument();
@@ -197,10 +196,11 @@ describe("SongPage", () => {
     );
     renderPage("/songs/s1?gig=g1");
     fireEvent.click(await screen.findByRole("button", { name: "Stage" }));
-    fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
-    await screen.findByRole("heading", { name: "Song sC" });
+    await waitFor(() => {
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+      expect(screen.getByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+    });
     expect(document.body.classList.contains("stage")).toBe(true);
-    expect(screen.getByRole("button", { name: "Exit stage" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Exit stage" }));
     expect(document.body.classList.contains("stage")).toBe(false);
   });
@@ -961,5 +961,434 @@ describe("SongPage coming back to it", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
     expect(screen.queryByText("offline")).not.toBeInTheDocument();
+  });
+});
+
+describe("SongPage stage", () => {
+  const twoParts = "[Verse 1]\n[ch]G[/ch]\nHello\n\n[Chorus]\n[ch]C[/ch]\nSing it";
+  const summary = (id: string) => ({ ...song, id, content: undefined });
+  const key = (k: string) => fireEvent.keyDown(window, { key: k });
+  const slide = () => screen.getByTestId("stage-slide");
+
+  async function openStage(path = "/songs/s1") {
+    renderPage(path);
+    fireEvent.click(await screen.findByRole("button", { name: "Stage" }));
+    return screen.findByTestId("stage-slide");
+  }
+
+  /** A gig of sA, s1 then sC, each song with two parts; `setlist` overrides the plain order. */
+  function gig(setlist?: unknown[]) {
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["sA", "s1", "sC"], setlist });
+    mocked.listSongs.mockResolvedValue([summary("sA"), summary("s1"), summary("sC")]);
+    mocked.getSong.mockImplementation(async (id: string) => ({
+      ...song,
+      id,
+      title: id === "s1" ? "Test Song" : `Song ${id}`,
+      content: twoParts,
+    }));
+  }
+
+  beforeEach(() => {
+    mocked.getSong.mockResolvedValue({ ...song, content: twoParts });
+  });
+
+  it("shows the song one part at a time, with the title, in the band key", async () => {
+    await openStage();
+    expect(slide()).toHaveTextContent("[Verse 1]");
+    expect(slide()).toHaveTextContent("Hello");
+    expect(slide()).not.toHaveTextContent("Sing it");
+    expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+    // G in the original key, A in the band key; the key itself is never shown.
+    expect(Array.from(slide().querySelectorAll(".stage-chord")).map((c) => c.textContent)).toEqual(["A"]);
+    expect(screen.queryByText(/Key:/)).not.toBeInTheDocument();
+  });
+
+  it("moves between slides with the arrow keys, Space and Page Down/Up, staying put at either end", async () => {
+    await openStage();
+    key("ArrowRight");
+    expect(slide()).toHaveTextContent("[Chorus]");
+    expect(slide()).toHaveTextContent("D");
+    key("ArrowRight");
+    expect(slide()).toHaveTextContent("[Chorus]");
+    key("ArrowLeft");
+    expect(slide()).toHaveTextContent("[Verse 1]");
+    key("ArrowLeft");
+    expect(slide()).toHaveTextContent("[Verse 1]");
+    key(" ");
+    expect(slide()).toHaveTextContent("[Chorus]");
+    key("PageUp");
+    expect(slide()).toHaveTextContent("[Verse 1]");
+    key("PageDown");
+    expect(slide()).toHaveTextContent("[Chorus]");
+  });
+
+  it("goes forward with a tap on the right third and back on the left third", async () => {
+    await openStage();
+    const stage = screen.getByTestId("stage");
+    fireEvent.click(stage, { clientX: window.innerWidth - 10 });
+    expect(slide()).toHaveTextContent("[Chorus]");
+    fireEvent.click(stage, { clientX: 10 });
+    expect(slide()).toHaveTextContent("[Verse 1]");
+  });
+
+  it("goes forward with a swipe left and back with a swipe right", async () => {
+    await openStage();
+    const stage = screen.getByTestId("stage");
+    fireEvent.touchStart(stage, { touches: [{ clientX: 300, clientY: 100 }] });
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 180, clientY: 105 }] });
+    expect(slide()).toHaveTextContent("[Chorus]");
+    fireEvent.touchStart(stage, { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 220, clientY: 100 }] });
+    expect(slide()).toHaveTextContent("[Verse 1]");
+  });
+
+  it("leaves stage with Escape", async () => {
+    await openStage();
+    key("Escape");
+    expect(screen.queryByTestId("stage")).not.toBeInTheDocument();
+    expect(document.body.classList.contains("stage")).toBe(false);
+    expect(screen.getByRole("button", { name: "Stage" })).toBeInTheDocument();
+  });
+
+  it("from a gig, runs on from the last slide into the next song and back to the previous song's last slide", async () => {
+    gig();
+    await openStage("/songs/s1?gig=g1");
+    await waitFor(() => expect(mocked.getGig).toHaveBeenCalled());
+    key("ArrowRight");
+    await waitFor(() => {
+      key("ArrowRight");
+      expect(screen.getByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+    });
+    expect(slide()).toHaveTextContent("[Verse 1]");
+    await waitFor(() => {
+      key("ArrowLeft");
+      expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+    });
+    expect(slide()).toHaveTextContent("[Chorus]");
+  });
+
+  it("starts on the first slide again when stage is reopened after coming back from the next song", async () => {
+    gig();
+    await openStage("/songs/sC?gig=g1");
+    await waitFor(() => {
+      key("ArrowLeft");
+      expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+    });
+    expect(slide()).toHaveTextContent("[Chorus]");
+    fireEvent.click(screen.getByRole("button", { name: "Exit stage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stage" }));
+    expect(slide()).toHaveTextContent("[Verse 1]");
+  });
+
+  it("stays on the last slide of the gig's last song", async () => {
+    gig();
+    await openStage("/songs/sC?gig=g1");
+    await waitFor(() => expect(mocked.getGig).toHaveBeenCalled());
+    key("ArrowRight");
+    key("ArrowRight");
+    key("ArrowRight");
+    expect(screen.getByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+    expect(slide()).toHaveTextContent("[Chorus]");
+  });
+
+  it("shows a break in the setlist as a slide of its own between the songs", async () => {
+    gig([
+      { type: "song", songId: "sA" },
+      { type: "song", songId: "s1" },
+      { type: "break", id: "k", label: "Set 2" },
+      { type: "song", songId: "sC" },
+    ]);
+    await openStage("/songs/s1?gig=g1");
+    // Two parts and the break.
+    await screen.findByText("1 / 3");
+    key("ArrowRight");
+    key("ArrowRight");
+    expect(slide()).toHaveTextContent("Set 2");
+    expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+    key("ArrowRight");
+    await screen.findByRole("heading", { name: "Song sC" });
+    await waitFor(() => {
+      key("ArrowLeft");
+      expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+    });
+    await waitFor(() => expect(slide()).toHaveTextContent("Set 2"));
+  });
+
+  it("shows the setlist note on the song's first slide only", async () => {
+    gig([
+      { type: "song", songId: "sA" },
+      { type: "song", songId: "s1", note: "Klarence count-in" },
+      { type: "song", songId: "sC" },
+    ]);
+    await openStage("/songs/s1?gig=g1");
+    expect(await screen.findByRole("note")).toHaveTextContent("Klarence count-in");
+    key("ArrowRight");
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("opened from the Songs list, stops at the end of the song", async () => {
+    await openStage();
+    key("ArrowRight");
+    key("ArrowRight");
+    expect(slide()).toHaveTextContent("[Chorus]");
+    expect(mocked.getGig).not.toHaveBeenCalled();
+  });
+
+  describe("toolbar", () => {
+    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    const chordsShown = () => slide().querySelectorAll(".stage-chord").length;
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it("shows lyrics only or chords only, starting at both", async () => {
+      await openStage();
+      expect(pressed("Both")).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+      expect(chordsShown()).toBe(0);
+      expect(slide()).toHaveTextContent("Hello");
+      fireEvent.click(screen.getByRole("button", { name: "Chords" }));
+      expect(chordsShown()).toBe(1);
+      expect(slide()).not.toHaveTextContent("Hello");
+      expect(slide()).toHaveTextContent("[Verse 1]");
+    });
+
+    it("remembers the mode for the song in this gig only, apart from the song on its own", async () => {
+      gig();
+      await openStage("/songs/s1?gig=g1");
+      fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+      cleanup();
+      await openStage("/songs/s1?gig=g1");
+      expect(pressed("Lyrics")).toBe("true");
+      cleanup();
+      await openStage("/songs/s1");
+      expect(pressed("Both")).toBe("true");
+    });
+
+    it("applies the mode to every song in the gig after asking, and not to the song outside the gig", async () => {
+      gig();
+      const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+      await openStage("/songs/s1?gig=g1");
+      await screen.findByText("1 / 2");
+      fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Apply to all songs in this gig" }));
+      expect(confirm).toHaveBeenCalled();
+      cleanup();
+      await openStage("/songs/sC?gig=g1");
+      expect(pressed("Both")).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "Chords" }));
+      confirm.mockReturnValue(true);
+      fireEvent.click(await screen.findByRole("button", { name: "Apply to all songs in this gig" }));
+      cleanup();
+      await openStage("/songs/sA?gig=g1");
+      expect(pressed("Chords")).toBe("true");
+      cleanup();
+      await openStage("/songs/sA");
+      expect(pressed("Both")).toBe("true");
+    });
+
+    it("has no apply-to-gig button outside a gig", async () => {
+      await openStage();
+      expect(screen.queryByRole("button", { name: "Apply to all songs in this gig" })).not.toBeInTheDocument();
+    });
+
+    it("puts the slide in two columns, taking in the next part, remembered for the song", async () => {
+      await openStage();
+      expect(pressed("1 column")).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "2 columns" }));
+      expect(slide().querySelectorAll(".stage-column")).toHaveLength(2);
+      expect(slide()).toHaveTextContent("Sing it");
+      expect(screen.getByText("1 / 1")).toBeInTheDocument();
+      cleanup();
+      await openStage();
+      expect(pressed("2 columns")).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "1 column" }));
+      expect(screen.getByText("1 / 2")).toBeInTheDocument();
+    });
+
+    it("changes the lyric and chord colours with one tap, for every song on this device, and Automatic undoes it", async () => {
+      await openStage();
+      fireEvent.click(screen.getByRole("button", { name: "Colours" }));
+      fireEvent.click(within(screen.getByRole("group", { name: "Lyrics colour" })).getByRole("button", { name: "Yellow" }));
+      fireEvent.click(within(screen.getByRole("group", { name: "Chords colour" })).getByRole("button", { name: "Blue" }));
+      const stage = screen.getByTestId("stage");
+      expect(stage.style.getPropertyValue("--stage-lyrics")).toBe("#fff200");
+      expect(stage.style.getPropertyValue("--stage-chords")).toBe("#00a2e8");
+      cleanup();
+      await openStage();
+      expect(screen.getByTestId("stage").style.getPropertyValue("--stage-lyrics")).toBe("#fff200");
+      fireEvent.click(screen.getByRole("button", { name: "Colours" }));
+      fireEvent.click(screen.getByRole("button", { name: "Automatic" }));
+      expect(screen.getByTestId("stage").style.getPropertyValue("--stage-lyrics")).toBe("");
+      expect(screen.getByTestId("stage").style.getPropertyValue("--stage-chords")).toBe("");
+    });
+
+    it("makes the text bigger and smaller, remembered on this device", async () => {
+      await openStage();
+      const size = () => parseFloat(slide().style.fontSize);
+      const start = size();
+      fireEvent.click(screen.getByRole("button", { name: "Bigger text" }));
+      expect(size()).toBeGreaterThan(start);
+      cleanup();
+      await openStage();
+      expect(size()).toBeGreaterThan(start);
+      fireEvent.click(screen.getByRole("button", { name: "Smaller text" }));
+      fireEvent.click(screen.getByRole("button", { name: "Smaller text" }));
+      expect(size()).toBeLessThan(start);
+    });
+
+    /** A pointer moving over the stage: a mouse, or the move a touch screen reports with a tap. */
+    const pointerMove = (el: HTMLElement, pointerType: "mouse" | "touch") => {
+      const ev = new MouseEvent("pointermove", { bubbles: true });
+      Object.defineProperty(ev, "pointerType", { value: pointerType });
+      fireEvent(el, ev);
+    };
+
+    it("hides the controls after 3 seconds still, and shows them on a mouse move or a tap in the middle", async () => {
+      await openStage();
+      vi.useFakeTimers();
+      const stage = screen.getByTestId("stage");
+      pointerMove(stage, "mouse");
+      expect(stage).not.toHaveClass("stage-idle");
+      act(() => vi.advanceTimersByTime(3000));
+      expect(stage).toHaveClass("stage-idle");
+      pointerMove(stage, "mouse");
+      expect(stage).not.toHaveClass("stage-idle");
+      act(() => vi.advanceTimersByTime(3000));
+      fireEvent.click(stage, { clientX: window.innerWidth / 2 });
+      expect(stage).not.toHaveClass("stage-idle");
+      expect(slide()).toHaveTextContent("[Verse 1]");
+    });
+
+    it("keeps the controls hidden when a tap on a side changes the slide", async () => {
+      await openStage();
+      vi.useFakeTimers();
+      const stage = screen.getByTestId("stage");
+      pointerMove(stage, "mouse");
+      act(() => vi.advanceTimersByTime(3000));
+      pointerMove(stage, "touch");
+      fireEvent.click(stage, { clientX: window.innerWidth - 10 });
+      expect(slide()).toHaveTextContent("[Chorus]");
+      expect(stage).toHaveClass("stage-idle");
+    });
+  });
+
+  describe("stage notes", () => {
+    const notes = () => screen.queryAllByTestId("stage-note");
+    const rowOf = (note: HTMLElement) => note.closest("[data-row]") as HTMLElement;
+
+    async function addNote(text: string) {
+      fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+      const box = screen.getByRole("textbox", { name: "Note text" });
+      expect(box).toHaveFocus();
+      fireEvent.change(box, { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    }
+
+    it("adds a note beside a line of the slide, kept for the song on this device", async () => {
+      await openStage();
+      await addNote("bibilis");
+      expect(notes()).toHaveLength(1);
+      expect(notes()[0]).toHaveTextContent("bibilis");
+      expect(slide()).toContainElement(notes()[0]);
+      cleanup();
+      await openStage();
+      expect(notes()[0]).toHaveTextContent("bibilis");
+    });
+
+    it("shows the note only on its own slide, in every mode", async () => {
+      await openStage();
+      key("ArrowRight");
+      await addNote("palm mute");
+      key("ArrowLeft");
+      expect(notes()).toHaveLength(0);
+      key("ArrowRight");
+      expect(notes()).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+      expect(notes()).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Chords" }));
+      expect(notes()).toHaveLength(1);
+    });
+
+    it("doesn't change slides while typing in a note", async () => {
+      await openStage();
+      fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Note text" }), { key: "ArrowRight" });
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Note text" }), { key: " " });
+      expect(slide()).toHaveTextContent("[Verse 1]");
+    });
+
+    it("doesn't change slides when a finger drags a note sideways", async () => {
+      await openStage();
+      await addNote("bibilis");
+      fireEvent.touchStart(notes()[0], { touches: [{ clientX: 300, clientY: 100 }] });
+      fireEvent.touchEnd(notes()[0], { changedTouches: [{ clientX: 120, clientY: 100 }] });
+      expect(slide()).toHaveTextContent("[Verse 1]");
+    });
+
+    it("drops a note left empty", async () => {
+      await openStage();
+      await addNote("   ");
+      expect(notes()).toHaveLength(0);
+    });
+
+    it("opens a note with a tap to change its words, colour and size, or delete it", async () => {
+      await openStage();
+      await addNote("bibilis");
+      const note = notes()[0];
+      fireEvent(note, new MouseEvent("pointerdown", { bubbles: true, clientX: 500, clientY: 100 }));
+      fireEvent(window, new MouseEvent("pointerup", { bubbles: true, clientX: 500, clientY: 100 }));
+      const box = screen.getByRole("textbox", { name: "Note text" });
+      expect(box).toHaveValue("bibilis");
+      fireEvent.click(within(screen.getByRole("group", { name: "Note colour" })).getByRole("button", { name: "Yellow" }));
+      fireEvent.click(screen.getByRole("button", { name: "Large" }));
+      expect(notes()[0]).toHaveClass("stage-note-l");
+      expect(notes()[0].style.color).toBe("rgb(255, 242, 0)");
+      fireEvent.click(screen.getByRole("button", { name: "Delete note" }));
+      expect(notes()).toHaveLength(0);
+      cleanup();
+      await openStage();
+      expect(notes()).toHaveLength(0);
+    });
+
+    it("drags a note to the line nearest where it is dropped, and across it", async () => {
+      await openStage();
+      // Rows 40px tall, 1000px wide, one under the other: [Verse 1], A, Hello.
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        const at = this.dataset.row ? Number(this.dataset.row.split(":")[1]) : 0;
+        return { top: at * 40, bottom: at * 40 + 40, left: 0, right: 1000, width: 1000, height: 40, x: 0, y: at * 40, toJSON() {} } as DOMRect;
+      });
+      await addNote("bibilis");
+      expect(rowOf(notes()[0])).toHaveTextContent("Hello");
+      fireEvent(notes()[0], new MouseEvent("pointerdown", { bubbles: true, clientX: 10, clientY: 90 }));
+      fireEvent(window, new MouseEvent("pointermove", { bubbles: true, clientX: 210, clientY: 50 }));
+      fireEvent(window, new MouseEvent("pointerup", { bubbles: true, clientX: 210, clientY: 50 }));
+      expect(screen.queryByRole("textbox", { name: "Note text" })).not.toBeInTheDocument();
+      expect(rowOf(notes()[0])).toHaveTextContent(/^A/);
+      expect(notes()[0].style.left).toBe("20%");
+      vi.restoreAllMocks();
+    });
+
+    it("moves a note whose part a bandmate removed to the first slide, marked moved, until it is dragged", async () => {
+      localStorage.setItem(
+        "stereo-set:stage-notes:s1",
+        JSON.stringify([{ id: "n1", text: "solo here", anchor: { part: "Bridge", src: 0, line: "x" }, x: 0.5, colour: null, size: "m" }]),
+      );
+      await openStage();
+      expect(notes()[0]).toHaveTextContent("solo here");
+      expect(notes()[0]).toHaveTextContent("moved");
+      fireEvent(notes()[0], new MouseEvent("pointerdown", { bubbles: true, clientX: 10, clientY: 10 }));
+      fireEvent(window, new MouseEvent("pointermove", { bubbles: true, clientX: 30, clientY: 10 }));
+      fireEvent(window, new MouseEvent("pointerup", { bubbles: true, clientX: 30, clientY: 10 }));
+      expect(notes()[0]).not.toHaveTextContent("moved");
+    });
+  });
+
+  it("says when a song has no lyrics or chords yet", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, content: "" });
+    await openStage();
+    expect(slide()).toHaveTextContent("No lyrics or chords yet");
   });
 });

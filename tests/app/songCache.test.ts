@@ -158,7 +158,7 @@ describe("songCache", () => {
     expect(mocked.listSongs).toHaveBeenCalledTimes(1);
   });
 
-  it("loadSetlist returns the notes by song id, and skips breaks", async () => {
+  it("loadSetlist returns the notes by song id, and the breaks after each song", async () => {
     mocked.getGig.mockResolvedValue({
       id: "g1",
       name: "G",
@@ -172,13 +172,36 @@ describe("songCache", () => {
       ],
     });
     mocked.listSongs.mockResolvedValue([song("s1"), song("s2")]);
-    expect(await loadSetlist("g1")).toEqual({ ids: ["s1", "s2"], notes: { s1: "Klarence count-in" } });
+    expect(await loadSetlist("g1")).toEqual({
+      ids: ["s1", "s2"],
+      notes: { s1: "Klarence count-in" },
+      breaksAfter: { s1: ["Set 2"] },
+    });
+  });
+
+  it("loadSetlist puts a break after a deleted song with the song before, and drops breaks before the first song", async () => {
+    mocked.getGig.mockResolvedValue({
+      id: "g1",
+      name: "G",
+      date: "2026-12-20",
+      songIds: ["s1", "gone", "s2"],
+      setlist: [
+        { type: "break", id: "k0", label: "Doors" },
+        { type: "song", songId: "s1" },
+        { type: "song", songId: "gone" },
+        { type: "break", id: "k1", label: "Set 2" },
+        { type: "break", id: "k2", label: "" },
+        { type: "song", songId: "s2" },
+      ],
+    });
+    mocked.listSongs.mockResolvedValue([song("s1"), song("s2")]);
+    expect((await loadSetlist("g1")).breaksAfter).toEqual({ s1: ["Set 2", ""] });
   });
 
   it("loadSetlist works with a legacy gig that only has songIds", async () => {
     mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a"] });
     mocked.listSongs.mockResolvedValue([song("a")]);
-    expect(await loadSetlist("g1")).toEqual({ ids: ["a"], notes: {} });
+    expect(await loadSetlist("g1")).toEqual({ ids: ["a"], notes: {}, breaksAfter: {} });
   });
 
   it("loadSetlist retries after a failure", async () => {

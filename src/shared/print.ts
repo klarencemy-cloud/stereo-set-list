@@ -1,4 +1,4 @@
-import { isTabLine, lyricsOnly, parseSheet, transposeContent } from "./sheet";
+import { isTabLine, lyricsOnly, parseSheet, songParts, transposeContent } from "./sheet";
 import type { SheetLine, SheetPart } from "./sheet";
 import { spellKey } from "./transpose";
 import type { Spelling } from "./transpose";
@@ -100,6 +100,26 @@ function isLyric(line: SheetLine | undefined): line is Line {
   return plainOf(line.parts).trim() !== "" && !isTabLine(line);
 }
 
+/** A part's lines as printed: each chord line joined to the lyric line under it. */
+function printRows(lines: SheetLine[]): PrintRow[] {
+  const rows: PrintRow[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.kind === "section" || !hasChord(line)) {
+      if (line.kind === "line") rows.push({ kind: "line", parts: line.parts });
+      continue;
+    }
+    const next = lines[i + 1];
+    if (isLyric(next)) {
+      rows.push(pairOf(line, plainOf(next.parts)));
+      i++;
+    } else {
+      rows.push(pairOf(line, null));
+    }
+  }
+  return rows;
+}
+
 /** One song laid out for the printed lyrics sheet, in the band key and the given spelling, with or without the chords. */
 export function printableSong(song: PrintSource, withChords: boolean, spelling: Spelling | null): PrintableSong {
   const key = spellKey(song.bandKey, song.originalKey, spelling);
@@ -118,26 +138,6 @@ export function printableSong(song: PrintSource, withChords: boolean, spelling: 
   const parsed = parseSheet(content);
   const lines = withChords ? parsed : lyricsOnly(parsed);
 
-  const blocks: PrintBlock[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.kind === "section") {
-      blocks.push({ label: line.label, rows: [] });
-      continue;
-    }
-    if (blocks.length === 0) blocks.push({ label: null, rows: [] });
-    const rows = blocks[blocks.length - 1].rows;
-    if (!hasChord(line)) {
-      rows.push({ kind: "line", parts: line.parts });
-      continue;
-    }
-    const next = lines[i + 1];
-    if (isLyric(next)) {
-      rows.push(pairOf(line, plainOf(next.parts)));
-      i++;
-    } else {
-      rows.push(pairOf(line, null));
-    }
-  }
+  const blocks = songParts(lines).map((part): PrintBlock => ({ label: part.label, rows: printRows(part.lines) }));
   return { ...base, empty: false, blocks };
 }

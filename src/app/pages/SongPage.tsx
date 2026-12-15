@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { loadSetlist, loadSong, peekSong, prefetchSong, rememberSong } from "../songCache";
 import { showThenRefresh } from "../cache";
@@ -26,16 +26,33 @@ import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
 import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
 import SongMetronome from "../components/SongMetronome";
+import StageView from "../components/StageView";
 import type { MetroSession } from "../../shared/metronome";
 import { songTempo } from "../../shared/song";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 
+/** Where this song sits in the gig it was opened from. */
+interface Neighbours {
+  prev: string | null;
+  next: string | null;
+  /** The gig's songs in order. */
+  ids: string[];
+  /** The breaks between this song and the next. */
+  breaks: string[];
+}
+const NO_NEIGHBOURS: Neighbours = { prev: null, next: null, ids: [], breaks: [] };
+
+/** Navigation state asking stage to open the song on its last slide (moving back from the song after it). */
+interface StageState {
+  stageAt?: "end";
+}
+
 export default function SongPage() {
   const { id = "" } = useParams();
   const [searchParams] = useSearchParams();
   const gigId = searchParams.get("gig");
-  const [neighbours, setNeighbours] = useState<{ prev: string | null; next: string | null }>({ prev: null, next: null });
+  const [neighbours, setNeighbours] = useState<Neighbours>(NO_NEIGHBOURS);
   const [setlistNote, setSetlistNote] = useState<string | null>(null);
   // The key change and the metronome's tempo save both save through this one copy.
   const songSave = useVersionedRecord<Song, Partial<SongInput>>(api.updateSong, { onStored: rememberSong });
@@ -88,19 +105,19 @@ export default function SongPage() {
 
   // Opened from a gig's setlist: work out the neighbouring songs.
   useEffect(() => {
-    setNeighbours({ prev: null, next: null });
+    setNeighbours(NO_NEIGHBOURS);
     setSetlistNote(null);
     if (!gigId) return;
     let alive = true;
     loadSetlist(gigId).then(
-      ({ ids, notes }) => {
+      ({ ids, notes, breaksAfter }) => {
         if (!alive) return;
         const i = ids.indexOf(id);
         if (i === -1) return;
         setSetlistNote(notes[id] ?? null);
         const prev = ids[i - 1] ?? null;
         const next = ids[i + 1] ?? null;
-        setNeighbours({ prev, next });
+        setNeighbours({ prev, next, ids, breaks: breaksAfter[id] ?? [] });
         // Fetch the neighbours now so Next and Previous open instantly.
         if (next) prefetchSong(next);
         if (prev) prefetchSong(prev);
@@ -120,6 +137,7 @@ export default function SongPage() {
   const font = useFontSize();
   const { spelling, toggle: toggleSpelling } = useSpelling(id);
   const navigate = useNavigate();
+  const location = useLocation();
   const sheetRef = useRef<HTMLDivElement>(null);
   const { prev, next } = neighbours;
   useSwipe(sheetRef, {
@@ -139,6 +157,18 @@ export default function SongPage() {
     setError(null);
     await songSave.save({ bandKey: next }, "Could not save the new key.");
   }
+
+  // "Open on the last slide" is for the one arrival from the next song: once stage has opened there, forget it, so
+  // leaving stage and opening it again starts at the top.
+  const stageAt = (location.state as StageState | null)?.stageAt;
+  useEffect(() => {
+    if (stageAt && song?.id === id) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [stageAt, song?.id, id]);
+
+  // Autoscroll moves the page, which stage covers: stop it on the way in.
+  useEffect(() => {
+    if (stage.on) setRunning(false);
+  }, [stage.on]);
 
   // Also shown while a song loads or fails to load: the top bar is hidden in stage mode, so this is the way out.
   const exitStage = stage.on && (
@@ -169,6 +199,27 @@ export default function SongPage() {
   const source = song.sourceUrl && /^https?:\/\//i.test(song.sourceUrl) ? song.sourceUrl : null;
   // Older offline copies have no tempo fields: that reads as unknown, shown as no number.
   const tempo = songTempo(song);
+
+  if (stage.on) {
+    return (
+      <StageView
+        key={song.id}
+        songId={song.id}
+        title={song.title}
+        gigId={gigId}
+        gigSongIds={neighbours.ids}
+        content={content}
+        setlistNote={setlistNote}
+        breaks={neighbours.breaks}
+        startAtEnd={stageAt === "end"}
+        onNextSong={next ? () => navigate(`/songs/${next}?gig=${gigId}`) : null}
+        onPrevSong={
+          prev ? () => navigate(`/songs/${prev}?gig=${gigId}`, { state: { stageAt: "end" } satisfies StageState }) : null
+        }
+        onExit={stage.toggle}
+      />
+    );
+  }
 
   return (
     <main className="page song-page">
