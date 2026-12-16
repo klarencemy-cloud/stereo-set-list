@@ -1329,6 +1329,106 @@ describe("SongPage stage", () => {
     expect(mocked.getGig).not.toHaveBeenCalled();
   });
 
+  describe("stage notes", () => {
+    const notesButton = () => screen.getByRole("button", { name: "Notes" });
+    const noteBox = () => screen.getByRole("textbox", { name: "Note" });
+    const notesShown = () => Array.from(slide().querySelectorAll(".stage-note")).map((n) => n.textContent?.trim());
+    const tapLine = (words: string) => fireEvent.click(within(slide()).getByText(words));
+
+    async function writeNote(words: string, text: string) {
+      tapLine(words);
+      fireEvent.change(noteBox(), { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    }
+
+    it("with Notes on, a tap on a line writes a note at its end, kept for the song on this device", async () => {
+      await openStage();
+      fireEvent.click(notesButton());
+      expect(notesButton()).toHaveAttribute("aria-pressed", "true");
+      await writeNote("Hello", "softer");
+      expect(notesShown()).toEqual(["softer"]);
+      expect(screen.queryByRole("textbox", { name: "Note" })).not.toBeInTheDocument();
+      cleanup();
+      await openStage();
+      expect(notesShown()).toEqual(["softer"]);
+    });
+
+    it("turns Notes off once a note is done, so the next tap turns the slide", async () => {
+      await openStage();
+      fireEvent.click(notesButton());
+      await writeNote("Hello", "softer");
+      expect(notesButton()).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(screen.getByTestId("stage"), { clientX: window.innerWidth - 10 });
+      expect(slide()).toHaveTextContent("[Chorus]");
+    });
+
+    it("finishes a note with Enter the same way", async () => {
+      await openStage();
+      fireEvent.click(notesButton());
+      tapLine("Hello");
+      fireEvent.change(noteBox(), { target: { value: "softer" } });
+      fireEvent.keyDown(noteBox(), { key: "Enter" });
+      expect(notesShown()).toEqual(["softer"]);
+      expect(notesButton()).toHaveAttribute("aria-pressed", "false");
+    });
+
+    it("doesn't turn the slide on a tap while Notes is on; the clicker still does", async () => {
+      await openStage();
+      fireEvent.click(notesButton());
+      fireEvent.click(screen.getByTestId("stage"), { clientX: window.innerWidth - 10 });
+      expect(slide()).toHaveTextContent("[Verse 1]");
+      key("ArrowRight");
+      expect(slide()).toHaveTextContent("[Chorus]");
+      fireEvent.click(notesButton());
+      fireEvent.click(screen.getByTestId("stage"), { clientX: 10 });
+      expect(slide()).toHaveTextContent("[Verse 1]");
+    });
+
+    it("opens a line's note on a tap on the line or the note, and Delete takes it off", async () => {
+      await openStage();
+      fireEvent.click(notesButton());
+      await writeNote("Hello", "softer");
+      fireEvent.click(notesButton());
+      tapLine("Hello");
+      expect(noteBox()).toHaveValue("softer");
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+      fireEvent.click(notesButton());
+      fireEvent.click(within(slide()).getByText("softer"));
+      expect(noteBox()).toHaveValue("softer");
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      expect(notesShown()).toEqual([]);
+      expect(notesButton()).toHaveAttribute("aria-pressed", "false");
+    });
+
+    it("in Lyrics, a tap on a lyric showing its chord line's note starts the lyric's own note", async () => {
+      await openStage();
+      fireEvent.click(notesButton());
+      await writeNote("A", "build"); // the chord line: G in the band key A
+      fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+      expect(notesShown()).toEqual(["build"]);
+      fireEvent.click(notesButton());
+      tapLine("Hello");
+      expect(noteBox()).toHaveValue("");
+      fireEvent.change(noteBox(), { target: { value: "softer" } });
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+      expect(notesShown()).toEqual(["build", "softer"]);
+      // The chord line's note still opens with a tap on the note itself.
+      fireEvent.click(notesButton());
+      fireEvent.click(within(slide()).getByText("build"));
+      expect(noteBox()).toHaveValue("build");
+    });
+
+    it("throws a note away when it's left empty", async () => {
+      await openStage();
+      fireEvent.click(notesButton());
+      tapLine("Hello");
+      tapLine("[Verse 1]");
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+      expect(notesShown()).toEqual([]);
+      expect(localStorage.getItem("stereo-set:stage-notes:s1")).toBe("[]");
+    });
+  });
+
   describe("toolbar", () => {
     const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
     const chordsShown = () => slide().querySelectorAll(".stage-chord").length;

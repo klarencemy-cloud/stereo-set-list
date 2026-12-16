@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { STAGE_MODES, slideShowing, stageSlides } from "../../shared/stage";
-import { rowLength } from "../../shared/stageWrap";
-import type { Slide, StageMode, StageRow } from "../../shared/stage";
+import { STAGE_MODES, holdsNote, isNoteRow, lineOfRow, newNote, noteOn, slideShowing, stageSlides } from "../../shared/stage";
+import { heightOf, notesShown, rowLength } from "../../shared/stageWrap";
+import type { LineRef, Slide, StageMode, StageRow } from "../../shared/stage";
+import { randomId } from "../device";
 import { tapTurn, useStageNav } from "./useStageNav";
 import { useOnline } from "./useOnline";
 import {
   STAGE_BACKGROUNDS,
   STAGE_COLOURS,
+  STAGE_NOTE_MAX,
   STAGE_TEXT_SIZES,
   clearStageColours,
   pickStageColour,
@@ -16,9 +18,11 @@ import {
   useSongStageMode,
   useStageColours,
   useStageColumns,
+  useStageNotes,
   useStageTextSize,
 } from "./stageSettings";
 import type { StageBackground } from "./stageSettings";
+import type { StageNote } from "../../shared/stage";
 
 const BACKGROUND_NAMES: Record<StageBackground, string> = { auto: "Auto", white: "White", black: "Black" };
 
@@ -115,8 +119,29 @@ function fitSize(columns: StageRow[][], across: number, box: { width: number; he
   const rows = Math.max(1, ...columns.map((c) => c.length));
   const chars = Math.max(1, ...columns.flat().map(rowLength));
   const colWidth = columnWidth(box.width, across);
-  const fit = Math.min(box.height / (rows * LINE_EM), colWidth / (chars * box.charEm));
-  return Math.min(max, Math.max(min, fit));
+  const clamp = (px: number) => Math.min(max, Math.max(min, px));
+  // Only the words set the width: a note never makes the text smaller, it takes rows instead.
+  const fit = clamp(Math.min(box.height / (rows * LINE_EM), colWidth / (chars * box.charEm)));
+  // A note beside a line carries on below when the text grows bigger than the size the song was cut at: count those rows.
+  const perRow = Math.max(1, Math.floor(colWidth / (fit * box.charEm) + 1e-6));
+  const tall = Math.max(1, ...columns.map((c) => heightOf(c, perRow)));
+  return tall > rows ? clamp(Math.min(fit, box.height / (tall * LINE_EM))) : fit;
+}
+
+/** A row's notes, after its words; an empty one (still being written) shows as an ellipsis. */
+function RowNotes({ row }: { row: StageRow }) {
+  return (
+    <>
+      {notesShown(row).map((shown, i) => {
+        const note = row.notes![i];
+        return (
+          <span key={i} className="stage-note" data-note={note.id}>
+            {note.text ? shown : `${shown}\u2026`}
+          </span>
+        );
+      })}
+    </>
+  );
 }
 
 function RowLine({ row, continued, rowId }: { row: StageRow; continued: boolean; rowId: string }) {
@@ -125,6 +150,7 @@ function RowLine({ row, continued, rowId }: { row: StageRow; continued: boolean;
     return (
       <div className="stage-row stage-label" data-row={rowId}>
         {`[${line.label}]${continued ? " (cont.)" : ""}`}
+        <RowNotes row={row} />
       </div>
     );
   }
@@ -137,6 +163,7 @@ function RowLine({ row, continued, rowId }: { row: StageRow; continued: boolean;
           <span key={j}>{p.text}</span>
         ),
       )}
+      <RowNotes row={row} />
     </div>
   );
 }
@@ -162,6 +189,13 @@ export default function StageView(props: StageViewProps) {
   const [columns, setColumns] = useStageColumns(songId);
   const [mode, setMode] = useSongStageMode(songId, gigId);
   const [choosingColours, setChoosingColours] = useState(false);
+  const [notes, setNotes] = useStageNotes(songId);
+  /** Notes on: a tap on a line writes or opens its note instead of turning the slide. */
+  const [writingNotes, setWritingNotes] = useState(false);
+  /** The note open in the panel. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  // An empty note shows only while it is open, as it is being written.
+  const shownNotes = useMemo(() => notes.filter((n) => n.text.trim() !== "" || n.id === editingId), [notes, editingId]);
   const capacity = box.height > 0 ? Math.floor(box.height / (cutPx * LINE_EM)) : Infinity;
 
   const views = useMemo((): View[] => {
@@ -169,18 +203,30 @@ export default function StageView(props: StageViewProps) {
     const slides = stageSlides(content, {
       mode,
       capacity,
+      notes: shownNotes,
       columnsOf: (part) => columns[part] ?? 1,
       // Characters across a column at the size the song is cut at: longer lines wrap onto more rows.
       widthOf: (n) => (box.width > 0 ? Math.floor(columnWidth(box.width, n) / (cutPx * box.charEm)) : Infinity),
       // Fitted to the screen, a part is taken in beside a two-column part only if the text stays as big. A chosen
       // size doesn't change, so it needs no such check.
       sizeOf: textSize === null ? (cols) => fitSize(cols, 2, box) : undefined,
+      // Fitted to the screen, a long note pushes a line onto the next slide rather than make the text smaller.
+      roomAt:
+        textSize === null && box.height > 0 && box.width > 0
+          ? (cols) => {
+              const px = fitSize(cols, cols.length, box);
+              return {
+                rows: Math.floor(box.height / (px * LINE_EM) + 1e-6),
+                width: Math.floor(columnWidth(box.width, cols.length) / (px * box.charEm) + 1e-6),
+              };
+            }
+          : undefined,
     });
     const out: View[] = slides.map((slide) => ({ kind: "song", slide }));
     if (out.length === 0) out.push({ kind: "empty" });
     for (const label of breaks) out.push({ kind: "break", label });
     return out;
-  }, [missing, content, mode, capacity, columns, breaks, box, cutPx, textSize]);
+  }, [missing, content, mode, capacity, columns, breaks, box, cutPx, textSize, shownNotes]);
 
   const [pos, setPos] = useState<number | "end">(props.startAtEnd ? "end" : 0);
   const index = pos === "end" ? views.length - 1 : Math.min(pos, views.length - 1);
@@ -188,7 +234,7 @@ export default function StageView(props: StageViewProps) {
 
   // When the slides are cut again (a new text size, columns or mode), stay on the lines that were showing, not on
   // the same slide number, which may now hold another part of the song.
-  const showing = useRef<{ part: string; sourceIndex: number } | null>(null);
+  const showing = useRef<LineRef | null>(null);
   useLayoutEffect(() => {
     const was = showing.current;
     // Opened on the last slide (back from the next song): it stays on the last slide, whatever comes in.
@@ -224,7 +270,7 @@ export default function StageView(props: StageViewProps) {
   // The controls show on a mouse move or a tap in the middle, and hide (with the pointer) when left alone.
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const keepControls = choosingColours;
+  const keepControls = choosingColours || writingNotes;
   function wake() {
     setIdle(false);
     if (idleTimer.current) clearTimeout(idleTimer.current);
@@ -239,6 +285,10 @@ export default function StageView(props: StageViewProps) {
 
   function onTap(e: ReactMouseEvent) {
     if ((e.target as HTMLElement).closest("button, textarea, input, .stage-toolbar, .stage-panel")) return;
+    if (writingNotes) {
+      tapForNote(e.target as HTMLElement);
+      return;
+    }
     if (performance.now() - swallowedAt.current < TAP_MS) return;
     const turn = tapTurn(e.clientX);
     if (turn) nav[turn]();
@@ -255,6 +305,55 @@ export default function StageView(props: StageViewProps) {
     else delete next[slide.part];
     setColumns(next);
   }
+  /** `list` without the open note when it was left empty: an empty note is thrown away. */
+  function withoutEmpty(list: StageNote[]): StageNote[] {
+    return list.filter((n) => n.id !== editingId || n.text.trim() !== "");
+  }
+  function closeNote() {
+    setNotes(withoutEmpty(notes));
+    setEditingId(null);
+  }
+  function openNote(id: string) {
+    setNotes(withoutEmpty(notes.filter((n) => n.id !== id)).concat(notes.filter((n) => n.id === id)));
+    setEditingId(id);
+  }
+  function changeNote(text: string) {
+    setNotes(notes.map((n) => (n.id === editingId ? { ...n, text } : n)));
+  }
+  /** Done (or Enter) and Delete finish with the note and turn Notes off, so the next tap turns the slide again. */
+  function finishNote() {
+    closeNote();
+    setWritingNotes(false);
+  }
+  function deleteNote() {
+    setNotes(notes.filter((n) => n.id !== editingId));
+    setEditingId(null);
+    setWritingNotes(false);
+  }
+  function toggleNotes() {
+    if (writingNotes) closeNote();
+    setChoosingColours(false);
+    setWritingNotes(!writingNotes);
+  }
+  /** With Notes on: a tap on a note opens it, a tap on a line opens the line's note or starts one there. */
+  function tapForNote(target: HTMLElement) {
+    const noteEl = target.closest<HTMLElement>("[data-note]");
+    if (noteEl?.dataset.note) return openNote(noteEl.dataset.note);
+    const [c, r] = (target.closest<HTMLElement>("[data-row]")?.dataset.row ?? "").split(":").map(Number);
+    const row = slide?.columns[c]?.[r];
+    if (!row) return closeNote();
+    if (isNoteRow(row)) return openNote(row.notes![0].id);
+    if (!holdsNote(row)) return closeNote();
+    // One note a line: a tap on a line that has one opens it.
+    const at = lineOfRow(row);
+    const own = noteOn(content, notes, at);
+    if (own) return openNote(own.id);
+    const note = newNote(content, at, randomId());
+    setNotes([...withoutEmpty(notes), note]);
+    setEditingId(note.id);
+  }
+  const editingNote = notes.find((n) => n.id === editingId) ?? null;
+
   // A− and A+ step from the size showing now, so every press changes it, even from a fitted slide.
   const bigger = STAGE_TEXT_SIZES.find((px) => px > fontSize * 1.02) ?? null;
   const smaller = [...STAGE_TEXT_SIZES].reverse().find((px) => px < fontSize / 1.02) ?? null;
@@ -281,7 +380,7 @@ export default function StageView(props: StageViewProps) {
 
   return (
     <div
-      className={`stage-view stage-on-${scheme}${idle && !keepControls ? " stage-idle" : ""}`}
+      className={`stage-view stage-on-${scheme}${writingNotes ? " stage-writing-notes" : ""}${idle && !keepControls ? " stage-idle" : ""}`}
       data-testid="stage"
       ref={rootRef}
       onClick={onTap}
@@ -317,12 +416,18 @@ export default function StageView(props: StageViewProps) {
               </button>
             ))}
           </div>
+          <button type="button" className="pill" aria-pressed={writingNotes} disabled={!slide && !writingNotes} onClick={toggleNotes}>
+            Notes
+          </button>
           <button
             type="button"
             className="pill"
             aria-expanded={choosingColours}
             data-panel-toggle
-            onClick={() => setChoosingColours(!choosingColours)}
+            onClick={() => {
+              if (writingNotes) toggleNotes();
+              setChoosingColours(!choosingColours);
+            }}
           >
             Colours
           </button>
@@ -346,6 +451,34 @@ export default function StageView(props: StageViewProps) {
             Exit
           </button>
         </div>
+        {writingNotes && (
+          <div className="stage-panel stage-note-panel">
+            {editingNote ? (
+              <>
+                <input
+                  type="text"
+                  aria-label="Note"
+                  autoFocus
+                  maxLength={STAGE_NOTE_MAX}
+                  value={editingNote.text}
+                  placeholder="A short reminder"
+                  onChange={(e) => changeNote(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") finishNote();
+                  }}
+                />
+                <button type="button" className="pill" onClick={deleteNote}>
+                  Delete
+                </button>
+                <button type="button" className="pill pill-yellow" onClick={finishNote}>
+                  Done
+                </button>
+              </>
+            ) : (
+              <p>Tap a line to write a note at its end, or a note to change it.</p>
+            )}
+          </div>
+        )}
         {choosingColours && (
           <div className="stage-panel">
             <div className="stage-swatches">

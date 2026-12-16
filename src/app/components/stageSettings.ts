@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSetting } from "./deviceSetting";
 import { STAGE_MODES } from "../../shared/stage";
-import type { StageMode } from "../../shared/stage";
+import type { StageMode, StageNote } from "../../shared/stage";
 
 /*
  * Everything changed in stage is kept on this device only, never sent to the server or seen by bandmates
@@ -125,6 +125,23 @@ export function useStageTextSize() {
 /** Which parts of a song start a two-column slide, the same in every gig. */
 export function useStageColumns(songId: string) {
   return useStored<Record<string, 2>>(`columns:${songId}`, {}, (v) => isObject(v) && Object.values(v).every((n) => n === 2));
+}
+
+/** The most characters a stage note holds: one short line. */
+export const STAGE_NOTE_MAX = 80;
+
+const isNote = (v: unknown) =>
+  isObject(v) &&
+  typeof v.id === "string" &&
+  typeof v.part === "string" &&
+  Number.isInteger(v.sourceIndex) &&
+  (v.sourceIndex as number) >= -1 &&
+  typeof v.line === "string" &&
+  typeof v.text === "string";
+
+/** The song's stage notes, the same in every gig. */
+export function useStageNotes(songId: string) {
+  return useStored<StageNote[]>(`notes:${songId}`, [], (v) => Array.isArray(v) && v.every(isNote));
 }
 
 function modeKey(songId: string, gigId: string | null): string {

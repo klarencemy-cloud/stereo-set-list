@@ -1,6 +1,6 @@
 # Stage settings stay on the device
 
-Everything changed in stage is kept on the device it was changed on and never saved to the server: columns, lyrics/chords mode, colours and text size. Stage is a personal reading aid. A 2-column slide or a colour suits one player and one screen, not the whole band. Keeping it on the device also means no server changes, no validation, and no conflicts between bandmates. What the band does share stays where it was: the sheet itself, the band key, and setlist notes.
+Everything changed in stage is kept on the device it was changed on and never saved to the server: columns, lyrics/chords mode, colours, text size and stage notes. Stage is a personal reading aid. A 2-column slide or a colour suits one player and one screen, not the whole band. Keeping it on the device also means no server changes, no validation, and no conflicts between bandmates. What the band does share stays where it was: the sheet itself, the band key, and setlist notes.
 
 ## Considered options
 
@@ -10,4 +10,4 @@ Everything changed in stage is kept on the device it was changed on and never sa
 ## Consequences
 
 - The gig laptop must be set up on that laptop. Clearing the browser's site data loses the setup.
-- The settings depend on part labels in a sheet that bandmates can edit, so renaming or deleting a part can leave a setting with no slide. Column choices are then dropped.
+- The settings depend on part labels in a sheet that bandmates can edit, so renaming or deleting a part can leave a setting with no slide. Column choices are then dropped. Stage notes are kept but not shown, so they come back if the part does: losing what someone wrote is worse than losing a layout choice.

@@ -119,7 +119,11 @@ _Avoid_: Theme, dark mode (that is the phone's setting, which Auto follows)
 The lyric and chord colours picked in the Colours panel, kept separately for the white and the black background. A pick applies to the background showing when it is made, so black lyrics picked on white never show on black. Automatic clears the picks for the background showing; an unpicked colour is that background's automatic one (black or white lyrics, red chords). Part labels such as [Verse 1] take the chord colour.
 _Avoid_: Theme, palette
 
-Everything changed in stage (columns, lyrics and chords, background and colours, text size) is kept on this device only and never shared with the band.
+**Stage note**:
+A personal reminder written in stage at the end of one line of a song, or after a part's label, and read as part of that line, in the chord colour. One line holds one note. A note belongs to the song, the same in every gig, and never makes the words smaller: one too long to fit beside them carries on below, and on a full slide a line moves on to the next slide to make room. When Lyrics or Chords hides its line, it shows on the line paired with it (a chord line and the lyric under it), or failing that after the part's label, so it never leaves its part; that line can then show its own note too.
+_Avoid_: Annotation, comment, sticky note, setlist note (that one is shared, and for one gig)
+
+Everything changed in stage (columns, lyrics and chords, background and colours, text size, stage notes) is kept on this device only and never shared with the band.
 
 ### Printing
 

@@ -4,6 +4,10 @@ What's new on Stereo Set, newest first.
 
 ## Unreleased: Stage as slides
 
+### Added
+
+- **Stage notes.** Personal reminders on the stage slides, like "softer" or "watch the drummer". In stage, tap **Notes**, then tap a line (or a part label like [Chorus]) and type up to 80 characters: the note sits at the end of that line, in the chord colour and in italics. Done (or Enter) puts it on the slide and takes you straight back to turning slides with taps. To change or delete a note, tap Notes, then the note. The clicker and arrow keys keep turning slides while Notes is on; while you type a note, the arrow keys and Space move in the note instead, until Done. A note moves with its line when you change the text size, columns or Lyrics/Both/Chords, and never covers the words or makes them smaller: a long one carries on under its line, and on a full slide the last line moves on to the next slide to make room. In Lyrics, a note on a chord line shows on the lyric under it, and in Chords a note on a lyric shows on the chord line above; a tap on that line still gives it a note of its own. Notes are kept for the song, in every gig, on this device only.
+
 ### Changed
 
 - **Stage colours stay readable when the phone goes dark.** The Colours panel has a Background choice: **Auto** (the default) follows your phone's light or dark mode and switches the moment the phone does, at sunset say; **White** or **Black** keeps that background all night. Colours are kept separately for the white and the black background, so black lyrics picked by day no longer turn invisible on black after dark: on black they show in the automatic colour until you pick one there. **Automatic** clears the colours for the background showing now. Colours picked before this update go back to automatic once.

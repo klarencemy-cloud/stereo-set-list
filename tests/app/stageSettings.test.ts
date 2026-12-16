@@ -7,7 +7,9 @@ import {
   shownBackground,
   usePhoneDark,
   useStageColours,
+  useStageNotes,
 } from "../../src/app/components/stageSettings";
+import type { StageNote } from "../../src/shared/stage";
 import { fakeDarkMode } from "./darkMode";
 
 const YELLOW = "#fff200";
@@ -94,5 +96,22 @@ describe("usePhoneDark", () => {
     window.matchMedia = undefined as unknown as typeof window.matchMedia;
     const { result } = renderHook(() => usePhoneDark());
     expect(result.current).toBe(false);
+  });
+});
+
+describe("useStageNotes", () => {
+  const softer: StageNote = { id: "n1", part: "Verse 1", sourceIndex: 1, line: "there", text: "softer" };
+
+  it("keeps a song's notes on this device, apart from other songs'", () => {
+    const { result } = renderHook(() => useStageNotes("s1"));
+    expect(result.current[0]).toEqual([]);
+    act(() => result.current[1]([softer]));
+    expect(renderHook(() => useStageNotes("s1")).result.current[0]).toEqual([softer]);
+    expect(renderHook(() => useStageNotes("s2")).result.current[0]).toEqual([]);
+  });
+
+  it("reads a damaged value as no notes", () => {
+    localStorage.setItem("stereo-set:stage-notes:s1", JSON.stringify([{ ...softer, sourceIndex: "1" }]));
+    expect(renderHook(() => useStageNotes("s1")).result.current[0]).toEqual([]);
   });
 });

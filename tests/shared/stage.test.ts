@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { slideShowing, stageSlides, type Slide, type StageMode, type StageRow } from "../../src/shared/stage";
-import { rowLength } from "../../src/shared/stageWrap";
+import { holdsNote, isNoteRow, lineOfRow, newNote, noteOn, slideShowing, stageSlides, type Slide, type StageMode, type StageNote, type StageRow } from "../../src/shared/stage";
+import { heightOf, rowLength } from "../../src/shared/stageWrap";
 
 /** Each slide as its columns of plain strings: labels as "[Label]", lines as their text (chords inline). */
 function show(slides: Slide[]): string[][][] {
@@ -17,10 +17,11 @@ function show(slides: Slide[]): string[][][] {
 
 const slides = (
   content: string,
-  opts: { mode?: StageMode; capacity?: number; columns?: Record<string, 1 | 2>; width?: number } = {},
+  opts: { mode?: StageMode; capacity?: number; columns?: Record<string, 1 | 2>; width?: number; notes?: StageNote[] } = {},
 ) =>
   stageSlides(content, {
     mode: opts.mode ?? "both",
+    notes: opts.notes,
     capacity: opts.capacity ?? Infinity,
     columnsOf: (part) => opts.columns?.[part] ?? 1,
     widthOf: (columns) => (opts.width ?? Infinity) / columns,
@@ -257,6 +258,188 @@ describe("stageSlides", () => {
     const out = slides("A\nB\nC\nD\nE", { capacity: 2 });
     expect(show(out)).toEqual([[["A", "B"]], [["C", "D"]], [["E"]]]);
     expect(out.map((s) => s.continued)).toEqual([false, true, true]);
+  });
+});
+
+describe("stage notes", () => {
+  /** Each slide as its columns of rows, a row's notes after its words in braces: "Hello {softer}". */
+  function withNotes(out: Slide[]): string[][][] {
+    return out.map((s) =>
+      s.columns.map((col) =>
+        col.map((r) => {
+          const words = r.line.kind === "section" ? `[${r.line.label}]` : r.line.parts.map((p) => (p.type === "chord" ? p.chord : p.text)).join("");
+          const shown = r.notes?.length ? `{${r.notes.map((n) => n.text).join(" | ")}}` : "";
+          return [words, shown].filter(Boolean).join(" ");
+        }),
+      ),
+    );
+  }
+  const note = (part: string, sourceIndex: number, line: string, text: string, id = text): StageNote => ({ id, part, sourceIndex, line, text });
+
+  it("shows a note at the end of the line it was written on", () => {
+    const out = slides("[Verse 1]\nHello\nthere", { notes: [note("Verse 1", 1, "there", "softer")] });
+    expect(withNotes(out)).toEqual([[["[Verse 1]", "Hello", "there {softer}"]]]);
+  });
+
+  it("shows a note on a part's label on the part's first slide only, not where it carries on", () => {
+    const out = slides("[Verse 1]\nA\nB\nC", { capacity: 3, notes: [note("Verse 1", -1, "", "wait for drums")] });
+    expect(withNotes(out)).toEqual([[["[Verse 1] {wait for drums}", "A", "B"]], [["[Verse 1]", "C"]]]);
+  });
+
+  it("remembers its line's words as the sheet writes them, however the slide shows the line", () => {
+    const song = "[Verse 1]\n   Hello there my friend";
+    expect(newNote(song, { part: "Verse 1", sourceIndex: 0 }, "n1")).toEqual({
+      id: "n1", part: "Verse 1", sourceIndex: 0, line: "Hello there my friend", text: "",
+    });
+    // Written on the piece of a wrapped line, in Lyrics: it still finds the whole line.
+    const out = slides(song, { mode: "lyrics", width: 16, notes: [{ ...newNote(song, { part: "Verse 1", sourceIndex: 0 }, "n1"), text: "soft" }] });
+    expect(withNotes(out)).toEqual([[["[Verse 1]", "Hello there my", "friend {soft}"]]]);
+  });
+
+  describe("a note too long to fit beside its line", () => {
+    const build = note("Verse 1", 0, "Hello", "build up now");
+
+    it("carries on onto the row under its line, the words that fit staying beside it", () => {
+      const out = slides("[Verse 1]\nHello\nthere", { width: 12, notes: [build] });
+      expect(withNotes(out)).toEqual([[["[Verse 1]", "Hello {build}", "{up now}", "there"]]]);
+    });
+
+    it("on a chord line, goes under the lyric, so a chord line and its lyric stay together", () => {
+      const out = slides("[Verse 1]\n[ch]G[/ch]\nHello", { width: 8, notes: [note("Verse 1", 0, "G", "watch drums")] });
+      expect(withNotes(out)).toEqual([[["[Verse 1]", "G", "Hello", "{watch}", "{drums}"]]]);
+    });
+
+    it("takes its rows when the slides are cut, and isn't cut off from its line", () => {
+      const out = slides("[Verse 1]\nA\nHello\nthere", { width: 12, capacity: 3, notes: [build] });
+      expect(withNotes(out)).toEqual([[["[Verse 1]", "A"]], [["[Verse 1]", "Hello {build}", "{up now}"]], [["[Verse 1]", "there"]]]);
+    });
+
+    it("never makes the text smaller: a line is as wide as its words, its note only takes rows", () => {
+      const [row] = slides("Hello", { notes: [note("", 0, "Hello", "softer please")] })[0].columns[0];
+      expect(rowLength(row)).toBe(5);
+      expect(heightOf([row], 10)).toBe(2);
+    });
+  });
+
+  describe("after a bandmate edits the sheet", () => {
+    const softer = note("Verse 1", 1, "there", "softer");
+
+    it("follows its line's words when lines are added above it", () => {
+      const out = slides("[Verse 1]\nNew line\nHello\nthere", { notes: [softer] });
+      expect(withNotes(out)).toEqual([[["[Verse 1]", "New line", "Hello", "there {softer}"]]]);
+    });
+
+    it("keeps its place when its line's words were changed", () => {
+      const out = slides("[Verse 1]\nHello\nover there", { notes: [softer] });
+      expect(withNotes(out)).toEqual([[["[Verse 1]", "Hello", "over there {softer}"]]]);
+    });
+
+    it("goes after the label when its place is gone too", () => {
+      const out = slides("[Verse 1]\nHi", { notes: [softer] });
+      expect(withNotes(out)).toEqual([[["[Verse 1] {softer}", "Hi"]]]);
+    });
+
+    it("isn't shown when its part is gone", () => {
+      const out = slides("[Verse 2]\nHello\nthere", { notes: [softer] });
+      expect(withNotes(out)).toEqual([[["[Verse 2]", "Hello", "there"]]]);
+    });
+  });
+
+  describe("when the mode hides its line", () => {
+    const song = "[Verse 1]\n[ch]G[/ch]\nHello\n[ch]C[/ch]\nthere";
+    const onChords = note("Verse 1", 0, "G", "build");
+    const onLyric = note("Verse 1", 1, "Hello", "softer");
+
+    it("in Lyrics, a note on a chord line shows on the lyric under it", () => {
+      expect(withNotes(slides(song, { mode: "lyrics", notes: [onChords] }))).toEqual([[["[Verse 1]", "Hello {build}", "there"]]]);
+    });
+
+    it("in Chords, a note on a lyric shows on the chord line above it", () => {
+      expect(withNotes(slides(song, { mode: "chords", notes: [onLyric] }))).toEqual([[["[Verse 1]", "G {softer}", "C"]]]);
+    });
+
+    it("shows both when a chord line and its lyric each have one, the chord line's first", () => {
+      const out = slides(song, { mode: "lyrics", notes: [onLyric, onChords] });
+      expect(withNotes(out)).toEqual([[["[Verse 1]", "Hello {build | softer}", "there"]]]);
+    });
+
+    it("shows a note whose line has no partner after the part's label, so it never leaves its part", () => {
+      const intro = "[Intro]\n[ch]G[/ch] [ch]D[/ch]\n[Verse 1]\nHello";
+      const out = slides(intro, { mode: "lyrics", notes: [note("Intro", 0, "G D", "4 bars")] });
+      expect(withNotes(out)).toEqual([[["[Intro] {4 bars}"]], [["[Verse 1]", "Hello"]]]);
+    });
+  });
+
+  describe("with the text fitted to the screen", () => {
+    // A stand-in for stage's fitted size: 100 units of height, the size the one that fits the tallest column (never
+    // over 10), counting a note's own rows as stage does; and how many rows fit at that size, 20 characters across.
+    const sizeOf = (cols: StageRow[][]) => Math.min(10, 100 / Math.max(1, ...cols.map((c) => heightOf(c, 20))));
+    const roomAt = (cols: StageRow[][]) => ({ rows: Math.floor(100 / sizeOf(cols) + 1e-6), width: 20 });
+    const verse = `[Verse 1]\n${Array.from({ length: 15 }, (_, i) => `l${i + 1}`).join("\n")}`;
+    const cut = (notes: StageNote[], fitted = true) =>
+      stageSlides(verse, { mode: "both", capacity: Infinity, columnsOf: () => 1, widthOf: () => 20, notes, roomAt: fitted ? roomAt : undefined });
+    const long = note("Verse 1", 14, "l15", "this is a really long reminder text");
+
+    it("moves a line onto the next slide rather than let a long note make the text smaller", () => {
+      const out = cut([long]);
+      const withoutNote = sizeOf(cut([])[0].columns);
+      expect(out).toHaveLength(2);
+      expect(withNotes(out)[1][0]).toEqual(["[Verse 1]", "l15 {this is a}", "{really long reminder}", "{text}"]);
+      expect(sizeOf(out[0].columns)).toBeGreaterThanOrEqual(withoutNote);
+    });
+
+    it("moves nothing for a note that fits beside its line", () => {
+      const out = cut([note("Verse 1", 14, "l15", "softer")]);
+      expect(out).toHaveLength(1);
+      expect(sizeOf(out[0].columns)).toBe(sizeOf(cut([])[0].columns));
+    });
+
+    it("keeps the note's rows on the slide when the size is chosen, not fitted", () => {
+      expect(cut([long], false)).toHaveLength(1);
+    });
+  });
+
+  describe("which note a tap on a line opens", () => {
+    const song = "[Verse 1]\n[ch]G[/ch]\nHello\n[ch]C[/ch]\nthere\n\n[Chorus]\nSing";
+    const onChords = note("Verse 1", 0, "G", "build");
+    const onLyric = note("Verse 1", 1, "Hello", "softer");
+    const rowsOf = (out: Slide[]) => out.flatMap((s) => s.columns.flat());
+    const rowFor = (out: Slide[], text: string) =>
+      rowsOf(out).find((r) => (r.line.kind === "section" ? `[${r.line.label}]` : r.line.parts.map((p) => (p.type === "chord" ? p.chord : p.text)).join("")) === text)!;
+
+    it("opens the note written on the line, found again after a bandmate adds a line above it", () => {
+      const edited = song.replace("[Verse 1]\n", "[Verse 1]\nOh\n");
+      const out = slides(edited, { notes: [onLyric] });
+      expect(noteOn(edited, [onLyric], lineOfRow(rowFor(out, "Hello")))).toBe(onLyric);
+      expect(noteOn(edited, [onLyric], lineOfRow(rowFor(out, "there")))).toBeNull();
+    });
+
+    it("in Lyrics, a lyric showing its chord line's note has no note of its own yet, so it can get one", () => {
+      const out = slides(song, { mode: "lyrics", notes: [onChords] });
+      const hello = rowFor(out, "Hello");
+      expect(hello.notes?.map((n) => n.text)).toEqual(["build"]);
+      expect(noteOn(song, [onChords], lineOfRow(hello))).toBeNull();
+      const own = newNote(song, lineOfRow(hello), "n2");
+      expect(own).toMatchObject({ part: "Verse 1", sourceIndex: 1, line: "Hello" });
+    });
+
+    it("on a part's label, opens the label's own note, not one that fell back there", () => {
+      const label = note("Verse 1", -1, "", "count in");
+      const fellBack = note("Verse 1", 9, "gone", "lost line");
+      const out = slides(song, { notes: [fellBack, label] });
+      expect(noteOn(song, [fellBack, label], lineOfRow(rowFor(out, "[Verse 1]")))).toBe(label);
+      expect(noteOn(song, [fellBack], lineOfRow(rowFor(out, "[Verse 1]")))).toBeNull();
+    });
+
+    it("lets a label or a line with words hold a note, but not a blank line or a carried-on note's row", () => {
+      const out = slides(song, { width: 12, notes: [note("Verse 1", 3, "there", "much softer here please")] });
+      const rows = rowsOf(out);
+      expect(holdsNote(rowFor(out, "[Chorus]"))).toBe(true);
+      expect(holdsNote(rowFor(out, "Sing"))).toBe(true);
+      expect(rows.some((r) => isNoteRow(r))).toBe(true);
+      expect(rows.filter((r) => isNoteRow(r)).every((r) => !holdsNote(r))).toBe(true);
+      expect(holdsNote({ line: { kind: "line", parts: [] }, part: "Verse 1", sourceIndex: 5 })).toBe(false);
+    });
   });
 });
 

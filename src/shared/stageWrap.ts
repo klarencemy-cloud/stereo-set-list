@@ -86,12 +86,29 @@ export function wrapLine(parts: SheetPart[], part: string, sourceIndex: number, 
   }));
 }
 
-/** How many characters a row takes across: its words and chords, or its label in brackets. */
+/**
+ * How many characters a row's words take across: its words and chords, or its label in brackets. Its notes don't
+ * count, so a note never makes the text smaller: it takes rows instead (see `shownLength`).
+ */
 export function rowLength(row: StageRow): number {
   return row.line.kind === "section" ? row.line.label.length + 2 : plainOfLine(row.line).length;
 }
 
+/** The spaces between a row's words and a note beside them, and between two notes. */
+export const NOTE_GAP = "  ";
+
+/** The notes of a row as shown, each after a gap (none before the first on a row of nothing but notes). */
+export function notesShown(row: StageRow): string[] {
+  const words = rowLength(row) > 0;
+  return (row.notes ?? []).map((n, i) => (words || i > 0 ? NOTE_GAP : "") + n.text);
+}
+
+/** How many characters a row takes across as shown: its words, then its notes. */
+export function shownLength(row: StageRow): number {
+  return notesShown(row).reduce((n, s) => n + s.length, rowLength(row));
+}
+
 /** The screen lines `rows` take in a column `width` characters wide: a longer line wraps onto more than one. */
 export function heightOf(rows: StageRow[], width: number): number {
-  return rows.reduce((n, r) => n + Math.max(1, Math.ceil(rowLength(r) / width)), 0);
+  return rows.reduce((n, r) => n + Math.max(1, Math.ceil(shownLength(r) / width)), 0);
 }
