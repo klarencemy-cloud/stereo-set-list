@@ -51,8 +51,9 @@ export async function downloadStagePdf(source: StagePdfSource, opts: StagePdfOpt
   const size = { width: window.innerWidth, height: window.innerHeight };
   const dark = phoneIsDark();
   const host = document.createElement("div");
-  // Under the stage showing (z-index 40), so the reader never sees the pages being drawn.
-  host.style.cssText = `position:fixed;left:0;top:0;width:${size.width}px;height:${size.height}px;z-index:0;pointer-events:none;overflow:hidden`;
+  // Under the stage showing (z-index 40), so the reader never sees the pages being drawn. Contained, so the stage screen
+  // drawn in it (position:fixed, sized by its container) keeps this size even if the phone turns while the PDF is made.
+  host.style.cssText = `position:fixed;left:0;top:0;width:${size.width}px;height:${size.height}px;z-index:0;pointer-events:none;overflow:hidden;contain:strict`;
   host.setAttribute("aria-hidden", "true");
   document.body.appendChild(host);
   // Once cancelled (stage left, say), a screen still being drawn must not show over the site until it is done.

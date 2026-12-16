@@ -427,6 +427,10 @@ body.stage { padding-bottom: 0; }
   position: fixed;
   inset: 0;
   z-index: 40;
+  /* Stage's sizes below go by this screen (cqw, cqh), not the window: on the screen they're the same, and the stage
+     PDF draws this screen at the size Download was pressed at, even if the phone turns while it's being made. The
+     vw/vh before each is for browsers without container units. */
+  container-type: size;
   display: flex;
   flex-direction: column;
   background: var(--stage-bg);
@@ -492,6 +496,7 @@ body.stage { padding-bottom: 0; }
   align-items: center;
   gap: 10px;
   max-width: min(640px, calc(100vw - 16px));
+  max-width: min(640px, calc(100cqw - 16px));
   padding: 12px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 15px;
@@ -512,9 +517,9 @@ body.stage { padding-bottom: 0; }
   cursor: pointer;
 }
 .stage-swatch[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
-.stage-header { padding: 2vh 4vw 0; text-align: right; }
-.stage-title { margin: 0; font-size: clamp(18px, 3.2vw, 36px); font-weight: 800; }
-.stage-body { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 1vh 4vw 3vh; }
+.stage-header { padding: 2vh 4vw 0; padding: 2cqh 4cqw 0; text-align: right; }
+.stage-title { margin: 0; font-size: clamp(18px, 3.2vw, 36px); font-size: clamp(18px, 3.2cqw, 36px); font-weight: 800; }
+.stage-body { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 1vh 4vw 3vh; padding: 1cqh 4cqw 3cqh; }
 .stage-slide { position: relative; display: flex; gap: 6%; height: 100%; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; }
 .stage-column { flex: 1; min-width: 0; }
 .stage-row { position: relative; min-height: 1.3em; }
@@ -525,7 +530,7 @@ body.stage { padding-bottom: 0; }
 /* A stage note: part of its line, in the chord colour, told apart by its plain italic letters. */
 .stage-note { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-style: italic; font-weight: 700; }
 .stage-writing-notes .stage-row { cursor: pointer; }
-.stage-note-panel { flex-wrap: nowrap; width: min(640px, calc(100vw - 16px)); }
+.stage-note-panel { flex-wrap: nowrap; width: min(640px, calc(100vw - 16px)); width: min(640px, calc(100cqw - 16px)); }
 .stage-note-panel p { margin: 0; }
 /* Stage's Download panel: its message or question takes a line of its own above the buttons. */
 .stage-download p { margin: 0; flex: 1 1 100%; }
@@ -544,6 +549,7 @@ body.stage { padding-bottom: 0; }
   justify-content: center;
   height: 100%;
   font-size: clamp(20px, 4vw, 40px);
+  font-size: clamp(20px, 4cqw, 40px);
 }
 .stage-unavailable p { margin: 0.3em 0; }
 .stage-unavailable-hint { font-size: 0.6em; font-weight: 600; opacity: 0.6; }
