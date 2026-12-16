@@ -115,11 +115,27 @@ export function mergeEditedText(originalMarkup: string, editedPlain: string): st
 type Line = Extract<SheetLine, { kind: "line" }>;
 
 const TAB_LINE_RE = /^[a-gA-G][#b]?\|.*-/;
-/** Repeat marks and bar lines that sit on a chord line: x2, (x4), |, ||, -, /, %. */
-const CHORD_FILLER_RE = /^(\(?x\d+\)?|\|+|-+|\/+|%)$/i;
+/** Repeat marks, bar lines and brackets that sit on a chord line: x2, (x4), |, ||, -, /, %, ( ). */
+const CHORD_FILLER_RE = /^(\(?x\d+\)?|\|+|-+|\/+|%|[()]+)$/i;
 
-function plainOfLine(line: Line): string {
-  return line.parts.map((p) => (p.type === "chord" ? p.chord : p.text)).join("");
+/** Parts as read aloud: their chords and words in order, the markup taken out. */
+export function plainOfParts(parts: SheetPart[]): string {
+  return parts.map((p) => (p.type === "chord" ? p.chord : p.text)).join("");
+}
+
+/** A line as read aloud: its chords and words in order, the markup taken out. */
+export function plainOfLine(line: Line): string {
+  return plainOfParts(line.parts);
+}
+
+/** Parts with at least one chord among them. */
+export function hasChordPart(parts: SheetPart[]): boolean {
+  return parts.some((p) => p.type === "chord");
+}
+
+/** A line (not a section label) with at least one chord on it. */
+export function hasChord(line: SheetLine): boolean {
+  return line.kind === "line" && hasChordPart(line.parts);
 }
 
 /** A guitar-string row such as `e|--0--2--|`. Chord rows and lyrics never match. */
@@ -131,8 +147,78 @@ function isTabRow(line: Line): boolean {
   return line.parts.every((p) => p.type === "text") && TAB_LINE_RE.test(plainOfLine(line));
 }
 
-function isBlank(line: SheetLine): boolean {
+/** An empty line, or one of spaces only. */
+export function isBlankLine(line: SheetLine): boolean {
   return line.kind === "line" && line.parts.every((p) => p.type === "text" && p.text.trim() === "");
+}
+
+/** The words of a line with chords, the chords taken out. */
+function wordsBesideChords(line: Line): string[] {
+  const text = line.parts.map((p) => (p.type === "text" ? p.text : " ")).join("");
+  return text.split(/\s+/).filter((w) => w.length > 0);
+}
+
+/** A line of chords with nothing to sing: at most repeat marks and bar lines between them. */
+export function isChordRow(line: SheetLine): boolean {
+  return (
+    line.kind === "line" &&
+    hasChord(line) &&
+    wordsBesideChords(line).every((w) => CHORD_FILLER_RE.test(w))
+  );
+}
+
+/** A part of a song: its label and the lines under it, up to the next label. */
+export interface SongPart {
+  /** Null for lines written before the first label. */
+  label: string | null;
+  lines: SheetLine[];
+}
+
+/** The sheet's parts in order. Lines before the first label are a part with no label, if there are any. */
+export function songParts(lines: SheetLine[]): SongPart[] {
+  const parts: SongPart[] = [];
+  for (const line of lines) {
+    if (line.kind === "section") parts.push({ label: line.label, lines: [] });
+    else if (parts.length === 0) parts.push({ label: null, lines: [line] });
+    else parts[parts.length - 1].lines.push(line);
+  }
+  return parts;
+}
+
+/** A line kept from a sheet, with its place in the lines it was kept from. */
+export interface KeptLine {
+  line: SheetLine;
+  src: number;
+}
+
+/** At most one blank line in a row, none at the start or end, none straight after a section label. */
+function closeUp(kept: KeptLine[]): KeptLine[] {
+  const out: KeptLine[] = [];
+  for (const k of kept) {
+    if (isBlankLine(k.line)) {
+      const prev = out[out.length - 1];
+      if (!prev || prev.line.kind === "section" || isBlankLine(prev.line)) continue;
+      out.push({ line: { kind: "line", parts: [] }, src: k.src });
+    } else {
+      out.push(k);
+    }
+  }
+  while (out.length > 0 && isBlankLine(out[out.length - 1].line)) out.pop();
+  return out;
+}
+
+/** The lines `lyricsOnly` keeps, each with its place in `lines`. */
+export function keepLyrics(lines: SheetLine[]): KeptLine[] {
+  const kept: KeptLine[] = [];
+  lines.forEach((line, src) => {
+    if (line.kind === "section" || !hasChord(line)) {
+      if (line.kind === "section" || !isTabRow(line)) kept.push({ line, src });
+      return;
+    }
+    if (isChordRow(line)) return;
+    kept.push({ line: { kind: "line", parts: [{ type: "text", text: wordsBesideChords(line).join(" ") }] }, src });
+  });
+  return closeUp(kept);
 }
 
 /**
@@ -142,34 +228,31 @@ function isBlank(line: SheetLine): boolean {
  * was all chords, so "[Instrumental]" still shows.
  */
 export function lyricsOnly(lines: SheetLine[]): SheetLine[] {
-  const kept: SheetLine[] = [];
-  for (const line of lines) {
-    if (line.kind === "section") {
-      kept.push(line);
-      continue;
+  return keepLyrics(lines).map((k) => k.line);
+}
+
+/**
+ * The sheet with the words taken out, for playing from: chord lines as written, tab rows, section labels, and the
+ * chords alone from a line that has words between them, each with its place in `lines`. The gaps close up as in
+ * `lyricsOnly`.
+ */
+export function keepChords(lines: SheetLine[]): KeptLine[] {
+  const kept: KeptLine[] = [];
+  lines.forEach((line, src) => {
+    if (line.kind === "section" || isTabRow(line) || isChordRow(line) || isBlankLine(line)) {
+      kept.push({ line, src });
+      return;
     }
-    if (isTabRow(line)) continue;
-    if (!line.parts.some((p) => p.type === "chord")) {
-      kept.push(line);
-      continue;
-    }
-    const text = line.parts.map((p) => (p.type === "text" ? p.text : " ")).join("");
-    const words = text.split(/\s+/).filter((w) => w.length > 0);
-    if (words.every((w) => CHORD_FILLER_RE.test(w))) continue;
-    kept.push({ kind: "line", parts: [{ type: "text", text: words.join(" ") }] });
-  }
-  const out: SheetLine[] = [];
-  for (const line of kept) {
-    if (isBlank(line)) {
-      const prev = out[out.length - 1];
-      if (!prev || prev.kind === "section" || isBlank(prev)) continue;
-      out.push({ kind: "line", parts: [] });
-    } else {
-      out.push(line);
-    }
-  }
-  while (out.length > 0 && isBlank(out[out.length - 1])) out.pop();
-  return out;
+    const chords = line.parts.filter((p) => p.type === "chord");
+    if (chords.length === 0) return;
+    const parts: SheetPart[] = [];
+    chords.forEach((c, i) => {
+      if (i > 0) parts.push({ type: "text", text: "  " });
+      parts.push(c);
+    });
+    kept.push({ line: { kind: "line", parts }, src });
+  });
+  return closeUp(kept);
 }
 
 /** The reverse of markupFromPlainText: strips [ch]/[tab] tags, leaves [Section] lines alone. */

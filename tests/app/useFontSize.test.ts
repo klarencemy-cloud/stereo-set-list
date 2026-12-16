@@ -40,7 +40,7 @@ describe("useFontSize", () => {
   });
 
   it("ignores a saved value that is not one of the sizes", () => {
-    for (const bad of ["abc", "999", "16", ""]) {
+    for (const bad of ["abc", "999", "16", "", "{not json", "null", "\"15\""]) {
       localStorage.setItem(FONT_SIZE_KEY, bad);
       const { result, unmount } = renderHook(() => useFontSize());
       expect(result.current.size).toBe(15);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lyricsOnly, parseSheet, type SheetLine } from "../../src/shared/sheet";
+import { keepChords, lyricsOnly, parseSheet, type SheetLine } from "../../src/shared/sheet";
 
 /** Lines as plain strings: sections as "[Label]", lines as their text, so expectations stay readable. */
 function show(lines: SheetLine[]): string[] {
@@ -18,6 +18,11 @@ describe("lyricsOnly", () => {
 
   it("treats repeat marks and bar lines on a chord line as chords-only", () => {
     const src = "[ch]G[/ch] | [ch]C[/ch] |  x2\n[ch]Am[/ch] - [ch]F[/ch] (x4)\nwords";
+    expect(lyrics(src)).toEqual(["words"]);
+  });
+
+  it("treats brackets around chords as chords-only, leaving no empty ( ) behind", () => {
+    const src = "[ch]G[/ch]   [ch]A7[/ch]\n([ch]G[/ch]  [ch]A7[/ch])\n( [ch]C[/ch] )\nwords";
     expect(lyrics(src)).toEqual(["words"]);
   });
 
@@ -58,5 +63,26 @@ describe("lyricsOnly", () => {
   it("never returns a chord part", () => {
     const out = lyricsOnly(parseSheet("[ch]G[/ch]Hi [ch]C[/ch]there\n[ch]D[/ch]"));
     expect(out.every((l) => l.kind === "section" || l.parts.every((p) => p.type === "text"))).toBe(true);
+  });
+});
+
+describe("keepChords", () => {
+  const chords = (content: string) => show(keepChords(parseSheet(content)).map((k) => k.line));
+
+  it("keeps chord lines as written and section labels, dropping the lines to sing", () => {
+    const src = "[Verse 1]\n[ch]G[/ch]     [ch]C[/ch]  x2\nHello there\n\n[Chorus]\n[ch]D[/ch]\nSing it";
+    expect(chords(src)).toEqual(["[Verse 1]", "<G>     <C>  x2", "", "[Chorus]", "<D>"]);
+  });
+
+  it("keeps only the chords of a line that has words between them", () => {
+    expect(chords("[ch]G[/ch]Hello [ch]C[/ch]there")).toEqual(["<G>  <C>"]);
+  });
+
+  it("keeps tab rows, which are played, not sung", () => {
+    expect(chords("e|--0--2--|\nHello")).toEqual(["e|--0--2--|"]);
+  });
+
+  it("closes up the gaps the lyrics leave", () => {
+    expect(chords("Hello\n\nthere\n\n[ch]G[/ch]\n\n\nfriend")).toEqual(["<G>"]);
   });
 });

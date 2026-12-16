@@ -4,7 +4,8 @@ export const DEVICE_KEY = "stereo-set:device-id";
 /** Kept for this page's life when storage is blocked, so the id at least stays the same until a reload. */
 let fallback: string | null = null;
 
-function randomId(): string {
+/** A random id: a UUID where the browser can make one, else 32 random hex digits. */
+export function randomId(): string {
   try {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
   } catch {

@@ -15,6 +15,13 @@ export interface LoadedSetlist {
   ids: string[];
   /** The gig's note for a song, by song id. */
   notes: Record<string, string>;
+  /**
+   * The labels of the breaks between a song and the next one, by song id (in stage each shows as a slide). A break
+   * before the first song has no song to follow and is left out.
+   */
+  breaksAfter: Record<string, string[]>;
+  /** Each song's title from the songs list, by song id: stage shows it even when the song itself can't load. */
+  titles: Record<string, string>;
 }
 
 const songs = createStore<string, Song>((id) => api.getSong(id));
@@ -65,16 +72,25 @@ export function rememberGig(gig: Gig): void {
 /** The gig's songs in order (and their notes), skipping songs deleted after they were added. */
 export async function loadSetlist(gigId: string): Promise<LoadedSetlist> {
   const [gig, all] = await Promise.all([loadGig(gigId), loadList("songs")]);
-  const exists = new Set(all.map((s) => s.id));
+  const titleOf = new Map(all.map((s) => [s.id, s.title]));
   const ids: string[] = [];
+  const titles: Record<string, string> = {};
   const notes: Record<string, string> = {};
   // setlistOf also reads gigs cached before breaks and notes existed (songIds only).
+  const breaksAfter: Record<string, string[]> = {};
   for (const item of setlistOf(gig)) {
-    if (item.type !== "song" || !exists.has(item.songId)) continue;
+    if (item.type === "break") {
+      const last = ids[ids.length - 1];
+      if (last) (breaksAfter[last] ??= []).push(item.label);
+      continue;
+    }
+    const title = titleOf.get(item.songId);
+    if (title === undefined) continue;
     ids.push(item.songId);
+    titles[item.songId] = title;
     if (item.note) notes[item.songId] = item.note;
   }
-  return { ids, notes };
+  return { ids, notes, breaksAfter, titles };
 }
 
 export function clearSongCache(): void {

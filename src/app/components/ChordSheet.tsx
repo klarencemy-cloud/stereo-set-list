@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { MutableRefObject, Ref } from "react";
 import { lyricsOnly, parseSheet } from "../../shared/sheet";
-import { layoutTabs } from "./tabLayout";
+import { layoutTabs } from "../../shared/tabLayout";
 
 export default function ChordSheet({
   content,

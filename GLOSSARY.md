@@ -93,6 +93,42 @@ _Avoid_: Clash, merge error, stale write
 The choice, offered after a conflict, to see the bandmate's saved version in place of your unsaved change. Never made for you.
 _Avoid_: Refresh, sync, merge
 
+### Stage
+
+**Stage**:
+A song shown full screen as a slideshow, to read from while playing live. From a gig it runs on through the setlist, song after song.
+_Avoid_: Teleprompter, presentation mode, full screen
+
+**Part**:
+A labelled piece of a song's sheet, such as Verse 1, Chorus or Bridge, as the sheet writes it. A part written once is shown once: a "[Chorus]" cue is not filled in.
+_Avoid_: Section, block, stanza
+
+**Slide**:
+One screen of a song in stage. Each part starts a new slide; a part too long for the screen carries on onto the next. A part set to two columns fills the left column, then the right, and takes in the whole parts after it while the text stays as big; those parts share its slide.
+_Avoid_: Page, screen, card
+
+**Setlist note**:
+A short note on one song in one gig's setlist, written by whoever makes the setlist and seen by the whole band. It shows above the song on the song page opened from that gig, but not in stage, where the slides keep the whole screen.
+_Avoid_: Gig note, song note
+
+**Stage background**:
+White or black behind the slides. Chosen in the Colours panel as Auto, White or Black: Auto follows the phone's light or dark mode, switching the moment the phone does; White and Black never change by themselves.
+_Avoid_: Theme, dark mode (that is the phone's setting, which Auto follows)
+
+**Stage colours**:
+The lyric and chord colours picked in the Colours panel, kept separately for the white and the black background. A pick applies to the background showing when it is made, so black lyrics picked on white never show on black. Automatic clears the picks for the background showing; an unpicked colour is that background's automatic one (black or white lyrics, red chords). Part labels such as [Verse 1] take the chord colour.
+_Avoid_: Theme, palette
+
+**Stage note**:
+A personal reminder written in stage at the end of one line of a song, or after a part's label, and read as part of that line, in the chord colour. One line holds one note. A note belongs to the song, the same in every gig, and never makes the words smaller: one too long to fit beside them carries on below, and on a full slide a line moves on to the next slide to make room. When Lyrics or Chords hides its line, it shows on the line paired with it (a chord line and the lyric under it), or failing that after the part's label, so it never leaves its part; that line can then show its own note too.
+_Avoid_: Annotation, comment, sticky note, setlist note (that one is shared, and for one gig)
+
+**Stage PDF**:
+Stage's slides saved as a PDF file on this device, one page per slide, exactly as stage showed them on this screen, as a backup to read without the app. Made from a gig it holds the whole setlist and its breaks; made from a song on its own, that song. It is a copy of the moment it was made: later changes to the songs or to stage are not in it.
+_Avoid_: Download (that also means saving for offline), export, printout, lyric sheet (that one is printed on paper, from the print editor)
+
+Everything changed in stage (columns, lyrics and chords, background and colours, text size, stage notes) is kept on this device only and never shared with the band.
+
 ### Printing
 
 **Floor sheet**:

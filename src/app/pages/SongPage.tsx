@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { loadSetlist, loadSong, peekSong, prefetchSong, rememberSong } from "../songCache";
 import { showThenRefresh } from "../cache";
 import type { Song, SongInput } from "../../shared/types";
-import { transposeContent } from "../../shared/sheet";
 import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
 import { useSpelling } from "../components/useSpelling";
 import ChordSheet from "../components/ChordSheet";
@@ -26,16 +25,34 @@ import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
 import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
 import SongMetronome from "../components/SongMetronome";
+import StageView from "../components/StageView";
 import type { MetroSession } from "../../shared/metronome";
-import { songTempo } from "../../shared/song";
+import { shownSheet, songTempo } from "../../shared/song";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
+
+/** Where this song sits in the gig it was opened from. */
+interface Neighbours {
+  prev: string | null;
+  next: string | null;
+  /** The breaks between this song and the next. */
+  breaks: string[];
+  /** This song's title and place in the setlist, for stage to show when the song itself can't load. */
+  title: string | null;
+  place: { at: number; of: number } | null;
+}
+const NO_NEIGHBOURS: Neighbours = { prev: null, next: null, breaks: [], title: null, place: null };
+
+/** Navigation state asking stage to open the song on its last slide (moving back from the song after it). */
+interface StageState {
+  stageAt?: "end";
+}
 
 export default function SongPage() {
   const { id = "" } = useParams();
   const [searchParams] = useSearchParams();
   const gigId = searchParams.get("gig");
-  const [neighbours, setNeighbours] = useState<{ prev: string | null; next: string | null }>({ prev: null, next: null });
+  const [neighbours, setNeighbours] = useState<Neighbours>(NO_NEIGHBOURS);
   const [setlistNote, setSetlistNote] = useState<string | null>(null);
   // The key change and the metronome's tempo save both save through this one copy.
   const songSave = useVersionedRecord<Song, Partial<SongInput>>(api.updateSong, { onStored: rememberSong });
@@ -88,19 +105,25 @@ export default function SongPage() {
 
   // Opened from a gig's setlist: work out the neighbouring songs.
   useEffect(() => {
-    setNeighbours({ prev: null, next: null });
+    setNeighbours(NO_NEIGHBOURS);
     setSetlistNote(null);
     if (!gigId) return;
     let alive = true;
     loadSetlist(gigId).then(
-      ({ ids, notes }) => {
+      ({ ids, notes, breaksAfter, titles }) => {
         if (!alive) return;
         const i = ids.indexOf(id);
         if (i === -1) return;
         setSetlistNote(notes[id] ?? null);
         const prev = ids[i - 1] ?? null;
         const next = ids[i + 1] ?? null;
-        setNeighbours({ prev, next });
+        setNeighbours({
+          prev,
+          next,
+          breaks: breaksAfter[id] ?? [],
+          title: titles[id] ?? null,
+          place: { at: i + 1, of: ids.length },
+        });
         // Fetch the neighbours now so Next and Previous open instantly.
         if (next) prefetchSong(next);
         if (prev) prefetchSong(prev);
@@ -120,6 +143,7 @@ export default function SongPage() {
   const font = useFontSize();
   const { spelling, toggle: toggleSpelling } = useSpelling(id);
   const navigate = useNavigate();
+  const location = useLocation();
   const sheetRef = useRef<HTMLDivElement>(null);
   const { prev, next } = neighbours;
   useSwipe(sheetRef, {
@@ -140,6 +164,18 @@ export default function SongPage() {
     await songSave.save({ bandKey: next }, "Could not save the new key.");
   }
 
+  // "Open on the last slide" is for the one arrival from the next song: once stage has opened there, forget it, so
+  // leaving stage and opening it again starts at the top.
+  const stageAt = (location.state as StageState | null)?.stageAt;
+  useEffect(() => {
+    if (stageAt && song?.id === id) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [stageAt, song?.id, id]);
+
+  // Autoscroll moves the page, which stage covers: stop it on the way in.
+  useEffect(() => {
+    if (stage.on) setRunning(false);
+  }, [stage.on]);
+
   // Also shown while a song loads or fails to load: the top bar is hidden in stage mode, so this is the way out.
   const exitStage = stage.on && (
     <button type="button" className="stage-exit" onClick={stage.toggle}>
@@ -147,7 +183,32 @@ export default function SongPage() {
     </button>
   );
 
+  const goNext = next ? () => navigate(`/songs/${next}?gig=${gigId}`) : null;
+  // Back from the next song opens on the last slide.
+  const goPrev = prev
+    ? () => navigate(`/songs/${prev}?gig=${gigId}`, { state: { stageAt: "end" } satisfies StageState })
+    : null;
+
   if (!song) {
+    // In stage the clicker must keep working, so the player can go on (or back) partway through a gig.
+    // Keyed apart from the loaded song's stage, so the song opens at its start once it arrives.
+    if (stage.on) {
+      return (
+        <StageView
+          key={`${id}:unavailable`}
+          songId={id}
+          title={neighbours.title}
+          gigId={gigId}
+          content=""
+          breaks={neighbours.breaks}
+          startAtEnd={stageAt === "end"}
+          onNextSong={goNext}
+          onPrevSong={goPrev}
+          onExit={stage.toggle}
+          unavailable={{ error, place: neighbours.place }}
+        />
+      );
+    }
     return (
       <main className="page">
         {exitStage}
@@ -156,19 +217,29 @@ export default function SongPage() {
     );
   }
 
-  let content = song.content;
-  let keyUnknown = false;
-  try {
-    content = transposeContent(song.content, song.originalKey, song.bandKey, spelling);
-  } catch {
-    // A stored key we can't read: show the sheet as written rather than crash.
-    keyUnknown = true;
-  }
+  const { content, keyUnknown } = shownSheet(song, spelling);
   const shownKey = spellKey(song.bandKey, song.originalKey, spelling) || "?";
   const showsFlats = usesFlats(spelling);
   const source = song.sourceUrl && /^https?:\/\//i.test(song.sourceUrl) ? song.sourceUrl : null;
   // Older offline copies have no tempo fields: that reads as unknown, shown as no number.
   const tempo = songTempo(song);
+
+  if (stage.on) {
+    return (
+      <StageView
+        key={song.id}
+        songId={song.id}
+        title={song.title}
+        gigId={gigId}
+        content={content}
+        breaks={neighbours.breaks}
+        startAtEnd={stageAt === "end"}
+        onNextSong={goNext}
+        onPrevSong={goPrev}
+        onExit={stage.toggle}
+      />
+    );
+  }
 
   return (
     <main className="page song-page">
