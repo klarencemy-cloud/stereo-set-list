@@ -123,6 +123,10 @@ _Avoid_: Theme, palette
 A personal reminder written in stage at the end of one line of a song, or after a part's label, and read as part of that line, in the chord colour. One line holds one note. A note belongs to the song, the same in every gig, and never makes the words smaller: one too long to fit beside them carries on below, and on a full slide a line moves on to the next slide to make room. When Lyrics or Chords hides its line, it shows on the line paired with it (a chord line and the lyric under it), or failing that after the part's label, so it never leaves its part; that line can then show its own note too.
 _Avoid_: Annotation, comment, sticky note, setlist note (that one is shared, and for one gig)
 
+**Stage PDF**:
+Stage's slides saved as a PDF file on this device, one page per slide, exactly as stage showed them on this screen, as a backup to read without the app. Made from a gig it holds the whole setlist and its breaks; made from a song on its own, that song. It is a copy of the moment it was made: later changes to the songs or to stage are not in it.
+_Avoid_: Download (that also means saving for offline), export, printout, lyric sheet (that one is printed on paper, from the print editor)
+
 Everything changed in stage (columns, lyrics and chords, background and colours, text size, stage notes) is kept on this device only and never shared with the band.
 
 ### Printing

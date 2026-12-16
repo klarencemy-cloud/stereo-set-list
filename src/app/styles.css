@@ -527,6 +527,9 @@ body.stage { padding-bottom: 0; }
 .stage-writing-notes .stage-row { cursor: pointer; }
 .stage-note-panel { flex-wrap: nowrap; width: min(640px, calc(100vw - 16px)); }
 .stage-note-panel p { margin: 0; }
+/* Stage's Download panel: its message or question takes a line of its own above the buttons. */
+.stage-download p { margin: 0; flex: 1 1 100%; }
+.stage-download[hidden] { display: none; }
 .stage-note-panel input { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; font: inherit; font-size: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
 .stage-break {
   margin: auto;

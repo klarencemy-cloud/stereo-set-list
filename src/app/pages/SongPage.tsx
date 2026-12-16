@@ -4,7 +4,6 @@ import { api, ApiError } from "../api";
 import { loadSetlist, loadSong, peekSong, prefetchSong, rememberSong } from "../songCache";
 import { showThenRefresh } from "../cache";
 import type { Song, SongInput } from "../../shared/types";
-import { transposeContent } from "../../shared/sheet";
 import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
 import { useSpelling } from "../components/useSpelling";
 import ChordSheet from "../components/ChordSheet";
@@ -28,7 +27,7 @@ import type { PrintJob } from "../components/PrintEditor";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
 import type { MetroSession } from "../../shared/metronome";
-import { songTempo } from "../../shared/song";
+import { shownSheet, songTempo } from "../../shared/song";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 
@@ -218,14 +217,7 @@ export default function SongPage() {
     );
   }
 
-  let content = song.content;
-  let keyUnknown = false;
-  try {
-    content = transposeContent(song.content, song.originalKey, song.bandKey, spelling);
-  } catch {
-    // A stored key we can't read: show the sheet as written rather than crash.
-    keyUnknown = true;
-  }
+  const { content, keyUnknown } = shownSheet(song, spelling);
   const shownKey = spellKey(song.bandKey, song.originalKey, spelling) || "?";
   const showsFlats = usesFlats(spelling);
   const source = song.sourceUrl && /^https?:\/\//i.test(song.sourceUrl) ? song.sourceUrl : null;

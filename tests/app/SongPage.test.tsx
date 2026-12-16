@@ -10,7 +10,19 @@ vi.mock("../../src/app/api", async () => {
     } };
 });
 
+// Picturing a screen and writing the PDF need a real browser: each page's "picture" here is the text drawn on it,
+// each piece between bars ("| A | Hello |").
+vi.mock("../../src/app/stagePdfFile", () => ({
+  pictureOf: vi.fn(async (el: HTMLElement) => {
+    const leaves = Array.from(el.querySelectorAll("*")).filter((e) => e.children.length === 0);
+    return `| ${leaves.map((e) => e.textContent).join(" | ")} |`;
+  }),
+  savePdf: vi.fn(async () => {}),
+  loadPdfTools: vi.fn(async () => []),
+}));
+
 import { api, ApiError } from "../../src/app/api";
+import { savePdf } from "../../src/app/stagePdfFile";
 import type { MetroSession } from "../../src/shared/metronome";
 import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, peekSong } from "../../src/app/songCache";
@@ -1741,5 +1753,160 @@ describe("SongPage stage", () => {
     mocked.getSong.mockResolvedValue({ ...song, content: "" });
     await openStage();
     expect(slide()).toHaveTextContent("No lyrics or chords yet");
+  });
+  describe("download", () => {
+    const saved = () => vi.mocked(savePdf).mock.calls;
+    const download = () => fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    const panel = () => screen.getByRole("region", { name: "Download" });
+
+    /** The gig, with each song's title in the songs list matching the song's own. */
+    function gigWithTitles(setlist?: unknown[]) {
+      gig(setlist);
+      mocked.listSongs.mockResolvedValue(
+        ["sA", "s1", "sC"].map((id) => ({ ...summary(id), title: id === "s1" ? "Test Song" : `Song ${id}` })),
+      );
+    }
+
+    beforeEach(() => {
+      vi.mocked(savePdf).mockClear();
+    });
+
+    it("offers Save for offline and Download PDF from a gig", async () => {
+      gigWithTitles();
+      await openStage("/songs/s1?gig=g1");
+      download();
+      expect(within(panel()).getByRole("button", { name: "Save for offline" })).toBeInTheDocument();
+      expect(within(panel()).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+    });
+
+    it("offers only Download PDF for a song on its own", async () => {
+      await openStage();
+      download();
+      expect(within(panel()).queryByRole("button", { name: "Save for offline" })).not.toBeInTheDocument();
+      expect(within(panel()).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+    });
+
+    it("makes the whole setlist's PDF from a gig: a page per slide, breaks included, named after the gig", async () => {
+      gigWithTitles([
+        { type: "song", songId: "sA" },
+        { type: "break", id: "k", label: "Set 2" },
+        { type: "song", songId: "s1" },
+        { type: "song", songId: "sC" },
+      ]);
+      await openStage("/songs/s1?gig=g1");
+      download();
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      expect(await within(panel()).findByText("PDF saved.")).toBeInTheDocument();
+      expect(saved()).toHaveLength(1);
+      const [pages, , fileName] = saved()[0];
+      expect(pages).toHaveLength(7);
+      expect(pages[0]).toContain("Song sA");
+      expect(pages[0]).toContain("1 / 3");
+      expect(pages[0]).toContain("[Verse 1]");
+      expect(pages[2]).toContain("Set 2");
+      expect(pages[3]).toContain("Test Song");
+      expect(pages[6]).toContain("Song sC");
+      expect(pages[6]).toContain("Sing it");
+      expect(fileName).toMatch(/^Show - stage - \d{4}-\d{2}-\d{2}\.pdf$/);
+    });
+
+    it("makes the PDF with this device's stage choices, such as Lyrics only for the gig", async () => {
+      gigWithTitles();
+      await openStage("/songs/s1?gig=g1");
+      fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+      download();
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      await within(panel()).findByText("PDF saved.");
+      const pages = saved()[0][0] as string[];
+      expect(pages[2]).toContain("| Hello |");
+      expect(pages[2]).not.toContain("| A |");
+      // Another song in the gig keeps its own choice (Both).
+      expect(pages[0]).toContain("| A |");
+    });
+
+    it("makes the PDF of a song on its own, named after it", async () => {
+      await openStage();
+      download();
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      await within(panel()).findByText("PDF saved.");
+      expect(saved()[0][0]).toHaveLength(2);
+      expect(saved()[0][2]).toMatch(/^Test Song - stage - /);
+    });
+
+    it("makes no PDF when a song won't load, names it, and tries again", async () => {
+      gigWithTitles();
+      const fine = mocked.getSong.getMockImplementation()!;
+      let calls = 0;
+      mocked.getSong.mockImplementation(async (id: string) => {
+        // Stage's own song loads; the PDF's copy of sC fails the first time.
+        if (id === "sC" && ++calls === 2) throw new ApiError(500, "down");
+        return fine(id);
+      });
+      await openStage("/songs/s1?gig=g1");
+      download();
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      expect(await within(panel()).findByRole("alert")).toHaveTextContent(
+        "No PDF yet: 1 song couldn't load (Song sC). Try again with better signal.",
+      );
+      expect(saved()).toHaveLength(0);
+      fireEvent.click(within(panel()).getByRole("button", { name: "Try again" }));
+      expect(await within(panel()).findByText("PDF saved.")).toBeInTheDocument();
+      expect(saved()).toHaveLength(1);
+    });
+
+    it("asks before a PDF with a song with no lyrics or chords, and makes nothing on Cancel", async () => {
+      gigWithTitles();
+      const fine = mocked.getSong.getMockImplementation()!;
+      mocked.getSong.mockImplementation(async (id: string) => (id === "sC" ? { ...(await fine(id)), content: "" } : fine(id)));
+      await openStage("/songs/s1?gig=g1");
+      download();
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      expect(await within(panel()).findByText("Song sC has no lyrics or chords yet. Make the PDF anyway?")).toBeInTheDocument();
+      fireEvent.click(within(panel()).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(within(panel()).queryByText(/Make the PDF anyway/)).not.toBeInTheDocument());
+      expect(saved()).toHaveLength(0);
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(await within(panel()).findByRole("button", { name: "Make PDF" }));
+      expect(await within(panel()).findByText("PDF saved.")).toBeInTheDocument();
+      expect((saved()[0][0] as string[]).at(-1)).toContain("No lyrics or chords yet");
+    });
+
+    it("keeps making the PDF when another panel opens, and shows the result on coming back", async () => {
+      gigWithTitles();
+      const fine = mocked.getSong.getMockImplementation()!;
+      let release: () => void = () => {};
+      await openStage("/songs/s1?gig=g1");
+      mocked.getSong.mockImplementation(async (id: string) => {
+        if (id === "s1") await new Promise<void>((r) => (release = r));
+        return fine(id);
+      });
+      download();
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      await within(panel()).findByText("Loading songs\u2026 1 / 3");
+      fireEvent.click(screen.getByRole("button", { name: "Colours" }));
+      await act(async () => release());
+      await waitFor(() => expect(saved()).toHaveLength(1));
+      download();
+      expect(within(panel()).getByText("PDF saved.")).toBeInTheDocument();
+    });
+
+    it("shows how far it has got, with a Cancel that stops it", async () => {
+      gigWithTitles();
+      const fine = mocked.getSong.getMockImplementation()!;
+      let release: () => void = () => {};
+      await openStage("/songs/s1?gig=g1");
+      mocked.getSong.mockImplementation(async (id: string) => {
+        if (id === "s1") await new Promise<void>((r) => (release = r));
+        return fine(id);
+      });
+      download();
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      expect(await within(panel()).findByText("Loading songs\u2026 1 / 3")).toBeInTheDocument();
+      fireEvent.click(within(panel()).getByRole("button", { name: "Cancel" }));
+      await act(async () => release());
+      expect(within(panel()).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+      expect(within(panel()).queryByText(/PDF saved/)).not.toBeInTheDocument();
+      expect(saved()).toHaveLength(0);
+    });
   });
 });

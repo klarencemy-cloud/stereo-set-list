@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSetting } from "./deviceSetting";
+import { readSetting, useSetting } from "./deviceSetting";
 import { STAGE_MODES } from "../../shared/stage";
 import type { StageMode, StageNote } from "../../shared/stage";
 
@@ -67,9 +67,19 @@ export function clearStageColours(colours: StageColours, scheme: ShownBackground
   return { ...colours, [scheme]: NO_PICKS };
 }
 
-/** A stage setting kept on this device under `key` (stored with the stage prefix). */
-function useStored<T>(key: string, fallback: T, valid: (v: unknown) => boolean): [T, (next: T) => void] {
+/** A stage setting kept on this device: where it is stored (under the stage prefix), its default, and what counts as valid. */
+interface Stored<T> {
+  key: string;
+  fallback: T;
+  valid: (v: unknown) => boolean;
+}
+
+function useStored<T>({ key, fallback, valid }: Stored<T>): [T, (next: T) => void] {
   return useSetting(PREFIX + key, fallback, valid);
+}
+
+function readStored<T>({ key, fallback, valid }: Stored<T>): T {
+  return readSetting(PREFIX + key, fallback, valid);
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -78,18 +88,28 @@ const isMode = (v: unknown) => (STAGE_MODES as readonly unknown[]).includes(v);
 
 const isPicks = (v: unknown) => isObject(v) && isColour(v.lyrics) && isColour(v.chords);
 
+const COLOURS: Stored<StageColours> = {
+  key: "colours",
+  fallback: DEFAULT_STAGE_COLOURS,
+  valid: (v) =>
+    isObject(v) && (STAGE_BACKGROUNDS as readonly unknown[]).includes(v.background) && isPicks(v.white) && isPicks(v.black),
+};
+
 /**
  * The background and the lyric and chord colours, the same for every song on this device. A value saved before
  * colours were kept per background ({ lyrics, chords }) doesn't say which background it was picked on, so it reads
  * as automatic rather than risk black on black.
  */
 export function useStageColours() {
-  return useStored<StageColours>(
-    "colours",
-    DEFAULT_STAGE_COLOURS,
-    (v) =>
-      isObject(v) && (STAGE_BACKGROUNDS as readonly unknown[]).includes(v.background) && isPicks(v.white) && isPicks(v.black),
-  );
+  return useStored(COLOURS);
+}
+
+/** The CSS colours a stage screen is drawn in: the picks for the background showing (an unpicked one stays automatic). */
+export function stageColourVars(picks: StagePicks): Record<string, string> {
+  const style: Record<string, string> = {};
+  if (picks.lyrics) style["--stage-lyrics"] = picks.lyrics;
+  if (picks.chords) style["--stage-chords"] = picks.chords;
+  return style;
 }
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -98,9 +118,14 @@ function darkQuery(): MediaQueryList | null {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(DARK_QUERY) : null;
 }
 
+/** Whether the phone is in dark mode at this moment (usePhoneDark follows it as it changes). */
+export function phoneIsDark(): boolean {
+  return darkQuery()?.matches ?? false;
+}
+
 /** Whether the phone is in dark mode now, following it live when it switches (at sunset, say). */
 export function usePhoneDark(): boolean {
-  const [dark, setDark] = useState(() => darkQuery()?.matches ?? false);
+  const [dark, setDark] = useState(phoneIsDark);
   useEffect(() => {
     const mq = darkQuery();
     if (!mq) return;
@@ -117,14 +142,26 @@ export function usePhoneDark(): boolean {
   return dark;
 }
 
+const TEXT_SIZE: Stored<number | null> = {
+  key: "text-size",
+  fallback: null,
+  valid: (v) => v === null || (STAGE_TEXT_SIZES as readonly unknown[]).includes(v),
+};
+
 /** The text size chosen with A− and A+, the same for every song on this device; null fits each slide to the screen. */
 export function useStageTextSize() {
-  return useStored<number | null>("text-size", null, (v) => v === null || (STAGE_TEXT_SIZES as readonly unknown[]).includes(v));
+  return useStored(TEXT_SIZE);
 }
+
+const columnsOf = (songId: string): Stored<Record<string, 2>> => ({
+  key: `columns:${songId}`,
+  fallback: {},
+  valid: (v) => isObject(v) && Object.values(v).every((n) => n === 2),
+});
 
 /** Which parts of a song start a two-column slide, the same in every gig. */
 export function useStageColumns(songId: string) {
-  return useStored<Record<string, 2>>(`columns:${songId}`, {}, (v) => isObject(v) && Object.values(v).every((n) => n === 2));
+  return useStored(columnsOf(songId));
 }
 
 /** The most characters a stage note holds: one short line. */
@@ -139,16 +176,43 @@ const isNote = (v: unknown) =>
   typeof v.line === "string" &&
   typeof v.text === "string";
 
+const notesOf = (songId: string): Stored<StageNote[]> => ({
+  key: `notes:${songId}`,
+  fallback: [],
+  valid: (v) => Array.isArray(v) && v.every(isNote),
+});
+
 /** The song's stage notes, the same in every gig. */
 export function useStageNotes(songId: string) {
-  return useStored<StageNote[]>(`notes:${songId}`, [], (v) => Array.isArray(v) && v.every(isNote));
+  return useStored(notesOf(songId));
 }
 
 function modeKey(songId: string, gigId: string | null): string {
   return gigId ? `mode:gig:${gigId}:${songId}` : `mode:song:${songId}`;
 }
 
+const modeOf = (songId: string, gigId: string | null): Stored<StageMode> => ({ key: modeKey(songId, gigId), fallback: "both", valid: isMode });
+
 /** Lyrics, both or chords for a song: chosen per gig, and apart for the song opened on its own. */
 export function useSongStageMode(songId: string, gigId: string | null) {
-  return useStored<StageMode>(modeKey(songId, gigId), "both", isMode);
+  return useStored(modeOf(songId, gigId));
+}
+
+/** Everything stage keeps on this device for one song, read once: what the stage PDF draws each song with. */
+export interface SongStageSettings {
+  mode: StageMode;
+  columns: Record<string, 2>;
+  notes: StageNote[];
+  textSize: number | null;
+  colours: StageColours;
+}
+
+export function readSongStageSettings(songId: string, gigId: string | null): SongStageSettings {
+  return {
+    mode: readStored(modeOf(songId, gigId)),
+    columns: readStored(columnsOf(songId)),
+    notes: readStored(notesOf(songId)),
+    textSize: readStored(TEXT_SIZE),
+    colours: readStored(COLOURS),
+  };
 }

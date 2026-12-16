@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
-import { NOT_READY, canSaveOffline, saveGigForOffline } from "../offline";
+import { canSaveOffline, offlineSaveReport, saveGigForOffline } from "../offline";
 import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -177,16 +177,9 @@ export default function GigPage() {
     setSavingOffline(true);
     setOffline(null);
     try {
-      const { saved, total } = await saveGigForOffline(gig.id);
-      setOffline({
-        ok: true,
-        text:
-          saved === total
-            ? `Saved ${saved} ${saved === 1 ? "song" : "songs"} for offline.`
-            : `Saved ${saved} of ${total} songs. Try again with better signal.`,
-      });
-    } catch (e) {
-      setOffline({ ok: false, text: e instanceof Error && e.message === NOT_READY ? NOT_READY : "Could not save for offline." });
+      setOffline(offlineSaveReport(await saveGigForOffline(gig.id)));
+    } catch (error) {
+      setOffline(offlineSaveReport({ error }));
     } finally {
       setSavingOffline(false);
     }

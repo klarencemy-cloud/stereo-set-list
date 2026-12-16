@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { STAGE_MODES, holdsNote, isNoteRow, lineOfRow, newNote, noteOn, slideShowing, stageSlides } from "../../shared/stage";
-import { heightOf, notesShown, rowLength } from "../../shared/stageWrap";
-import type { LineRef, Slide, StageMode, StageRow } from "../../shared/stage";
+import { STAGE_MODES, holdsNote, isNoteRow, lineOfRow, newNote, noteOn, slideShowing } from "../../shared/stage";
+import type { LineRef, StageMode } from "../../shared/stage";
+import { NO_BOX, cutStage, measureBox, shownStageNotes, viewFontSize } from "./stageCut";
+import type { StageBox } from "./stageCut";
+import StageSlide, { StageCount, StageHeader } from "./StageSlide";
+import StageDownload from "./StageDownload";
 import { randomId } from "../device";
 import { tapTurn, useStageNav } from "./useStageNav";
 import { useOnline } from "./useOnline";
@@ -14,6 +17,7 @@ import {
   clearStageColours,
   pickStageColour,
   shownBackground,
+  stageColourVars,
   usePhoneDark,
   useSongStageMode,
   useStageColours,
@@ -26,12 +30,6 @@ import type { StageNote } from "../../shared/stage";
 
 const BACKGROUND_NAMES: Record<StageBackground, string> = { auto: "Auto", white: "White", black: "Black" };
 
-/** The sizes a slide fitted to the screen stays between, in px, and the line height as a multiple of the text size. */
-const MIN_PX = 18;
-const MAX_PX = 56;
-const LINE_EM = 1.3;
-/** A monospace character is about this wide for its height, until the real width is measured. */
-const CHAR_EM_GUESS = 0.6;
 /** The controls and the pointer hide after this long without a mouse move or a tap. */
 export const STAGE_IDLE_MS = 3000;
 
@@ -39,8 +37,6 @@ export const STAGE_IDLE_MS = 3000;
 const TAP_MS = 1000;
 
 const MODE_NAMES: Record<StageMode, string> = { lyrics: "Lyrics", both: "Both", chords: "Chords" };
-
-type View = { kind: "song"; slide: Slide } | { kind: "break"; label: string } | { kind: "empty" } | { kind: "unavailable" };
 
 /** A song that is still loading or failed to load (offline and not saved, or a server error). */
 export interface StageUnavailable {
@@ -72,27 +68,13 @@ export interface StageViewProps {
   unavailable?: StageUnavailable | null;
 }
 
-/** The size of the slide area, and how wide one monospace character is for its height. */
-function useBox(ref: React.RefObject<HTMLElement>): { width: number; height: number; charEm: number } {
-  const [box, setBox] = useState({ width: 0, height: 0, charEm: CHAR_EM_GUESS });
+/** The size of the slide area, measured again whenever it changes size. */
+function useBox(ref: React.RefObject<HTMLElement>): StageBox {
+  const [box, setBox] = useState(NO_BOX);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => {
-      const probe = document.createElement("span");
-      probe.textContent = "0".repeat(50);
-      probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font-size:100px";
-      el.appendChild(probe);
-      const w = probe.getBoundingClientRect().width;
-      el.removeChild(probe);
-      const cs = getComputedStyle(el);
-      const px = (v: string) => parseFloat(v) || 0;
-      setBox({
-        width: Math.max(0, el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)),
-        height: Math.max(0, el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom)),
-        charEm: w > 0 ? w / 5000 : CHAR_EM_GUESS,
-      });
-    };
+    const measure = () => setBox(measureBox(el));
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
@@ -100,72 +82,6 @@ function useBox(ref: React.RefObject<HTMLElement>): { width: number; height: num
     return () => ro.disconnect();
   }, [ref]);
   return box;
-}
-
-/** The width of one column, in px, with the gap between two columns taken out (matches .stage-slide's gap). */
-function columnWidth(width: number, columns: number): number {
-  const gap = 0.06 * width;
-  return (width - gap * (columns - 1)) / columns;
-}
-
-/**
- * The biggest text size at which `columns` fit the area, kept between the readable limits, laid out as `across`
- * columns side by side (a slide's own columns, or two when weighing a part to take in beside a two-column part).
- */
-function fitSize(columns: StageRow[][], across: number, box: { width: number; height: number; charEm: number }): number {
-  const min = MIN_PX;
-  const max = MAX_PX;
-  if (box.height <= 0 || box.width <= 0) return max;
-  const rows = Math.max(1, ...columns.map((c) => c.length));
-  const chars = Math.max(1, ...columns.flat().map(rowLength));
-  const colWidth = columnWidth(box.width, across);
-  const clamp = (px: number) => Math.min(max, Math.max(min, px));
-  // Only the words set the width: a note never makes the text smaller, it takes rows instead.
-  const fit = clamp(Math.min(box.height / (rows * LINE_EM), colWidth / (chars * box.charEm)));
-  // A note beside a line carries on below when the text grows bigger than the size the song was cut at: count those rows.
-  const perRow = Math.max(1, Math.floor(colWidth / (fit * box.charEm) + 1e-6));
-  const tall = Math.max(1, ...columns.map((c) => heightOf(c, perRow)));
-  return tall > rows ? clamp(Math.min(fit, box.height / (tall * LINE_EM))) : fit;
-}
-
-/** A row's notes, after its words; an empty one (still being written) shows as an ellipsis. */
-function RowNotes({ row }: { row: StageRow }) {
-  return (
-    <>
-      {notesShown(row).map((shown, i) => {
-        const note = row.notes![i];
-        return (
-          <span key={i} className="stage-note" data-note={note.id}>
-            {note.text ? shown : `${shown}\u2026`}
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
-function RowLine({ row, continued, rowId }: { row: StageRow; continued: boolean; rowId: string }) {
-  const { line } = row;
-  if (line.kind === "section") {
-    return (
-      <div className="stage-row stage-label" data-row={rowId}>
-        {`[${line.label}]${continued ? " (cont.)" : ""}`}
-        <RowNotes row={row} />
-      </div>
-    );
-  }
-  return (
-    <div className="stage-row" data-row={rowId}>
-      {line.parts.map((p, j) =>
-        p.type === "chord" ? (
-          <span key={j} className="stage-chord">{p.chord}</span>
-        ) : (
-          <span key={j}>{p.text}</span>
-        ),
-      )}
-      <RowNotes row={row} />
-    </div>
-  );
 }
 
 /** Stage: the song full screen as slides, to read from while playing live. */
@@ -179,8 +95,6 @@ export default function StageView(props: StageViewProps) {
   // Null fits each slide to the screen; a size chosen with A− or A+ is the same on every slide, and lines wider than
   // the screen at that size wrap.
   const [textSize, setTextSize] = useStageTextSize();
-  /** The size the song is cut into slides at: the chosen one, or the smallest a fitted slide can be. */
-  const cutPx = textSize ?? MIN_PX;
   const [colours, setColours] = useStageColours();
   const phoneDark = usePhoneDark();
   /** The background showing now, and the colours picked for it. */
@@ -189,44 +103,21 @@ export default function StageView(props: StageViewProps) {
   const [columns, setColumns] = useStageColumns(songId);
   const [mode, setMode] = useSongStageMode(songId, gigId);
   const [choosingColours, setChoosingColours] = useState(false);
+  /** The Download panel stays open until its button (or another panel) closes it. */
+  const [choosingDownload, setChoosingDownload] = useState(false);
+  /** Once opened, the panel is only hidden, never removed, so a PDF being made carries on behind another panel. */
+  const [downloadOpened, setDownloadOpened] = useState(false);
   const [notes, setNotes] = useStageNotes(songId);
   /** Notes on: a tap on a line writes or opens its note instead of turning the slide. */
   const [writingNotes, setWritingNotes] = useState(false);
   /** The note open in the panel. */
   const [editingId, setEditingId] = useState<string | null>(null);
-  // An empty note shows only while it is open, as it is being written.
-  const shownNotes = useMemo(() => notes.filter((n) => n.text.trim() !== "" || n.id === editingId), [notes, editingId]);
-  const capacity = box.height > 0 ? Math.floor(box.height / (cutPx * LINE_EM)) : Infinity;
+  const shownNotes = useMemo(() => shownStageNotes(notes, editingId), [notes, editingId]);
 
-  const views = useMemo((): View[] => {
-    if (missing) return [{ kind: "unavailable" }, ...breaks.map((label): View => ({ kind: "break", label }))];
-    const slides = stageSlides(content, {
-      mode,
-      capacity,
-      notes: shownNotes,
-      columnsOf: (part) => columns[part] ?? 1,
-      // Characters across a column at the size the song is cut at: longer lines wrap onto more rows.
-      widthOf: (n) => (box.width > 0 ? Math.floor(columnWidth(box.width, n) / (cutPx * box.charEm)) : Infinity),
-      // Fitted to the screen, a part is taken in beside a two-column part only if the text stays as big. A chosen
-      // size doesn't change, so it needs no such check.
-      sizeOf: textSize === null ? (cols) => fitSize(cols, 2, box) : undefined,
-      // Fitted to the screen, a long note pushes a line onto the next slide rather than make the text smaller.
-      roomAt:
-        textSize === null && box.height > 0 && box.width > 0
-          ? (cols) => {
-              const px = fitSize(cols, cols.length, box);
-              return {
-                rows: Math.floor(box.height / (px * LINE_EM) + 1e-6),
-                width: Math.floor(columnWidth(box.width, cols.length) / (px * box.charEm) + 1e-6),
-              };
-            }
-          : undefined,
-    });
-    const out: View[] = slides.map((slide) => ({ kind: "song", slide }));
-    if (out.length === 0) out.push({ kind: "empty" });
-    for (const label of breaks) out.push({ kind: "break", label });
-    return out;
-  }, [missing, content, mode, capacity, columns, breaks, box, cutPx, textSize, shownNotes]);
+  const views = useMemo(
+    () => cutStage({ content, missing, breaks, mode, columns, notes: shownNotes, textSize, box }),
+    [missing, content, mode, columns, breaks, box, textSize, shownNotes],
+  );
 
   const [pos, setPos] = useState<number | "end">(props.startAtEnd ? "end" : 0);
   const index = pos === "end" ? views.length - 1 : Math.min(pos, views.length - 1);
@@ -270,7 +161,7 @@ export default function StageView(props: StageViewProps) {
   // The controls show on a mouse move or a tap in the middle, and hide (with the pointer) when left alone.
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const keepControls = choosingColours || writingNotes;
+  const keepControls = choosingColours || writingNotes || choosingDownload;
   function wake() {
     setIdle(false);
     if (idleTimer.current) clearTimeout(idleTimer.current);
@@ -296,7 +187,7 @@ export default function StageView(props: StageViewProps) {
   }
 
   const slide = view.kind === "song" ? view.slide : null;
-  const fontSize = textSize ?? (slide ? fitSize(slide.columns, slide.columns.length, box) : MAX_PX);
+  const fontSize = viewFontSize(view, textSize, box);
   const slideColumns = slide ? (columns[slide.part] ?? 1) : 1;
   function chooseColumns(n: 1 | 2) {
     if (!slide) return;
@@ -333,6 +224,7 @@ export default function StageView(props: StageViewProps) {
   function toggleNotes() {
     if (writingNotes) closeNote();
     setChoosingColours(false);
+    setChoosingDownload(false);
     setWritingNotes(!writingNotes);
   }
   /** With Notes on: a tap on a note opens it, a tap on a line opens the line's note or starts one there. */
@@ -374,9 +266,7 @@ export default function StageView(props: StageViewProps) {
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [choosingColours]);
 
-  const style: Record<string, string> = {};
-  if (picks.lyrics) style["--stage-lyrics"] = picks.lyrics;
-  if (picks.chords) style["--stage-chords"] = picks.chords;
+  const style = stageColourVars(picks);
 
   return (
     <div
@@ -394,7 +284,7 @@ export default function StageView(props: StageViewProps) {
           onto. The box lets taps through: only the controls catch them, and a tap between them reaches the slide. */}
       <div className="stage-controls">
         <div className="stage-toolbar">
-          <span className="stage-count">{`${index + 1} / ${views.length}`}</span>
+          <StageCount at={index + 1} of={views.length} />
           <div className="pill pill-split" role="group" aria-label="Columns">
             {([1, 2] as const).map((n) => (
               <button
@@ -426,6 +316,7 @@ export default function StageView(props: StageViewProps) {
             data-panel-toggle
             onClick={() => {
               if (writingNotes) toggleNotes();
+              setChoosingDownload(false);
               setChoosingColours(!choosingColours);
             }}
           >
@@ -447,6 +338,21 @@ export default function StageView(props: StageViewProps) {
               A+
             </button>
           </div>
+          <button
+            type="button"
+            className="pill"
+            aria-expanded={choosingDownload}
+            // A song that didn't load, opened on its own, has nothing to download.
+            disabled={missing && !gigId}
+            onClick={() => {
+              if (writingNotes) toggleNotes();
+              setChoosingColours(false);
+              setDownloadOpened(true);
+              setChoosingDownload(!choosingDownload);
+            }}
+          >
+            Download
+          </button>
           <button type="button" className="pill" aria-label="Exit stage" onClick={onExit}>
             Exit
           </button>
@@ -479,6 +385,7 @@ export default function StageView(props: StageViewProps) {
             )}
           </div>
         )}
+        {downloadOpened && <StageDownload hidden={!choosingDownload} gigId={gigId} songId={songId} title={title ?? ""} />}
         {choosingColours && (
           <div className="stage-panel">
             <div className="stage-swatches">
@@ -518,41 +425,32 @@ export default function StageView(props: StageViewProps) {
           </div>
         )}
       </div>
-      {title !== null && (
-        <header className="stage-header">
-          <h1 className="stage-title">{title}</h1>
-        </header>
-      )}
+      {title !== null && <StageHeader title={title} />}
       <div className="stage-body" ref={bodyRef}>
-        <div className={`stage-slide${mode === "chords" ? " stage-chords-only" : ""}`} data-testid="stage-slide" style={{ fontSize }}>
-          {view.kind === "song" &&
-            view.slide.columns.map((col, c) => (
-              <div className="stage-column" key={c}>
-                {col.map((row, r) => (
-                  <RowLine key={r} row={row} rowId={`${c}:${r}`} continued={view.slide.continued && c === 0 && r === 0} />
-                ))}
+        <StageSlide
+          view={view}
+          mode={mode}
+          fontSize={fontSize}
+          unavailable={
+            unavailable && (
+              <div className="stage-break stage-unavailable">
+                {unavailable.place && <p>{`Song ${unavailable.place.at} of ${unavailable.place.of}`}</p>}
+                {unavailable.error === null ? (
+                  <p>Loading...</p>
+                ) : (
+                  <p role="alert">{online ? unavailable.error : "Not available offline"}</p>
+                )}
+                {(onPrevSong || index < views.length - 1 || onNextSong) && (
+                  <p className="stage-unavailable-hint">
+                    {[onPrevSong && "\u2190 Previous song", (index < views.length - 1 || onNextSong) && "Next \u2192"]
+                      .filter(Boolean)
+                      .join(" \u00b7 ")}
+                  </p>
+                )}
               </div>
-            ))}
-          {view.kind === "break" && <div className="stage-break">{view.label}</div>}
-          {view.kind === "empty" && <div className="stage-break">No lyrics or chords yet</div>}
-          {view.kind === "unavailable" && unavailable && (
-            <div className="stage-break stage-unavailable">
-              {unavailable.place && <p>{`Song ${unavailable.place.at} of ${unavailable.place.of}`}</p>}
-              {unavailable.error === null ? (
-                <p>Loading...</p>
-              ) : (
-                <p role="alert">{online ? unavailable.error : "Not available offline"}</p>
-              )}
-              {(onPrevSong || index < views.length - 1 || onNextSong) && (
-                <p className="stage-unavailable-hint">
-                  {[onPrevSong && "\u2190 Previous song", (index < views.length - 1 || onNextSong) && "Next \u2192"]
-                    .filter(Boolean)
-                    .join(" \u00b7 ")}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+            )
+          }
+        />
       </div>
     </div>
   );
