@@ -6,7 +6,7 @@ import type { Song } from "../shared/types";
 import { readSpelling } from "./components/useSpelling";
 import { cutStage, measureBox, shownStageNotes, viewFontSize } from "./components/stageCut";
 import type { StageBox, StageView } from "./components/stageCut";
-import StageSlide, { StageCount, StageHeader } from "./components/StageSlide";
+import StageSlide, { StageCount, StageScreen } from "./components/StageSlide";
 import { phoneIsDark, readSongStageSettings, shownBackground, stageColourVars } from "./components/stageSettings";
 import type { SongStageSettings } from "./components/stageSettings";
 import { makeStagePdf } from "./stagePdf";
@@ -23,17 +23,9 @@ function PdfScreen(props: { title: string; view: StageView; at: number; of: numb
   const { title, view, at, of, settings, fontSize, dark } = props;
   const scheme = shownBackground(settings.colours.background, dark);
   return (
-    <div className={`stage-view stage-on-${scheme}`} style={stageColourVars(settings.colours[scheme])}>
-      <div className="stage-controls">
-        <div className="stage-toolbar">
-          <StageCount at={at} of={of} />
-        </div>
-      </div>
-      <StageHeader title={title} />
-      <div className="stage-body">
-        <StageSlide view={view} mode={settings.mode} fontSize={fontSize} />
-      </div>
-    </div>
+    <StageScreen scheme={scheme} style={stageColourVars(settings.colours[scheme])} title={title} toolbar={<StageCount at={at} of={of} />}>
+      <StageSlide view={view} mode={settings.mode} fontSize={fontSize} />
+    </StageScreen>
   );
 }
 
@@ -63,6 +55,8 @@ export async function downloadStagePdf(source: StagePdfSource, opts: StagePdfOpt
   host.style.cssText = `position:fixed;left:0;top:0;width:${size.width}px;height:${size.height}px;z-index:0;pointer-events:none;overflow:hidden`;
   host.setAttribute("aria-hidden", "true");
   document.body.appendChild(host);
+  // Once cancelled (stage left, say), a screen still being drawn must not show over the site until it is done.
+  opts.signal?.addEventListener("abort", () => (host.style.visibility = "hidden"), { once: true });
   const root: Root = createRoot(host);
   const show = (screen: JSX.Element): HTMLElement => {
     flushSync(() => root.render(screen));

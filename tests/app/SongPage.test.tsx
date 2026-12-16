@@ -1767,16 +1767,48 @@ describe("SongPage stage", () => {
       );
     }
 
+    /** A device that can save for offline (jsdom has no service worker, so by default it can't). */
+    function canSaveOffline() {
+      Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {} });
+    }
+
     beforeEach(() => {
       vi.mocked(savePdf).mockClear();
     });
 
+    afterEach(() => {
+      delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+    });
+
     it("offers Save for offline and Download PDF from a gig", async () => {
+      canSaveOffline();
       gigWithTitles();
       await openStage("/songs/s1?gig=g1");
       download();
       expect(within(panel()).getByRole("button", { name: "Save for offline" })).toBeInTheDocument();
       expect(within(panel()).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+    });
+
+    it("offers only Download PDF from a gig on a device that can't save for offline, as the gig page does", async () => {
+      gigWithTitles();
+      await openStage("/songs/s1?gig=g1");
+      download();
+      expect(within(panel()).queryByRole("button", { name: "Save for offline" })).not.toBeInTheDocument();
+      expect(within(panel()).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+    });
+
+    it("leaves nothing drawn over the site when stage is left while asking about a song with no lyrics or chords", async () => {
+      gigWithTitles();
+      const fine = mocked.getSong.getMockImplementation()!;
+      mocked.getSong.mockImplementation(async (id: string) => (id === "sC" ? { ...(await fine(id)), content: "" } : fine(id)));
+      await openStage("/songs/s1?gig=g1");
+      download();
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      await within(panel()).findByText(/Make the PDF anyway/);
+      key("Escape");
+      expect(screen.queryByTestId("stage")).not.toBeInTheDocument();
+      await waitFor(() => expect(document.querySelectorAll(".stage-view")).toHaveLength(0));
+      expect(saved()).toHaveLength(0);
     });
 
     it("offers only Download PDF for a song on its own", async () => {

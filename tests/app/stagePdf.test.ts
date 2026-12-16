@@ -108,6 +108,18 @@ describe("makeStagePdf", () => {
     expect(saved).toHaveLength(0);
   });
 
+  it("stops when cancelled while asking about songs with no lyrics or chords, though the question is never answered", async () => {
+    const { d, saved } = deps({ a: 0 });
+    const stop = new AbortController();
+    const confirmEmpty = vi.fn(() => {
+      stop.abort();
+      return new Promise<boolean>(() => {});
+    });
+    const result = await makeStagePdf(job([["a", "Alpha"]]), d, { ...opts, confirmEmpty, signal: stop.signal });
+    expect(result.kind).toBe("cancelled");
+    expect(saved).toHaveLength(0);
+  });
+
   it("saves the gig for offline first, and says whether it did, even when a song failed", async () => {
     const { d } = deps({ a: 1 });
     const saveForOffline = vi.fn(async () => true);

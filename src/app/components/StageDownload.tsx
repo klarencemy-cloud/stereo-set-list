@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { offlineSaveReport, saveGigForOffline, saveGigWithoutSongs } from "../offline";
+import { saveGigWithoutSongs } from "../offline";
 import { loadGig, loadSetlist } from "../songCache";
 import { downloadStagePdf } from "../stagePdfBrowser";
 import type { StagePdfJob, StagePdfProgress } from "../stagePdf";
+import { useSaveForOffline } from "./useSaveForOffline";
 
 /** A list of titles as a sentence says it: "A", "A and B", "A, B and C". */
 function titleList(titles: string[]): string {
@@ -37,24 +38,10 @@ async function jobFor(gigId: string | null, songId: string, title: string): Prom
  */
 export default function StageDownload(props: { hidden: boolean; gigId: string | null; songId: string; title: string }) {
   const { hidden, gigId, songId, title } = props;
-  const [offline, setOffline] = useState<{ ok: boolean; text: string } | null>(null);
-  const [savingOffline, setSavingOffline] = useState(false);
+  const offline = useSaveForOffline(gigId);
   const [pdf, setPdf] = useState<PdfState>({ kind: "idle" });
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
-
-  async function saveOffline() {
-    if (!gigId || savingOffline) return;
-    setSavingOffline(true);
-    setOffline(null);
-    try {
-      setOffline(offlineSaveReport(await saveGigForOffline(gigId)));
-    } catch (error) {
-      setOffline(offlineSaveReport({ error }));
-    } finally {
-      setSavingOffline(false);
-    }
-  }
 
   async function makePdf() {
     stop.current?.abort();
@@ -92,7 +79,7 @@ export default function StageDownload(props: { hidden: boolean; gigId: string | 
       setPdf({
         kind: "failed",
         text:
-          `No PDF yet: ${n} ${n === 1 ? "song" : "songs"} couldn't load (${result.titles.join(", ")}).` +
+          `No PDF yet: ${n} ${n === 1 ? "song" : "songs"} couldn't load (${titleList(result.titles)}).` +
           `${result.offline ? " The rest are saved for offline." : ""} Try again with better signal.`,
       });
     } catch {
@@ -127,9 +114,9 @@ export default function StageDownload(props: { hidden: boolean; gigId: string | 
         </>
       ) : (
         <>
-          {gigId && (
-            <button type="button" className="pill" disabled={savingOffline} onClick={saveOffline}>
-              {savingOffline ? "Saving…" : "Save for offline"}
+          {gigId && offline.available && (
+            <button type="button" className="pill" disabled={offline.saving} onClick={offline.save}>
+              {offline.saving ? "Saving…" : "Save for offline"}
             </button>
           )}
           {pdf.kind === "failed" ? (
@@ -143,7 +130,7 @@ export default function StageDownload(props: { hidden: boolean; gigId: string | 
           )}
         </>
       )}
-      {!busy && offline && (offline.ok ? <p role="status">{offline.text}</p> : <p role="alert">{offline.text}</p>)}
+      {!busy && offline.report && (offline.report.ok ? <p role="status">{offline.report.text}</p> : <p role="alert">{offline.report.text}</p>)}
       {pdf.kind === "done" && <p role="status">{pdf.text}</p>}
       {pdf.kind === "failed" && <p role="alert">{pdf.text}</p>}
     </div>

@@ -8,6 +8,6 @@ A stage PDF is made by the app itself and downloaded in one tap, not through the
 
 ## Consequences
 
-- The app carries a PDF library. It loads only when a stage PDF is made, so it doesn't slow down opening the site.
+- The app carries a PDF library. It loads only when a stage PDF is made or a gig is saved for offline (so a stage PDF can still be made with no signal), never when the site opens, so it doesn't slow that down.
 - A page's text may be saved as a picture of the slide, so it can't be selected or searched. That doesn't matter for reading on stage.
 - The print editor and the stage PDF make PDFs in two different ways. That's deliberate: a lyric sheet is meant for paper and a printer, and a stage PDF is meant for a screen.

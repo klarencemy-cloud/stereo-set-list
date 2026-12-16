@@ -4,7 +4,7 @@ import { STAGE_MODES, holdsNote, isNoteRow, lineOfRow, newNote, noteOn, slideSho
 import type { LineRef, StageMode } from "../../shared/stage";
 import { NO_BOX, cutStage, measureBox, shownStageNotes, viewFontSize } from "./stageCut";
 import type { StageBox } from "./stageCut";
-import StageSlide, { StageCount, StageHeader } from "./StageSlide";
+import StageSlide, { StageCount, StageScreen } from "./StageSlide";
 import StageDownload from "./StageDownload";
 import { randomId } from "../device";
 import { tapTurn, useStageNav } from "./useStageNav";
@@ -269,8 +269,9 @@ export default function StageView(props: StageViewProps) {
   const style = stageColourVars(picks);
 
   return (
-    <div
-      className={`stage-view stage-on-${scheme}${writingNotes ? " stage-writing-notes" : ""}${idle && !keepControls ? " stage-idle" : ""}`}
+    <StageScreen
+      scheme={scheme}
+      className={`${writingNotes ? "stage-writing-notes" : ""}${idle && !keepControls ? " stage-idle" : ""}`.trim()}
       data-testid="stage"
       ref={rootRef}
       onClick={onTap}
@@ -279,11 +280,10 @@ export default function StageView(props: StageViewProps) {
         if (e.pointerType !== "touch") wake();
       }}
       style={style}
-    >
-      {/* The toolbar and its panel share one box at the bottom, so the panel opens above the toolbar however many rows it wraps
-          onto. The box lets taps through: only the controls catch them, and a tap between them reaches the slide. */}
-      <div className="stage-controls">
-        <div className="stage-toolbar">
+      title={title}
+      bodyRef={bodyRef}
+      toolbar={
+        <>
           <StageCount at={index + 1} of={views.length} />
           <div className="pill pill-split" role="group" aria-label="Columns">
             {([1, 2] as const).map((n) => (
@@ -356,7 +356,10 @@ export default function StageView(props: StageViewProps) {
           <button type="button" className="pill" aria-label="Exit stage" onClick={onExit}>
             Exit
           </button>
-        </div>
+        </>
+      }
+      panels={
+        <>
         {writingNotes && (
           <div className="stage-panel stage-note-panel">
             {editingNote ? (
@@ -424,9 +427,9 @@ export default function StageView(props: StageViewProps) {
             </button>
           </div>
         )}
-      </div>
-      {title !== null && <StageHeader title={title} />}
-      <div className="stage-body" ref={bodyRef}>
+        </>
+      }
+    >
         <StageSlide
           view={view}
           mode={mode}
@@ -451,7 +454,6 @@ export default function StageView(props: StageViewProps) {
             )
           }
         />
-      </div>
-    </div>
+    </StageScreen>
   );
 }

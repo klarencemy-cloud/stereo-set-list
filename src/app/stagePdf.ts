@@ -84,7 +84,8 @@ export async function makeStagePdf<S, P>(job: StagePdfJob, deps: StagePdfDeps<S,
 
   const screens = job.songs.map(({ breaks }, i) => deps.cut(loaded[i], breaks));
   const empty = job.songs.filter((_, i) => screens[i].some((v) => v.kind === "empty")).map((s) => s.title);
-  if (empty.length > 0 && !(await opts.confirmEmpty(empty))) return CANCELLED;
+  // Cancelling (leaving stage, say) stops the wait too: nobody is left to answer the question.
+  if (empty.length > 0 && !(await Promise.race([opts.confirmEmpty(empty), untilAborted(signal)]))) return CANCELLED;
   if (signal?.aborted) return CANCELLED;
 
   const pictures: P[] = [];
@@ -99,6 +100,14 @@ export async function makeStagePdf<S, P>(job: StagePdfJob, deps: StagePdfDeps<S,
   }
   await deps.save(pictures, stagePdfFileName(job.name, opts.now));
   return { kind: "saved", offline };
+}
+
+/** Resolves false once `signal` aborts; never without one. */
+function untilAborted(signal?: AbortSignal): Promise<false> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) resolve(false);
+    else signal?.addEventListener("abort", () => resolve(false), { once: true });
+  });
 }
 
 /** `<gig or song> - stage - <YYYY-MM-DD>.pdf`: the date tells the newest copy apart. */

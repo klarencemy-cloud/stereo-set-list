@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
-import { canSaveOffline, offlineSaveReport, saveGigForOffline } from "../offline";
 import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -20,6 +19,7 @@ import type { PlaylistTrack } from "../../shared/playlist";
 import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
 import { shownBandKey } from "../components/useSpelling";
+import { useSaveForOffline } from "../components/useSaveForOffline";
 
 export default function GigPage() {
   const { id = "" } = useParams();
@@ -34,8 +34,7 @@ export default function GigPage() {
   const [editingDetails, setEditingDetails] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
-  const [savingOffline, setSavingOffline] = useState(false);
-  const [offline, setOffline] = useState<{ ok: boolean; text: string } | null>(null);
+  const offline = useSaveForOffline(gig?.id ?? null);
   const [importing, setImporting] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [ticked, setTicked] = useState<PlaylistTrack[]>([]);
@@ -172,19 +171,6 @@ export default function GigPage() {
     refreshList("songs").then(setSongs, () => {});
   }
 
-  async function saveOffline() {
-    if (!gig || savingOffline) return;
-    setSavingOffline(true);
-    setOffline(null);
-    try {
-      setOffline(offlineSaveReport(await saveGigForOffline(gig.id)));
-    } catch (error) {
-      setOffline(offlineSaveReport({ error }));
-    } finally {
-      setSavingOffline(false);
-    }
-  }
-
   async function removeGig() {
     if (!gig || !window.confirm(`Delete "${gig.name}"? This cannot be undone.`)) return;
     try {
@@ -270,11 +256,11 @@ export default function GigPage() {
           </div>
         </section>
       )}
-      {!editing && (canSaveOffline() || ids.length > 0) && (
+      {!editing && (offline.available || ids.length > 0) && (
         <p className="actions">
-          {canSaveOffline() && (
-            <button type="button" className="btn" disabled={savingOffline} onClick={saveOffline}>
-              {savingOffline ? "Saving…" : "Save for offline"}
+          {offline.available && (
+            <button type="button" className="btn" disabled={offline.saving} onClick={offline.save}>
+              {offline.saving ? "Saving…" : "Save for offline"}
             </button>
           )}
           {ids.length > 0 && (
@@ -314,11 +300,11 @@ export default function GigPage() {
         />
       )}
       {printer.error && <p role="alert" className="error">{printer.error}</p>}
-      {offline &&
-        (offline.ok ? (
-          <p role="status" className="muted">{offline.text}</p>
+      {offline.report &&
+        (offline.report.ok ? (
+          <p role="status" className="muted">{offline.report.text}</p>
         ) : (
-          <p role="alert" className="error">{offline.text}</p>
+          <p role="alert" className="error">{offline.report.text}</p>
         ))}
       <SaveNotice error={gigSave.error} conflict={gigSave.conflict} onReload={reload} />
       {error && <p role="alert" className="error">{error}</p>}

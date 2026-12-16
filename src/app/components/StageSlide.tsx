@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import { forwardRef } from "react";
+import type { HTMLAttributes, ReactNode, Ref } from "react";
 import { notesShown } from "../../shared/stageWrap";
 import type { StageMode, StageRow } from "../../shared/stage";
 import type { StageView } from "./stageCut";
+import type { ShownBackground } from "./stageSettings";
 
 /** A row's notes, after its words; an empty one (still being written) shows as an ellipsis. */
 function RowNotes({ row }: { row: StageRow }) {
@@ -75,14 +77,38 @@ export default function StageSlide({
   );
 }
 
-/** The song's title at the top of stage. */
-export function StageHeader({ title }: { title: string }) {
+/**
+ * Stage's screen around the slide: the controls box (the toolbar, then any open panel), the song's title, and the
+ * slide area. Stage and the stage PDF both draw it, so a page of the PDF is laid out as the screen is. The controls
+ * box sits at the bottom and lets taps through: only the controls catch them, so a tap between them reaches the slide.
+ */
+export const StageScreen = forwardRef<
+  HTMLDivElement,
+  Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
+    scheme: ShownBackground;
+    toolbar: ReactNode;
+    panels?: ReactNode;
+    title: string | null;
+    bodyRef?: Ref<HTMLDivElement>;
+  }
+>(function StageScreen({ scheme, className, toolbar, panels, title, bodyRef, children, ...rest }, ref) {
   return (
-    <header className="stage-header">
-      <h1 className="stage-title">{title}</h1>
-    </header>
+    <div {...rest} ref={ref} className={`stage-view stage-on-${scheme}${className ? ` ${className}` : ""}`}>
+      <div className="stage-controls">
+        <div className="stage-toolbar">{toolbar}</div>
+        {panels}
+      </div>
+      {title !== null && (
+        <header className="stage-header">
+          <h1 className="stage-title">{title}</h1>
+        </header>
+      )}
+      <div className="stage-body" ref={bodyRef}>
+        {children}
+      </div>
+    </div>
   );
-}
+});
 
 /** Which screen of the song this is, as "2 / 5". */
 export function StageCount({ at, of }: { at: number; of: number }) {
