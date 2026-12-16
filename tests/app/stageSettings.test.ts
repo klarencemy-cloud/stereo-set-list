@@ -4,7 +4,7 @@ import {
   DEFAULT_STAGE_COLOURS,
   clearStageColours,
   pickStageColour,
-  stageScheme,
+  shownBackground,
   usePhoneDark,
   useStageColours,
 } from "../../src/app/components/stageSettings";
@@ -19,12 +19,12 @@ afterEach(() => {
   window.matchMedia = realMatchMedia;
 });
 
-describe("stageScheme", () => {
+describe("shownBackground", () => {
   it("follows the phone on Auto, and never flips on White or Black", () => {
-    expect(stageScheme("auto", false)).toBe("white");
-    expect(stageScheme("auto", true)).toBe("black");
-    expect(stageScheme("white", true)).toBe("white");
-    expect(stageScheme("black", false)).toBe("black");
+    expect(shownBackground("auto", false)).toBe("white");
+    expect(shownBackground("auto", true)).toBe("black");
+    expect(shownBackground("white", true)).toBe("white");
+    expect(shownBackground("black", false)).toBe("black");
   });
 });
 

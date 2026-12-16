@@ -7,6 +7,8 @@ What's new on Stereo Set, newest first.
 ### Changed
 
 - **Stage colours stay readable when the phone goes dark.** The Colours panel has a Background choice: **Auto** (the default) follows your phone's light or dark mode and switches the moment the phone does, at sunset say; **White** or **Black** keeps that background all night. Colours are kept separately for the white and the black background, so black lyrics picked by day no longer turn invisible on black after dark: on black they show in the automatic colour until you pick one there. **Automatic** clears the colours for the background showing now. Colours picked before this update go back to automatic once.
+- **The clicker keeps going when a song won't load.** If a song in the gig can't be opened in stage (no signal and not saved for offline, or a server error), stage shows its title, its place in the setlist ("Song 5 of 12") and why, and the clicker, swipes and side taps still go on to the next song or back. Breaks after it still show, and your stage colours stay. Before, stage stopped and the clicker did nothing.
+- **Part labels on stage take the chord colour.** [Intro], [Verse 1], [Chorus] and the other labels now show in the same colour as the chords, automatic or picked, instead of the lyrics' colour.
 - **Stage no longer shows the setlist note.** The note still shows above the song when you open it from the gig, just not on the stage slides. With the note on the first slide only, pressing Next on a long song could jump back to slide 1 again and again.
 
 ## Unreleased: Sharps and flats

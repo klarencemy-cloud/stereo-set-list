@@ -417,7 +417,7 @@ body.stage { padding-bottom: 0; }
   cursor: pointer;
 }
 
-/* Stage slides. Automatic colours: black on white, or white on black; chords red on both. StageView picks the background
+/* Stage slides. Automatic colours: black on white, or white on black; chords and part labels red on both. StageView picks the background
    (.stage-on-white or .stage-on-black: the Colours panel's choice, or on Auto the phone's light or dark look).
    A colour chosen in stage for that background (--stage-lyrics, --stage-chords, set on .stage-view) wins. */
 .stage-view {
@@ -437,17 +437,18 @@ body.stage { padding-bottom: 0; }
   touch-action: manipulation;
 }
 .stage-view.stage-on-black { --stage-bg: #000000; --stage-lyrics-auto: #ffffff; --stage-chords-auto: #ff3b30; }
-.stage-chord, .stage-title { color: var(--stage-chords, var(--stage-chords-auto)); }
-/* The toolbar and its panel stack in one box at the top, so the panel opens under the toolbar's real height, however
-   many rows it wraps onto (two on a phone held upright). The box lets taps through: only the controls catch them. */
+.stage-chord, .stage-label, .stage-title { color: var(--stage-chords, var(--stage-chords-auto)); }
+/* The toolbar and its panel stack in one box at the bottom, clear of the title, so the panel opens above the toolbar's
+   real height, however many rows it wraps onto (two on a phone held upright), and above an iPhone's home bar. The box
+   lets taps through: only the controls catch them. */
 .stage-controls {
   position: absolute;
-  top: 8px;
+  bottom: max(8px, env(safe-area-inset-bottom));
   left: 8px;
   right: 8px;
   z-index: 5;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: flex-start;
   gap: 8px;
   pointer-events: none;
@@ -464,7 +465,9 @@ body.stage { padding-bottom: 0; }
 .stage-toolbar > * { pointer-events: auto; }
 .stage-toolbar > .pill:not(.pill-split) { padding: 0 14px; }
 .stage-toolbar .pill-split button { min-width: 44px; padding: 0 10px; }
-.stage-count {
+/* The counter is no control: a tap on it reaches the slide. */
+.stage-toolbar > .stage-count {
+  pointer-events: none;
   padding: 0 10px;
   font-weight: 700;
   color: var(--text);
@@ -525,6 +528,16 @@ body.stage { padding-bottom: 0; }
   font-weight: 800;
   text-align: center;
 }
+/* A song that is loading or didn't load (StageView's unavailable screen): the reason in the middle, and which way the clicker goes. */
+.stage-unavailable {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  font-size: clamp(20px, 4vw, 40px);
+}
+.stage-unavailable p { margin: 0.3em 0; }
+.stage-unavailable-hint { font-size: 0.6em; font-weight: 600; opacity: 0.6; }
 
 .link-button {
   background: none;

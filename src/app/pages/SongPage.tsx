@@ -36,12 +36,13 @@ const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 interface Neighbours {
   prev: string | null;
   next: string | null;
-  /** The gig's songs in order. */
-  ids: string[];
   /** The breaks between this song and the next. */
   breaks: string[];
+  /** This song's title and place in the setlist, for stage to show when the song itself can't load. */
+  title: string | null;
+  place: { at: number; of: number } | null;
 }
-const NO_NEIGHBOURS: Neighbours = { prev: null, next: null, ids: [], breaks: [] };
+const NO_NEIGHBOURS: Neighbours = { prev: null, next: null, breaks: [], title: null, place: null };
 
 /** Navigation state asking stage to open the song on its last slide (moving back from the song after it). */
 interface StageState {
@@ -110,14 +111,20 @@ export default function SongPage() {
     if (!gigId) return;
     let alive = true;
     loadSetlist(gigId).then(
-      ({ ids, notes, breaksAfter }) => {
+      ({ ids, notes, breaksAfter, titles }) => {
         if (!alive) return;
         const i = ids.indexOf(id);
         if (i === -1) return;
         setSetlistNote(notes[id] ?? null);
         const prev = ids[i - 1] ?? null;
         const next = ids[i + 1] ?? null;
-        setNeighbours({ prev, next, ids, breaks: breaksAfter[id] ?? [] });
+        setNeighbours({
+          prev,
+          next,
+          breaks: breaksAfter[id] ?? [],
+          title: titles[id] ?? null,
+          place: { at: i + 1, of: ids.length },
+        });
         // Fetch the neighbours now so Next and Previous open instantly.
         if (next) prefetchSong(next);
         if (prev) prefetchSong(prev);
@@ -177,7 +184,32 @@ export default function SongPage() {
     </button>
   );
 
+  const goNext = next ? () => navigate(`/songs/${next}?gig=${gigId}`) : null;
+  // Back from the next song opens on the last slide.
+  const goPrev = prev
+    ? () => navigate(`/songs/${prev}?gig=${gigId}`, { state: { stageAt: "end" } satisfies StageState })
+    : null;
+
   if (!song) {
+    // In stage the clicker must keep working, so the player can go on (or back) partway through a gig.
+    // Keyed apart from the loaded song's stage, so the song opens at its start once it arrives.
+    if (stage.on) {
+      return (
+        <StageView
+          key={`${id}:unavailable`}
+          songId={id}
+          title={neighbours.title}
+          gigId={gigId}
+          content=""
+          breaks={neighbours.breaks}
+          startAtEnd={stageAt === "end"}
+          onNextSong={goNext}
+          onPrevSong={goPrev}
+          onExit={stage.toggle}
+          unavailable={{ error, place: neighbours.place }}
+        />
+      );
+    }
     return (
       <main className="page">
         {exitStage}
@@ -210,10 +242,8 @@ export default function SongPage() {
         content={content}
         breaks={neighbours.breaks}
         startAtEnd={stageAt === "end"}
-        onNextSong={next ? () => navigate(`/songs/${next}?gig=${gigId}`) : null}
-        onPrevSong={
-          prev ? () => navigate(`/songs/${prev}?gig=${gigId}`, { state: { stageAt: "end" } satisfies StageState }) : null
-        }
+        onNextSong={goNext}
+        onPrevSong={goPrev}
         onExit={stage.toggle}
       />
     );

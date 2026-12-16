@@ -1,4 +1,4 @@
-import { isTabLine, plainOfLine } from "./sheet";
+import { hasChord, hasChordPart, isTabLine, plainOfLine } from "./sheet";
 import type { SheetLine } from "./sheet";
 import { sliceParts } from "./chordPairs";
 
@@ -9,11 +9,6 @@ export interface TabPiece {
   header: Line | null;
   /** `index` is the string's place in the block, so a caller can tell which written line a slice comes from. */
   strings: { line: Line; index: number }[];
-}
-
-/** The line above a tab block that goes along with it when the block is cut: one with a chord on it. */
-export function isTabHeader(line: SheetLine | undefined): line is Line {
-  return line !== undefined && line.kind === "line" && line.parts.some((p) => p.type === "chord");
 }
 
 /**
@@ -33,7 +28,7 @@ export function cutTabBlock(header: Line | null, strings: Line[], cols: number):
     let top: Line | null = null;
     if (header) {
       const parts = sliceParts(header.parts, start, end);
-      if (parts.some((p) => p.type === "chord")) top = { kind: "line", parts };
+      if (hasChordPart(parts)) top = { kind: "line", parts };
     }
     const cut: TabPiece["strings"] = [];
     strings.forEach((s, index) => {
@@ -62,7 +57,8 @@ export function layoutTabs(lines: SheetLine[], cols: number): SheetLine[] {
     const strings = lines.slice(i, j) as Line[];
     i = j;
     const prev = out[out.length - 1];
-    const header = isTabHeader(prev) ? prev : null;
+    // The line above a tab block goes along with it when the block is cut if it has a chord on it.
+    const header = prev?.kind === "line" && hasChord(prev) ? prev : null;
     const pieces = cutTabBlock(header, strings, cols);
     if (!pieces) {
       out.push(...strings);

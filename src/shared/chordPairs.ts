@@ -1,4 +1,4 @@
-import { isTabLine } from "./sheet";
+import { hasChord, isTabLine, plainOfParts } from "./sheet";
 import type { SheetLine, SheetPart } from "./sheet";
 
 /*
@@ -10,10 +10,6 @@ import type { SheetLine, SheetPart } from "./sheet";
 export interface PairSegment {
   chord: SheetPart[];
   lyric: string;
-}
-
-export function plainOfParts(parts: SheetPart[]): string {
-  return parts.map((p) => (p.type === "chord" ? p.chord : p.text)).join("");
 }
 
 /** The parts that fall in columns [start, end). A chord belongs to the piece it starts in. */
@@ -57,10 +53,6 @@ export function pairSegments(top: SheetPart[], lyric: string | null): PairSegmen
     segments.push({ chord: sliceParts(top, start, end), lyric: words.slice(start, end) });
   }
   return segments;
-}
-
-export function hasChord(line: SheetLine): boolean {
-  return line.kind === "line" && line.parts.some((p) => p.type === "chord");
 }
 
 /** A line of words that can sit under a chord line: not blank, not a chord line, not guitar tab. */

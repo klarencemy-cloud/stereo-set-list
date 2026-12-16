@@ -104,7 +104,7 @@ A labelled piece of a song's sheet, such as Verse 1, Chorus or Bridge, as the sh
 _Avoid_: Section, block, stanza
 
 **Slide**:
-One screen of a song in stage. Each part starts a new slide; a part too long for the screen carries on onto the next.
+One screen of a song in stage. Each part starts a new slide; a part too long for the screen carries on onto the next. A part set to two columns fills the left column, then the right, and takes in the whole parts after it while the text stays as big; those parts share its slide.
 _Avoid_: Page, screen, card
 
 **Setlist note**:
@@ -116,7 +116,7 @@ White or black behind the slides. Chosen in the Colours panel as Auto, White or 
 _Avoid_: Theme, dark mode (that is the phone's setting, which Auto follows)
 
 **Stage colours**:
-The lyric and chord colours picked in the Colours panel, kept separately for the white and the black background. A pick applies to the background showing when it is made, so black lyrics picked on white never show on black. Automatic clears the picks for the background showing; an unpicked colour is that background's automatic one (black or white lyrics, red chords).
+The lyric and chord colours picked in the Colours panel, kept separately for the white and the black background. A pick applies to the background showing when it is made, so black lyrics picked on white never show on black. Automatic clears the picks for the background showing; an unpicked colour is that background's automatic one (black or white lyrics, red chords). Part labels such as [Verse 1] take the chord colour.
 _Avoid_: Theme, palette
 
 Everything changed in stage (columns, lyrics and chords, background and colours, text size) is kept on this device only and never shared with the band.

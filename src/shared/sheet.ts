@@ -118,9 +118,24 @@ const TAB_LINE_RE = /^[a-gA-G][#b]?\|.*-/;
 /** Repeat marks, bar lines and brackets that sit on a chord line: x2, (x4), |, ||, -, /, %, ( ). */
 const CHORD_FILLER_RE = /^(\(?x\d+\)?|\|+|-+|\/+|%|[()]+)$/i;
 
+/** Parts as read aloud: their chords and words in order, the markup taken out. */
+export function plainOfParts(parts: SheetPart[]): string {
+  return parts.map((p) => (p.type === "chord" ? p.chord : p.text)).join("");
+}
+
 /** A line as read aloud: its chords and words in order, the markup taken out. */
 export function plainOfLine(line: Line): string {
-  return line.parts.map((p) => (p.type === "chord" ? p.chord : p.text)).join("");
+  return plainOfParts(line.parts);
+}
+
+/** Parts with at least one chord among them. */
+export function hasChordPart(parts: SheetPart[]): boolean {
+  return parts.some((p) => p.type === "chord");
+}
+
+/** A line (not a section label) with at least one chord on it. */
+export function hasChord(line: SheetLine): boolean {
+  return line.kind === "line" && hasChordPart(line.parts);
 }
 
 /** A guitar-string row such as `e|--0--2--|`. Chord rows and lyrics never match. */
@@ -147,7 +162,7 @@ function wordsBesideChords(line: Line): string[] {
 export function isChordRow(line: SheetLine): boolean {
   return (
     line.kind === "line" &&
-    line.parts.some((p) => p.type === "chord") &&
+    hasChord(line) &&
     wordsBesideChords(line).every((w) => CHORD_FILLER_RE.test(w))
   );
 }
@@ -196,7 +211,7 @@ function closeUp(kept: KeptLine[]): KeptLine[] {
 export function keepLyrics(lines: SheetLine[]): KeptLine[] {
   const kept: KeptLine[] = [];
   lines.forEach((line, src) => {
-    if (line.kind === "section" || !line.parts.some((p) => p.type === "chord")) {
+    if (line.kind === "section" || !hasChord(line)) {
       if (line.kind === "section" || !isTabRow(line)) kept.push({ line, src });
       return;
     }
@@ -216,7 +231,11 @@ export function lyricsOnly(lines: SheetLine[]): SheetLine[] {
   return keepLyrics(lines).map((k) => k.line);
 }
 
-/** The lines `chordsOnly` keeps, each with its place in `lines`. */
+/**
+ * The sheet with the words taken out, for playing from: chord lines as written, tab rows, section labels, and the
+ * chords alone from a line that has words between them, each with its place in `lines`. The gaps close up as in
+ * `lyricsOnly`.
+ */
 export function keepChords(lines: SheetLine[]): KeptLine[] {
   const kept: KeptLine[] = [];
   lines.forEach((line, src) => {
@@ -234,14 +253,6 @@ export function keepChords(lines: SheetLine[]): KeptLine[] {
     kept.push({ line: { kind: "line", parts }, src });
   });
   return closeUp(kept);
-}
-
-/**
- * The sheet with the words taken out, for playing from: chord lines as written, tab rows, section labels, and the
- * chords alone from a line that has words between them. The gaps close up as in `lyricsOnly`.
- */
-export function chordsOnly(lines: SheetLine[]): SheetLine[] {
-  return keepChords(lines).map((k) => k.line);
 }
 
 /** The reverse of markupFromPlainText: strips [ch]/[tab] tags, leaves [Section] lines alone. */

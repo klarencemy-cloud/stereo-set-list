@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { readSetting, writeSetting } from "./deviceSetting";
 import { spellKey, usesFlats } from "../../shared/transpose";
 import type { Spelling } from "../../shared/transpose";
 
@@ -6,13 +7,8 @@ import type { Spelling } from "../../shared/transpose";
 const SPELLING_KEY = "stereo-set:spelling";
 
 function readAll(): Record<string, Spelling> {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(SPELLING_KEY) ?? "{}");
-    if (saved && typeof saved === "object") return saved as Record<string, Spelling>;
-  } catch {
-    // Storage blocked or damaged: every song falls back to the default.
-  }
-  return {};
+  // Storage blocked or damaged: every song falls back to the default.
+  return readSetting<Record<string, Spelling>>(SPELLING_KEY, {}, (v) => v !== null && typeof v === "object");
 }
 
 /** This phone's spelling for a song, or null when it has never been chosen here. */
@@ -22,11 +18,7 @@ export function readSpelling(songId: string): Spelling | null {
 }
 
 function saveSpelling(songId: string, spelling: Spelling): void {
-  try {
-    localStorage.setItem(SPELLING_KEY, JSON.stringify({ ...readAll(), [songId]: spelling }));
-  } catch {
-    // Not saved, but the change still applies for this visit.
-  }
+  writeSetting(SPELLING_KEY, { ...readAll(), [songId]: spelling });
 }
 
 /** A song's spelling on this phone, and a switch between sharps and flats that is remembered between visits. */

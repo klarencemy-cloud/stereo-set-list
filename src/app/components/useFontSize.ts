@@ -1,18 +1,10 @@
-import { useState } from "react";
+import { useSetting } from "./deviceSetting";
 
 export const FONT_SIZES = [13, 15, 17, 20, 24, 28] as const;
 export const DEFAULT_FONT_SIZE = 15;
 export const FONT_SIZE_KEY = "stereo-set:sheet-font-size";
 
-function readSaved(): number {
-  try {
-    const n = Number(localStorage.getItem(FONT_SIZE_KEY));
-    if ((FONT_SIZES as readonly number[]).includes(n)) return n;
-  } catch {
-    // Storage blocked (private mode): fall back to the default.
-  }
-  return DEFAULT_FONT_SIZE;
-}
+const isFontSize = (v: unknown) => (FONT_SIZES as readonly unknown[]).includes(v);
 
 /** The chord sheet's text size on this device, remembered between visits. */
 export function useFontSize(): {
@@ -22,17 +14,12 @@ export function useFontSize(): {
   canShrink: boolean;
   canGrow: boolean;
 } {
-  const [size, setSize] = useState(readSaved);
+  // Saved as the bare number ("15"), which is also its JSON, so sizes saved before this read the same.
+  const [size, setSize] = useSetting<number>(FONT_SIZE_KEY, DEFAULT_FONT_SIZE, isFontSize);
   const idx = (FONT_SIZES as readonly number[]).indexOf(size);
 
   function step(delta: number) {
-    const next = FONT_SIZES[Math.min(FONT_SIZES.length - 1, Math.max(0, idx + delta))];
-    setSize(next);
-    try {
-      localStorage.setItem(FONT_SIZE_KEY, String(next));
-    } catch {
-      // Not saved, but the change still applies for this visit.
-    }
+    setSize(FONT_SIZES[Math.min(FONT_SIZES.length - 1, Math.max(0, idx + delta))]);
   }
 
   return {

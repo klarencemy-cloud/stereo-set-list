@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chordsOnly, lyricsOnly, parseSheet, type SheetLine } from "../../src/shared/sheet";
+import { keepChords, lyricsOnly, parseSheet, type SheetLine } from "../../src/shared/sheet";
 
 /** Lines as plain strings: sections as "[Label]", lines as their text, so expectations stay readable. */
 function show(lines: SheetLine[]): string[] {
@@ -66,8 +66,8 @@ describe("lyricsOnly", () => {
   });
 });
 
-describe("chordsOnly", () => {
-  const chords = (content: string) => show(chordsOnly(parseSheet(content)));
+describe("keepChords", () => {
+  const chords = (content: string) => show(keepChords(parseSheet(content)).map((k) => k.line));
 
   it("keeps chord lines as written and section labels, dropping the lines to sing", () => {
     const src = "[Verse 1]\n[ch]G[/ch]     [ch]C[/ch]  x2\nHello there\n\n[Chorus]\n[ch]D[/ch]\nSing it";

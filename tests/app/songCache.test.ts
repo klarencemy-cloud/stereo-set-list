@@ -176,6 +176,7 @@ describe("songCache", () => {
       ids: ["s1", "s2"],
       notes: { s1: "Klarence count-in" },
       breaksAfter: { s1: ["Set 2"] },
+      titles: { s1: "s1", s2: "s2" },
     });
   });
 
@@ -201,7 +202,7 @@ describe("songCache", () => {
   it("loadSetlist works with a legacy gig that only has songIds", async () => {
     mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a"] });
     mocked.listSongs.mockResolvedValue([song("a")]);
-    expect(await loadSetlist("g1")).toEqual({ ids: ["a"], notes: {}, breaksAfter: {} });
+    expect(await loadSetlist("g1")).toEqual({ ids: ["a"], notes: {}, breaksAfter: {}, titles: { a: "a" } });
   });
 
   it("loadSetlist retries after a failure", async () => {

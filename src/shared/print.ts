@@ -1,6 +1,6 @@
-import { lyricsOnly, parseSheet, songParts, transposeContent } from "./sheet";
+import { hasChord, lyricsOnly, parseSheet, plainOfParts, songParts, transposeContent } from "./sheet";
 import type { SheetLine, SheetPart } from "./sheet";
-import { hasChord, isLyricLine, pairSegments, plainOfParts } from "./chordPairs";
+import { isLyricLine, pairSegments } from "./chordPairs";
 import type { PairSegment } from "./chordPairs";
 import { spellKey } from "./transpose";
 import type { Spelling } from "./transpose";

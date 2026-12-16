@@ -1,17 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { STAGE_MODES, rowLength, slideShowing, stageSlides } from "../../shared/stage";
+import { STAGE_MODES, slideShowing, stageSlides } from "../../shared/stage";
+import { rowLength } from "../../shared/stageWrap";
 import type { Slide, StageMode, StageRow } from "../../shared/stage";
-import { useSwipe } from "./useSwipe";
+import { tapTurn, useStageNav } from "./useStageNav";
+import { useOnline } from "./useOnline";
 import {
   STAGE_BACKGROUNDS,
   STAGE_COLOURS,
   STAGE_TEXT_SIZES,
   clearStageColours,
   pickStageColour,
-  stageScheme,
+  shownBackground,
   usePhoneDark,
-  useSlideMode,
+  useSongStageMode,
   useStageColours,
   useStageColumns,
   useStageTextSize,
@@ -34,11 +36,20 @@ const TAP_MS = 1000;
 
 const MODE_NAMES: Record<StageMode, string> = { lyrics: "Lyrics", both: "Both", chords: "Chords" };
 
-type View = { kind: "song"; slide: Slide } | { kind: "break"; label: string } | { kind: "empty" };
+type View = { kind: "song"; slide: Slide } | { kind: "break"; label: string } | { kind: "empty" } | { kind: "unavailable" };
+
+/** A song that is still loading or failed to load (offline and not saved, or a server error). */
+export interface StageUnavailable {
+  /** Why the song failed to load; null while it is still loading. */
+  error: string | null;
+  /** Its place in the setlist (1-based) and the setlist's length; null outside a gig. */
+  place: { at: number; of: number } | null;
+}
 
 export interface StageViewProps {
   songId: string;
-  title: string;
+  /** Null when not even the setlist knows it (a song that didn't load, opened outside a gig). */
+  title: string | null;
   /** The gig stage was opened from; null from the Songs list. */
   gigId: string | null;
   /** The sheet in the band key and this device's spelling. */
@@ -50,6 +61,11 @@ export interface StageViewProps {
   onNextSong: (() => void) | null;
   onPrevSong: (() => void) | null;
   onExit: () => void;
+  /**
+   * Set when the song isn't there to show: stage shows why on a screen of its own (then the breaks after it), and the
+   * clicker, swipes and taps carry on to the next song or back, so a gig never stalls on one song.
+   */
+  unavailable?: StageUnavailable | null;
 }
 
 /** The size of the slide area, and how wide one monospace character is for its height. */
@@ -88,29 +104,32 @@ function columnWidth(width: number, columns: number): number {
   return (width - gap * (columns - 1)) / columns;
 }
 
-/** The biggest text size at which the slide fits the area, kept between the readable limits. */
-function fitSize(slide: Slide, box: { width: number; height: number; charEm: number }): number {
+/**
+ * The biggest text size at which `columns` fit the area, kept between the readable limits, laid out as `across`
+ * columns side by side (a slide's own columns, or two when weighing a part to take in beside a two-column part).
+ */
+function fitSize(columns: StageRow[][], across: number, box: { width: number; height: number; charEm: number }): number {
   const min = MIN_PX;
   const max = MAX_PX;
   if (box.height <= 0 || box.width <= 0) return max;
-  const rows = Math.max(1, ...slide.columns.map((c) => c.length));
-  const chars = Math.max(1, ...slide.columns.flat().map(rowLength));
-  const colWidth = columnWidth(box.width, slide.columns.length);
+  const rows = Math.max(1, ...columns.map((c) => c.length));
+  const chars = Math.max(1, ...columns.flat().map(rowLength));
+  const colWidth = columnWidth(box.width, across);
   const fit = Math.min(box.height / (rows * LINE_EM), colWidth / (chars * box.charEm));
   return Math.min(max, Math.max(min, fit));
 }
 
-function RowLine({ row, cont, at }: { row: StageRow; cont: boolean; at: string }) {
+function RowLine({ row, continued, rowId }: { row: StageRow; continued: boolean; rowId: string }) {
   const { line } = row;
   if (line.kind === "section") {
     return (
-      <div className="stage-row stage-label" data-row={at}>
-        {`[${line.label}]${cont ? " (cont.)" : ""}`}
+      <div className="stage-row stage-label" data-row={rowId}>
+        {`[${line.label}]${continued ? " (cont.)" : ""}`}
       </div>
     );
   }
   return (
-    <div className="stage-row" data-row={at}>
+    <div className="stage-row" data-row={rowId}>
       {line.parts.map((p, j) =>
         p.type === "chord" ? (
           <span key={j} className="stage-chord">{p.chord}</span>
@@ -124,7 +143,9 @@ function RowLine({ row, cont, at }: { row: StageRow; cont: boolean; at: string }
 
 /** Stage: the song full screen as slides, to read from while playing live. */
 export default function StageView(props: StageViewProps) {
-  const { songId, title, gigId, content, breaks, onNextSong, onPrevSong, onExit } = props;
+  const { songId, title, gigId, content, breaks, onNextSong, onPrevSong, onExit, unavailable = null } = props;
+  const missing = unavailable !== null;
+  const online = useOnline();
   const rootRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const box = useBox(bodyRef);
@@ -136,26 +157,30 @@ export default function StageView(props: StageViewProps) {
   const [colours, setColours] = useStageColours();
   const phoneDark = usePhoneDark();
   /** The background showing now, and the colours picked for it. */
-  const scheme = stageScheme(colours.background, phoneDark);
+  const scheme = shownBackground(colours.background, phoneDark);
   const picks = colours[scheme];
   const [columns, setColumns] = useStageColumns(songId);
-  const [mode, setMode] = useSlideMode(songId, gigId);
+  const [mode, setMode] = useSongStageMode(songId, gigId);
   const [choosingColours, setChoosingColours] = useState(false);
   const capacity = box.height > 0 ? Math.floor(box.height / (cutPx * LINE_EM)) : Infinity;
 
   const views = useMemo((): View[] => {
+    if (missing) return [{ kind: "unavailable" }, ...breaks.map((label): View => ({ kind: "break", label }))];
     const slides = stageSlides(content, {
       mode,
       capacity,
       columnsOf: (part) => columns[part] ?? 1,
       // Characters across a column at the size the song is cut at: longer lines wrap onto more rows.
       widthOf: (n) => (box.width > 0 ? Math.floor(columnWidth(box.width, n) / (cutPx * box.charEm)) : Infinity),
+      // Fitted to the screen, a part is taken in beside a two-column part only if the text stays as big. A chosen
+      // size doesn't change, so it needs no such check.
+      sizeOf: textSize === null ? (cols) => fitSize(cols, 2, box) : undefined,
     });
     const out: View[] = slides.map((slide) => ({ kind: "song", slide }));
     if (out.length === 0) out.push({ kind: "empty" });
     for (const label of breaks) out.push({ kind: "break", label });
     return out;
-  }, [content, mode, capacity, columns, breaks, box.width, box.charEm, cutPx]);
+  }, [missing, content, mode, capacity, columns, breaks, box, cutPx, textSize]);
 
   const [pos, setPos] = useState<number | "end">(props.startAtEnd ? "end" : 0);
   const index = pos === "end" ? views.length - 1 : Math.min(pos, views.length - 1);
@@ -163,7 +188,7 @@ export default function StageView(props: StageViewProps) {
 
   // When the slides are cut again (a new text size, columns or mode), stay on the lines that were showing, not on
   // the same slide number, which may now hold another part of the song.
-  const showing = useRef<{ part: string; src: number } | null>(null);
+  const showing = useRef<{ part: string; sourceIndex: number } | null>(null);
   useLayoutEffect(() => {
     const was = showing.current;
     // Opened on the last slide (back from the next song): it stays on the last slide, whatever comes in.
@@ -179,13 +204,12 @@ export default function StageView(props: StageViewProps) {
       return;
     }
     const rows = view.slide.columns.flat();
-    const first = rows.find((r) => r.src >= 0) ?? rows[0];
-    showing.current = first ? { part: first.part, src: first.src } : null;
+    const first = rows.find((r) => r.sourceIndex >= 0) ?? rows[0];
+    showing.current = first ? { part: first.part, sourceIndex: first.sourceIndex } : null;
   }, [view]);
 
-  // Read through a ref so the key and swipe handlers always see the slide showing now.
-  const nav = useRef({ next: () => {}, prev: () => {} });
-  nav.current = {
+  // Made afresh each render, so the clicker, swipes and taps always see the slide showing now.
+  const nav = {
     next: () => {
       if (index < views.length - 1) setPos(index + 1);
       else onNextSong?.();
@@ -195,26 +219,7 @@ export default function StageView(props: StageViewProps) {
       else onPrevSong?.();
     },
   };
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.isContentEditable)) return;
-      if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
-        e.preventDefault();
-        nav.current.next();
-      } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
-        e.preventDefault();
-        nav.current.prev();
-      } else if (e.key === "Escape") {
-        onExit();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onExit]);
-
-  useSwipe(rootRef, { onLeft: () => nav.current.next(), onRight: () => nav.current.prev() });
+  useStageNav(rootRef, { ...nav, exit: onExit });
 
   // The controls show on a mouse move or a tap in the middle, and hide (with the pointer) when left alone.
   const [idle, setIdle] = useState(false);
@@ -235,14 +240,13 @@ export default function StageView(props: StageViewProps) {
   function onTap(e: ReactMouseEvent) {
     if ((e.target as HTMLElement).closest("button, textarea, input, .stage-toolbar, .stage-panel")) return;
     if (performance.now() - swallowedAt.current < TAP_MS) return;
-    const width = window.innerWidth;
-    if (e.clientX < width / 3) nav.current.prev();
-    else if (e.clientX > (2 * width) / 3) nav.current.next();
+    const turn = tapTurn(e.clientX);
+    if (turn) nav[turn]();
     else wake();
   }
 
   const slide = view.kind === "song" ? view.slide : null;
-  const fontSize = textSize ?? (slide ? fitSize(slide, box) : MAX_PX);
+  const fontSize = textSize ?? (slide ? fitSize(slide.columns, slide.columns.length, box) : MAX_PX);
   const slideColumns = slide ? (columns[slide.part] ?? 1) : 1;
   function chooseColumns(n: 1 | 2) {
     if (!slide) return;
@@ -287,7 +291,7 @@ export default function StageView(props: StageViewProps) {
       }}
       style={style}
     >
-      {/* The toolbar and its panel share one box, so the panel opens under the toolbar however many rows it wraps
+      {/* The toolbar and its panel share one box at the bottom, so the panel opens above the toolbar however many rows it wraps
           onto. The box lets taps through: only the controls catch them, and a tap between them reaches the slide. */}
       <div className="stage-controls">
         <div className="stage-toolbar">
@@ -381,21 +385,40 @@ export default function StageView(props: StageViewProps) {
           </div>
         )}
       </div>
-      <header className="stage-header">
-        <h1 className="stage-title">{title}</h1>
-      </header>
+      {title !== null && (
+        <header className="stage-header">
+          <h1 className="stage-title">{title}</h1>
+        </header>
+      )}
       <div className="stage-body" ref={bodyRef}>
         <div className={`stage-slide${mode === "chords" ? " stage-chords-only" : ""}`} data-testid="stage-slide" style={{ fontSize }}>
           {view.kind === "song" &&
             view.slide.columns.map((col, c) => (
               <div className="stage-column" key={c}>
                 {col.map((row, r) => (
-                  <RowLine key={r} row={row} at={`${c}:${r}`} cont={view.slide.cont && c === 0 && r === 0} />
+                  <RowLine key={r} row={row} rowId={`${c}:${r}`} continued={view.slide.continued && c === 0 && r === 0} />
                 ))}
               </div>
             ))}
           {view.kind === "break" && <div className="stage-break">{view.label}</div>}
           {view.kind === "empty" && <div className="stage-break">No lyrics or chords yet</div>}
+          {view.kind === "unavailable" && unavailable && (
+            <div className="stage-break stage-unavailable">
+              {unavailable.place && <p>{`Song ${unavailable.place.at} of ${unavailable.place.of}`}</p>}
+              {unavailable.error === null ? (
+                <p>Loading...</p>
+              ) : (
+                <p role="alert">{online ? unavailable.error : "Not available offline"}</p>
+              )}
+              {(onPrevSong || index < views.length - 1 || onNextSong) && (
+                <p className="stage-unavailable-hint">
+                  {[onPrevSong && "\u2190 Previous song", (index < views.length - 1 || onNextSong) && "Next \u2192"]
+                    .filter(Boolean)
+                    .join(" \u00b7 ")}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

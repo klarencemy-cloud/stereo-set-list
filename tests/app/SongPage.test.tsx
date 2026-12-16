@@ -393,6 +393,145 @@ describe("SongPage", () => {
     });
   });
 
+  describe("stage when a song in the gig can't load", () => {
+    // s1, then sB (which fails or never arrives), then sC.
+    beforeEach(() => {
+      mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["s1", "sB", "sC"] });
+      mocked.listSongs.mockResolvedValue(
+        ["s1", "sB", "sC"].map((id) => ({ ...song, id, title: id === "s1" ? song.title : `Song ${id}`, content: undefined })),
+      );
+    });
+    afterEach(() => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
+    });
+
+    /** Opens s1 from the gig in stage, then presses Next until the song after it is showing. */
+    async function stageToSongB() {
+      renderPage("/songs/s1?gig=g1");
+      fireEvent.click(await screen.findByRole("button", { name: "Stage" }));
+      // The setlist has loaded once the song after this one is being fetched.
+      await waitFor(() => expect(mocked.getSong).toHaveBeenCalledWith("sB"));
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+      expect(await screen.findByRole("heading", { name: "Song sB" })).toBeInTheDocument();
+    }
+
+    it("shows the setlist's title and why, and the clicker still moves on and back", async () => {
+      mocked.getSong.mockImplementation(async (id: string) => {
+        if (id === "sB") throw new ApiError(500, "Server error");
+        return id === "s1" ? { ...song } : { ...song, id, title: `Song ${id}` };
+      });
+      await stageToSongB();
+      expect(screen.getByText("Song 2 of 3")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Server error");
+      expect(document.body.classList.contains("stage")).toBe(true);
+
+      fireEvent.keyDown(window, { key: "PageDown" });
+      expect(await screen.findByTestId("stage-slide")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+
+      // Back from the first slide of sC lands on sB again (and asks for it again), then back to s1.
+      mocked.getSong.mockClear();
+      fireEvent.keyDown(window, { key: "PageUp" });
+      expect(await screen.findByText("Song 2 of 3")).toBeInTheDocument();
+      await waitFor(() => expect(mocked.getSong).toHaveBeenCalledWith("sB"));
+      fireEvent.keyDown(window, { key: "ArrowLeft" });
+      expect(await screen.findByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+      expect(screen.getByTestId("stage-slide")).toBeInTheDocument();
+    });
+
+    it("shows the breaks after a song that didn't load before moving on, and back again", async () => {
+      mocked.getGig.mockResolvedValue({
+        id: "g1",
+        name: "Show",
+        date: "2026-12-20",
+        songIds: ["s1", "sB", "sC"],
+        setlist: [
+          { type: "song", songId: "s1" },
+          { type: "song", songId: "sB" },
+          { type: "break", id: "k", label: "Set 2" },
+          { type: "song", songId: "sC" },
+        ],
+      });
+      mocked.getSong.mockImplementation(async (id: string) => {
+        if (id === "sB") throw new ApiError(500, "Server error");
+        return id === "s1" ? { ...song } : { ...song, id, title: `Song ${id}` };
+      });
+      await stageToSongB();
+      await screen.findByRole("alert");
+
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+      expect(await screen.findByText("Set 2")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Song sB" })).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+      expect(await screen.findByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+
+      // Back from sC lands on the break (the last screen of sB), then on sB's own screen.
+      fireEvent.keyDown(window, { key: "ArrowLeft" });
+      expect(await screen.findByText("Set 2")).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "ArrowLeft" });
+      expect(await screen.findByRole("alert")).toHaveTextContent("Server error");
+    });
+
+    it("uses the colours picked for stage", async () => {
+      localStorage.setItem(
+        "stereo-set:stage-colours",
+        JSON.stringify({ background: "white", white: { lyrics: "#00a2e8", chords: "#ff9500" }, black: { lyrics: null, chords: null } }),
+      );
+      try {
+        mocked.getSong.mockImplementation(async (id: string) => {
+          if (id === "sB") throw new ApiError(500, "Server error");
+          return id === "s1" ? { ...song } : { ...song, id, title: `Song ${id}` };
+        });
+        await stageToSongB();
+        await screen.findByRole("alert");
+        const stage = screen.getByTestId("stage");
+        expect(stage.style.getPropertyValue("--stage-lyrics")).toBe("#00a2e8");
+        expect(stage.style.getPropertyValue("--stage-chords")).toBe("#ff9500");
+      } finally {
+        localStorage.removeItem("stereo-set:stage-colours");
+      }
+    });
+
+    it("says the song isn't available offline", async () => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+      mocked.getSong.mockImplementation(async (id: string) => {
+        if (id === "sB") throw new TypeError("Failed to fetch");
+        return id === "s1" ? { ...song } : { ...song, id, title: `Song ${id}` };
+      });
+      await stageToSongB();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Not available offline");
+    });
+
+    it("moves on with the clicker while the song is still loading", async () => {
+      mocked.getSong.mockImplementation((id: string) =>
+        id === "sB" ? new Promise(() => {}) : Promise.resolve(id === "s1" ? { ...song } : { ...song, id, title: `Song ${id}` }),
+      );
+      await stageToSongB();
+      expect(screen.getByText("Loading...")).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: " " });
+      expect(await screen.findByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+    });
+
+    it("a tap on the right third moves on, on the left third goes back, and Escape leaves stage", async () => {
+      mocked.getSong.mockImplementation(async (id: string) => {
+        if (id === "sB") throw new ApiError(500, "Server error");
+        return id === "s1" ? { ...song } : { ...song, id, title: `Song ${id}` };
+      });
+      await stageToSongB();
+      await screen.findByRole("alert");
+      fireEvent.click(screen.getByTestId("stage"), { clientX: window.innerWidth - 10 });
+      expect(await screen.findByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "ArrowLeft" });
+      await screen.findByRole("alert");
+      fireEvent.click(screen.getByTestId("stage"), { clientX: 10 });
+      expect(await screen.findByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+      await screen.findByRole("alert");
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(document.body.classList.contains("stage")).toBe(false);
+    });
+  });
+
   it("shows no setlist note outside a gig", async () => {
     renderPage("/songs/s1");
     await screen.findByText("[Intro]");
