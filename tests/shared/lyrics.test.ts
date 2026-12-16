@@ -21,6 +21,11 @@ describe("lyricsOnly", () => {
     expect(lyrics(src)).toEqual(["words"]);
   });
 
+  it("treats brackets around chords as chords-only, leaving no empty ( ) behind", () => {
+    const src = "[ch]G[/ch]   [ch]A7[/ch]\n([ch]G[/ch]  [ch]A7[/ch])\n( [ch]C[/ch] )\nwords";
+    expect(lyrics(src)).toEqual(["words"]);
+  });
+
   it("removes inline chords from mixed lines and closes the gaps they leave", () => {
     const src = "[ch]G[/ch]Hello [ch]C[/ch]  world   [ch]D[/ch]";
     expect(lyrics(src)).toEqual(["Hello world"]);

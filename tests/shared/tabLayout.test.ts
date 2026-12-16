@@ -1,5 +1,5 @@
 import { parseSheet } from "../../src/shared/sheet";
-import { layoutTabs } from "../../src/app/components/tabLayout";
+import { layoutTabs } from "../../src/shared/tabLayout";
 
 const tab = [
   "e|--0--1--|--2--3--|",

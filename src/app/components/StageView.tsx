@@ -1,22 +1,26 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { STAGE_MODES, anchorOf, placeNote, rowLength, stageSlides } from "../../shared/stage";
-import type { NotePlace, Slide, StageMode, StageRow } from "../../shared/stage";
+import type { MouseEvent as ReactMouseEvent } from "react";
+import { STAGE_MODES, rowLength, slideShowing, stageSlides } from "../../shared/stage";
+import type { Slide, StageMode, StageRow } from "../../shared/stage";
 import { useSwipe } from "./useSwipe";
 import {
-  NOTE_SIZES,
+  STAGE_BACKGROUNDS,
   STAGE_COLOURS,
-  STAGE_SIZES,
-  applyModeToGig,
+  STAGE_TEXT_SIZES,
+  clearStageColours,
+  pickStageColour,
+  stageScheme,
+  usePhoneDark,
   useSlideMode,
   useStageColours,
   useStageColumns,
-  useStageNotes,
-  useStageSize,
+  useStageTextSize,
 } from "./stageSettings";
-import type { NoteSize, StageNote } from "./stageSettings";
+import type { StageBackground } from "./stageSettings";
 
-/** Text size limits for a slide, in px at size 1, and the line height as a multiple of the text size. */
+const BACKGROUND_NAMES: Record<StageBackground, string> = { auto: "Auto", white: "White", black: "Black" };
+
+/** The sizes a slide fitted to the screen stays between, in px, and the line height as a multiple of the text size. */
 const MIN_PX = 18;
 const MAX_PX = 56;
 const LINE_EM = 1.3;
@@ -25,10 +29,9 @@ const CHAR_EM_GUESS = 0.6;
 /** The controls and the pointer hide after this long without a mouse move or a tap. */
 export const STAGE_IDLE_MS = 3000;
 
-/** A press that moves less than this is a tap (open the note), not a drag. */
-const DRAG_MIN_PX = 5;
+/** A click this soon after the press that closed a panel belongs to that press, so it doesn't turn the slide. */
+const TAP_MS = 1000;
 
-const NOTE_SIZE_NAMES: Record<NoteSize, string> = { s: "Small", m: "Medium", l: "Large" };
 const MODE_NAMES: Record<StageMode, string> = { lyrics: "Lyrics", both: "Both", chords: "Chords" };
 
 type View = { kind: "song"; slide: Slide } | { kind: "break"; label: string } | { kind: "empty" };
@@ -36,13 +39,10 @@ type View = { kind: "song"; slide: Slide } | { kind: "break"; label: string } | 
 export interface StageViewProps {
   songId: string;
   title: string;
-  /** The gig stage was opened from, and its songs in order; null from the Songs list. */
+  /** The gig stage was opened from; null from the Songs list. */
   gigId: string | null;
-  gigSongIds: string[];
   /** The sheet in the band key and this device's spelling. */
   content: string;
-  /** The gig's note on this song, shown on its first slide. */
-  setlistNote: string | null;
   /** The breaks between this song and the next in the gig, each a slide of its own. */
   breaks: string[];
   /** Open on the last slide (coming back from the next song). */
@@ -89,9 +89,9 @@ function columnWidth(width: number, columns: number): number {
 }
 
 /** The biggest text size at which the slide fits the area, kept between the readable limits. */
-function fitSize(slide: Slide, box: { width: number; height: number; charEm: number }, scale: number): number {
-  const min = MIN_PX * scale;
-  const max = MAX_PX * scale;
+function fitSize(slide: Slide, box: { width: number; height: number; charEm: number }): number {
+  const min = MIN_PX;
+  const max = MAX_PX;
   if (box.height <= 0 || box.width <= 0) return max;
   const rows = Math.max(1, ...slide.columns.map((c) => c.length));
   const chars = Math.max(1, ...slide.columns.flat().map(rowLength));
@@ -100,13 +100,12 @@ function fitSize(slide: Slide, box: { width: number; height: number; charEm: num
   return Math.min(max, Math.max(min, fit));
 }
 
-function RowLine({ row, cont, at, children }: { row: StageRow; cont: boolean; at: string; children?: ReactNode }) {
+function RowLine({ row, cont, at }: { row: StageRow; cont: boolean; at: string }) {
   const { line } = row;
   if (line.kind === "section") {
     return (
       <div className="stage-row stage-label" data-row={at}>
         {`[${line.label}]${cont ? " (cont.)" : ""}`}
-        {children}
       </div>
     );
   }
@@ -119,66 +118,70 @@ function RowLine({ row, cont, at, children }: { row: StageRow; cont: boolean; at
           <span key={j}>{p.text}</span>
         ),
       )}
-      {children}
     </div>
   );
 }
 
-/** A note being dragged: where the press began, and how far into the note it was. */
-interface Drag {
-  id: string;
-  startX: number;
-  startY: number;
-  grabX: number;
-  dx: number;
-  dy: number;
-  moved: boolean;
-}
-
 /** Stage: the song full screen as slides, to read from while playing live. */
 export default function StageView(props: StageViewProps) {
-  const { songId, title, gigId, gigSongIds, content, setlistNote, breaks, onNextSong, onPrevSong, onExit } = props;
+  const { songId, title, gigId, content, breaks, onNextSong, onPrevSong, onExit } = props;
   const rootRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const box = useBox(bodyRef);
-  const [scale, setScale] = useStageSize();
+  // Null fits each slide to the screen; a size chosen with A− or A+ is the same on every slide, and lines wider than
+  // the screen at that size wrap.
+  const [textSize, setTextSize] = useStageTextSize();
+  /** The size the song is cut into slides at: the chosen one, or the smallest a fitted slide can be. */
+  const cutPx = textSize ?? MIN_PX;
   const [colours, setColours] = useStageColours();
+  const phoneDark = usePhoneDark();
+  /** The background showing now, and the colours picked for it. */
+  const scheme = stageScheme(colours.background, phoneDark);
+  const picks = colours[scheme];
   const [columns, setColumns] = useStageColumns(songId);
   const [mode, setMode] = useSlideMode(songId, gigId);
   const [choosingColours, setChoosingColours] = useState(false);
-  const capacity = box.height > 0 ? Math.floor(box.height / (MIN_PX * scale * LINE_EM)) : Infinity;
+  const capacity = box.height > 0 ? Math.floor(box.height / (cutPx * LINE_EM)) : Infinity;
 
   const views = useMemo((): View[] => {
-    const minPx = MIN_PX * scale;
     const slides = stageSlides(content, {
       mode,
       capacity,
       columnsOf: (part) => columns[part] ?? 1,
-      // Characters across a column at the smallest size: longer lines wrap and take more of the screen.
-      widthOf: (n) => (box.width > 0 ? Math.floor(columnWidth(box.width, n) / (minPx * box.charEm)) : Infinity),
+      // Characters across a column at the size the song is cut at: longer lines wrap onto more rows.
+      widthOf: (n) => (box.width > 0 ? Math.floor(columnWidth(box.width, n) / (cutPx * box.charEm)) : Infinity),
     });
     const out: View[] = slides.map((slide) => ({ kind: "song", slide }));
     if (out.length === 0) out.push({ kind: "empty" });
     for (const label of breaks) out.push({ kind: "break", label });
     return out;
-  }, [content, mode, capacity, columns, breaks, box.width, box.charEm, scale]);
-
-  const [notes, setNotes] = useStageNotes(songId);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const places = useMemo(() => {
-    const slides = views.flatMap((v) => (v.kind === "song" ? [v.slide] : []));
-    const out = new Map<string, NotePlace>();
-    for (const n of notes) {
-      const place = placeNote(n.anchor, slides);
-      if (place) out.set(n.id, place);
-    }
-    return out;
-  }, [notes, views]);
+  }, [content, mode, capacity, columns, breaks, box.width, box.charEm, cutPx]);
 
   const [pos, setPos] = useState<number | "end">(props.startAtEnd ? "end" : 0);
   const index = pos === "end" ? views.length - 1 : Math.min(pos, views.length - 1);
   const view = views[index];
+
+  // When the slides are cut again (a new text size, columns or mode), stay on the lines that were showing, not on
+  // the same slide number, which may now hold another part of the song.
+  const showing = useRef<{ part: string; src: number } | null>(null);
+  useLayoutEffect(() => {
+    const was = showing.current;
+    // Opened on the last slide (back from the next song): it stays on the last slide, whatever comes in.
+    if (!was || pos === "end") return;
+    // Song slides come first in views, so a slide's place among them is its place in views.
+    const i = slideShowing(was, views.flatMap((v) => (v.kind === "song" ? [v.slide] : [])));
+    if (i >= 0 && i !== index) setPos(i);
+    // Only a new cut moves the slide; turning a slide is the reader's own doing.
+  }, [views]);
+  useLayoutEffect(() => {
+    if (view.kind !== "song") {
+      showing.current = null;
+      return;
+    }
+    const rows = view.slide.columns.flat();
+    const first = rows.find((r) => r.src >= 0) ?? rows[0];
+    showing.current = first ? { part: first.part, src: first.src } : null;
+  }, [view]);
 
   // Read through a ref so the key and swipe handlers always see the slide showing now.
   const nav = useRef({ next: () => {}, prev: () => {} });
@@ -211,13 +214,12 @@ export default function StageView(props: StageViewProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onExit]);
 
-  // A finger dragging a note moves the note, not the slides.
-  useSwipe(rootRef, { onLeft: () => nav.current.next(), onRight: () => nav.current.prev(), ignore: ".stage-note" });
+  useSwipe(rootRef, { onLeft: () => nav.current.next(), onRight: () => nav.current.prev() });
 
   // The controls show on a mouse move or a tap in the middle, and hide (with the pointer) when left alone.
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const keepControls = choosingColours || editing !== null;
+  const keepControls = choosingColours;
   function wake() {
     setIdle(false);
     if (idleTimer.current) clearTimeout(idleTimer.current);
@@ -231,7 +233,8 @@ export default function StageView(props: StageViewProps) {
   }, []);
 
   function onTap(e: ReactMouseEvent) {
-    if ((e.target as HTMLElement).closest("button, textarea, input, .stage-toolbar, .stage-panel, .stage-note")) return;
+    if ((e.target as HTMLElement).closest("button, textarea, input, .stage-toolbar, .stage-panel")) return;
+    if (performance.now() - swallowedAt.current < TAP_MS) return;
     const width = window.innerWidth;
     if (e.clientX < width / 3) nav.current.prev();
     else if (e.clientX > (2 * width) / 3) nav.current.next();
@@ -239,7 +242,7 @@ export default function StageView(props: StageViewProps) {
   }
 
   const slide = view.kind === "song" ? view.slide : null;
-  const fontSize = slide ? fitSize(slide, box, scale) : MAX_PX * scale;
+  const fontSize = textSize ?? (slide ? fitSize(slide, box) : MAX_PX);
   const slideColumns = slide ? (columns[slide.part] ?? 1) : 1;
   function chooseColumns(n: 1 | 2) {
     if (!slide) return;
@@ -248,138 +251,33 @@ export default function StageView(props: StageViewProps) {
     else delete next[slide.part];
     setColumns(next);
   }
-  const sizeIndex = (STAGE_SIZES as readonly number[]).indexOf(scale);
-  function stepSize(delta: number) {
-    setScale(STAGE_SIZES[Math.min(STAGE_SIZES.length - 1, Math.max(0, sizeIndex + delta))]);
-  }
-  function applyToGig() {
-    if (!gigId) return;
-    const name = MODE_NAMES[mode];
-    if (!window.confirm(`Show every song in this gig as ${name}? Songs you already set in this gig change too.`)) return;
-    applyModeToGig(gigId, gigSongIds, mode);
-  }
+  // A− and A+ step from the size showing now, so every press changes it, even from a fitted slide.
+  const bigger = STAGE_TEXT_SIZES.find((px) => px > fontSize * 1.02) ?? null;
+  const smaller = [...STAGE_TEXT_SIZES].reverse().find((px) => px < fontSize / 1.02) ?? null;
 
-  function updateNote(id: string, change: Partial<StageNote>) {
-    setNotes(notes.map((n) => (n.id === id ? { ...n, ...change } : n)));
-  }
-  function deleteNote(id: string) {
-    setNotes(notes.filter((n) => n.id !== id));
-    setEditing(null);
-  }
-  function finishEditing() {
-    const note = notes.find((n) => n.id === editing);
-    if (note && note.text.trim() === "") deleteNote(note.id);
-    else setEditing(null);
-  }
-
-  /** The lines of the slide showing that a note can be pinned to, as rendered. */
-  function pinnableRows(): { el: HTMLElement; row: StageRow }[] {
-    if (!slide || !rootRef.current) return [];
-    const out: { el: HTMLElement; row: StageRow }[] = [];
-    rootRef.current.querySelectorAll<HTMLElement>("[data-row]").forEach((el) => {
-      const [c, r] = (el.dataset.row ?? "").split(":").map(Number);
-      const row = slide.columns[c]?.[r];
-      if (row && anchorOf(row)) out.push({ el, row });
-    });
-    return out;
-  }
-
-  function addNote() {
-    if (!slide) return;
-    const rows = slide.columns.flat().filter((r) => anchorOf(r));
-    const anchor = rows.length > 0 ? anchorOf(rows[Math.floor(rows.length / 2)]) : null;
-    if (!anchor) return;
-    const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    setNotes([...notes, { id, text: "", anchor, x: 0.5, colour: null, size: "m" }]);
-    setEditing(id);
-  }
-
-  // A press on a note: a tap opens it, a drag moves it to the line nearest where it is let go.
-  const dragRef = useRef<Drag | null>(null);
-  function onNotePointerDown(e: ReactPointerEvent, note: StageNote) {
-    e.stopPropagation();
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const start: Drag = { id: note.id, startX: e.clientX, startY: e.clientY, grabX: e.clientX - rect.left, dx: 0, dy: 0, moved: false };
-    dragRef.current = start;
-    setDrag(start);
-    const onMove = (ev: PointerEvent) => {
-      const d = dragRef.current;
-      if (!d) return;
-      const dx = ev.clientX - d.startX;
-      const dy = ev.clientY - d.startY;
-      const next = { ...d, dx, dy, moved: d.moved || Math.hypot(dx, dy) >= DRAG_MIN_PX };
-      dragRef.current = next;
-      setDrag(next);
-    };
-    const onUp = (ev: PointerEvent) => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      const d = dragRef.current;
-      dragRef.current = null;
-      setDrag(null);
-      if (!d) return;
-      if (!d.moved && Math.hypot(ev.clientX - d.startX, ev.clientY - d.startY) < DRAG_MIN_PX) {
-        setEditing(d.id);
-        return;
-      }
-      dropNote(d, ev.clientX, ev.clientY);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  }
-  function dropNote(d: Drag, x: number, y: number) {
-    let best: { rect: DOMRect; row: StageRow } | null = null;
-    let bestDist = Infinity;
-    for (const { el, row } of pinnableRows()) {
-      const rect = el.getBoundingClientRect();
-      const dist = Math.abs(rect.top + rect.height / 2 - y);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = { rect, row };
-      }
+  // A press outside the open panel closes it, and that press does nothing else: it doesn't turn the slide. The
+  // panel's own button is part of the panel, so it still toggles it.
+  const swallowedAt = useRef(-Infinity);
+  useEffect(() => {
+    if (!choosingColours) return;
+    function onDown(e: PointerEvent) {
+      const t = e.target as Element | null;
+      if (t?.closest?.(".stage-panel, [data-panel-toggle]")) return;
+      // Only a press on the slide itself is swallowed; a toolbar button still does what it does.
+      if (!t?.closest?.("button")) swallowedAt.current = performance.now();
+      setChoosingColours(false);
     }
-    const anchor = best && anchorOf(best.row);
-    if (!best || !anchor) return;
-    const across = best.rect.width > 0 ? (x - d.grabX - best.rect.left) / best.rect.width : 0;
-    updateNote(d.id, { anchor, x: Math.min(0.95, Math.max(0, across)) });
-  }
-
-  function notesAt(c: number, r: number): ReactNode {
-    return notes
-      .filter((n) => {
-        const p = places.get(n.id);
-        return p && p.slide === index && p.column === c && p.row === r;
-      })
-      .map((n) => {
-        const moving = drag?.id === n.id && drag.moved;
-        return (
-          <div
-            key={n.id}
-            className={`stage-note stage-note-${n.size}${editing === n.id ? " stage-note-editing" : ""}`}
-            data-testid="stage-note"
-            style={{
-              left: `${Math.round(n.x * 1000) / 10}%`,
-              color: n.colour ?? undefined,
-              transform: moving ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
-            }}
-            onPointerDown={(e) => onNotePointerDown(e, n)}
-          >
-            {n.text || "\u2026"}
-            {places.get(n.id)?.moved && <span className="stage-note-moved">moved</span>}
-          </div>
-        );
-      });
-  }
-
-  const editingNote = notes.find((n) => n.id === editing) ?? null;
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [choosingColours]);
 
   const style: Record<string, string> = {};
-  if (colours.lyrics) style["--stage-lyrics"] = colours.lyrics;
-  if (colours.chords) style["--stage-chords"] = colours.chords;
+  if (picks.lyrics) style["--stage-lyrics"] = picks.lyrics;
+  if (picks.chords) style["--stage-chords"] = picks.chords;
 
   return (
     <div
-      className={`stage-view${idle && !keepControls ? " stage-idle" : ""}`}
+      className={`stage-view stage-on-${scheme}${idle && !keepControls ? " stage-idle" : ""}`}
       data-testid="stage"
       ref={rootRef}
       onClick={onTap}
@@ -389,155 +287,110 @@ export default function StageView(props: StageViewProps) {
       }}
       style={style}
     >
-      <div className="stage-toolbar">
-        <span className="stage-count">{`${index + 1} / ${views.length}`}</span>
-        <div className="pill pill-split" role="group" aria-label="Columns">
-          {([1, 2] as const).map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={slideColumns === n}
-              disabled={!slide}
-              onClick={() => chooseColumns(n)}
-            >
-              {n === 1 ? "1 column" : "2 columns"}
-            </button>
-          ))}
-        </div>
-        <div className="pill pill-split" role="group" aria-label="Show">
-          {STAGE_MODES.map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
-              {MODE_NAMES[m]}
-            </button>
-          ))}
-        </div>
-        {/* Shown once the gig's songs are known, so it never applies to none. */}
-        {gigId && gigSongIds.length > 0 && (
-          <button type="button" className="pill" onClick={applyToGig}>
-            Apply to all songs in this gig
-          </button>
-        )}
-        <button
-          type="button"
-          className="pill"
-          aria-expanded={choosingColours}
-          onClick={() => setChoosingColours((v) => !v)}
-        >
-          Colours
-        </button>
-        <div className="pill pill-split" role="group" aria-label="Text size">
-          <button type="button" aria-label="Smaller text" disabled={sizeIndex === 0} onClick={() => stepSize(-1)}>
-            {"A\u2212"}
-          </button>
-          <button
-            type="button"
-            aria-label="Bigger text"
-            disabled={sizeIndex === STAGE_SIZES.length - 1}
-            onClick={() => stepSize(1)}
-          >
-            A+
-          </button>
-        </div>
-        <button type="button" className="pill" disabled={!slide} onClick={addNote}>
-          Add note
-        </button>
-        <button type="button" className="pill" onClick={onExit}>
-          Exit stage
-        </button>
-      </div>
-      {editingNote && (
-        <div className="stage-panel stage-note-editor">
-          <textarea
-            aria-label="Note text"
-            autoFocus
-            rows={2}
-            value={editingNote.text}
-            onChange={(e) => updateNote(editingNote.id, { text: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") finishEditing();
-            }}
-          />
-          <div className="stage-swatches" role="group" aria-label="Note colour">
-            <button
-              type="button"
-              className="pill"
-              aria-pressed={editingNote.colour === null}
-              onClick={() => updateNote(editingNote.id, { colour: null })}
-            >
-              Chord colour
-            </button>
-            {STAGE_COLOURS.map((c) => (
+      {/* The toolbar and its panel share one box, so the panel opens under the toolbar however many rows it wraps
+          onto. The box lets taps through: only the controls catch them, and a tap between them reaches the slide. */}
+      <div className="stage-controls">
+        <div className="stage-toolbar">
+          <span className="stage-count">{`${index + 1} / ${views.length}`}</span>
+          <div className="pill pill-split" role="group" aria-label="Columns">
+            {([1, 2] as const).map((n) => (
               <button
-                key={c.value}
+                key={n}
                 type="button"
-                className="stage-swatch"
-                aria-label={c.name}
-                aria-pressed={editingNote.colour === c.value}
-                style={{ background: c.value }}
-                onClick={() => updateNote(editingNote.id, { colour: c.value })}
-              />
-            ))}
-          </div>
-          <div className="pill pill-split" role="group" aria-label="Note size">
-            {NOTE_SIZES.map((z) => (
-              <button
-                key={z}
-                type="button"
-                aria-pressed={editingNote.size === z}
-                onClick={() => updateNote(editingNote.id, { size: z })}
+                aria-label={n === 1 ? "1 column" : "2 columns"}
+                aria-pressed={slideColumns === n}
+                disabled={!slide}
+                onClick={() => chooseColumns(n)}
               >
-                {NOTE_SIZE_NAMES[z]}
+                {`${n} col`}
               </button>
             ))}
           </div>
-          <button type="button" className="pill" onClick={() => deleteNote(editingNote.id)}>
-            Delete note
+          <div className="pill pill-split" role="group" aria-label="Show">
+            {STAGE_MODES.map((m) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
+                {MODE_NAMES[m]}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="pill"
+            aria-expanded={choosingColours}
+            data-panel-toggle
+            onClick={() => setChoosingColours(!choosingColours)}
+          >
+            Colours
           </button>
-          <button type="button" className="pill pill-yellow" onClick={finishEditing}>
-            Done
+          <div className="pill pill-split" role="group" aria-label="Text size">
+            <button type="button" aria-label="Smaller text" disabled={smaller === null} onClick={() => setTextSize(smaller)}>
+              {"A\u2212"}
+            </button>
+            <button
+              type="button"
+              aria-label="Fit text to the screen"
+              aria-pressed={textSize === null}
+              onClick={() => setTextSize(null)}
+            >
+              Fit
+            </button>
+            <button type="button" aria-label="Bigger text" disabled={bigger === null} onClick={() => setTextSize(bigger)}>
+              A+
+            </button>
+          </div>
+          <button type="button" className="pill" aria-label="Exit stage" onClick={onExit}>
+            Exit
           </button>
         </div>
-      )}
-      {choosingColours && (
-        <div className="stage-panel">
-          {(["lyrics", "chords"] as const).map((which) => (
-            <div key={which} className="stage-swatches" role="group" aria-label={which === "lyrics" ? "Lyrics colour" : "Chords colour"}>
-              <span>{which === "lyrics" ? "Lyrics" : "Chords"}</span>
-              {STAGE_COLOURS.map((c) => (
-                <button
-                  key={c.value}
-                  type="button"
-                  className="stage-swatch"
-                  aria-label={c.name}
-                  aria-pressed={colours[which] === c.value}
-                  style={{ background: c.value }}
-                  onClick={() => setColours({ ...colours, [which]: c.value })}
-                />
-              ))}
+        {choosingColours && (
+          <div className="stage-panel">
+            <div className="stage-swatches">
+              <span>Background</span>
+              <div className="pill pill-split" role="group" aria-label="Background">
+                {STAGE_BACKGROUNDS.map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    aria-pressed={colours.background === b}
+                    onClick={() => setColours({ ...colours, background: b })}
+                  >
+                    {BACKGROUND_NAMES[b]}
+                  </button>
+                ))}
+              </div>
             </div>
-          ))}
-          <button type="button" className="pill" onClick={() => setColours({ lyrics: null, chords: null })}>
-            Automatic
-          </button>
-        </div>
-      )}
+            {(["lyrics", "chords"] as const).map((which) => (
+              <div key={which} className="stage-swatches" role="group" aria-label={which === "lyrics" ? "Lyrics colour" : "Chords colour"}>
+                <span>{which === "lyrics" ? "Lyrics" : "Chords"}</span>
+                {STAGE_COLOURS.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    className="stage-swatch"
+                    aria-label={c.name}
+                    aria-pressed={picks[which] === c.value}
+                    style={{ background: c.value }}
+                    onClick={() => setColours(pickStageColour(colours, scheme, which, c.value))}
+                  />
+                ))}
+              </div>
+            ))}
+            <button type="button" className="pill" onClick={() => setColours(clearStageColours(colours, scheme))}>
+              Automatic
+            </button>
+          </div>
+        )}
+      </div>
       <header className="stage-header">
         <h1 className="stage-title">{title}</h1>
-        {index === 0 && setlistNote && (
-          <p className="stage-setlist-note" role="note">
-            {setlistNote}
-          </p>
-        )}
       </header>
       <div className="stage-body" ref={bodyRef}>
-        <div className="stage-slide" data-testid="stage-slide" style={{ fontSize }}>
+        <div className={`stage-slide${mode === "chords" ? " stage-chords-only" : ""}`} data-testid="stage-slide" style={{ fontSize }}>
           {view.kind === "song" &&
             view.slide.columns.map((col, c) => (
               <div className="stage-column" key={c}>
                 {col.map((row, r) => (
-                  <RowLine key={r} row={row} at={`${c}:${r}`} cont={view.slide.cont && c === 0 && r === 0}>
-                    {notesAt(c, r)}
-                  </RowLine>
+                  <RowLine key={r} row={row} at={`${c}:${r}`} cont={view.slide.cont && c === 0 && r === 0} />
                 ))}
               </div>
             ))}

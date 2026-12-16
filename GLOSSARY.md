@@ -108,14 +108,18 @@ One screen of a song in stage. Each part starts a new slide; a part too long for
 _Avoid_: Page, screen, card
 
 **Setlist note**:
-A short note on one song in one gig's setlist, written by whoever makes the setlist and seen by the whole band. In stage it shows on that song's first slide.
+A short note on one song in one gig's setlist, written by whoever makes the setlist and seen by the whole band. It shows above the song on the song page opened from that gig, but not in stage, where the slides keep the whole screen.
 _Avoid_: Gig note, song note
 
-**Stage note**:
-A personal reminder typed onto a slide and dragged beside the lyric it is about. It belongs to one song, is kept on this device only, and no bandmate sees it.
-_Avoid_: Annotation, comment, sticky note, setlist note
+**Stage background**:
+White or black behind the slides. Chosen in the Colours panel as Auto, White or Black: Auto follows the phone's light or dark mode, switching the moment the phone does; White and Black never change by themselves.
+_Avoid_: Theme, dark mode (that is the phone's setting, which Auto follows)
 
-Everything changed in stage (columns, lyrics and chords, colours, stage notes) is kept on this device only and never shared with the band.
+**Stage colours**:
+The lyric and chord colours picked in the Colours panel, kept separately for the white and the black background. A pick applies to the background showing when it is made, so black lyrics picked on white never show on black. Automatic clears the picks for the background showing; an unpicked colour is that background's automatic one (black or white lyrics, red chords).
+_Avoid_: Theme, palette
+
+Everything changed in stage (columns, lyrics and chords, background and colours, text size) is kept on this device only and never shared with the band.
 
 ### Printing
 

@@ -15,6 +15,7 @@ import type { MetroSession } from "../../src/shared/metronome";
 import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, peekSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
+import { fakeDarkMode } from "./darkMode";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -1114,16 +1115,71 @@ describe("SongPage stage", () => {
     await waitFor(() => expect(slide()).toHaveTextContent("Set 2"));
   });
 
-  it("shows the setlist note on the song's first slide only", async () => {
+  it("leaves the setlist note off stage", async () => {
     gig([
       { type: "song", songId: "sA" },
       { type: "song", songId: "s1", note: "Klarence count-in" },
       { type: "song", songId: "sC" },
     ]);
-    await openStage("/songs/s1?gig=g1");
+    renderPage("/songs/s1?gig=g1");
+    // The song page itself still shows it.
     expect(await screen.findByRole("note")).toHaveTextContent("Klarence count-in");
-    key("ArrowRight");
+    fireEvent.click(screen.getByRole("button", { name: "Stage" }));
+    await screen.findByTestId("stage-slide");
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(screen.getByTestId("stage")).not.toHaveTextContent("Klarence count-in");
+  });
+
+  it("from a gig with a setlist note, Next reaches slide 2 of a long verse", async () => {
+    // jsdom lays nothing out: the slide area is shorter while the header holds more than the title, as the setlist
+    // note once made it on slide 1 only. Slide 1 then held fewer lines, and turning to slide 2 re-cut the song and
+    // threw it back to slide 1.
+    const header = () => document.querySelector(".stage-header");
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains("stage-body") ? 400 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+        if (!this.classList.contains("stage-body")) return 0;
+        return (header()?.childElementCount ?? 1) > 1 ? 200 : 300;
+      }),
+    ];
+    const observers: { cb: ResizeObserverCallback; ro: ResizeObserver }[] = [];
+    class FakeResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        observers.push({ cb, ro: this as unknown as ResizeObserver });
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    const resized = () => act(() => observers.forEach(({ cb, ro }) => cb([], ro)));
+    try {
+      const verse = Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`).join("\n");
+      gig([
+        { type: "song", songId: "sA" },
+        { type: "song", songId: "s1", note: "Klarence count-in" },
+        { type: "song", songId: "sC" },
+      ]);
+      mocked.getSong.mockImplementation(async (id: string) => ({
+        ...song,
+        id,
+        title: id === "s1" ? "Test Song" : `Song ${id}`,
+        content: `[Verse 1]\n${verse}`,
+      }));
+      await openStage("/songs/s1?gig=g1");
+      resized();
+      const first = slide().textContent;
+      key("ArrowRight");
+      resized();
+      resized();
+      expect(screen.getByText(/^2 \/ \d+$/)).toBeInTheDocument();
+      expect(slide().textContent).not.toBe(first);
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+      vi.unstubAllGlobals();
+    }
   });
 
   it("opened from the Songs list, stops at the end of the song", async () => {
@@ -1167,33 +1223,6 @@ describe("SongPage stage", () => {
       expect(pressed("Both")).toBe("true");
     });
 
-    it("applies the mode to every song in the gig after asking, and not to the song outside the gig", async () => {
-      gig();
-      const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-      await openStage("/songs/s1?gig=g1");
-      await screen.findByText("1 / 2");
-      fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
-      fireEvent.click(await screen.findByRole("button", { name: "Apply to all songs in this gig" }));
-      expect(confirm).toHaveBeenCalled();
-      cleanup();
-      await openStage("/songs/sC?gig=g1");
-      expect(pressed("Both")).toBe("true");
-      fireEvent.click(screen.getByRole("button", { name: "Chords" }));
-      confirm.mockReturnValue(true);
-      fireEvent.click(await screen.findByRole("button", { name: "Apply to all songs in this gig" }));
-      cleanup();
-      await openStage("/songs/sA?gig=g1");
-      expect(pressed("Chords")).toBe("true");
-      cleanup();
-      await openStage("/songs/sA");
-      expect(pressed("Both")).toBe("true");
-    });
-
-    it("has no apply-to-gig button outside a gig", async () => {
-      await openStage();
-      expect(screen.queryByRole("button", { name: "Apply to all songs in this gig" })).not.toBeInTheDocument();
-    });
-
     it("puts the slide in two columns, taking in the next part, remembered for the song", async () => {
       await openStage();
       expect(pressed("1 column")).toBe("true");
@@ -1208,21 +1237,215 @@ describe("SongPage stage", () => {
       expect(screen.getByText("1 / 2")).toBeInTheDocument();
     });
 
-    it("changes the lyric and chord colours with one tap, for every song on this device, and Automatic undoes it", async () => {
+    describe("colours", () => {
+      const realMatchMedia = window.matchMedia;
+      afterEach(() => {
+        window.matchMedia = realMatchMedia;
+      });
+      const stage = () => screen.getByTestId("stage");
+      const lyricsColour = () => stage().style.getPropertyValue("--stage-lyrics");
+      const chordsColour = () => stage().style.getPropertyValue("--stage-chords");
+      const onBlack = () => stage().classList.contains("stage-on-black");
+      const openColours = () => fireEvent.click(screen.getByRole("button", { name: "Colours" }));
+      const swatch = (group: "Lyrics colour" | "Chords colour", name: string) =>
+        fireEvent.click(within(screen.getByRole("group", { name: group })).getByRole("button", { name }));
+      const background = (name: "Auto" | "White" | "Black") =>
+        fireEvent.click(within(screen.getByRole("group", { name: "Background" })).getByRole("button", { name }));
+
+      it("changes the lyric and chord colours with one tap, for every song on this device, and Automatic undoes it", async () => {
+        fakeDarkMode(false);
+        await openStage();
+        openColours();
+        swatch("Lyrics colour", "Yellow");
+        swatch("Chords colour", "Blue");
+        expect(lyricsColour()).toBe("#fff200");
+        expect(chordsColour()).toBe("#00a2e8");
+        cleanup();
+        await openStage();
+        expect(lyricsColour()).toBe("#fff200");
+        openColours();
+        fireEvent.click(screen.getByRole("button", { name: "Automatic" }));
+        expect(lyricsColour()).toBe("");
+        expect(chordsColour()).toBe("");
+      });
+
+      it("on Auto follows the phone going dark while open, and a colour picked by day doesn't follow it", async () => {
+        const phone = fakeDarkMode(false);
+        await openStage();
+        expect(onBlack()).toBe(false);
+        openColours();
+        expect(screen.getByRole("button", { name: "Auto" })).toHaveAttribute("aria-pressed", "true");
+        swatch("Lyrics colour", "Black");
+        expect(lyricsColour()).toBe("#000000");
+        act(() => phone.set(true));
+        expect(onBlack()).toBe(true);
+        expect(lyricsColour()).toBe("");
+        act(() => phone.set(false));
+        expect(onBlack()).toBe(false);
+        expect(lyricsColour()).toBe("#000000");
+      });
+
+      it("keeps the colours for white and for black apart, and Automatic clears only the background showing", async () => {
+        const phone = fakeDarkMode(false);
+        await openStage();
+        openColours();
+        swatch("Lyrics colour", "Blue");
+        act(() => phone.set(true));
+        swatch("Lyrics colour", "Yellow");
+        expect(lyricsColour()).toBe("#fff200");
+        expect(within(screen.getByRole("group", { name: "Lyrics colour" })).getByRole("button", { name: "Yellow" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Automatic" }));
+        expect(lyricsColour()).toBe("");
+        act(() => phone.set(false));
+        expect(lyricsColour()).toBe("#00a2e8");
+      });
+
+      it("never flips a White or Black background with the phone, remembered on this device", async () => {
+        const phone = fakeDarkMode(false);
+        await openStage();
+        openColours();
+        background("Black");
+        expect(onBlack()).toBe(true);
+        swatch("Lyrics colour", "Yellow");
+        act(() => phone.set(true));
+        act(() => phone.set(false));
+        expect(onBlack()).toBe(true);
+        expect(lyricsColour()).toBe("#fff200");
+        cleanup();
+        await openStage();
+        expect(onBlack()).toBe(true);
+        openColours();
+        background("White");
+        act(() => phone.set(true));
+        expect(onBlack()).toBe(false);
+        expect(lyricsColour()).toBe("");
+      });
+
+      it("opens with automatic colours when this device kept colours from before they were per background", async () => {
+        fakeDarkMode(true);
+        localStorage.setItem("stereo-set:stage-colours", JSON.stringify({ lyrics: "#000000", chords: "#00a2e8" }));
+        await openStage();
+        expect(onBlack()).toBe(true);
+        expect(lyricsColour()).toBe("");
+        expect(chordsColour()).toBe("");
+      });
+    });
+
+    it("closes an open panel with a press outside it, without turning the slide", async () => {
       await openStage();
-      fireEvent.click(screen.getByRole("button", { name: "Colours" }));
-      fireEvent.click(within(screen.getByRole("group", { name: "Lyrics colour" })).getByRole("button", { name: "Yellow" }));
-      fireEvent.click(within(screen.getByRole("group", { name: "Chords colour" })).getByRole("button", { name: "Blue" }));
       const stage = screen.getByTestId("stage");
-      expect(stage.style.getPropertyValue("--stage-lyrics")).toBe("#fff200");
-      expect(stage.style.getPropertyValue("--stage-chords")).toBe("#00a2e8");
-      cleanup();
-      await openStage();
-      expect(screen.getByTestId("stage").style.getPropertyValue("--stage-lyrics")).toBe("#fff200");
       fireEvent.click(screen.getByRole("button", { name: "Colours" }));
-      fireEvent.click(screen.getByRole("button", { name: "Automatic" }));
-      expect(screen.getByTestId("stage").style.getPropertyValue("--stage-lyrics")).toBe("");
-      expect(screen.getByTestId("stage").style.getPropertyValue("--stage-chords")).toBe("");
+      fireEvent.pointerDown(within(screen.getByRole("group", { name: "Lyrics colour" })).getByRole("button", { name: "Yellow" }));
+      expect(screen.getByRole("group", { name: "Lyrics colour" })).toBeInTheDocument();
+      fireEvent.pointerDown(stage, { clientX: window.innerWidth - 10 });
+      fireEvent.click(stage, { clientX: window.innerWidth - 10 });
+      expect(screen.queryByRole("group", { name: "Lyrics colour" })).not.toBeInTheDocument();
+      expect(slide()).toHaveTextContent("[Verse 1]");
+    });
+
+    it("fits the text to the screen until A+ or A− picks a size, and Fit goes back to fitting", async () => {
+      await openStage();
+      const fit = () => screen.getByRole("button", { name: "Fit text to the screen" });
+      const size = () => parseFloat(slide().style.fontSize);
+      expect(fit()).toHaveAttribute("aria-pressed", "true");
+      const fitted = size();
+      fireEvent.click(screen.getByRole("button", { name: "Bigger text" }));
+      expect(fit()).toHaveAttribute("aria-pressed", "false");
+      expect(size()).toBeGreaterThan(fitted);
+      fireEvent.click(fit());
+      expect(fit()).toHaveAttribute("aria-pressed", "true");
+      expect(size()).toBe(fitted);
+    });
+
+    it("stays on the lines showing when a bigger size cuts the song into more slides", async () => {
+      // jsdom lays nothing out: give the slide area a size, so the size changes how many lines a slide holds.
+      const size = (name: "clientWidth" | "clientHeight", px: number) =>
+        vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(function (this: HTMLElement) {
+          return this.classList.contains("stage-body") ? px : 0;
+        });
+      const spies = [size("clientWidth", 400), size("clientHeight", 300)];
+      try {
+        mocked.getSong.mockResolvedValue({ ...song, content: "[Verse 1]\nA\nB\nC\nD\n[Chorus]\nE\nF" });
+        await openStage();
+        expect(screen.getByText("1 / 2")).toBeInTheDocument();
+        key("ArrowRight");
+        expect(slide()).toHaveTextContent("E");
+        const bigger = screen.getByRole("button", { name: "Bigger text" });
+        while (!bigger.hasAttribute("disabled")) fireEvent.click(bigger);
+        // Now each slide holds the label and one line: the chorus's first line is the fifth slide of six.
+        expect(screen.getByText("5 / 6")).toBeInTheDocument();
+        expect(slide()).toHaveTextContent("[Chorus]");
+        expect(slide()).toHaveTextContent("E");
+      } finally {
+        spies.forEach((s) => s.mockRestore());
+      }
+    });
+
+    describe("switching mode mid-song", () => {
+      // Five parts of six chord+lyric pairs: "Verse 2" has the lyrics "Verse 2 l1".."Verse 2 l6" under chords "Ec1".."Ec6".
+      const PARTS = ["Verse 1", "Chorus", "Verse 2", "Bridge", "Outro"];
+      const content = PARTS.map((p, i) => {
+        const pairs = [1, 2, 3, 4, 5, 6].map((n) => `[ch]${"GDECA"[i]}c${n}[/ch]\n${p} l${n}`);
+        return `[${p}]\n${pairs.join("\n")}`;
+      }).join("\n");
+      const counter = () => screen.getByText(/^\d+ \/ \d+$/).textContent;
+      let spies: ReturnType<typeof vi.spyOn>[] = [];
+      beforeEach(() => {
+        // jsdom lays nothing out: give the slide area a size, so a slide holds a part of the song, not all of it.
+        const size = (name: "clientWidth" | "clientHeight", px: number) =>
+          vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(function (this: HTMLElement) {
+            return this.classList.contains("stage-body") ? px : 0;
+          });
+        spies = [size("clientWidth", 400), size("clientHeight", 300)];
+        mocked.getSong.mockResolvedValue({ ...song, content });
+      });
+      afterEach(() => spies.forEach((s) => s.mockRestore()));
+
+      const go = (n: number) => {
+        for (let i = 1; i < n; i++) key("ArrowRight");
+      };
+
+      it("stays on the part showing when Lyrics hides the chord line the slide starts with", async () => {
+        await openStage();
+        go(5);
+        expect(counter()).toBe("5 / 10");
+        expect(slide()).toHaveTextContent("[Verse 2]");
+        fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+        expect(counter()).toBe("3 / 5");
+        expect(slide()).toHaveTextContent("Verse 2 l1");
+      });
+
+      it("stays on the part showing from the second slide of a part, Both to Lyrics", async () => {
+        await openStage();
+        go(6);
+        expect(slide()).toHaveTextContent("Verse 2 l6");
+        fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+        expect(counter()).toBe("3 / 5");
+        expect(slide()).toHaveTextContent("Verse 2 l6");
+      });
+
+      it("stays on the part showing, Both to Chords", async () => {
+        await openStage();
+        go(6);
+        fireEvent.click(screen.getByRole("button", { name: "Chords" }));
+        expect(counter()).toBe("3 / 5");
+        expect(slide()).toHaveTextContent("[Verse 2]");
+        // The test song shows transposed, so the chord is told by its number, not its name.
+        expect(slide()).toHaveTextContent(/c6$/);
+      });
+
+      it("stays on the part showing, Lyrics to Both", async () => {
+        await openStage();
+        fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+        go(3);
+        expect(slide()).toHaveTextContent("Verse 2 l1");
+        fireEvent.click(screen.getByRole("button", { name: "Both" }));
+        expect(counter()).toBe("5 / 10");
+        expect(slide()).toHaveTextContent("Verse 2 l1");
+      });
     });
 
     it("makes the text bigger and smaller, remembered on this device", async () => {
@@ -1272,117 +1495,6 @@ describe("SongPage stage", () => {
       fireEvent.click(stage, { clientX: window.innerWidth - 10 });
       expect(slide()).toHaveTextContent("[Chorus]");
       expect(stage).toHaveClass("stage-idle");
-    });
-  });
-
-  describe("stage notes", () => {
-    const notes = () => screen.queryAllByTestId("stage-note");
-    const rowOf = (note: HTMLElement) => note.closest("[data-row]") as HTMLElement;
-
-    async function addNote(text: string) {
-      fireEvent.click(screen.getByRole("button", { name: "Add note" }));
-      const box = screen.getByRole("textbox", { name: "Note text" });
-      expect(box).toHaveFocus();
-      fireEvent.change(box, { target: { value: text } });
-      fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    }
-
-    it("adds a note beside a line of the slide, kept for the song on this device", async () => {
-      await openStage();
-      await addNote("bibilis");
-      expect(notes()).toHaveLength(1);
-      expect(notes()[0]).toHaveTextContent("bibilis");
-      expect(slide()).toContainElement(notes()[0]);
-      cleanup();
-      await openStage();
-      expect(notes()[0]).toHaveTextContent("bibilis");
-    });
-
-    it("shows the note only on its own slide, in every mode", async () => {
-      await openStage();
-      key("ArrowRight");
-      await addNote("palm mute");
-      key("ArrowLeft");
-      expect(notes()).toHaveLength(0);
-      key("ArrowRight");
-      expect(notes()).toHaveLength(1);
-      fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
-      expect(notes()).toHaveLength(1);
-      fireEvent.click(screen.getByRole("button", { name: "Chords" }));
-      expect(notes()).toHaveLength(1);
-    });
-
-    it("doesn't change slides while typing in a note", async () => {
-      await openStage();
-      fireEvent.click(screen.getByRole("button", { name: "Add note" }));
-      fireEvent.keyDown(screen.getByRole("textbox", { name: "Note text" }), { key: "ArrowRight" });
-      fireEvent.keyDown(screen.getByRole("textbox", { name: "Note text" }), { key: " " });
-      expect(slide()).toHaveTextContent("[Verse 1]");
-    });
-
-    it("doesn't change slides when a finger drags a note sideways", async () => {
-      await openStage();
-      await addNote("bibilis");
-      fireEvent.touchStart(notes()[0], { touches: [{ clientX: 300, clientY: 100 }] });
-      fireEvent.touchEnd(notes()[0], { changedTouches: [{ clientX: 120, clientY: 100 }] });
-      expect(slide()).toHaveTextContent("[Verse 1]");
-    });
-
-    it("drops a note left empty", async () => {
-      await openStage();
-      await addNote("   ");
-      expect(notes()).toHaveLength(0);
-    });
-
-    it("opens a note with a tap to change its words, colour and size, or delete it", async () => {
-      await openStage();
-      await addNote("bibilis");
-      const note = notes()[0];
-      fireEvent(note, new MouseEvent("pointerdown", { bubbles: true, clientX: 500, clientY: 100 }));
-      fireEvent(window, new MouseEvent("pointerup", { bubbles: true, clientX: 500, clientY: 100 }));
-      const box = screen.getByRole("textbox", { name: "Note text" });
-      expect(box).toHaveValue("bibilis");
-      fireEvent.click(within(screen.getByRole("group", { name: "Note colour" })).getByRole("button", { name: "Yellow" }));
-      fireEvent.click(screen.getByRole("button", { name: "Large" }));
-      expect(notes()[0]).toHaveClass("stage-note-l");
-      expect(notes()[0].style.color).toBe("rgb(255, 242, 0)");
-      fireEvent.click(screen.getByRole("button", { name: "Delete note" }));
-      expect(notes()).toHaveLength(0);
-      cleanup();
-      await openStage();
-      expect(notes()).toHaveLength(0);
-    });
-
-    it("drags a note to the line nearest where it is dropped, and across it", async () => {
-      await openStage();
-      // Rows 40px tall, 1000px wide, one under the other: [Verse 1], A, Hello.
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-        const at = this.dataset.row ? Number(this.dataset.row.split(":")[1]) : 0;
-        return { top: at * 40, bottom: at * 40 + 40, left: 0, right: 1000, width: 1000, height: 40, x: 0, y: at * 40, toJSON() {} } as DOMRect;
-      });
-      await addNote("bibilis");
-      expect(rowOf(notes()[0])).toHaveTextContent("Hello");
-      fireEvent(notes()[0], new MouseEvent("pointerdown", { bubbles: true, clientX: 10, clientY: 90 }));
-      fireEvent(window, new MouseEvent("pointermove", { bubbles: true, clientX: 210, clientY: 50 }));
-      fireEvent(window, new MouseEvent("pointerup", { bubbles: true, clientX: 210, clientY: 50 }));
-      expect(screen.queryByRole("textbox", { name: "Note text" })).not.toBeInTheDocument();
-      expect(rowOf(notes()[0])).toHaveTextContent(/^A/);
-      expect(notes()[0].style.left).toBe("20%");
-      vi.restoreAllMocks();
-    });
-
-    it("moves a note whose part a bandmate removed to the first slide, marked moved, until it is dragged", async () => {
-      localStorage.setItem(
-        "stereo-set:stage-notes:s1",
-        JSON.stringify([{ id: "n1", text: "solo here", anchor: { part: "Bridge", src: 0, line: "x" }, x: 0.5, colour: null, size: "m" }]),
-      );
-      await openStage();
-      expect(notes()[0]).toHaveTextContent("solo here");
-      expect(notes()[0]).toHaveTextContent("moved");
-      fireEvent(notes()[0], new MouseEvent("pointerdown", { bubbles: true, clientX: 10, clientY: 10 }));
-      fireEvent(window, new MouseEvent("pointermove", { bubbles: true, clientX: 30, clientY: 10 }));
-      fireEvent(window, new MouseEvent("pointerup", { bubbles: true, clientX: 30, clientY: 10 }));
-      expect(notes()[0]).not.toHaveTextContent("moved");
     });
   });
 

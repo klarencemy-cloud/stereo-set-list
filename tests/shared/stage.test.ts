@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { anchorOf, placeNote, stageSlides, type Slide, type StageMode } from "../../src/shared/stage";
+import { anchorOf, placeNote, slideShowing, stageSlides, type Slide, type StageMode } from "../../src/shared/stage";
 
 /** Each slide as its columns of plain strings: labels as "[Label]", lines as their text (chords inline). */
 function show(slides: Slide[]): string[][][] {
@@ -114,16 +114,86 @@ describe("stageSlides", () => {
       expect(out[0].columns[0].map((r) => r.src)).toEqual([-1, 1, 2]);
     });
 
+    it("takes the indent off lyric lines, which only lined them up under chords", () => {
+      const out = slides("[Verse 1]\n[ch]G[/ch]      [ch]A7[/ch]\n   Nung tayo ay bata pa.  \nAt ang galing", { mode: "lyrics" });
+      expect(show(out)).toEqual([[["[Verse 1]", "Nung tayo ay bata pa.", "At ang galing"]]]);
+    });
+
+    it("keeps the indent in both, where it lines the words up under the chords", () => {
+      const out = slides("[Verse 1]\n   [ch]G[/ch]\n   Nung", { mode: "both" });
+      expect(show(out)).toEqual([[["[Verse 1]", "   G", "   Nung"]]]);
+    });
+
     it("shows chords only", () => {
       const out = slides(song, { mode: "chords" });
-      expect(show(out)).toEqual([[["[Verse 1]", "G", "D"]], [["[Solo]", "Em  C"]]]);
+      expect(show(out)).toEqual([[["[Verse 1]", "G", "D"]], [["[Solo]", "Em  |  C"]]]);
       expect(out[0].columns[0].map((r) => r.src)).toEqual([-1, 0, 2]);
+    });
+
+    it("puts bars between the chords in chords only, in place of the spacing that lined them up over words", () => {
+      const src = "[Intro]\n[ch]G[/ch]   [ch]A7[/ch]  |  [ch]C[/ch]       [ch]G[/ch]   x2\n([ch]G[/ch]  [ch]A7[/ch])\n( [ch]C[/ch] )  [ch]D[/ch]";
+      expect(show(slides(src, { mode: "chords" }))).toEqual([
+        [["[Intro]", "G  |  A7  |  C  |  G  |  x2", "(G  |  A7)", "(C)  |  D"]],
+      ]);
     });
   });
 
-  it("counts a line too wide for the screen as the screen lines it wraps onto", () => {
+  it("breaks a line too wide for the screen between words, each piece a row of its own", () => {
     const out = slides("[Verse 1]\nshort\nthis line is twenty ch\nend", { capacity: 4, width: 10 });
-    expect(show(out)).toEqual([[["[Verse 1]", "short"]], [["[Verse 1]", "this line is twenty ch"]], [["[Verse 1]", "end"]]]);
+    expect(show(out)).toEqual([[["[Verse 1]", "short", "this line", "is twenty"]], [["[Verse 1]", "ch", "end"]]]);
+  });
+
+  it("breaks a chord line together with the lyric under it, at the same word, so the chords stay over their words", () => {
+    const src = "[Pre-chorus]\n[ch]Em[/ch]         [ch]G[/ch]         [ch]C[/ch]\n   Pagkagaling sa skwela ay";
+    expect(show(slides(src, { width: 16 }))).toEqual([
+      [["[Pre-chorus]", "Em         G", "   Pagkagaling", "      C", "sa skwela ay"]],
+    ]);
+  });
+
+  it("leaves a pair that fits as written", () => {
+    const src = "[Verse 1]\n[ch]G[/ch]    [ch]A7[/ch]\nMagkahawak ang";
+    expect(show(slides(src, { width: 16 }))).toEqual([[["[Verse 1]", "G    A7", "Magkahawak ang"]]]);
+  });
+
+  it("pins a note on a broken line to the whole line, so it finds it again at any size", () => {
+    const src = "[Verse 1]\nthis line is twenty ch";
+    const piece = slides(src, { width: 10 })[0].columns[0][2];
+    expect(anchorOf(piece)).toEqual({ part: "Verse 1", src: 0, line: "this line is twenty ch" });
+    const place = placeNote(anchorOf(piece)!, slides(src));
+    expect(place).toEqual({ slide: 0, column: 0, row: 1, moved: false });
+  });
+
+  describe("guitar tab", () => {
+    const tab = "e|--0--1--|--2--3--|\nB|--1--2--|--3--4--|\nG|--2--3--|--4--5--|";
+
+    it("cuts a tab block wider than the column with every string at the same place, so the strings stay stacked", () => {
+      const out = slides(`[Intro]\n${tab}`, { width: 10 });
+      expect(show(out)).toEqual([
+        [["[Intro]", "e|--0--1--", "B|--1--2--", "G|--2--3--", "|--2--3--|", "|--3--4--|", "|--4--5--|"]],
+      ]);
+      const rows = out[0].columns[0];
+      expect(rows.every((r) => r.line.kind !== "line" || r.line.parts.map((p) => (p.type === "chord" ? p.chord : p.text)).join("").length <= 10)).toBe(true);
+      expect(rows.map((r) => r.src)).toEqual([-1, 0, 1, 2, 0, 1, 2]);
+      expect(anchorOf(rows[5])).toEqual({ part: "Intro", src: 1, line: "B|--1--2--|--3--4--|" });
+    });
+
+    it("takes the chord row above along, each chord over the piece it starts in", () => {
+      const out = slides(`[Intro]\n  [ch]Bb[/ch]          [ch]Gm[/ch]\n${tab}`, { width: 10 });
+      expect(show(out)[0][0]).toEqual([
+        "[Intro]", "  Bb      ", "e|--0--1--", "B|--1--2--", "G|--2--3--", "    Gm", "|--2--3--|", "|--3--4--|", "|--4--5--|",
+      ]);
+      expect(out[0].columns[0].map((r) => r.src)).toEqual([-1, 0, 1, 2, 3, 0, 1, 2, 3]);
+    });
+
+    it("keeps one piece's strings in one column", () => {
+      const out = slides(`[Intro]\n${tab}`, { width: 20, capacity: 5, columns: { Intro: 2 } });
+      expect(show(out)).toEqual([[["[Intro]", "e|--0--1--", "B|--1--2--", "G|--2--3--"], ["|--2--3--|", "|--3--4--|", "|--4--5--|"]]]);
+    });
+
+    it("leaves the chord row above a tab block as written in chords only", () => {
+      const out = slides(`[Intro]\n[ch]Bb[/ch]         [ch]Gm[/ch]\n${tab}`, { mode: "chords" });
+      expect(show(out)[0][0]).toEqual(["[Intro]", "Bb         Gm", ...tab.split("\n")]);
+    });
   });
 
   it("still moves on when a label alone fills the screen", () => {
@@ -179,6 +249,11 @@ describe("placeNote", () => {
     expect(land(song, { part: "Chorus", src: 0, line: "D" }, "lyrics")).toEqual({ slide: 1, text: "Sing it", moved: false });
   });
 
+  it("goes to the line below when two lines are as near, as a chord line belongs to the lyric under it", () => {
+    const two = "[Verse 1]\nHello\n[ch]G[/ch]\nthere";
+    expect(land(two, { part: "Verse 1", src: 1, line: "G" }, "lyrics")).toEqual({ slide: 0, text: "there", moved: false });
+  });
+
   it("moves to the first slide, marked moved, when its part is gone", () => {
     expect(land(song.replace("[Chorus]", "[Refrain]"), sing)).toEqual({ slide: 0, text: "G", moved: true });
   });
@@ -190,5 +265,33 @@ describe("placeNote", () => {
   it("anchors to a row by its part, place and text", () => {
     const out = slides(song);
     expect(anchorOf(out[1].columns[0][2])).toEqual(sing);
+  });
+});
+
+describe("slideShowing", () => {
+  const song = "[Verse 1]\n[ch]G[/ch]\nHello\n[ch]C[/ch]\nthere\n[Solo]\n[ch]Am[/ch]\n[Chorus]\n[ch]D[/ch]\nSing it\n[ch]E[/ch]\nloud";
+
+  it("finds the slide holding the same line", () => {
+    const out = slides(song, { capacity: 3 });
+    const i = slideShowing({ part: "Chorus", src: 2 }, out);
+    expect(out[i].columns.flat().some((r) => r.part === "Chorus" && r.src === 2)).toBe(true);
+  });
+
+  it("goes to the slide with the part's nearest line when this mode hides it", () => {
+    const out = slides(song, { mode: "lyrics", capacity: 2 });
+    // "loud" is the Chorus's src 3; its chord line E (src 2) is hidden in lyrics.
+    const i = slideShowing({ part: "Chorus", src: 2 }, out);
+    expect(show([out[i]])[0].flat()).toContain("loud");
+  });
+
+  it("goes to the part's first slide when none of its lines is shown", () => {
+    const out = slides(song, { mode: "lyrics", capacity: 2 });
+    const i = slideShowing({ part: "Solo", src: 0 }, out);
+    expect(show([out[i]])[0].flat()).toContain("[Solo]");
+  });
+
+  it("has no slide for a part that is gone", () => {
+    expect(slideShowing({ part: "Bridge", src: 0 }, slides(song, { capacity: 2 }))).toBe(-1);
+    expect(slideShowing({ part: "Chorus", src: 0 }, [])).toBe(-1);
   });
 });

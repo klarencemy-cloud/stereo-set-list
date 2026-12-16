@@ -417,8 +417,9 @@ body.stage { padding-bottom: 0; }
   cursor: pointer;
 }
 
-/* Stage slides. Automatic colours follow the system: black on white, or white on black; chords red on both.
-   A colour chosen in stage (--stage-lyrics, --stage-chords, set on .stage-view) wins. */
+/* Stage slides. Automatic colours: black on white, or white on black; chords red on both. StageView picks the background
+   (.stage-on-white or .stage-on-black: the Colours panel's choice, or on Auto the phone's light or dark look).
+   A colour chosen in stage for that background (--stage-lyrics, --stage-chords, set on .stage-view) wins. */
 .stage-view {
   --stage-bg: #ffffff;
   --stage-lyrics-auto: #000000;
@@ -435,16 +436,23 @@ body.stage { padding-bottom: 0; }
   -webkit-user-select: none;
   touch-action: manipulation;
 }
-@media (prefers-color-scheme: dark) {
-  .stage-view { --stage-bg: #000000; --stage-lyrics-auto: #ffffff; --stage-chords-auto: #ff3b30; }
-}
+.stage-view.stage-on-black { --stage-bg: #000000; --stage-lyrics-auto: #ffffff; --stage-chords-auto: #ff3b30; }
 .stage-chord, .stage-title { color: var(--stage-chords, var(--stage-chords-auto)); }
-.stage-toolbar {
+/* The toolbar and its panel stack in one box at the top, so the panel opens under the toolbar's real height, however
+   many rows it wraps onto (two on a phone held upright). The box lets taps through: only the controls catch them. */
+.stage-controls {
   position: absolute;
   top: 8px;
   left: 8px;
   right: 8px;
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.stage-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -453,6 +461,9 @@ body.stage { padding-bottom: 0; }
   font-size: 15px;
   transition: opacity 0.3s;
 }
+.stage-toolbar > * { pointer-events: auto; }
+.stage-toolbar > .pill:not(.pill-split) { padding: 0 14px; }
+.stage-toolbar .pill-split button { min-width: 44px; padding: 0 10px; }
 .stage-count {
   padding: 0 10px;
   font-weight: 700;
@@ -461,19 +472,18 @@ body.stage { padding-bottom: 0; }
   border-radius: 999px;
   line-height: 32px;
 }
-.stage-toolbar .pill-split button[aria-pressed="true"] {
+.stage-toolbar .pill-split button[aria-pressed="true"],
+.stage-panel .pill-split button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-text);
   border-radius: 999px;
 }
 .stage-idle { cursor: none; }
-.stage-idle .stage-toolbar { opacity: 0; pointer-events: none; }
+.stage-idle .stage-toolbar { opacity: 0; }
+.stage-idle .stage-toolbar > * { pointer-events: none; }
 .stage-panel {
-  position: absolute;
-  top: 120px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
+  align-self: center;
+  pointer-events: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -489,7 +499,6 @@ body.stage { padding-bottom: 0; }
   user-select: text;
   -webkit-user-select: text;
 }
-.stage-panel textarea { flex: 1 1 100%; font: inherit; padding: 8px; border-radius: 8px; }
 .stage-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 100%; }
 .stage-swatches > span { min-width: 56px; font-weight: 700; }
 .stage-swatch {
@@ -502,12 +511,13 @@ body.stage { padding-bottom: 0; }
 .stage-swatch[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
 .stage-header { padding: 2vh 4vw 0; text-align: right; }
 .stage-title { margin: 0; font-size: clamp(18px, 3.2vw, 36px); font-weight: 800; }
-.stage-setlist-note { margin: 4px 0 0; font-size: clamp(14px, 2vw, 22px); font-weight: 600; opacity: 0.85; }
 .stage-body { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 1vh 4vw 3vh; }
-.stage-slide { display: flex; gap: 6%; height: 100%; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; }
+.stage-slide { position: relative; display: flex; gap: 6%; height: 100%; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; }
 .stage-column { flex: 1; min-width: 0; }
 .stage-row { position: relative; min-height: 1.3em; }
 .stage-chord { font-weight: 700; }
+/* In chords only, the bars between chords (and marks such as x2) sit back so the chords stand out. */
+.stage-chords-only .stage-row > span:not(.stage-chord) { opacity: 0.45; }
 .stage-label { font-weight: 700; }
 .stage-break {
   margin: auto;
@@ -515,28 +525,6 @@ body.stage { padding-bottom: 0; }
   font-weight: 800;
   text-align: center;
 }
-.stage-note {
-  position: absolute;
-  top: 0;
-  z-index: 2;
-  max-width: 45%;
-  padding: 0 0.25em;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-style: italic;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--stage-chords, var(--stage-chords-auto));
-  background: color-mix(in srgb, var(--stage-bg) 70%, transparent);
-  border-radius: 6px;
-  white-space: pre-wrap;
-  cursor: grab;
-  touch-action: none;
-}
-.stage-note-s { font-size: 0.5em; }
-.stage-note-m { font-size: 0.7em; }
-.stage-note-l { font-size: 1em; }
-.stage-note-editing { outline: 2px dashed currentColor; }
-.stage-note-moved { margin-left: 0.4em; font-size: 0.7em; font-style: normal; opacity: 0.6; }
 
 .link-button {
   background: none;
@@ -715,3 +703,4 @@ body.stage { padding-bottom: 0; }
 .file-btn { cursor: pointer; }
 .file-btn:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 .file-btn.disabled { opacity: 0.5; cursor: not-allowed; }
+

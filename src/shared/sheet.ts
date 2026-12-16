@@ -115,8 +115,8 @@ export function mergeEditedText(originalMarkup: string, editedPlain: string): st
 type Line = Extract<SheetLine, { kind: "line" }>;
 
 const TAB_LINE_RE = /^[a-gA-G][#b]?\|.*-/;
-/** Repeat marks and bar lines that sit on a chord line: x2, (x4), |, ||, -, /, %. */
-const CHORD_FILLER_RE = /^(\(?x\d+\)?|\|+|-+|\/+|%)$/i;
+/** Repeat marks, bar lines and brackets that sit on a chord line: x2, (x4), |, ||, -, /, %, ( ). */
+const CHORD_FILLER_RE = /^(\(?x\d+\)?|\|+|-+|\/+|%|[()]+)$/i;
 
 /** A line as read aloud: its chords and words in order, the markup taken out. */
 export function plainOfLine(line: Line): string {

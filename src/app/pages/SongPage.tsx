@@ -207,9 +207,7 @@ export default function SongPage() {
         songId={song.id}
         title={song.title}
         gigId={gigId}
-        gigSongIds={neighbours.ids}
         content={content}
-        setlistNote={setlistNote}
         breaks={neighbours.breaks}
         startAtEnd={stageAt === "end"}
         onNextSong={next ? () => navigate(`/songs/${next}?gig=${gigId}`) : null}

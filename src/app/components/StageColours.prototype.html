@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE: stage colours and dark mode</title>
+<style>
+  :root { --accent: #2f6fed; --ink: #1d1d1f; --muted: #6e6e73; --line: #e2e2e7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #f5f5f7; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 60px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  h2 { margin: 28px 0 10px; font-size: 17px; }
+  .muted { color: var(--muted); }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #ffe9a8; font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .swatch { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid #c7c7cc; }
+  .swatch.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .label { min-width: 70px; font-weight: 700; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .phone h3 { margin: 0 0 2px; font-size: 15px; }
+  .phone .desc { margin: 0 0 10px; font-size: 13px; color: var(--muted); min-height: 40px; }
+  .screen { border-radius: 18px; border: 6px solid #2c2c2e; padding: 12px 14px; height: 210px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; line-height: 1.3; white-space: pre; overflow: hidden; }
+  .screen .title { text-align: right; font-family: system-ui, sans-serif; font-weight: 800; margin-bottom: 8px; }
+  .screen b { font-weight: 700; }
+  .facts { margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+  .facts li { padding: 2px 0; }
+  .bad { color: #c00; font-weight: 700; }
+  .warn { color: #b25e00; font-weight: 700; }
+  .ok { color: #1a7f37; font-weight: 700; }
+  .changed { background: #fff3c4; border-radius: 4px; }
+  .phone-controls { margin-top: 8px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .steps { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .steps button[disabled] { opacity: 0.45; cursor: default; }
+  .steps .done { text-decoration: line-through; opacity: 0.6; }
+  .sun { font-size: 18px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <span class="tag">PROTOTYPE, throw away after deciding</span>
+  <h1>Stage colours: what happens when the phone switches to dark mode?</h1>
+  <p class="muted">
+    Today the stage background follows the phone (white by day, black in dark mode), but a colour you pick stays the
+    same. Pick Black lyrics in the afternoon and, after the phone switches to dark mode at sunset, it's black on black.
+    Each phone below runs one possible fix on the same choices, so you can compare them. Press <b>Sunset</b> and
+    <b>Morning</b> to switch the phone, pick colours, and turn the <b>safety net (C)</b> on and off.
+  </p>
+
+  <h2>The phone</h2>
+  <div class="box">
+    <div class="row">
+      <span class="sun" id="sky"></span>
+      <button id="sunset">Sunset: phone goes dark</button>
+      <button id="morning">Morning: phone goes light</button>
+      <span style="flex:1"></span>
+      <button id="net">Safety net (C): off</button>
+      <button id="reset">Start over</button>
+    </div>
+  </div>
+
+  <h2>Pick colours (what a user taps in the Colours panel)</h2>
+  <div class="box">
+    <div class="row" id="pick-lyrics"></div>
+    <div class="row" id="pick-chords" style="margin-top:8px"></div>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">
+      Your tap goes to every phone below. Each one stores it its own way: "Today" and "B" keep one choice, "A" keeps it
+      only for the background showing now.
+    </p>
+  </div>
+
+  <h2>The phones</h2>
+  <div class="phones" id="phones"></div>
+
+  <h2>Walkthroughs</h2>
+  <div class="box">
+    <div class="tabs" id="tabs"></div>
+    <p id="scenario-text"></p>
+    <div class="steps" id="steps"></div>
+  </div>
+</main>
+
+<script>
+/* ---------- The logic: pure, no DOM. Could be lifted into stageSettings.ts. ---------- */
+const COLOURS = [
+  { name: "White", value: "#ffffff" }, { name: "Black", value: "#000000" }, { name: "Yellow", value: "#fff200" },
+  { name: "Red", value: "#ff3b30" }, { name: "Orange", value: "#ff9500" }, { name: "Green", value: "#34c759" },
+  { name: "Blue", value: "#00a2e8" },
+];
+const AUTO = {
+  light: { bg: "#ffffff", lyrics: "#000000", chords: "#d70015" },
+  dark: { bg: "#000000", lyrics: "#ffffff", chords: "#ff3b30" },
+};
+/** Below this contrast a colour is unreadable, and the safety net swaps in the automatic colour. */
+const NET_MIN = 1.5;
+const HARD_TO_READ = 2.5;
+
+function luminance(hex) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+function initialState() {
+  return {
+    phone: "light",
+    net: false,
+    today: { lyrics: null, chords: null },
+    a: { light: { lyrics: null, chords: null }, dark: { lyrics: null, chords: null } },
+    b: { background: "auto", lyrics: null, chords: null },
+    ab: { background: "auto", white: { lyrics: null, chords: null }, black: { lyrics: null, chords: null } },
+  };
+}
+
+/** One tap in the Colours panel, stored the way each option stores it. */
+function pickColour(s, which, value) {
+  const n = structuredClone(s);
+  n.today[which] = value;
+  n.a[n.phone][which] = value;
+  n.b[which] = value;
+  n.ab[abScheme(n)][which] = value;
+  return n;
+}
+function resetColours(s) {
+  const n = initialState();
+  return { ...n, phone: s.phone, net: s.net, b: { ...n.b, background: s.b.background }, ab: { ...n.ab, background: s.ab.background } };
+}
+function abScheme(s) {
+  const bg = s.ab.background === "auto" ? (s.phone === "light" ? "white" : "black") : s.ab.background;
+  return bg;
+}
+
+/** What one phone shows: the background, and each colour with whether the safety net stepped in. */
+function resolve(s, option) {
+  let scheme, chosen;
+  if (option === "today") { scheme = s.phone; chosen = s.today; }
+  if (option === "a") { scheme = s.phone; chosen = s.a[s.phone]; }
+  if (option === "b") { scheme = s.b.background === "auto" ? s.phone : s.b.background === "white" ? "light" : "dark"; chosen = s.b; }
+  if (option === "ab") { const bg = abScheme(s); scheme = bg === "white" ? "light" : "dark"; chosen = s.ab[bg]; }
+  const auto = AUTO[scheme];
+  const net = s.net && option !== "today";
+  const colour = (which) => {
+    const pick = chosen[which];
+    if (!pick) return { value: auto[which], picked: null, rescued: false };
+    if (net && contrast(pick, auto.bg) < NET_MIN) return { value: auto[which], picked: pick, rescued: true };
+    return { value: pick, picked: pick, rescued: false };
+  };
+  return { scheme, bg: auto.bg, lyrics: colour("lyrics"), chords: colour("chords") };
+}
+
+/* ---------- The page: a thin shell over the logic. ---------- */
+const OPTIONS = [
+  { id: "today", name: "Today (the bug)", desc: "Background follows the phone. One colour choice for everything. The safety net is never applied here." },
+  { id: "a", name: "A: colours per background", desc: "Background follows the phone. A colour you pick only applies to the background you picked it on." },
+  { id: "b", name: "B: choose the background", desc: "Choose Auto, White or Black. Auto follows the phone; White/Black never flip. One colour choice." },
+  { id: "ab", name: "A + B together", desc: "Choose the background, and colours are kept separately for white and black." },
+];
+let state = initialState();
+let last = null;
+
+const nameOf = (hex) => COLOURS.find((c) => c.value === hex)?.name ?? hex;
+function readability(colour, bg) {
+  const r = contrast(colour.value, bg);
+  const tag = r < NET_MIN ? `<span class="bad">invisible</span>` : r < HARD_TO_READ ? `<span class="warn">hard to read</span>` : `<span class="ok">readable</span>`;
+  return `${tag} <span class="muted">(contrast ${r.toFixed(1)})</span>`;
+}
+function describe(c, which) {
+  if (c.rescued) return `${which}: you picked ${nameOf(c.picked)}, <b>safety net shows automatic ${nameOf(c.value)}</b>`;
+  if (c.picked) return `${which}: ${nameOf(c.value)} (your pick)`;
+  return `${which}: automatic ${nameOf(c.value)}`;
+}
+
+function render() {
+  document.getElementById("sky").textContent = state.phone === "light" ? "☀ Phone is in light mode" : "☾ Phone is in dark mode";
+  document.getElementById("net").textContent = `Safety net (C): ${state.net ? "on" : "off"}`;
+  document.getElementById("net").classList.toggle("on", state.net);
+
+  for (const which of ["lyrics", "chords"]) {
+    const el = document.getElementById(`pick-${which}`);
+    el.innerHTML = `<span class="label">${which === "lyrics" ? "Lyrics" : "Chords"}</span>`;
+    for (const c of COLOURS) {
+      const b = document.createElement("button");
+      b.className = "swatch";
+      b.title = c.name;
+      b.setAttribute("aria-label", `${which} ${c.name}`);
+      b.style.background = c.value;
+      b.onclick = () => act(() => pickColour(state, which, c.value));
+      el.appendChild(b);
+    }
+  }
+  const auto = document.createElement("button");
+  auto.textContent = "Automatic (clear picks)";
+  auto.onclick = () => act(() => resetColours(state));
+  document.getElementById("pick-chords").appendChild(auto);
+
+  const phones = document.getElementById("phones");
+  phones.innerHTML = "";
+  for (const o of OPTIONS) {
+    const r = resolve(state, o.id);
+    const prev = last ? resolve(last, o.id) : null;
+    const changed = prev && (prev.bg !== r.bg || prev.lyrics.value !== r.lyrics.value || prev.chords.value !== r.chords.value);
+    const div = document.createElement("div");
+    div.className = "box phone";
+    const ch = (t) => `<b style="color:${r.chords.value}">${t}</b>`;
+    div.innerHTML = `
+      <h3>${o.name}</h3>
+      <p class="desc">${o.desc}</p>
+      <div class="screen" style="background:${r.bg};color:${r.lyrics.value}"><div class="title" style="color:${r.chords.value}">Just Like Heaven</div><b>[Chorus]</b>
+${ch("G")}        ${ch("D")}
+Show me how you do
+${ch("Em")}         ${ch("C")}
+that trick, the one
+${ch("G")}       ${ch("D")}
+that makes me scream</div>
+      <ul class="facts ${changed ? "changed" : ""}">
+        <li>Background: <b>${r.bg === "#ffffff" ? "White" : "Black"}</b>${o.id === "b" || o.id === "ab" ? ` <span class="muted">(setting: ${(o.id === "b" ? state.b : state.ab).background})</span>` : ` <span class="muted">(follows the phone)</span>`}</li>
+        <li>${describe(r.lyrics, "Lyrics")} → ${readability(r.lyrics, r.bg)}</li>
+        <li>${describe(r.chords, "Chords")} → ${readability(r.chords, r.bg)}</li>
+        ${o.id === "a" || o.id === "ab" ? `<li class="muted">${storedA(o.id)}</li>` : ""}
+        ${changed ? `<li><b>Changed by the last action</b></li>` : ""}
+      </ul>`;
+    if (o.id === "b" || o.id === "ab") {
+      const ctl = document.createElement("div");
+      ctl.className = "row phone-controls";
+      ctl.innerHTML = `<span class="muted">Background:</span>`;
+      for (const v of ["auto", "white", "black"]) {
+        const b = document.createElement("button");
+        b.textContent = v === "auto" ? "Auto" : v === "white" ? "White" : "Black";
+        b.classList.toggle("on", state[o.id].background === v);
+        b.onclick = () => act(() => setBackground(state, o.id, v));
+        ctl.appendChild(b);
+      }
+      div.appendChild(ctl);
+    }
+    phones.appendChild(div);
+  }
+}
+function storedA(id) {
+  const show = (p) => `${p.lyrics ? nameOf(p.lyrics) : "auto"} / ${p.chords ? nameOf(p.chords) : "auto"}`;
+  return id === "a"
+    ? `Kept: light ${show(state.a.light)} · dark ${show(state.a.dark)} (lyrics / chords)`
+    : `Kept: white ${show(state.ab.white)} · black ${show(state.ab.black)} (lyrics / chords)`;
+}
+function setBackground(s, id, v) { const n = structuredClone(s); n[id].background = v; return n; }
+function setPhone(s, phone) { return { ...structuredClone(s), phone }; }
+function setNet(s, net) { return { ...structuredClone(s), net }; }
+
+function act(fn) { last = state; state = fn(); render(); }
+document.getElementById("sunset").onclick = () => act(() => setPhone(state, "dark"));
+document.getElementById("morning").onclick = () => act(() => setPhone(state, "light"));
+document.getElementById("net").onclick = () => act(() => setNet(state, !state.net));
+document.getElementById("reset").onclick = () => { last = null; state = initialState(); render(); };
+
+/* ---------- Walkthroughs ---------- */
+const pick = (which, name) => () => pickColour(state, which, COLOURS.find((c) => c.name === name).value);
+const SCENARIOS = [
+  {
+    name: "Soundcheck, then the gig",
+    text: "You set up in the afternoon and pick Black lyrics on the white screen. The gig starts after sunset and the phone switches to dark mode. Watch \"Today\": the lyrics disappear. A goes back to automatic white, because Black was only picked for white. B still shows black on black unless the background is locked. Then turn on the safety net.",
+    steps: [
+      ["Pick Black lyrics (afternoon, light mode)", pick("lyrics", "Black")],
+      ["Sunset: phone goes dark", () => setPhone(state, "dark")],
+      ["Turn on the safety net (C)", () => setNet(state, true)],
+    ],
+  },
+  {
+    name: "Singer locks a black stage (B)",
+    text: "A singer wants a black stage all night with yellow lyrics, whatever the phone does. With B they set the background to Black. Sunset and morning no longer flip the stage. The A phone still flips with the phone.",
+    steps: [
+      ["Set B's background to Black", () => setBackground(state, "b", "black")],
+      ["Pick Yellow lyrics", pick("lyrics", "Yellow")],
+      ["Sunset: phone goes dark", () => setPhone(state, "dark")],
+      ["Morning: phone goes light", () => setPhone(state, "light")],
+    ],
+  },
+  {
+    name: "Day and night colours (A)",
+    text: "With A you can have Blue lyrics by day and Yellow by night: each pick only applies to the background it was made on. Watch the \"Kept\" line on the A phone. Today and B just keep the last pick for both.",
+    steps: [
+      ["Pick Blue lyrics (light mode)", pick("lyrics", "Blue")],
+      ["Sunset: phone goes dark", () => setPhone(state, "dark")],
+      ["Pick Yellow lyrics (dark mode)", pick("lyrics", "Yellow")],
+      ["Morning: phone goes light", () => setPhone(state, "light")],
+    ],
+  },
+  {
+    name: "Yellow on white",
+    text: "Not only black and white can vanish: Yellow on a white background is almost invisible on every option, even A. Only the safety net catches it.",
+    steps: [
+      ["Pick Yellow lyrics (light mode)", pick("lyrics", "Yellow")],
+      ["Turn on the safety net (C)", () => setNet(state, true)],
+    ],
+  },
+];
+let tab = 0;
+let step = 0;
+function renderTabs() {
+  const tabs = document.getElementById("tabs");
+  tabs.innerHTML = "";
+  SCENARIOS.forEach((sc, i) => {
+    const b = document.createElement("button");
+    b.textContent = sc.name;
+    b.classList.toggle("on", i === tab);
+    b.onclick = () => startScenario(i);
+    tabs.appendChild(b);
+  });
+  const sc = SCENARIOS[tab];
+  document.getElementById("scenario-text").textContent = sc.text;
+  const steps = document.getElementById("steps");
+  steps.innerHTML = "";
+  sc.steps.forEach(([label, fn], i) => {
+    const b = document.createElement("button");
+    b.textContent = `${i + 1}. ${label}`;
+    b.disabled = i !== step;
+    if (i < step) b.classList.add("done");
+    b.onclick = () => { act(fn); step++; renderTabs(); };
+    steps.appendChild(b);
+  });
+}
+function startScenario(i) { tab = i; step = 0; last = null; state = initialState(); render(); renderTabs(); }
+
+render();
+renderTabs();
+</script>
+</body>
+</html>
