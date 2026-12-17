@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loopStart, phaseError, renderBar, shouldRealign } from "../../src/app/metronome/loop";
+import { renderBar } from "../../src/app/metronome/loop";
 
 const SR = 48000;
 /** Where the clicks start: a sample that is silent before and sounding at the onset. */
@@ -31,46 +31,5 @@ describe("renderBar", () => {
   it("goes quiet between clicks", () => {
     const bar = renderBar(SR, 60, 2);
     expect(Math.max(...Array.from(bar.subarray(SR * 0.2, SR * 0.99), Math.abs))).toBe(0);
-  });
-});
-
-describe("loopStart", () => {
-  it("waits for a grid that hasn't started", () => {
-    expect(loopStart(5, 2, 3)).toEqual({ when: 5, offset: 0 });
-  });
-
-  it("joins a running grid part-way through the bar", () => {
-    const { when, offset } = loopStart(5, 2, 8.5);
-    expect(when).toBe(8.5);
-    expect(offset).toBeCloseTo(1.5);
-  });
-
-  it("joins exactly on a bar line at offset 0", () => {
-    expect(loopStart(5, 2, 9).offset).toBeCloseTo(0);
-  });
-});
-
-describe("phaseError", () => {
-  it("is how far the loop is from where the grid says it should be, within half a bar", () => {
-    expect(phaseError(10, 10.004, 2)).toBeCloseTo(0.004);
-    expect(phaseError(10, 11.998, 2)).toBeCloseTo(-0.002);
-    expect(phaseError(10, 14, 2)).toBeCloseTo(0);
-  });
-});
-
-describe("shouldRealign", () => {
-  it("waits for 8 ticks of error", () => {
-    expect(shouldRealign(Array(7).fill(0.05))).toBe(false);
-    expect(shouldRealign(Array(8).fill(0.05))).toBe(true);
-  });
-
-  it("goes by the median, so a few wild readings don't move the loop", () => {
-    expect(shouldRealign([0.05, -0.05, 0.05, 0.002, 0.003, 0.001, 0.004, 0.05])).toBe(false);
-    expect(shouldRealign([-0.013, -0.014, -0.02, 0, -0.015, -0.013, 0.001, -0.016])).toBe(true);
-  });
-
-  it("needs a median over 12 ms, either way", () => {
-    expect(shouldRealign(Array(8).fill(0.011))).toBe(false);
-    expect(shouldRealign(Array(8).fill(-0.013))).toBe(true);
   });
 });

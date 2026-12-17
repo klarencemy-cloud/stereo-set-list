@@ -6,7 +6,6 @@ vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
   return { ...actual, api: {
       getSong: vi.fn(), updateSong: vi.fn(), getGig: vi.fn(), listSongs: vi.fn(), getTrack: vi.fn(), getTrackPart: vi.fn(),
-      getMetronome: vi.fn(), putMetronome: vi.fn(), getTime: vi.fn(),
     } };
 });
 
@@ -23,7 +22,6 @@ vi.mock("../../src/app/stagePdfFile", () => ({
 
 import { api, ApiError } from "../../src/app/api";
 import { savePdf } from "../../src/app/stagePdfFile";
-import type { MetroSession } from "../../src/shared/metronome";
 import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, peekSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
@@ -54,10 +52,6 @@ function renderPage(path = "/songs/s1") {
   );
 }
 
-/** Answers a metronome call with `session` and the server's time (the same clock as this phone, here). */
-const serve = (fn: ReturnType<typeof vi.fn>, session: MetroSession | null) =>
-  fn.mockImplementation(async () => ({ session, now: performance.now() }));
-
 beforeEach(() => {
   document.body.className = "";
   localStorage.clear();
@@ -66,7 +60,6 @@ beforeEach(() => {
   clearLists();
   Object.values(mocked).forEach((f) => f.mockReset());
   mocked.getSong.mockResolvedValue({ ...song });
-  serve(mocked.getMetronome, null);
 });
 
 describe("SongPage", () => {
@@ -778,12 +771,34 @@ describe("SongPage metronome pill", () => {
     expect(pill()).toHaveTextContent("Metronome · 96");
   });
 
-  it("shows a live dot when someone is playing it", async () => {
-    serve(mocked.getMetronome, { bpm: 120, beatsPerBar: 4, startAt: 1, running: true, updatedAt: "t" });
+  it("shows a live dot while it plays on this phone", async () => {
+    /** Just enough of an AudioContext for the metronome to start. */
+    class QuietAudioContext {
+      currentTime = 0;
+      sampleRate = 48000;
+      destination = {};
+      resume = async () => {};
+      suspend = async () => {};
+      close = async () => {};
+      createBuffer(_c: number, length: number) {
+        const data = new Float32Array(length);
+        return { length, getChannelData: () => data };
+      }
+      createBufferSource() {
+        return { connect: (n: unknown) => n, start: () => {}, stop: () => {} };
+      }
+    }
+    (window as unknown as { AudioContext: unknown }).AudioContext = QuietAudioContext;
     renderPage();
     await screen.findByText("[Intro]");
+    fireEvent.click(pill());
+    expect(pill().querySelector(".live-dot")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(pill().querySelector(".live-dot")).not.toBeNull());
     expect(pill()).toHaveAccessibleName("Metronome (playing)");
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(pill().querySelector(".live-dot")).toBeNull());
+    delete (window as unknown as { AudioContext?: unknown }).AudioContext;
   });
 
   it("opens and closes the metronome panel", async () => {
@@ -792,18 +807,18 @@ describe("SongPage metronome pill", () => {
     expect(screen.queryByRole("region", { name: "Metronome" })).toBeNull();
     fireEvent.click(pill());
     expect(pill()).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByRole("button", { name: "Start for everyone" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Start" })).toBeInTheDocument();
     fireEvent.click(pill());
     expect(screen.queryByRole("region", { name: "Metronome" })).toBeNull();
   });
 
   it("still says the key is unknown after a failed tempo save", async () => {
     mocked.getSong.mockResolvedValue({ ...song, originalKey: "H", bandKey: "H" });
-    serve(mocked.getMetronome, { bpm: 100, beatsPerBar: 4, startAt: 1, running: true, updatedAt: "t" });
     mocked.updateSong.mockRejectedValue(new ApiError(500, "The server is down."));
     renderPage();
     await screen.findByText("Key unknown — fix it in Edit");
     fireEvent.click(pill());
+    fireEvent.click(screen.getByRole("button", { name: "Faster" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     expect(await screen.findByText("The server is down.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Transpose" }));
@@ -812,12 +827,12 @@ describe("SongPage metronome pill", () => {
   });
 
   it("shows a conflict from Save as song tempo in the page's notice, and Reload shows their version", async () => {
-    serve(mocked.getMetronome, { bpm: 100, beatsPerBar: 4, startAt: 1, running: true, updatedAt: "t" });
     const theirs = { ...song, bpm: 88, updatedAt: "z" };
     mocked.updateSong.mockRejectedValue(new ApiError(409, "Someone else changed this song.", theirs));
     renderPage();
     await screen.findByText("[Intro]");
     fireEvent.click(pill());
+    fireEvent.click(screen.getByRole("button", { name: "Faster" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     expect(await screen.findByText(/Someone else changed this song/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
@@ -826,14 +841,16 @@ describe("SongPage metronome pill", () => {
   });
 
   it("shows a tempo saved from the panel at once", async () => {
-    serve(mocked.getMetronome, { bpm: 100, beatsPerBar: 4, startAt: 1, running: true, updatedAt: "t" });
-    mocked.updateSong.mockResolvedValue({ ...song, bpm: 100, beatsPerBar: 4, updatedAt: "y" });
+    mocked.updateSong.mockResolvedValue({ ...song, bpm: 121, beatsPerBar: 4, updatedAt: "y" });
     renderPage();
     await screen.findByText("[Intro]");
     fireEvent.click(pill());
+    // This phone has no saved tempo and the song none, so it starts at 120.
+    fireEvent.click(screen.getByRole("button", { name: "Faster" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
-    await waitFor(() => expect(pill()).toHaveTextContent("Metronome · 100"));
-    expect(peekSong("s1")?.bpm).toBe(100);
+    expect(mocked.updateSong.mock.calls[0][1]).toEqual({ bpm: 121, beatsPerBar: 4 });
+    await waitFor(() => expect(pill()).toHaveTextContent("Metronome · 121"));
+    expect(peekSong("s1")?.bpm).toBe(121);
   });
 });
 

@@ -8,8 +8,13 @@ export const METRONOME_KEY = "stereo-set:metronome";
 // What the controls show the first time, before anyone picked a tempo. Never stored on a song.
 const DEFAULT = { bpm: 120, beatsPerBar: 4 };
 
+export interface Tempo {
+  bpm: number;
+  beatsPerBar: number;
+}
+
 /** This phone's last-used tempo (also where the song metronome starts when the song has none). */
-export function readSavedMetronome(): { bpm: number; beatsPerBar: number } {
+export function readSavedMetronome(): Tempo {
   try {
     const v = JSON.parse(localStorage.getItem(METRONOME_KEY) ?? "null") as { bpm?: unknown; beatsPerBar?: unknown } | null;
     if (v && typeof v.bpm === "number" && (BEATS_PER_BAR as readonly unknown[]).includes(v.beatsPerBar)) {
@@ -22,7 +27,7 @@ export function readSavedMetronome(): { bpm: number; beatsPerBar: number } {
 }
 
 /** Remembers the tempo as this phone's last-used one. */
-export function saveMetronome(settings: { bpm: number; beatsPerBar: number }): void {
+export function saveMetronome(settings: Tempo): void {
   try {
     localStorage.setItem(METRONOME_KEY, JSON.stringify(settings));
   } catch {
@@ -30,34 +35,39 @@ export function saveMetronome(settings: { bpm: number; beatsPerBar: number }): v
   }
 }
 
-export default function Metronome() {
-  const [settings, setSettings] = useState(readSavedMetronome);
-  const { bpm, beatsPerBar } = settings;
-  const metro = useMetronome(bpm, beatsPerBar);
-  const taps = useRef<number[]>([]);
-  useWakeLock(metro.running);
+/** A tempo change merged into `current`, with the tempo kept within the limits. */
+export function mergeTempo(current: Tempo, next: Partial<Tempo>): Tempo {
+  const merged = { ...current, ...next };
+  return { ...merged, bpm: clampBpm(merged.bpm) };
+}
 
-  function update(next: Partial<typeof settings>) {
-    const merged = { ...settings, ...next };
-    merged.bpm = clampBpm(merged.bpm);
-    setSettings(merged);
-    saveMetronome(merged);
-  }
+/**
+ * Everything both metronomes (Tools and the song page) show: the beat, −/+ and the slider, beats per bar, tap tempo,
+ * Start/Stop and the note on sound.
+ */
+export function MetronomeControls({
+  tempo,
+  onChange,
+  metro,
+}: {
+  tempo: Tempo;
+  onChange: (next: Partial<Tempo>) => void;
+  metro: ReturnType<typeof useMetronome>;
+}) {
+  const taps = useRef<number[]>([]);
+  const { bpm, beatsPerBar } = tempo;
 
   function tap() {
-    const now = performance.now();
-    taps.current = [...taps.current, now].slice(-8);
+    taps.current = [...taps.current, performance.now()].slice(-8);
     const t = bpmFromTaps(taps.current);
-    if (t !== null) update({ bpm: t });
+    if (t !== null) onChange({ bpm: t });
   }
 
-  const current = metro.beat;
   return (
-    <section className="tool" aria-labelledby="metronome-heading">
-      <h2 id="metronome-heading">Metronome</h2>
-      <BeatDisplay bpm={bpm} beatsPerBar={beatsPerBar} beat={current} />
+    <>
+      <BeatDisplay bpm={bpm} beatsPerBar={beatsPerBar} beat={metro.beat} />
       <div className="metro-tempo">
-        <button type="button" className="btn" aria-label="Slower" disabled={bpm <= MIN_BPM} onClick={() => update({ bpm: bpm - 1 })}>
+        <button type="button" className="btn" aria-label="Slower" disabled={bpm <= MIN_BPM} onClick={() => onChange({ bpm: bpm - 1 })}>
           {"−"}
         </button>
         <input
@@ -69,9 +79,9 @@ export default function Metronome() {
           value={bpm}
           aria-label="Tempo"
           aria-valuetext={`${bpm} BPM`}
-          onChange={(e) => update({ bpm: Number(e.target.value) })}
+          onChange={(e) => onChange({ bpm: Number(e.target.value) })}
         />
-        <button type="button" className="btn" aria-label="Faster" disabled={bpm >= MAX_BPM} onClick={() => update({ bpm: bpm + 1 })}>
+        <button type="button" className="btn" aria-label="Faster" disabled={bpm >= MAX_BPM} onClick={() => onChange({ bpm: bpm + 1 })}>
           +
         </button>
       </div>
@@ -82,7 +92,7 @@ export default function Metronome() {
             type="button"
             className={n === beatsPerBar ? "active" : ""}
             aria-pressed={n === beatsPerBar}
-            onClick={() => update({ beatsPerBar: n })}
+            onClick={() => onChange({ beatsPerBar: n })}
           >
             {n}
           </button>
@@ -100,6 +110,25 @@ export default function Metronome() {
       <p className="muted tool-note">
         On iPhone, if you hear nothing, check the silent switch. Bluetooth headphones lag the click a little.
       </p>
+    </>
+  );
+}
+
+export default function Metronome() {
+  const [settings, setSettings] = useState(readSavedMetronome);
+  const metro = useMetronome(settings.bpm, settings.beatsPerBar);
+  useWakeLock(metro.running);
+
+  function update(next: Partial<Tempo>) {
+    const merged = mergeTempo(settings, next);
+    setSettings(merged);
+    saveMetronome(merged);
+  }
+
+  return (
+    <section className="tool" aria-labelledby="metronome-heading">
+      <h2 id="metronome-heading">Metronome</h2>
+      <MetronomeControls tempo={settings} onChange={update} metro={metro} />
     </section>
   );
 }

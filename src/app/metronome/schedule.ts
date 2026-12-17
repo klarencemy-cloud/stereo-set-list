@@ -1,9 +1,8 @@
-// Metronome timing maths. Pure: it only knows "what beat happens when" on whatever clock it is given (seconds),
-// so the Web Audio clock drives it today and a shared band clock can drive it later.
+// Metronome timing maths. Pure: it only knows "what beat happens when" on whatever clock it is given (seconds).
 
 import { clampBpm } from "../../shared/metronome";
 
-// The tempo limits are shared with the server (song tempo and synced sessions).
+// The tempo limits are shared with the server (a song's saved tempo).
 export { BEATS_PER_BAR, MAX_BPM, MIN_BPM, clampBpm } from "../../shared/metronome";
 
 export interface Beat {
