@@ -4,6 +4,7 @@ import { makeRepo } from "../../netlify/functions/lib/repo";
 import { makeSongsHandler } from "../../netlify/functions/songs";
 import { makeGigsHandler } from "../../netlify/functions/gigs";
 import { makeTracksHandler } from "../../netlify/functions/tracks";
+import { CHUNK_SIZE } from "../../src/shared/types";
 
 const U = "http://localhost";
 const jsonReq = (method: string, path: string, body?: unknown) =>
@@ -117,6 +118,82 @@ describe("gigs API setlists", () => {
     expect(body.setlist).toEqual(setlist);
     expect(body.songIds).toEqual([song.id]);
     expect((await gigs(jsonReq("PUT", `/api/gigs/${g.id}`, { setlist: "bad" }))).status).toBe(400);
+  });
+});
+
+describe("GET /api/tracks/:id/audio (streaming)", () => {
+  // Two parts: a full first part, then 4 bytes.
+  async function twoPartTrack() {
+    const { tracks } = setup();
+    const size = CHUNK_SIZE + 4;
+    const t = await (await tracks(jsonReq("POST", "/api/tracks", { title: "Demo", size }))).json();
+    const first = new Uint8Array(CHUNK_SIZE);
+    first[0] = 7;
+    first[CHUNK_SIZE - 1] = 8;
+    await tracks(new Request(`${U}/api/tracks/${t.id}/parts/0`, { method: "PUT", body: first }));
+    await tracks(new Request(`${U}/api/tracks/${t.id}/parts/1`, { method: "PUT", body: new Uint8Array([1, 2, 3, 4]) }));
+    const get = (range?: string) =>
+      tracks(new Request(`${U}/api/tracks/${t.id}/audio`, { headers: range ? { Range: range } : {} }));
+    return { tracks, t, size, get };
+  }
+
+  it("answers a range with just those bytes, and says where they sit in the file", async () => {
+    const { get, size } = await twoPartTrack();
+    const res = await get("bytes=0-1");
+    expect(res.status).toBe(206);
+    expect(res.headers.get("Content-Type")).toBe("audio/mpeg");
+    expect(res.headers.get("Accept-Ranges")).toBe("bytes");
+    expect(res.headers.get("Content-Range")).toBe(`bytes 0-1/${size}`);
+    expect(res.headers.get("Content-Length")).toBe("2");
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([7, 0]);
+  });
+
+  it("tags every answer with the track's ETag, so the phone can keep what it has for replays", async () => {
+    const { get, t } = await twoPartTrack();
+    expect((await get("bytes=0-1")).headers.get("ETag")).toBe(`"${t.id}"`);
+    expect((await get(`bytes=${CHUNK_SIZE}-`)).headers.get("ETag")).toBe(`"${t.id}"`);
+  });
+
+  it("sends stored audio with the same type and caching as a stored part", async () => {
+    const { tracks, t, get } = await twoPartTrack();
+    const part = await tracks(jsonReq("GET", `/api/tracks/${t.id}/parts/0`));
+    const stream = await get("bytes=0-1");
+    for (const h of ["Content-Type", "Cache-Control"]) expect(stream.headers.get(h)).toBe(part.headers.get(h));
+  });
+
+  it("sends at most one stored part per answer; the player asks again for the rest", async () => {
+    const { get, size } = await twoPartTrack();
+    const first = await get("bytes=0-");
+    expect(first.headers.get("Content-Range")).toBe(`bytes 0-${CHUNK_SIZE - 1}/${size}`);
+    expect((await first.arrayBuffer()).byteLength).toBe(CHUNK_SIZE);
+    const rest = await get(`bytes=${CHUNK_SIZE - 1}-`);
+    expect(rest.headers.get("Content-Range")).toBe(`bytes ${CHUNK_SIZE - 1}-${CHUNK_SIZE - 1}/${size}`);
+    const tail = await get(`bytes=${CHUNK_SIZE + 1}-`);
+    expect(tail.headers.get("Content-Range")).toBe(`bytes ${CHUNK_SIZE + 1}-${size - 1}/${size}`);
+    expect([...new Uint8Array(await tail.arrayBuffer())]).toEqual([2, 3, 4]);
+  });
+
+  it("treats a request with no Range as one from the start", async () => {
+    const { get, size } = await twoPartTrack();
+    const res = await get();
+    expect(res.status).toBe(206);
+    expect(res.headers.get("Content-Range")).toBe(`bytes 0-${CHUNK_SIZE - 1}/${size}`);
+  });
+
+  it("416 for a range past the end", async () => {
+    const { get, size } = await twoPartTrack();
+    const res = await get(`bytes=${size}-`);
+    expect(res.status).toBe(416);
+    expect(res.headers.get("Content-Range")).toBe(`bytes */${size}`);
+  });
+
+  it("404 for an unknown or unfinished track; 405 for other methods", async () => {
+    const { tracks } = setup();
+    expect((await tracks(jsonReq("GET", "/api/tracks/nope/audio"))).status).toBe(404);
+    const t = await (await tracks(jsonReq("POST", "/api/tracks", { title: "Half", size: CHUNK_SIZE + 4 }))).json();
+    await tracks(new Request(`${U}/api/tracks/${t.id}/parts/0`, { method: "PUT", body: new Uint8Array(CHUNK_SIZE) }));
+    expect((await tracks(jsonReq("GET", `/api/tracks/${t.id}/audio`))).status).toBe(404);
+    expect((await tracks(jsonReq("POST", `/api/tracks/${t.id}/audio`))).status).toBe(405);
   });
 });
 

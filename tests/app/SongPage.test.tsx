@@ -601,31 +601,37 @@ describe("SongPage original songs", () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  it("shows a player for an original song", async () => {
+  it("streams an original song: Play points the player at the track's audio, downloading nothing first", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
+    renderPage();
+    const playButton = await screen.findByRole("button", { name: "Play" });
+    expect(document.querySelector("audio")).toBeNull();
+    fireEvent.click(playButton);
+    // It plays here, in the same card as Now playing, but not as the floating Now playing.
+    const player = await screen.findByRole("region", { name: "Recording" });
+    expect(player).toHaveClass("audio-card");
+    expect(player.querySelector("audio")).toHaveAttribute("src", "/api/tracks/t1/audio");
+    expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument();
+    expect(mocked.getTrack).not.toHaveBeenCalled();
+    expect(mocked.getTrackPart).not.toHaveBeenCalled();
+    fireEvent.click(within(player).getByRole("button", { name: "Stop and close player" }));
+    expect(screen.queryByRole("region", { name: "Recording" })).not.toBeInTheDocument();
+  });
+
+  it("Download still fetches the whole file", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
     mocked.getTrack.mockResolvedValue(track);
     mocked.getTrackPart.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Play" }));
-    // It plays here, in the same card as Now playing, but not as the floating Now playing.
-    const player = await screen.findByRole("region", { name: "Recording" });
-    expect(player).toHaveClass("audio-card");
-    expect(player.querySelector("audio")).toHaveAttribute("src", "blob:fake");
-    expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument();
-    expect(mocked.getTrack).toHaveBeenCalledWith("t1");
-    expect(mocked.getTrackPart).toHaveBeenCalledWith("t1", 0);
-    fireEvent.click(within(player).getByRole("button", { name: "Stop and close player" }));
-    expect(screen.queryByRole("region", { name: "Recording" })).not.toBeInTheDocument();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake");
+    fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+    await waitFor(() => expect(mocked.getTrackPart).toHaveBeenCalledWith("t1", 0));
   });
 
   it("playing here stops a Now playing song from another page", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
-    mocked.getTrack.mockResolvedValue(track);
-    mocked.getTrackPart.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
     function StartElsewhere() {
       const player = useNowPlaying();
-      return <button onClick={() => void player.play({ ...track, id: "t9", title: "Other Demo" })}>start other</button>;
+      return <button onClick={() => player.play({ ...track, id: "t9", title: "Other Demo" })}>start other</button>;
     }
     render(
       <MemoryRouter initialEntries={["/songs/s1"]}>
@@ -647,8 +653,6 @@ describe("SongPage original songs", () => {
 
   it("going on stage stops the song", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
-    mocked.getTrack.mockResolvedValue(track);
-    mocked.getTrackPart.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Play" }));
     await screen.findByRole("region", { name: "Recording" });
@@ -665,10 +669,12 @@ describe("SongPage original songs", () => {
 
   it("keeps the chord sheet when the recording can't load", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
-    mocked.getTrack.mockRejectedValue(new Error("offline"));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Play" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
+    const player = await screen.findByRole("region", { name: "Recording" });
+    fireEvent.error(player.querySelector("audio")!);
+    // The card says why, and its X still closes it.
+    expect(within(player).getByRole("alert")).toHaveTextContent("Couldn't play the recording");
     expect(screen.getByText("Test Song")).toBeInTheDocument();
     expect(screen.getByText("la la")).toBeInTheDocument();
   });

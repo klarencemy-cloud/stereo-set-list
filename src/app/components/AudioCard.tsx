@@ -22,25 +22,8 @@ function canSetVolume(): boolean {
   return volumeWorks;
 }
 
-/**
- * Holds one blob URL for a loaded mp3: setting a new one (or null) frees the old, and so does unmounting.
- */
-export function useBlobUrl(): [string | null, (next: string | null) => void] {
-  const [url, setUrl] = useState<string | null>(null);
-  const ref = useRef<string | null>(null);
-  useEffect(
-    () => () => {
-      if (ref.current) URL.revokeObjectURL(ref.current);
-    },
-    [],
-  );
-  const swap = (next: string | null) => {
-    if (ref.current) URL.revokeObjectURL(ref.current);
-    ref.current = next;
-    setUrl(next);
-  };
-  return [url, swap];
-}
+/** Said in the card when the stream can't be fetched or played (offline, say). */
+export const COULD_NOT_PLAY = "Couldn't play the recording. Check the connection and try again.";
 
 /** Where this device keeps the band recordings' volume. */
 export const VOLUME_KEY = "stereo-set:audio-volume";
@@ -77,6 +60,7 @@ export default function AudioCard({
   // The volume is kept on this device for every song; mute is only for this one.
   const [volume, setVolume] = useSetting(VOLUME_KEY, 1, isVolume);
   const [muted, setMuted] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!audio.current) return;
@@ -89,6 +73,7 @@ export default function AudioCard({
     setTime(0);
     setDuration(0);
     setMuted(false);
+    setFailed(false);
   }, [url]);
 
   const toggle = () => {
@@ -116,6 +101,7 @@ export default function AudioCard({
         onEnded={() => setPlaying(false)}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onError={() => setFailed(true)}
       />
       {title && (
         <div className="audio-card-head">
@@ -170,6 +156,7 @@ export default function AudioCard({
         </div>
         {!title && close}
       </div>
+      {failed && <p role="alert" className="error">{COULD_NOT_PLAY}</p>}
     </section>
   );
 }

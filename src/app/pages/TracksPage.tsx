@@ -49,16 +49,10 @@ export default function TracksPage() {
     }
   };
 
-  const onPlay = async (t: Track) => {
+  // Streams at once in the Now playing card; if it can't, the card says so.
+  const onPlay = (t: Track) => {
     setError("");
-    setLoadingId(t.id);
-    try {
-      await player.play(t);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setLoadingId("");
-    }
+    player.play(t);
   };
 
   const onDownload = async (t: Track) => {

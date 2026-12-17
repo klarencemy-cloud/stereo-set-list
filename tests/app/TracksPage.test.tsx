@@ -248,10 +248,13 @@ describe("TracksPage redesign", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
     const player = await screen.findByRole("region", { name: "Now playing" });
     expect(player).toHaveTextContent("Demo Song");
-    expect(player.querySelector("audio")).toHaveAttribute("src", "blob:fake");
+    // Streamed: the player starts on the first few hundred KB; nothing is downloaded first.
+    expect(player.querySelector("audio")).toHaveAttribute("src", "/api/tracks/t1/audio");
+    expect(mocked.getTrackPart).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Play Second" }));
     await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second"));
     expect(document.querySelectorAll("audio")).toHaveLength(1);
+    expect(document.querySelector("audio")).toHaveAttribute("src", "/api/tracks/t2/audio");
   });
 
   it("puts Rename and Delete behind each track's More button", async () => {
@@ -306,7 +309,7 @@ describe("TracksPage Now playing card", () => {
     await screen.findByRole("region", { name: "Now playing" });
     fireEvent.click(screen.getByRole("button", { name: "Stop and close player" }));
     expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake");
+    expect(document.querySelector("audio")).toBeNull();
     expect(document.querySelector(".track-card.playing")).toBeNull();
   });
 
@@ -330,17 +333,22 @@ describe("TracksPage Now playing card", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Better"));
   });
 
-  it("a slow first load doesn't replace a later pick", async () => {
-    let finishFirst: (b: ArrayBuffer) => void = () => {};
-    mocked.getTrackPart.mockImplementation((id: string) =>
-      id === "t1" ? new Promise((r) => (finishFirst = r)) : Promise.resolve(new Uint8Array([1]).buffer),
-    );
+  it("a song that can't be streamed says why in the card", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
-    fireEvent.click(screen.getByRole("button", { name: "Play Second" }));
-    await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second"));
-    finishFirst(new Uint8Array([1]).buffer);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second");
+    const player = await screen.findByRole("region", { name: "Now playing" });
+    fireEvent.error(player.querySelector("audio")!);
+    expect(within(player).getByRole("alert")).toHaveTextContent("Couldn't play the recording");
+  });
+
+  it("Play on the song that is playing starts it again", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    const first = (await screen.findByRole("region", { name: "Now playing" })).querySelector("audio");
+    fireEvent.error(first!);
+    fireEvent.click(screen.getByRole("button", { name: "Play Demo Song" }));
+    const again = screen.getByRole("region", { name: "Now playing" });
+    expect(again.querySelector("audio")).not.toBe(first);
+    expect(within(again).queryByRole("alert")).not.toBeInTheDocument();
   });
 });
