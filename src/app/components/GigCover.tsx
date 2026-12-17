@@ -7,15 +7,17 @@ import { BAND_LOGO, coverUrl, shrinkPhoto } from "../cover";
 export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gig.cover) : "");
 
 /**
- * A gig cover photo as a square of `size` px, cropped to fit. With no photo, or one that can't load (offline
+ * A gig cover photo as a square of `size` px (or a banner, `wide`), cropped to fit. With no photo, or one that can't load (offline
  * and not saved on this phone), it shows the band logo.
  */
-export function GigCover({ src, size }: { src: string; size: number }) {
+export function GigCover({ src, size, wide = false }: { src: string; size: number; wide?: boolean }) {
   // The photo that failed to load; a different one is tried again.
   const [failed, setFailed] = useState("");
   const photo = src && src !== failed ? src : "";
+  // Wide: a banner across its card, `size` px tall.
+  const box = wide ? { width: "100%", height: size } : { width: size, height: size };
   return (
-    <span className={photo ? "gig-cover" : "gig-cover logo"} style={{ width: size, height: size }}>
+    <span className={`gig-cover${photo ? "" : " logo"}${wide ? " wide" : ""}`} style={box}>
       <img src={photo || BAND_LOGO} alt="" onError={() => photo && setFailed(photo)} />
     </span>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { MouseEvent } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
@@ -20,6 +21,9 @@ import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
 import { shownBandKey } from "../components/useSpelling";
 import { useSaveForOffline } from "../components/useSaveForOffline";
+import StageDownload from "../components/StageDownload";
+import { songCountText, stageEntry } from "../components/gigSongs";
+import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../components/Icons";
 
 export default function GigPage() {
   const { id = "" } = useParams();
@@ -31,6 +35,8 @@ export default function GigPage() {
   // Loading, importing, deleting, or a details form left blank. Save errors (and any conflict) are gigSave's own.
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  // While editing the setlist: the changes not saved yet (null = none, the editor shows the gig's setlist).
+  const [draft, setDraft] = useState<SetlistItem[] | null>(null);
   const [editingDetails, setEditingDetails] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -45,6 +51,20 @@ export default function GigPage() {
   const printer = usePrintLyrics();
   const [choosingLyrics, setChoosingLyrics] = useState(false);
   const [printJob, setPrintJob] = useState<PrintJob | null>(null);
+  // The More menu (a bottom sheet on phones; always showing as a side column on wide screens).
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [stagePdfOpen, setStagePdfOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen && !stagePdfOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      setStagePdfOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen, stagePdfOpen]);
 
   useEffect(() => {
     // A gig seen before (here, or in the Gigs list) shows straight away, with no loading screen,
@@ -76,10 +96,34 @@ export default function GigPage() {
   const items = setlistOf(gig).filter((item) => item.type === "break" || byId.has(item.songId));
   const ids = songIdsOf(items);
 
-  /** Saves the setlist optimistically; resolves true when the server accepted it. */
-  async function save(next: SetlistItem[]): Promise<boolean> {
+  // The editor works on a draft: nothing is saved until Save setlist, and Cancel throws the draft away.
+  const editorItems = draft ?? items;
+  const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(items);
+
+  function startEditing() {
+    setDraft(null);
+    setEditing(true);
+  }
+
+  /** Saves the edited setlist; the editor (and the draft) stay until the save went through. */
+  async function saveSetlist() {
+    if (gigSave.saving) return;
+    if (!setlistChanged) {
+      setDraft(null);
+      setEditing(false);
+      return;
+    }
     setError("");
-    return gigSave.save({ setlist: next }, "Could not save the setlist.");
+    if (await gigSave.save({ setlist: draft! }, "Could not save the setlist.")) {
+      setDraft(null);
+      setEditing(false);
+    }
+  }
+
+  function cancelEditing() {
+    if (setlistChanged && !window.confirm("Throw away your changes to the setlist?")) return;
+    setDraft(null);
+    setEditing(false);
   }
 
   /** Adds the ticked playlist tracks to the end of the setlist; the panel stays open until it saved. */
@@ -167,6 +211,8 @@ export default function GigPage() {
     gigSave.reload();
     setError("");
     setEditingDetails(false);
+    // Their setlist replaces the one being edited.
+    setDraft(null);
     // Their setlist may have songs this page hasn't loaded yet.
     refreshList("songs").then(setSongs, () => {});
   }
@@ -181,8 +227,31 @@ export default function GigPage() {
     }
   }
 
+  const stage = stageEntry({ id: gig.id, setlist: items });
+  /** Any button in the menu does its job and closes it (picking a photo closes it once the photo is picked). */
+  function closeMenuAfter(e: MouseEvent) {
+    if ((e.target as Element).closest("button")) setMenuOpen(false);
+  }
+
   return (
     <main className="page gig-page">
+      <div className="page-bar">
+        <Link className="back-link" to="/">
+          <ChevronLeftIcon />
+          All gigs
+        </Link>
+        <button
+          type="button"
+          className="icon-btn more-btn"
+          aria-label="More actions"
+          aria-expanded={menuOpen}
+          aria-controls="gig-actions"
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          <MoreIcon />
+        </button>
+      </div>
+      <div className="gig-main">
       {editingDetails ? (
         <form onSubmit={saveDetails}>
           <label className="field">
@@ -201,37 +270,58 @@ export default function GigPage() {
           </div>
         </form>
       ) : (
-        <>
-          <div className="gig-head">
-            <GigCover src={gigCoverSrc(gig)} size={120} />
-            <div className="grow">
-              <h1>{gig.name}</h1>
-              <p className="muted">{formatGigDate(gig.date)}</p>
-            </div>
+        <div className="gig-head">
+          <GigCover src={gigCoverSrc(gig)} size={84} />
+          <div className="grow">
+            <h1>{gig.name}</h1>
+            <p className="muted">
+              <span>{formatGigDate(gig.date)}</span>
+              {" · "}
+              <span>{songCountText(ids.length)}</span>
+            </p>
           </div>
-          <div className="row">
-            <button type="button" className="btn" onClick={startEditDetails}>Edit details</button>
-            <CoverButtons
-              hasPhoto={!!gig.cover}
-              busy={coverBusy || gigSave.saving}
-              onPicked={(photo) => void changeCover(photo)}
-              onRemove={() => void changeCover(null)}
-              onError={setError}
-            />
-          </div>
-        </>
+        </div>
       )}
-      <div className="row">
-        <h2>Setlist</h2>
-        <button type="button" className="btn" onClick={() => setEditing((v) => !v)}>
-          {editing ? "Done" : "Edit setlist"}
-        </button>
-        {!editing && !importing && (
-          <button type="button" className="btn" onClick={() => setImporting(true)}>
-            Import Playlist
+      {!editing && (stage || offline.available) && (
+        <div className="gig-primary">
+          {stage && (
+            <Link className="btn primary" to={stage.to} state={stage.state}>
+              <MonitorIcon size={18} />
+              Stage mode
+            </Link>
+          )}
+          {offline.available && (
+            <button type="button" className="btn" disabled={offline.saving} onClick={offline.save}>
+              <DownloadIcon size={18} />
+              {offline.saving ? "Saving…" : "Save for offline"}
+            </button>
+          )}
+        </div>
+      )}
+      <div className={editing ? "setlist-head editing" : "setlist-head"}>
+        {editing && (
+          <button type="button" className="btn small quiet" aria-label="Cancel setlist changes" onClick={cancelEditing}>
+            Cancel
+          </button>
+        )}
+        <h2>{editing ? "Edit setlist" : "Setlist"}</h2>
+        {editing ? (
+          <button
+            type="button"
+            className="btn small primary"
+            aria-label="Save setlist"
+            disabled={gigSave.saving}
+            onClick={() => void saveSetlist()}
+          >
+            Save
+          </button>
+        ) : (
+          <button type="button" className="btn small" onClick={startEditing}>
+            Edit setlist
           </button>
         )}
       </div>
+      {editing && <p className="muted edit-hint">Drag the handle to reorder. Nothing changes until Save works.</p>}
       {!editing && importing && (
         <section className="playlist-panel" aria-label="Import Playlist">
           <PlaylistImport
@@ -255,35 +345,6 @@ export default function GigPage() {
             </button>
           </div>
         </section>
-      )}
-      {!editing && (offline.available || ids.length > 0) && (
-        <p className="actions">
-          {offline.available && (
-            <button type="button" className="btn" disabled={offline.saving} onClick={offline.save}>
-              {offline.saving ? "Saving…" : "Save for offline"}
-            </button>
-          )}
-          {ids.length > 0 && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                setPrintJob({
-                  kind: "floor",
-                  file: { kind: "floor", name: gig.name },
-                  titles: ids.map((sid) => byId.get(sid)!.title.toUpperCase()),
-                })
-              }
-            >
-              Print setlist
-            </button>
-          )}
-          {ids.length > 0 && (
-            <button type="button" className="btn" aria-expanded={choosingLyrics} onClick={() => setChoosingLyrics((v) => !v)}>
-              Print lyrics
-            </button>
-          )}
-        </p>
       )}
       {!editing && ids.length > 0 && choosingLyrics && (
         <PrintLyricsChoice
@@ -323,7 +384,15 @@ export default function GigPage() {
       )}
       {!editing && ids.length === 0 && <p className="muted">No songs in the setlist yet.</p>}
       {editing ? (
-        <SetlistEditor items={items} songs={byId} busy={gigSave.saving} onChange={save} />
+        <SetlistEditor
+          items={editorItems}
+          songs={byId}
+          busy={gigSave.saving}
+          onChange={async (next) => {
+            setDraft(next);
+            return true;
+          }}
+        />
       ) : (
         <>
           <ul className="list">
@@ -341,12 +410,22 @@ export default function GigPage() {
                 n++;
                 return (
                   <li key={`song:${item.songId}`}>
-                    <Link className="list-row" to={`/songs/${s.id}?gig=${gig.id}`}>
+                    <Link className="list-row setlist-row" to={`/songs/${s.id}?gig=${gig.id}`}>
                       <span className="grow">
-                        <span>{`${n}. ${s.title}${s.bandKey ? ` — Key: ${shownBandKey(s)}` : ""}`}</span>
-                        {s.hasChords === false && <span className="badge muted">No chords yet</span>}
+                        {/* Read as "1. Title — Key: A"; the key shows as a chip. */}
+                        <span className="setlist-line">
+                          <span className="setlist-num">{`${n}.`}</span>{" "}
+                          <span className="setlist-title">{s.title}</span>
+                          {s.bandKey && (
+                            <span className="key-chip">
+                              <span className="sr-only"> — Key: </span>
+                              {shownBandKey(s)}
+                            </span>
+                          )}
+                        </span>
                         {item.note && <span className="setlist-note muted block">{item.note}</span>}
                       </span>
+                      {s.hasChords === false && <span className="badge muted">No chords yet</span>}
                     </Link>
                   </li>
                 );
@@ -355,9 +434,89 @@ export default function GigPage() {
           </ul>
         </>
       )}
-      <p>
-        <button type="button" className="btn" onClick={removeGig}>Delete gig</button>
-      </p>
+      </div>
+      {menuOpen && <div className="sheet-backdrop menu-backdrop" onClick={() => setMenuOpen(false)} />}
+      <div
+        id="gig-actions"
+        className={menuOpen ? "gig-actions open" : "gig-actions"}
+        role="group"
+        aria-label="More actions"
+        onClick={closeMenuAfter}
+      >
+        {!editingDetails && (
+          <section className="action-group">
+            <h2 className="sheet-heading">Gig</h2>
+            <button type="button" className="action" onClick={startEditDetails}>Edit details</button>
+            <CoverButtons
+              hasPhoto={!!gig.cover}
+              busy={coverBusy || gigSave.saving}
+              onPicked={(photo) => {
+                setMenuOpen(false);
+                void changeCover(photo);
+              }}
+              onRemove={() => void changeCover(null)}
+              onError={setError}
+            />
+          </section>
+        )}
+        {!editing && (!importing || ids.length > 0) && (
+          <section className="action-group">
+            <h2 className="sheet-heading">Setlist</h2>
+            {!importing && (
+              <button type="button" className="action" onClick={() => setImporting(true)}>
+                Import Playlist
+              </button>
+            )}
+            {ids.length > 0 && (
+              <button
+                type="button"
+                className="action"
+                onClick={() =>
+                  setPrintJob({
+                    kind: "floor",
+                    file: { kind: "floor", name: gig.name },
+                    titles: ids.map((sid) => byId.get(sid)!.title.toUpperCase()),
+                  })
+                }
+              >
+                Print setlist
+              </button>
+            )}
+            {ids.length > 0 && (
+              <button type="button" className="action" aria-expanded={choosingLyrics} onClick={() => setChoosingLyrics((v) => !v)}>
+                Print lyrics
+              </button>
+            )}
+            {ids.length > 0 && (
+              <button type="button" className="action" onClick={() => setStagePdfOpen(true)}>
+                Save stage PDF
+              </button>
+            )}
+          </section>
+        )}
+        <section className="action-group">
+          <button type="button" className="action danger" onClick={removeGig}>Delete gig</button>
+        </section>
+        {menuOpen && (
+          <button type="button" className="btn menu-cancel">
+            Cancel
+          </button>
+        )}
+      </div>
+      {stagePdfOpen && ids.length > 0 && (
+        <>
+          {/* Opaque: the PDF's pages are drawn underneath while it is made. */}
+          <div className="sheet-backdrop solid" onClick={() => setStagePdfOpen(false)} />
+          <div className="bottom-sheet stage-pdf-sheet">
+            <div className="row">
+              <h2>Stage PDF</h2>
+              <button type="button" className="btn" onClick={() => setStagePdfOpen(false)}>Close</button>
+            </div>
+            <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
+            <StageDownload hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
+          </div>
+        </>
+      )}
       {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
       {ids.length > 0 && !printJob && (
         // For the browser's own Print (Ctrl+P): the floor sheet as it opens in the print editor. Invisible on

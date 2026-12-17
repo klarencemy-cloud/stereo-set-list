@@ -30,6 +30,39 @@ describe("top bar", () => {
   });
 });
 
+describe("tab bar", () => {
+  function renderAt(path: string) {
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>,
+    );
+    return screen.getByRole("navigation", { name: "Main" });
+  }
+
+  it("has one Main menu, inside the top bar so wide screens show it there", () => {
+    const nav = renderAt("/");
+    expect(screen.getAllByRole("navigation", { name: "Main" })).toHaveLength(1);
+    expect(screen.getByRole("banner")).toContainElement(nav);
+  });
+
+  it("gives every tab a decorative icon and marks the current one", () => {
+    const nav = renderAt("/tools");
+    const links = nav.querySelectorAll("a");
+    expect(Array.from(links, (a) => a.getAttribute("href"))).toEqual(["/", "/songs", "/tracks", "/tools"]);
+    links.forEach((a) => expect(a.querySelector("svg")).toHaveAttribute("aria-hidden", "true"));
+    expect(nav.querySelector('a[href="/tools"]')).toHaveAttribute("aria-current", "page");
+    expect(nav.querySelector('a[href="/"]')).not.toHaveAttribute("aria-current");
+  });
+
+  it("labels Original Songs 'Originals' on phones and in full on wide screens", () => {
+    const nav = renderAt("/");
+    const tracks = nav.querySelector('a[href="/tracks"]')!;
+    expect(tracks.querySelector(".nav-short")).toHaveTextContent(/^Originals$/);
+    expect(tracks.querySelector(".nav-long")).toHaveTextContent(/^Original Songs$/);
+  });
+});
+
 describe("ErrorBoundary", () => {
   it("shows a message and Reload button instead of a blank page, keeping the bottom nav", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

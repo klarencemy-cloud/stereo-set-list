@@ -493,3 +493,25 @@ describe("Metronome", () => {
     expect(screen.getByRole("button", { name: "6" })).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+describe("Tools page tabs", () => {
+  it("has Tuner and Metronome tabs that only change which tool shows, keeping both mounted", () => {
+    render(
+      <MemoryRouter>
+        <ToolsPage />
+      </MemoryRouter>,
+    );
+    const tuner = screen.getByRole("tab", { name: "Tuner" });
+    const metro = screen.getByRole("tab", { name: "Metronome" });
+    const panel = (t: HTMLElement) => document.getElementById(t.getAttribute("aria-controls")!)!;
+    expect(tuner).toHaveAttribute("aria-selected", "true");
+    expect(panel(tuner)).toHaveClass("active");
+    expect(panel(metro)).not.toHaveClass("active");
+    fireEvent.click(metro);
+    expect(metro).toHaveAttribute("aria-selected", "true");
+    expect(panel(metro)).toHaveClass("active");
+    expect(panel(tuner)).not.toHaveClass("active");
+    // Still mounted: switching never stops the tuner's microphone or the metronome.
+    expect(within(panel(tuner)).getByRole("button", { name: "Start tuner" })).toBeInTheDocument();
+  });
+});
