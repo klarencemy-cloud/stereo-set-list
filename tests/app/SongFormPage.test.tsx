@@ -748,3 +748,73 @@ describe("SongFormPage reference videos", () => {
     expect(mocked.updateSong.mock.calls[0][1]).toEqual({ title: "Renamed" });
   });
 });
+
+describe("SongFormPage redesign", () => {
+  const tab = (name: RegExp | string) => screen.getByRole("tab", { name });
+  const panelOf = (t: HTMLElement) => document.getElementById(t.getAttribute("aria-controls")!)!;
+
+  it("splits the form into Details, Chords and Links tabs that only change which fields show", async () => {
+    renderForm();
+    expect(screen.getByRole("tablist", { name: "Song sections" })).toBeInTheDocument();
+    const details = tab("Details");
+    expect(details).toHaveAttribute("aria-selected", "true");
+    expect(panelOf(details)).toHaveClass("active");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Kept" } });
+    fireEvent.click(tab("Links"));
+    expect(tab("Links")).toHaveAttribute("aria-selected", "true");
+    expect(panelOf(tab("Links"))).toHaveClass("active");
+    expect(panelOf(details)).not.toHaveClass("active");
+    expect(panelOf(tab("Links"))).toContainElement(screen.getByLabelText("Spotify link"));
+    // Hidden tabs stay mounted: what was typed is still there.
+    expect(screen.getByLabelText("Title")).toHaveValue("Kept");
+    fireEvent.click(tab("Chords"));
+    expect(panelOf(tab("Chords"))).toContainElement(screen.getByLabelText("Link"));
+  });
+
+  it("marks a tab that holds something to fix", async () => {
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Tempo (BPM)"), { target: { value: "5" } });
+    expect(tab(/^Details, needs fixing$/)).toBeInTheDocument();
+    expect(tab(/^Links$/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Spotify link"), { target: { value: "nonsense" } });
+    expect(tab(/^Links, needs fixing$/)).toBeInTheDocument();
+  });
+
+  it("has a Write / Preview switch for pasted chords, and bigger or smaller editor text", async () => {
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: "Paste chords" }));
+    fireEvent.change(screen.getByLabelText("Chords"), { target: { value: "[Verse]\nla" } });
+    const write = screen.getByRole("button", { name: "Write" });
+    const preview = screen.getByRole("button", { name: "Preview" });
+    expect(write).toHaveAttribute("aria-pressed", "true");
+    expect(document.querySelector(".chords-preview")).not.toHaveClass("active");
+    fireEvent.click(preview);
+    expect(preview).toHaveAttribute("aria-pressed", "true");
+    expect(document.querySelector(".chords-preview")).toHaveClass("active");
+    expect(document.querySelector(".chords-write")).not.toHaveClass("active");
+    const box = screen.getByLabelText("Chords") as HTMLTextAreaElement;
+    const before = parseFloat(box.style.fontSize);
+    fireEvent.click(screen.getByRole("button", { name: "Bigger editor text" }));
+    expect(parseFloat(box.style.fontSize)).toBeGreaterThan(before);
+    fireEvent.click(screen.getByRole("button", { name: "Smaller editor text" }));
+    expect(parseFloat(box.style.fontSize)).toBe(before);
+  });
+
+  it("says Not saved yet once something changed, and Cancel goes back", async () => {
+    const router = renderForm();
+    expect(screen.queryByText("Not saved yet")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New" } });
+    expect(screen.getByText("Not saved yet")).toBeInTheDocument();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("link", { name: "Cancel" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/songs"));
+  });
+
+  it("Cancel on an edit goes back to the song", async () => {
+    mocked.getSong.mockResolvedValue({ ...stored });
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs/s1");
+  });
+});

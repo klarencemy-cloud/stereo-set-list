@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf } from "../api";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
@@ -107,6 +107,11 @@ export default function SongFormPage() {
   const [deleting, setDeleting] = useState(false);
   const [isOriginal, setIsOriginal] = useState(false);
   const [message, setMessage] = useState("");
+  // Phones show one tab of the form at a time (all stay mounted); wide screens show all three columns.
+  const [tab, setTab] = useState<"details" | "chords" | "links">("details");
+  const [chordsView, setChordsView] = useState<"write" | "preview">("write");
+  // The chords box's text size, for this visit only.
+  const [editorSize, setEditorSize] = useState(15);
   // The song as it was loaded: what Save compares against, and the version it sends.
   const [loaded, setLoaded] = useState<Song | null>(null);
   // A bandmate saved the song first: what is stored now, loaded into the form on Reload.
@@ -276,20 +281,30 @@ export default function SongFormPage() {
     }
   }
 
-  return (
-    <main className="page">
-      <h1>{editing ? "Edit song" : "Add song"}</h1>
+  const detailsNeedFix = bpmValue === undefined;
+  const linksNeedFix = spotifyTrackId === null || videoLink.trim() !== "";
+  const TABS = [
+    { key: "details", label: "Details", needsFix: detailsNeedFix },
+    { key: "chords", label: "Chords", needsFix: false },
+    { key: "links", label: "Links", needsFix: linksNeedFix },
+  ] as const;
+  const panelClass = (key: typeof tab, extra: string) => `form-panel ${extra}${tab === key ? " active" : ""}`;
+  // Pasted chords can be written or previewed; an imported sheet only has the preview.
+  const showsWrite = mode === "paste";
+  const previewShown = !showsWrite || chordsView === "preview";
 
-      {!editing && (
-        <div className="seg" role="group" aria-label="How to add">
-          <button type="button" className={mode === "link" ? "active" : ""} onClick={() => setMode("link")}>
-            Import from link
-          </button>
-          <button type="button" className={mode === "paste" ? "active" : ""} onClick={() => setMode("paste")}>
-            Paste chords
-          </button>
-        </div>
-      )}
+  return (
+    <main className="page song-form">
+      <div className="form-bar">
+        <Link className="btn quiet small" to={id ? songUrl(id) : "/songs"}>
+          Cancel
+        </Link>
+        <h1>{editing ? "Edit song" : "Add song"}</h1>
+        <button type="button" className="btn primary small" disabled={!canSave} onClick={save}>
+          Save
+        </button>
+      </div>
+      {dirty && <p className="unsaved-note">Not saved yet</p>}
 
       {message && conflict ? (
         <ConflictNotice
@@ -303,141 +318,216 @@ export default function SongFormPage() {
       ) : (
         message && <p className="error" role="alert">{message}</p>
       )}
-
-      <label className="field">
-        Link
-        <input
-          className="input"
-          type="url"
-          value={link}
-          onChange={(e) => setLink(e.target.value)}
-          placeholder="https://tabs.ultimate-guitar.com/..."
-        />
-      </label>
-      {(mode === "link" || editing) && (
-        <button type="button" className="btn" onClick={doImport} disabled={!link.trim() || importing}>
-          {importing ? "Importing..." : "Import"}
-        </button>
-      )}
-
-      <label className="field">
-        Title
-        <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
-      </label>
-      <label className="field">
-        Artist
-        <input className="input" value={artist} onChange={(e) => setArtist(e.target.value)} />
-      </label>
-      <label className="field">
-        Spotify link
-        <input
-          className="input"
-          type="url"
-          value={spotify}
-          placeholder="https://open.spotify.com/track/..."
-          aria-invalid={spotifyTrackId === null}
-          onChange={(e) => setSpotify(e.target.value)}
-        />
-      </label>
-      {spotifyTrackId === null && (
-        <p className="error">{isSpotifyShortLink(spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}</p>
-      )}
-      <ReferenceVideosEditor videos={videos} onVideosChange={setVideos} draft={videoLink} onDraftChange={setVideoLink} />
-
-      <label className="field">
-        Original key
-        <select
-          className="input"
-          value={originalKey}
-          onChange={(e) => {
-            setOriginalKey(e.target.value);
-            if (!editing) setBandKey(e.target.value);
-          }}
-        >
-          <option value="">Choose...</option>
-          {ALL_KEYS.map((k) => (
-            <option key={k} value={k}>{k}</option>
-          ))}
-          {originalKey && !ALL_KEYS.includes(originalKey) && <option value={originalKey}>{originalKey}</option>}
-        </select>
-      </label>
-      <label className="field">
-        Capo
-        <input
-          className="input"
-          type="number"
-          min={0}
-          max={12}
-          value={capo}
-          onChange={(e) => setCapo(Math.max(0, Math.min(12, Number(e.target.value) || 0)))}
-        />
-      </label>
-      <div className="field-row">
-        <label className="field">
-          Tempo (BPM)
-          <input
-            className="input"
-            type="number"
-            inputMode="numeric"
-            min={MIN_BPM}
-            max={MAX_BPM}
-            step={1}
-            value={bpm}
-            placeholder="Not set"
-            aria-invalid={bpmValue === undefined}
-            onChange={(e) => setBpm(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          Beats per bar
-          <select className="input" value={beatsPerBar} onChange={(e) => setBeatsPerBar(e.target.value)}>
-            <option value="">{"—"}</option>
-            {BEATS_PER_BAR.map((n) => (
-              <option key={n} value={String(n)}>{n}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {bpmValue === undefined && (
-        <p className="error">{`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM}.`}</p>
-      )}
-
-      {mode === "paste" && (
-        <label className="field">
-          Chords
-          <textarea
-            className="input sheet-input"
-            rows={12}
-            value={pasted}
-            onChange={(e) => setPasted(e.target.value)}
-            placeholder={editing ? "Fix chords here. Leave empty to keep the current chords" : "Paste chords above the lyrics"}
-          />
-        </label>
-      )}
-
-      {content !== "" && (
-        <section>
-          <h2>Preview</h2>
-          <div data-testid="preview">
-            <ChordSheet content={content} full={false} />
-          </div>
-        </section>
-      )}
-
-      <button type="button" className="btn primary" disabled={!canSave} onClick={save}>
-        Save
-      </button>
       {videoLink.trim() !== "" && (
         <p className="muted">To save, clear the YouTube link box, or fix the link so its video is added.</p>
       )}
 
-      {editing && (
-        <p className="danger-zone">
-          <button type="button" className="btn danger" disabled={deleting || saving} onClick={removeSong}>
-            {deleting ? "Deleting..." : "Delete song"}
+      <div className="form-tabs" role="tablist" aria-label="Song sections">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            id={`song-tab-${t.key}`}
+            aria-selected={tab === t.key}
+            aria-controls={`song-panel-${t.key}`}
+            className={t.needsFix ? "needs-fix" : ""}
+            aria-label={t.needsFix ? `${t.label}, needs fixing` : undefined}
+            onClick={() => setTab(t.key)}
+          >
+            {t.label}
+            {t.needsFix && <span className="tab-dot" aria-hidden="true" />}
           </button>
-        </p>
-      )}
+        ))}
+      </div>
+
+      <div className="song-form-grid">
+        <section id="song-panel-details" role="tabpanel" aria-label="Details fields" className={panelClass("details", "panel-details")}>
+          <label className="field">
+            Title
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <label className="field">
+            Artist
+            <input className="input" value={artist} onChange={(e) => setArtist(e.target.value)} />
+          </label>
+          <div className="field-row">
+            <label className="field">
+              Original key
+              <select
+                className="input"
+                value={originalKey}
+                onChange={(e) => {
+                  setOriginalKey(e.target.value);
+                  if (!editing) setBandKey(e.target.value);
+                }}
+              >
+                <option value="">Choose...</option>
+                {ALL_KEYS.map((k) => (
+                  <option key={k} value={k}>{k}</option>
+                ))}
+                {originalKey && !ALL_KEYS.includes(originalKey) && <option value={originalKey}>{originalKey}</option>}
+              </select>
+            </label>
+            <label className="field">
+              Capo
+              <input
+                className="input"
+                type="number"
+                min={0}
+                max={12}
+                value={capo}
+                onChange={(e) => setCapo(Math.max(0, Math.min(12, Number(e.target.value) || 0)))}
+              />
+            </label>
+          </div>
+          <div className="field-row">
+            <label className="field">
+              Tempo (BPM)
+              <input
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={MIN_BPM}
+                max={MAX_BPM}
+                step={1}
+                value={bpm}
+                placeholder="Not set"
+                aria-invalid={bpmValue === undefined}
+                onChange={(e) => setBpm(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Beats per bar
+              <select className="input" value={beatsPerBar} onChange={(e) => setBeatsPerBar(e.target.value)}>
+                <option value="">{"—"}</option>
+                {BEATS_PER_BAR.map((n) => (
+                  <option key={n} value={String(n)}>{n}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {bpmValue === undefined && (
+            <p className="error">{`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM}.`}</p>
+          )}
+          {editing && (
+            <p className="danger-zone">
+              <button type="button" className="btn danger" disabled={deleting || saving} onClick={removeSong}>
+                {deleting ? "Deleting..." : "Delete song"}
+              </button>
+            </p>
+          )}
+        </section>
+
+        <section id="song-panel-links" role="tabpanel" aria-label="Links fields" className={panelClass("links", "panel-links")}>
+          <label className="field">
+            Spotify link
+            <input
+              className="input"
+              type="url"
+              value={spotify}
+              placeholder="https://open.spotify.com/track/..."
+              aria-invalid={spotifyTrackId === null}
+              onChange={(e) => setSpotify(e.target.value)}
+            />
+          </label>
+          {spotifyTrackId === null && (
+            <p className="error">{isSpotifyShortLink(spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}</p>
+          )}
+          <ReferenceVideosEditor videos={videos} onVideosChange={setVideos} draft={videoLink} onDraftChange={setVideoLink} />
+        </section>
+
+        <section id="song-panel-chords" role="tabpanel" aria-label="Chords fields" className={panelClass("chords", "panel-chords")}>
+          <div className="chords-tools">
+            {!editing && (
+              <div className="seg" role="group" aria-label="How to add">
+                <button type="button" className={mode === "link" ? "active" : ""} onClick={() => setMode("link")}>
+                  Import from link
+                </button>
+                <button type="button" className={mode === "paste" ? "active" : ""} onClick={() => setMode("paste")}>
+                  Paste chords
+                </button>
+              </div>
+            )}
+            <div className="import-row">
+              <label className="field grow">
+                Link
+                <input
+                  className="input"
+                  type="url"
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  placeholder="https://tabs.ultimate-guitar.com/..."
+                />
+              </label>
+              {(mode === "link" || editing) && (
+                <button type="button" className="btn" onClick={doImport} disabled={!link.trim() || importing}>
+                  {importing ? "Importing..." : "Import"}
+                </button>
+              )}
+            </div>
+            {showsWrite && (
+              <div className="chords-switch">
+                <div className="seg-mini" role="group" aria-label="Chords view">
+                  <button type="button" aria-pressed={chordsView === "write"} onClick={() => setChordsView("write")}>
+                    Write
+                  </button>
+                  <button type="button" aria-pressed={chordsView === "preview"} onClick={() => setChordsView("preview")}>
+                    Preview
+                  </button>
+                </div>
+                <div className="tool-group" role="group" aria-label="Editor text size">
+                  <button
+                    type="button"
+                    aria-label="Smaller editor text"
+                    disabled={editorSize <= 11}
+                    onClick={() => setEditorSize((n) => Math.max(11, n - 2))}
+                  >
+                    {"A−"}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Bigger editor text"
+                    disabled={editorSize >= 25}
+                    onClick={() => setEditorSize((n) => Math.min(25, n + 2))}
+                  >
+                    A+
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          {showsWrite && (
+            <div className={chordsView === "write" ? "chords-write active" : "chords-write"}>
+              <label className="field">
+                Chords
+                <textarea
+                  className="input sheet-input"
+                  rows={12}
+                  wrap="off"
+                  style={{ fontSize: `${editorSize}px` }}
+                  value={pasted}
+                  onChange={(e) => setPasted(e.target.value)}
+                  placeholder={editing ? "Fix chords here. Leave empty to keep the current chords" : "Paste chords above the lyrics"}
+                />
+              </label>
+              <p className="muted chords-hint">Chords on their own line, above the words</p>
+            </div>
+          )}
+          <div className={previewShown ? "chords-preview active" : "chords-preview"}>
+            {content !== "" ? (
+              <section>
+                <h2>Preview</h2>
+                <div data-testid="preview">
+                  <ChordSheet content={content} full={false} />
+                </div>
+              </section>
+            ) : (
+              <p className="muted">The preview shows here once there are chords.</p>
+            )}
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
