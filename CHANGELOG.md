@@ -10,7 +10,7 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
-- **The song page's metronome is the Tools metronome.** It starts at the song's tempo (or your last tempo, if the song has none) and has the same controls as on Tools: − and +, the slider, beats per bar, Tap tempo, and Start/Stop. **Save as song tempo** shows once you change or play the tempo and it differs from the song's. The green dot on the Metronome button now means it is playing on this phone.
+- **The song page's metronome is the Tools metronome.** Each song has its own tempo: it starts at the song's saved tempo (or 120, if the song has none), and changing it never changes the Tools metronome or another song. It has the same controls as on Tools: − and +, the slider, beats per bar, Tap tempo, and Start/Stop. **Save as song tempo** shows once you change or play the tempo and it differs from the song's. The green dot on the Metronome button now means it is playing on this phone.
 
 ## Unreleased: Stage as slides
 

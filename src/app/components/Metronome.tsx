@@ -5,15 +5,18 @@ import { useWakeLock } from "./useWakeLock";
 import BeatDisplay from "./BeatDisplay";
 
 export const METRONOME_KEY = "stereo-set:metronome";
-// What the controls show the first time, before anyone picked a tempo. Never stored on a song.
-const DEFAULT = { bpm: 120, beatsPerBar: 4 };
+/**
+ * What the controls show before anyone picked a tempo: the Tools metronome's first time, and a song with no saved
+ * tempo. Never stored on a song.
+ */
+export const DEFAULT_TEMPO: Tempo = { bpm: 120, beatsPerBar: 4 };
 
 export interface Tempo {
   bpm: number;
   beatsPerBar: number;
 }
 
-/** This phone's last-used tempo (also where the song metronome starts when the song has none). */
+/** The Tools metronome's last-used tempo on this phone. Song metronomes never read or change it. */
 export function readSavedMetronome(): Tempo {
   try {
     const v = JSON.parse(localStorage.getItem(METRONOME_KEY) ?? "null") as { bpm?: unknown; beatsPerBar?: unknown } | null;
@@ -23,10 +26,10 @@ export function readSavedMetronome(): Tempo {
   } catch {
     // Storage blocked or unreadable: the default.
   }
-  return DEFAULT;
+  return DEFAULT_TEMPO;
 }
 
-/** Remembers the tempo as this phone's last-used one. */
+/** Remembers the Tools metronome's tempo on this phone. */
 export function saveMetronome(settings: Tempo): void {
   try {
     localStorage.setItem(METRONOME_KEY, JSON.stringify(settings));

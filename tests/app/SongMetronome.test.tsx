@@ -78,11 +78,11 @@ describe("SongMetronome", () => {
     expect(save()).toBeNull();
   });
 
-  it("uses this phone's last tempo when the song has none, and doesn't offer it as the song's until it is chosen", () => {
+  it("starts at 120 / 4 when the song has none, never at the Tools tempo, and doesn't offer it as the song's until it is chosen", () => {
     localStorage.setItem(METRONOME_KEY, JSON.stringify({ bpm: 88, beatsPerBar: 5 }));
     renderPanel({ ...song, bpm: null, beatsPerBar: null });
-    expect(bpm()).toBe("88");
-    expect(screen.getByRole("button", { name: "5" })).toHaveAttribute("aria-pressed", "true");
+    expect(bpm()).toBe("120");
+    expect(screen.getByRole("button", { name: "4" })).toHaveAttribute("aria-pressed", "true");
     expect(save()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(save()).not.toBeNull();
@@ -92,7 +92,7 @@ describe("SongMetronome", () => {
     const { bpm: _b, beatsPerBar: _p, ...old } = song;
     localStorage.setItem(METRONOME_KEY, JSON.stringify({ bpm: 88, beatsPerBar: 4 }));
     renderPanel(old as Song);
-    expect(bpm()).toBe("88");
+    expect(bpm()).toBe("120");
   });
 
   it("plays on this phone only: a looped bar at the song's tempo, with no network calls, until Stop", () => {
@@ -117,8 +117,15 @@ describe("SongMetronome", () => {
     fireEvent.click(screen.getByRole("button", { name: "4" }));
     fireEvent.click(save()!);
     expect(onSaveTempo).toHaveBeenCalledWith({ bpm: 97, beatsPerBar: 4 });
-    // Remembered as this phone's last tempo too.
-    expect(JSON.parse(localStorage.getItem(METRONOME_KEY)!)).toEqual({ bpm: 97, beatsPerBar: 4 });
+  });
+
+  it("leaves the Tools metronome's tempo alone: each song has its own", () => {
+    localStorage.setItem(METRONOME_KEY, JSON.stringify({ bpm: 88, beatsPerBar: 5 }));
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Faster" }));
+    fireEvent.click(screen.getByRole("button", { name: "4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(JSON.parse(localStorage.getItem(METRONOME_KEY)!)).toEqual({ bpm: 88, beatsPerBar: 5 });
   });
 
   it("hides Save as song tempo when the tempo is back to the song's", () => {

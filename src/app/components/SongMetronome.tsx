@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { songTempo } from "../../shared/song";
 import type { Song } from "../../shared/types";
 import { useMetronome } from "../metronome/useMetronome";
-import { MetronomeControls, mergeTempo, readSavedMetronome, saveMetronome, type Tempo } from "./Metronome";
+import { DEFAULT_TEMPO, MetronomeControls, mergeTempo, type Tempo } from "./Metronome";
 
 interface Props {
   song: Song;
@@ -15,9 +15,9 @@ interface Props {
 }
 
 /**
- * The song's metronome, on this phone: the Tools metronome, starting at the song's tempo, with Save as song tempo.
- * Keyed by the song, so another song always starts a fresh panel with its own tempo and audio, never the previous
- * song's.
+ * The song's metronome, on this phone: the Tools metronome's controls, starting at the song's tempo, with Save as
+ * song tempo. Each song has its own: it never reads or changes the Tools metronome's tempo. Keyed by the song, so
+ * another song always starts a fresh panel with its own tempo and audio, never the previous song's.
  */
 export default function SongMetronome(props: Props) {
   return <SongMetronomePanel key={props.song.id} {...props} />;
@@ -25,10 +25,10 @@ export default function SongMetronome(props: Props) {
 
 function SongMetronomePanel({ song, onSaveTempo, saving, onRunning }: Props) {
   const songT = songTempo(song);
-  const [tempo, setTempo] = useState<Tempo>(() => {
-    const saved = readSavedMetronome();
-    return { bpm: songT.bpm ?? saved.bpm, beatsPerBar: songT.beatsPerBar ?? saved.beatsPerBar };
-  });
+  const [tempo, setTempo] = useState<Tempo>(() => ({
+    bpm: songT.bpm ?? DEFAULT_TEMPO.bpm,
+    beatsPerBar: songT.beatsPerBar ?? DEFAULT_TEMPO.beatsPerBar,
+  }));
   /** Someone changed or played the tempo: before that its starting value is nobody's choice, so it isn't offered. */
   const [chosen, setChosen] = useState(false);
   const metro = useMetronome(tempo.bpm, tempo.beatsPerBar);
@@ -41,9 +41,7 @@ function SongMetronomePanel({ song, onSaveTempo, saving, onRunning }: Props) {
   useEffect(() => () => onRunning?.(false), [onRunning]);
 
   function change(next: Partial<Tempo>) {
-    const merged = mergeTempo(tempo, next);
-    setTempo(merged);
-    saveMetronome(merged);
+    setTempo(mergeTempo(tempo, next));
     setChosen(true);
   }
 
