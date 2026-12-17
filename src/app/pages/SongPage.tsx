@@ -26,7 +26,6 @@ import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
-import type { MetroSession } from "../../shared/metronome";
 import { shownSheet, songTempo } from "../../shared/song";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
@@ -68,11 +67,10 @@ export default function SongPage() {
   const [choosingPrint, setChoosingPrint] = useState(false);
   const [printJob, setPrintJob] = useState<PrintJob | null>(null);
   const [showMetronome, setShowMetronome] = useState(false);
-  // For the pill's live dot: checked once when the song opens, then kept up to date by the open panel.
-  const [metroSession, setMetroSession] = useState<MetroSession | null>(null);
+  // For the pill's live dot: the open panel is playing.
+  const [metroPlaying, setMetroPlaying] = useState(false);
 
   useEffect(() => {
-    let alive = true;
     // Moving between songs reuses this component: start each one fresh, at the top.
     songSave.load(null);
     setError(null);
@@ -81,14 +79,8 @@ export default function SongPage() {
     setChoosingPrint(false);
     setPrintJob(null);
     setShowMetronome(false);
-    setMetroSession(null);
+    setMetroPlaying(false);
     window.scrollTo?.(0, 0);
-    api.getMetronome(id).then(
-      (a) => alive && setMetroSession(a.session),
-      () => {
-        // Only the live dot depends on this; the panel checks again when opened.
-      },
-    );
     // A song fetched before (even long ago) shows straight away, with no loading screen;
     // loadSong then brings a newer copy if this one is old.
     const stopLoading = showThenRefresh(
@@ -97,10 +89,7 @@ export default function SongPage() {
       songSave.load,
       (e) => setError(e instanceof ApiError ? e.message : "Could not load this song."),
     );
-    return () => {
-      alive = false;
-      stopLoading();
-    };
+    return stopLoading;
   }, [id]);
 
   // Opened from a gig's setlist: work out the neighbouring songs.
@@ -292,10 +281,10 @@ export default function SongPage() {
           aria-expanded={showMetronome}
           onClick={() => setShowMetronome((v) => !v)}
         >
-          {metroSession?.running && <span className="live-dot" aria-hidden="true" />}
+          {metroPlaying && <span className="live-dot" aria-hidden="true" />}
           Metronome
           {tempo.bpm !== null && ` · ${tempo.bpm}`}
-          {metroSession?.running && <span className="sr-only"> (playing)</span>}
+          {metroPlaying && <span className="sr-only"> (playing)</span>}
         </button>
         <Link className="pill" to={`/songs/${song.id}/edit${gigId ? `?gig=${encodeURIComponent(gigId)}` : ""}`}>Edit</Link>
       </div>
@@ -315,7 +304,7 @@ export default function SongPage() {
       {showMetronome && (
         <SongMetronome
           song={song}
-          onSession={setMetroSession}
+          onRunning={setMetroPlaying}
           onSaveTempo={(tempo) => songSave.save(tempo, "Could not save the tempo.")}
           saving={songSave.saving}
         />

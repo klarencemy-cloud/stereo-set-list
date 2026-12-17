@@ -2,6 +2,16 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: A simpler metronome
+
+### Removed
+
+- **The band metronome is gone.** The song page's metronome no longer syncs between phones: there is no more Join, Start for everyone, Stop for everyone, Leave, Calibrate this phone or listening to the band through the mic. It now works like the metronome on the Tools page, on your phone only, and no longer uses the server or the internet at all.
+
+### Changed
+
+- **The song page's metronome is the Tools metronome.** Each song has its own tempo: it starts at the song's saved tempo (or 120, if the song has none), and changing it never changes the Tools metronome or another song. It has the same controls as on Tools: − and +, the slider, beats per bar, Tap tempo, and Start/Stop. **Save as song tempo** shows once you change or play the tempo and it differs from the song's. The green dot on the Metronome button now means it is playing on this phone.
+
 ## Unreleased: Stage as slides
 
 ### Added

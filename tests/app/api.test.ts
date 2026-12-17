@@ -147,25 +147,3 @@ describe("mutations clear the song cache themselves", () => {
     expect(await refetchedSetlists(fetch)).toEqual(["/api/gigs/g1"]);
   });
 });
-
-describe("synced metronome calls", () => {
-  it("reads the server clock and the session, never from a cache", async () => {
-    const fetch = stubFetch();
-    await api.getTime();
-    await api.getMetronome("s 1");
-    await api.getMetronome("s 1", true);
-    expect(fetch.mock.calls.map((c) => [c[0], c[1]?.cache])).toEqual([
-      ["/api/time", "no-store"],
-      ["/api/metronome/s%201", "no-store"],
-      ["/api/metronome/s%201?seen=1", "no-store"],
-    ]);
-  });
-
-  it("sends a change as a PUT", async () => {
-    const fetch = stubFetch();
-    await api.putMetronome("s1", { bpm: 100 });
-    expect(fetch.mock.calls[0][0]).toBe("/api/metronome/s1");
-    expect(fetch.mock.calls[0][1]!.method).toBe("PUT");
-    expect(JSON.parse(fetch.mock.calls[0][1]!.body as string)).toEqual({ bpm: 100 });
-  });
-});

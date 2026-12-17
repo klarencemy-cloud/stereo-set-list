@@ -1,5 +1,7 @@
 # Joining phones match the leader by ear
 
+**Superseded (2026-12-17):** the synced band metronome was removed entirely. Every metronome now plays on its own phone only, so there is no leader to match.
+
 Clock sync alone left phones audibly apart. It can't see a lopsided network round trip, and each phone's output delay is different. Phones on different networks were up to 85 ms apart in simulation. So a joining phone first listens to the leader through its mic for about 2 bars, and shifts its grid to match what it heard (a2acd91). The server still sets the grid. The leader never sends a beat. That is why this is not the "leader phone" the original spec ruled out.
 
 ## Considered options

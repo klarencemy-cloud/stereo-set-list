@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Private band site (setlists, chord sheets, mp3s). React 18 + react-router SPA on Netlify, with Netlify Functions as the API and Netlify Blobs as the only storage. There is no auth by design.
 
 - `src/shared/` — code imported by BOTH the client and the functions (`types.ts`, `transpose.ts`, `sheet.ts`, `spotify.ts`/`youtube.ts` link parsing, and more). Keep it free of browser/Node-specific APIs. Functions import it via relative paths (`../../src/shared/...`).
-- `netlify/functions/*.ts` — one function per resource (`songs`, `gigs`, `tracks`, `import`, `playlist`, `metronome`, `time`, `video`), each mapped to `/api/...` via its exported `config.path`. Each exports `makeXHandler(repo)` for testing plus a default export wired to `blobsKV()`. Shared plumbing is in `lib/`:
+- `netlify/functions/*.ts` — one function per resource (`songs`, `gigs`, `tracks`, `import`, `playlist`, `covers`, `video`), each mapped to `/api/...` via its exported `config.path`. Each exports `makeXHandler(repo)` for testing plus a default export wired to `blobsKV()`. Shared plumbing is in `lib/`:
   - `kv.ts`: `KV` interface with `memoryKV()` (tests) and `blobsKV()` (strong consistency, store `band`).
   - `repo.ts`: all validation (`ValidationError`/`NotFoundError`, `LIMITS`) and persistence logic over a `KV`. Add field validation here.
   - `http.ts`: `guard`, `json`, `routeParts`, etc.
@@ -22,7 +22,7 @@ Private band site (setlists, chord sheets, mp3s). React 18 + react-router SPA on
   - `youtube.ts`: asks YouTube's oEmbed for a reference video's title and whether it may play in other sites (the browser can't: no CORS). Served by `video.ts` (`GET /api/video/:videoId`), which stores nothing, so it exports `makeVideoHandler(fetchFn)` instead of taking a repo. The edit form calls it once per pasted link; the song page never does.
 - mp3 tracks are uploaded in chunks (`CHUNK_SIZE`, `MAX_AUDIO_BYTES` in `types.ts`; client side in `src/app/upload.ts`), tracked by `parts`/`uploadedParts` on `Track`.
 - `src/app/` — the SPA: `api.ts` (fetch wrapper), `pages/`, `components/` (including hooks like `useAutoscroll`, `useWakeLock`, `useFontSize`, `useSwipe`), `offline.ts` / `songCache.ts` (offline song caching).
-- `src/app/tuner/` and `src/app/metronome/` — the `/tools` page's audio tools. The maths (`pitch.ts`, `schedule.ts`) is pure and unit-tested; the Web Audio and microphone code lives in the `use*` hooks (shared helpers in `src/app/audio.ts`).
+- `src/app/tuner/` and `src/app/metronome/` — the `/tools` page's audio tools (the song page's metronome, `SongMetronome`, reuses the Tools metronome's controls, on that phone only, but never shares the Tools tempo: each song starts at its own saved tempo). The maths (`pitch.ts`, `schedule.ts`) is pure and unit-tested; the Web Audio and microphone code lives in the `use*` hooks (shared helpers in `src/app/audio.ts`).
 - `src/sw/` — offline service worker. It is a **second Vite rollup entry** emitted as `/sw.js` (see `vite.config.ts`). `sw.ts` must import only from `./strategy` so the build produces one self-contained classic-worker file. Caching logic lives in `strategy.ts` so it is unit-testable.
 - Routing: `public/_redirects` provides the SPA fallback in production; `netlify.toml` `[dev]` runs Vite as a custom framework, so don't add redirect rules to `netlify.toml`.
 

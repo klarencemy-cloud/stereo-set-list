@@ -18,7 +18,7 @@ There is no login. Anyone with the site's address can view, add, change and dele
   - **Import Playlist** turns a Spotify playlist into a setlist (or paste a "Title - Artist" list).
   - Swipe between songs, print the setlist or its lyrics, and **Save for offline** before a gig.
 - **Original Songs:** upload mp3s (max 25 MB each). Each one gets its own song page, for lyrics and chords.
-- **Tools:** a chromatic tuner, and a metronome that the whole band can join so every phone clicks in time.
+- **Tools:** a chromatic tuner and a metronome. Each song page has the metronome too, starting at the song's tempo.
 
 See [CHANGELOG.md](CHANGELOG.md) for the details of each feature.
 
@@ -54,7 +54,7 @@ npm run build
    - Node version: 22
 4. Deploy. Songs, gigs and mp3s are stored in Netlify Blobs, which comes with the site, so no other account or database is needed.
 
-The free plan has a monthly usage limit. If it runs out, Netlify pauses the whole site until the next month. The band metronome makes the most calls to the server, so leave it off when nobody is playing along.
+The free plan has a monthly usage limit. If it runs out, Netlify pauses the whole site until the next month.
 
 ### Check after the first deploy
 

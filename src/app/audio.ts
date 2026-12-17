@@ -24,47 +24,8 @@ export function preferPlaybackAudio(): void {
   }
 }
 
-/**
- * Books one metronome click at `time` on the context's clock. Returns a function that cancels it if it
- * hasn't sounded yet.
- */
-export function click(ctx: AudioContext, time: number, accent: boolean): () => void {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.frequency.value = accent ? 1600 : 1000;
-  gain.gain.setValueAtTime(accent ? 1 : 0.6, time);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
-  osc.connect(gain).connect(ctx.destination);
-  osc.start(time);
-  osc.stop(time + 0.06);
-  return () => {
-    try {
-      gain.disconnect();
-    } catch {
-      // Already finished.
-    }
-  };
-}
-
-/**
- * The same moment on performance.now() (ms) and on the context's clock (s). Uses getOutputTimestamp() when the
- * browser has it, which allows for the delay before audio reaches the speaker.
- */
-export function audioLink(ctx: AudioContext): { perfMs: number; audioS: number } {
-  try {
-    const ts = ctx.getOutputTimestamp?.();
-    if (ts && ts.contextTime && ts.performanceTime) return { perfMs: ts.performanceTime, audioS: ts.contextTime };
-  } catch {
-    // Not supported here: fall back to the two clocks read together.
-  }
-  return { perfMs: performance.now(), audioS: ctx.currentTime };
-}
-
 /** A bar of clicks the audio engine loops by itself: it keeps time with the screen off, when timers don't run. */
 export interface ClickLoop {
-  /** Audio time (s) at which this loop's bar 0 starts (or would have started), so its bar lines are origin + k·barS. */
-  origin: number;
-  barS: number;
   /** Stops it at `when` (audio s); before it has started, it never plays. Calling again moves the stop time. */
   stop(when?: number): void;
 }
@@ -97,8 +58,6 @@ export function startClickLoop(ctx: AudioContext, bpm: number, beatsPerBar: numb
   src.connect(ctx.destination);
   src.start(when, offset);
   return {
-    origin: when - offset,
-    barS,
     stop(at = 0) {
       try {
         src.stop(at);

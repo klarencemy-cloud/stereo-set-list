@@ -670,20 +670,8 @@ body.stage { padding-bottom: 0; }
 .metro-tempo .btn { min-width: 52px; font-size: 22px; padding: 0; }
 .metro-slider { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent-ink); }
 
-/* Synced song metronome (SongPage panel) */
+/* Song metronome (SongPage panel) */
 .song-metronome { margin: 8px 0 16px; padding-bottom: 12px; }
-.metro-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.metro-status { margin: 4px 0 8px; font-weight: 700; color: var(--good); }
-.metro-status.warn { color: var(--error); }
-.metro-playing { font-size: 22px; font-weight: 800; margin: 8px 0; }
-.metro-disclose {
-  display: block; min-height: 44px; padding: 0; background: none; border: 0; color: var(--accent-ink);
-  font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer;
-}
-.metro-calibrate { border-top: 1px solid var(--border); padding-top: 4px; }
-.metro-calibrate .metro-slider { display: block; width: 100%; }
-/* Big, so a tap lands where the thumb is without aiming. */
-.metro-tap { display: block; width: 100%; min-height: 96px; font-size: 24px; touch-action: manipulation; }
 .live-dot {
   width: 10px; height: 10px; border-radius: 50%; background: var(--good);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 30%, transparent);
