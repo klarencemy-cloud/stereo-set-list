@@ -35,6 +35,8 @@ export default function GigPage() {
   // Loading, importing, deleting, or a details form left blank. Save errors (and any conflict) are gigSave's own.
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  // While editing the setlist: the changes not saved yet (null = none, the editor shows the gig's setlist).
+  const [draft, setDraft] = useState<SetlistItem[] | null>(null);
   const [editingDetails, setEditingDetails] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -94,10 +96,34 @@ export default function GigPage() {
   const items = setlistOf(gig).filter((item) => item.type === "break" || byId.has(item.songId));
   const ids = songIdsOf(items);
 
-  /** Saves the setlist optimistically; resolves true when the server accepted it. */
-  async function save(next: SetlistItem[]): Promise<boolean> {
+  // The editor works on a draft: nothing is saved until Save setlist, and Cancel throws the draft away.
+  const editorItems = draft ?? items;
+  const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(items);
+
+  function startEditing() {
+    setDraft(null);
+    setEditing(true);
+  }
+
+  /** Saves the edited setlist; the editor (and the draft) stay until the save went through. */
+  async function saveSetlist() {
+    if (gigSave.saving) return;
+    if (!setlistChanged) {
+      setDraft(null);
+      setEditing(false);
+      return;
+    }
     setError("");
-    return gigSave.save({ setlist: next }, "Could not save the setlist.");
+    if (await gigSave.save({ setlist: draft! }, "Could not save the setlist.")) {
+      setDraft(null);
+      setEditing(false);
+    }
+  }
+
+  function cancelEditing() {
+    if (setlistChanged && !window.confirm("Throw away your changes to the setlist?")) return;
+    setDraft(null);
+    setEditing(false);
   }
 
   /** Adds the ticked playlist tracks to the end of the setlist; the panel stays open until it saved. */
@@ -185,6 +211,8 @@ export default function GigPage() {
     gigSave.reload();
     setError("");
     setEditingDetails(false);
+    // Their setlist replaces the one being edited.
+    setDraft(null);
     // Their setlist may have songs this page hasn't loaded yet.
     refreshList("songs").then(setSongs, () => {});
   }
@@ -270,12 +298,30 @@ export default function GigPage() {
           )}
         </div>
       )}
-      <div className="setlist-head">
-        <h2>Setlist</h2>
-        <button type="button" className="btn small" onClick={() => setEditing((v) => !v)}>
-          {editing ? "Done" : "Edit setlist"}
-        </button>
+      <div className={editing ? "setlist-head editing" : "setlist-head"}>
+        {editing && (
+          <button type="button" className="btn small quiet" aria-label="Cancel setlist changes" onClick={cancelEditing}>
+            Cancel
+          </button>
+        )}
+        <h2>{editing ? "Edit setlist" : "Setlist"}</h2>
+        {editing ? (
+          <button
+            type="button"
+            className="btn small primary"
+            aria-label="Save setlist"
+            disabled={gigSave.saving}
+            onClick={() => void saveSetlist()}
+          >
+            Save
+          </button>
+        ) : (
+          <button type="button" className="btn small" onClick={startEditing}>
+            Edit setlist
+          </button>
+        )}
       </div>
+      {editing && <p className="muted edit-hint">Drag the handle to reorder. Nothing changes until Save works.</p>}
       {!editing && importing && (
         <section className="playlist-panel" aria-label="Import Playlist">
           <PlaylistImport
@@ -338,7 +384,15 @@ export default function GigPage() {
       )}
       {!editing && ids.length === 0 && <p className="muted">No songs in the setlist yet.</p>}
       {editing ? (
-        <SetlistEditor items={items} songs={byId} busy={gigSave.saving} onChange={save} />
+        <SetlistEditor
+          items={editorItems}
+          songs={byId}
+          busy={gigSave.saving}
+          onChange={async (next) => {
+            setDraft(next);
+            return true;
+          }}
+        />
       ) : (
         <>
           <ul className="list">

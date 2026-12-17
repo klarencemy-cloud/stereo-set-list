@@ -51,6 +51,9 @@ const setlistRow = (text: string) => (own: string, el: Element | null) =>
   own.trim() === text ||
   (!!el?.classList.contains("setlist-line") && (el.textContent ?? "").replace(/\s+/g, " ").trim() === text);
 
+/** Saves the setlist being edited (the edit header's Save). */
+const saveSetlist = () => fireEvent.click(screen.getByRole("button", { name: "Save setlist" }));
+
 /** An edit-mode row (a song or a break), found through its drag handle. */
 const rowOf = (dragLabel: string) => screen.getByRole("button", { name: dragLabel }).closest("li") as HTMLElement;
 
@@ -571,6 +574,8 @@ describe("GigPage", () => {
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove" }));
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+    saveSetlist();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s2") }, "v1"));
   });
 
@@ -578,7 +583,7 @@ describe("GigPage", () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    const heading = screen.getByRole("heading", { name: "Setlist" });
+    const heading = screen.getByRole("heading", { name: "Edit setlist" });
     const search = screen.getByLabelText("Find songs to add");
     const firstRow = screen.getByRole("button", { name: "Drag Alpha" });
     expect(heading.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -602,21 +607,60 @@ describe("GigPage", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Delta — D" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — E" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
-    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s1", "s2", "s4", "s3") }, "v1"));
     expect(await screen.findByText(setlistRow("3. Delta — Key: D"))).toBeInTheDocument();
     expect(screen.getByText(setlistRow("4. Gamma — Key: E"))).toBeInTheDocument();
+    saveSetlist();
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s1", "s2", "s4", "s3") }, "v1"));
+    // Saved: back to the setlist view, in the new order.
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
+    expect(screen.getByText(setlistRow("3. Delta — Key: D")).closest("a")).toHaveAttribute("href", "/songs/s4?gig=g1");
   });
 
-  it("keeps the ticked songs when adding them fails, so they can be added again", async () => {
-    mocked.updateGig.mockRejectedValue(new ApiError(400, "too many"));
+  it("keeps the edited setlist when Save fails, so Save can be pressed again", async () => {
+    mocked.updateGig.mockRejectedValueOnce(new ApiError(400, "too many"));
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — E" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    saveSetlist();
     expect(await screen.findByRole("alert")).toHaveTextContent("too many");
-    expect(screen.getByRole("checkbox", { name: "Gamma — E" })).toBeChecked();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Drag Gamma" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save setlist" })).toBeEnabled());
+    saveSetlist();
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(2));
+    expect(mocked.updateGig.mock.calls[1][1]).toEqual({ setlist: sl("s1", "s2", "s3") });
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
+  });
+
+  it("Cancel throws the changes away, asking first, and saves nothing", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    // Nothing changed: no question.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove" }));
+    confirm.mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Drag Beta" })).toBeInTheDocument();
+    confirm.mockReturnValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+    expect(await screen.findByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it("Save with nothing changed just closes the editor", async () => {
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    saveSetlist();
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
+    expect(mocked.updateGig).not.toHaveBeenCalled();
   });
 
   it("deletes the gig after confirm and goes home", async () => {
@@ -727,7 +771,7 @@ describe("GigPage setlist items", () => {
     expect(await screen.findByText(setlistRow("2. Beta"))).toBeInTheDocument();
     expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    expect(within(rowOf("Drag Beta")).getByText("2. Beta")).toBeInTheDocument();
+    expect(within(rowOf("Drag Beta")).getByText(setlistRow("2. Beta"))).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Gamma" })).toBeInTheDocument();
   });
 
@@ -745,14 +789,17 @@ describe("GigPage setlist items", () => {
     const note = screen.getByLabelText("Note for Alpha");
     fireEvent.change(note, { target: { value: " Segue " } });
     fireEvent.blur(note);
+    await waitFor(() => expect(screen.getByLabelText("Note for Alpha")).toHaveValue("Segue"));
+    saveSetlist();
     await waitFor(() =>
       expect(mocked.updateGig).toHaveBeenCalledWith("g1", {
         setlist: [{ type: "song", songId: "s1", note: "Segue" }, { type: "song", songId: "s2" }],
       }, "v1"),
     );
-    await waitFor(() => expect(screen.getByLabelText("Note for Alpha")).toHaveValue("Segue"));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
     fireEvent.change(screen.getByLabelText("Note for Alpha"), { target: { value: "" } });
     fireEvent.blur(screen.getByLabelText("Note for Alpha"));
+    saveSetlist();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(2));
     expect(mocked.updateGig.mock.calls[1][1]).toStrictEqual({ setlist: sl("s1", "s2") });
   });
@@ -765,6 +812,7 @@ describe("GigPage setlist items", () => {
     const note = screen.getByLabelText("Note for Alpha");
     fireEvent.change(note, { target: { value: "capo 2" } });
     fireEvent.blur(note);
+    saveSetlist();
     expect(await screen.findByRole("alert")).toHaveTextContent("nope");
     await waitFor(() => expect(screen.getByLabelText("Note for Alpha")).toBeEnabled());
     expect(screen.getByLabelText("Note for Alpha")).toHaveValue("capo 2");
@@ -779,9 +827,11 @@ describe("GigPage setlist items", () => {
     const label = screen.getByLabelText("Label for Set 2");
     fireEvent.change(label, { target: { value: "Second half" } });
     fireEvent.blur(label);
+    saveSetlist();
     expect(await screen.findByRole("alert")).toHaveTextContent("nope");
-    await waitFor(() => expect(screen.getByLabelText("Label for Set 2")).toBeEnabled());
-    expect(screen.getByLabelText("Label for Set 2")).toHaveValue("Second half");
+    // The renamed break keeps its new name (and its handle is named after it) until Save works.
+    await waitFor(() => expect(screen.getByLabelText("Label for Second half")).toBeEnabled());
+    expect(screen.getByLabelText("Label for Second half")).toHaveValue("Second half");
   });
 
   it("does not save when a note is blurred unchanged", async () => {
@@ -797,11 +847,12 @@ describe("GigPage setlist items", () => {
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(screen.getByRole("button", { name: "Add set break" }));
+    expect(await screen.findByLabelText("Label for Set 2")).toBeInTheDocument();
+    saveSetlist();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
     const { setlist } = mocked.updateGig.mock.calls[0][1];
     expect(setlist).toHaveLength(3);
     expect(setlist[2]).toEqual({ type: "break", label: "Set 2", id: expect.any(String) });
-    expect(await screen.findByLabelText("Label for Set 2")).toBeInTheDocument();
   });
 
   it("renames a break on blur, and a break has its own Remove button", async () => {
@@ -812,14 +863,15 @@ describe("GigPage setlist items", () => {
     const label = screen.getByLabelText("Label for Set 2");
     fireEvent.change(label, { target: { value: "Second half" } });
     fireEvent.blur(label);
+    // The handle is named after the break, which has just been renamed.
+    const row = await waitFor(() => rowOf("Drag Second half"));
+    expect(within(row).getByRole("button", { name: "Remove" })).toBeInTheDocument();
+    saveSetlist();
     await waitFor(() =>
       expect(mocked.updateGig).toHaveBeenCalledWith("g1", {
         setlist: [withBreak[0], { type: "break", id: "k1", label: "Second half" }, withBreak[2]],
       }, "v1"),
     );
-    // The handle is named after the break, which has just been renamed.
-    const row = await waitFor(() => rowOf("Drag Second half"));
-    expect(within(row).getByRole("button", { name: "Remove" })).toBeInTheDocument();
   });
 
   it("removes a break", async () => {
@@ -828,6 +880,7 @@ describe("GigPage setlist items", () => {
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(within(rowOf("Drag Set 2")).getByRole("button", { name: "Remove" }));
+    saveSetlist();
     await waitFor(() =>
       expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: [withBreak[0], withBreak[2]] }, "v1"),
     );
@@ -972,15 +1025,17 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
   const conflict = (current: object) =>
     new ApiError(409, "Someone else changed this gig. Reload to see their changes.", current);
 
-  it("a setlist save that clashes keeps the old setlist, explains, and Reload shows theirs", async () => {
+  it("a setlist save that clashes keeps the edit in the editor, explains, and Reload shows theirs", async () => {
     const theirs = { ...gig, setlist: sl("s3"), songIds: ["s3"], updatedAt: "v2" };
     mocked.updateGig.mockRejectedValue(conflict(theirs));
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove" }));
+    saveSetlist();
     expect(await screen.findByRole("alert")).toHaveTextContent("Someone else changed this gig");
-    expect(rowOf("Drag Alpha")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
+    expect(rowOf("Drag Beta")).toBeInTheDocument();
     const theirSongs = songs.map((s) => ({ ...s }));
     mocked.listSongs.mockResolvedValue(theirSongs);
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
@@ -994,6 +1049,7 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
 
     mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...theirs, ...patch, updatedAt: "v3" }));
     fireEvent.click(within(rowOf("Drag Gamma")).getByRole("button", { name: "Remove" }));
+    saveSetlist();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: [] }, "v2"));
   });
 
@@ -1003,8 +1059,10 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove" }));
+    saveSetlist();
     await screen.findByRole("button", { name: "Reload" });
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -1082,6 +1140,7 @@ describe("GigPage coming back to it", () => {
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove" }));
+    saveSetlist();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalled());
     await act(async () => {});
     first.unmount();

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { GripIcon } from "./Icons";
 
 /**
  * One row of a list reordered by dragging (a setlist, a song's reference videos). Only the handle starts
@@ -36,7 +37,7 @@ export default function SortableRow({
           {...attributes}
           {...listeners}
         >
-          <span aria-hidden="true">{"⠿"}</span>
+          <GripIcon size={20} />
         </button>
         {children}
       </div>

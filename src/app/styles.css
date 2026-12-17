@@ -966,3 +966,26 @@ body.stage { padding-bottom: 0; }
 }
 /* The wide-screen side column must not turn the printed setlist into a grid. */
 @media print { .gig-page:has(> .print-setlist) { display: block; } }
+
+/* Setlist editing */
+.setlist-head.editing { display: grid; grid-template-columns: 1fr auto 1fr; }
+.setlist-head.editing h2 { font-size: 16px; font-weight: 700; text-align: center; }
+.setlist-head.editing > :first-child { justify-self: start; }
+.setlist-head.editing > :last-child { justify-self: end; }
+.btn.quiet { background: none; border-color: transparent; }
+.edit-hint { margin: 8px 4px; font-size: 13px; }
+.add-songs-heading { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.add-songs-list { border-radius: var(--radius-ctl); }
+.add-songs-row { border-bottom: 1px solid var(--raised); }
+.add-songs-row input { accent-color: var(--accent); }
+.list-row.editing { gap: 6px; min-height: 52px; padding: 4px 0; border-bottom-color: var(--raised); }
+.list-row.editing .setlist-line { flex: 1 1 0; flex-basis: 0; min-width: 0; }
+.list-row.editing .setlist-note-edit { padding-left: 50px; padding-bottom: 6px; }
+.list-row.editing .setlist-note-edit .input { min-height: 40px; padding: 6px 10px; font-size: 14px; background: var(--raised); border-color: transparent; }
+.list-row.editing.setlist-break .input { font-weight: 700; color: var(--accent-ink); }
+.drag-handle { color: var(--muted); }
+.remove-btn { color: var(--muted); flex: none; }
+.remove-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.add-break { width: 100%; margin-top: 16px; border-style: dashed; border-color: var(--accent-ink); background: transparent; color: var(--accent-ink); font-weight: 700; }
+.list-row.editing .drag-handle { border-color: transparent; width: 36px; }
+.list-row.editing.setlist-break .grow { flex: 1 1 0; }

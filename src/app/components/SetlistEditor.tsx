@@ -14,6 +14,7 @@ import AddSongsPicker from "./AddSongsPicker";
 import SortableRow from "./SortableRow";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import { shownBandKey } from "./useSpelling";
+import { CloseIcon, PlusIcon } from "./Icons";
 
 interface Props {
   items: SetlistItem[];
@@ -113,8 +114,8 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
           <ul className="list">
             {items.map((item, i) => {
               const buttons = (
-                <button type="button" className="btn" disabled={busy} onClick={() => remove(i)}>
-                  Remove
+                <button type="button" className="icon-btn remove-btn" aria-label="Remove" disabled={busy} onClick={() => remove(i)}>
+                  <CloseIcon size={18} />
                 </button>
               );
               if (item.type === "break") {
@@ -144,7 +145,17 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
               songNumber++;
               return (
                 <SortableRow key={itemKey(item)} id={itemKey(item)} dragLabel={`Drag ${song.title}`} disabled={busy}>
-                  <span className="grow">{`${songNumber}. ${song.title}${song.bandKey ? ` — Key: ${shownBandKey(song)}` : ""}`}</span>
+                  {/* Read as "1. Title — Key: A", as in the setlist view; the key shows as a chip. */}
+                  <span className="grow setlist-line">
+                    <span className="setlist-num">{`${songNumber}.`}</span>{" "}
+                    <span className="setlist-title">{song.title}</span>
+                    {song.bandKey && (
+                      <span className="key-chip">
+                        <span className="sr-only"> — Key: </span>
+                        {shownBandKey(song)}
+                      </span>
+                    )}
+                  </span>
                   {buttons}
                   <span className="setlist-note-edit">
                     <BlurField
@@ -166,7 +177,8 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
           </ul>
         </SortableContext>
       </DndContext>
-      <button type="button" className="btn" disabled={busy} onClick={addBreak}>
+      <button type="button" className="btn add-break" disabled={busy} onClick={addBreak}>
+        <PlusIcon size={18} />
         Add set break
       </button>
     </>

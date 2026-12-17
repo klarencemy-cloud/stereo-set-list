@@ -109,3 +109,19 @@ export function DownloadIcon(p: IconProps) {
     </Icon>
   );
 }
+
+export function CloseIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M18 6L6 18M6 6l12 12" />
+    </Icon>
+  );
+}
+
+export function GripIcon(p: IconProps) {
+  return (
+    <svg className="icon" width={p.size ?? 20} height={p.size ?? 20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
+    </svg>
+  );
+}
