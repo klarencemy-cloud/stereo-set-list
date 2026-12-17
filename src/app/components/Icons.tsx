@@ -93,3 +93,19 @@ export function ChevronLeftIcon(p: IconProps) {
     </Icon>
   );
 }
+
+export function MoreIcon(p: IconProps) {
+  return (
+    <svg className="icon" width={p.size ?? 24} height={p.size ?? 24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d="M5 12h.01M12 12h.01M19 12h.01" />
+    </svg>
+  );
+}
+
+export function DownloadIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+    </Icon>
+  );
+}

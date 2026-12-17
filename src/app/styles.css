@@ -263,7 +263,8 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
   text-align: center;
 }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.62); }
-.bottom-sheet {
+.bottom-sheet,
+.gig-actions.open {
   position: fixed;
   left: 0;
   right: 0;
@@ -276,7 +277,8 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
   border-top: 1px solid var(--border);
   border-radius: 20px 20px 0 0;
 }
-.bottom-sheet::before {
+.bottom-sheet::before,
+.gig-actions.open::before {
   content: "";
   display: block;
   width: 40px;
@@ -878,3 +880,89 @@ body.stage { padding-bottom: 0; }
   .gigs-page .next-gig-main { display: contents; }
   .gigs-page .next-gig .gig-cover.wide { grid-row: span 2; height: 100% !important; min-height: 180px; }
 }
+
+/* Page bar: back link and the More button, under the site's top bar. */
+.page-bar { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0 -8px; }
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.btn.small { min-height: 40px; padding: 0 12px; font-size: 14px; }
+
+/* Gig page */
+.gig-page .gig-head { gap: 14px; margin: 4px 0 16px; }
+.gig-page .gig-head .grow { padding-top: 0; }
+.gig-page .gig-head h1 { font-size: 24px; }
+.gig-primary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.setlist-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.setlist-head h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.gig-page .list { margin-top: 0; }
+.setlist-row { min-height: 48px; padding: 8px 2px; border-bottom-color: var(--raised); }
+.setlist-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.setlist-num { width: 24px; flex: none; color: var(--muted); font-size: 13px; text-align: right; }
+.setlist-title { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.setlist-line .key-chip { flex: none; }
+.setlist-row .setlist-note { padding-left: 36px; font-size: 0.85rem; }
+.setlist-row > .badge { flex: none; margin-top: 0; border-color: var(--accent-ink); }
+
+/* The gig's More menu: hidden until More opens it as a bottom sheet (phones); a side column on wide screens. */
+.gig-actions { display: none; }
+.gig-actions.open { display: block; }
+.action-group { display: flex; flex-direction: column; padding: 4px 0; }
+.action-group + .action-group { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
+.action,
+.gig-actions .cover-buttons .btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+.gig-actions .cover-buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+.action.danger { color: var(--error); font-weight: 600; }
+.action:disabled { opacity: 0.5; cursor: not-allowed; }
+.menu-cancel { width: 100%; margin-top: 8px; background: var(--raised); border-color: var(--raised); }
+.sheet-backdrop.solid { background: var(--bg); }
+.stage-pdf-sheet .row h2 { margin: 0; }
+.stage-pdf-sheet .stage-download { position: static; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; padding: 0; background: none; border: 0; }
+
+@media (min-width: 900px) {
+  .gig-page { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 32px; align-items: start; }
+  .gig-page > .page-bar { grid-column: 1 / -1; }
+  .gig-page .more-btn, .gig-page .menu-backdrop, .gig-page .menu-cancel { display: none; }
+  .gig-page .gig-head h1 { font-size: 34px; }
+  .gig-actions,
+  .gig-actions.open {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-height: none;
+    padding: 0;
+    background: none;
+    border: 0;
+    transform: none;
+    width: auto;
+  }
+  .gig-actions.open::before { content: none; }
+  .action-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 12px 16px; }
+  .action-group + .action-group { margin-top: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+}
+/* The wide-screen side column must not turn the printed setlist into a grid. */
+@media print { .gig-page:has(> .print-setlist) { display: block; } }
