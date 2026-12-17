@@ -5,7 +5,7 @@ import { loadSetlist, loadSong, peekSong, prefetchSong, rememberSong } from "../
 import { showThenRefresh } from "../cache";
 import type { Song, SongInput } from "../../shared/types";
 import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
-import { useSpelling } from "../components/useSpelling";
+import { shownBandKey, useSpelling } from "../components/useSpelling";
 import ChordSheet from "../components/ChordSheet";
 import TrackPlayer from "../components/TrackPlayer";
 import ExternalLink from "../components/ExternalLink";
@@ -18,6 +18,16 @@ import { useWakeLock } from "../components/useWakeLock";
 import { useSongSpeed } from "../components/useSongSpeed";
 import { useStageMode } from "../components/useStageMode";
 import type { StageState } from "../components/stageEntry";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  HeadphonesIcon,
+  MonitorIcon,
+  PauseIcon,
+  PencilIcon,
+  PlayIcon,
+} from "../components/Icons";
 import { useFontSize } from "../components/useFontSize";
 import { useVersionedRecord } from "../components/useVersionedRecord";
 import { useSwipe } from "../components/useSwipe";
@@ -40,8 +50,10 @@ interface Neighbours {
   /** This song's title and place in the setlist, for stage to show when the song itself can't load. */
   title: string | null;
   place: { at: number; of: number } | null;
+  /** The next song's title, for the floating bar. */
+  nextTitle: string | null;
 }
-const NO_NEIGHBOURS: Neighbours = { prev: null, next: null, breaks: [], title: null, place: null };
+const NO_NEIGHBOURS: Neighbours = { prev: null, next: null, breaks: [], title: null, place: null, nextTitle: null };
 
 
 export default function SongPage() {
@@ -58,7 +70,12 @@ export default function SongPage() {
   const [running, setRunning] = useState(false);
   const speed = useSongSpeed(id);
   const stage = useStageMode();
-  const [showTranspose, setShowTranspose] = useState(false);
+  // The Listen sheet: closed by hiding it, so a playing preview keeps playing.
+  const [listening, setListening] = useState(false);
+  // Opened from a gig, the bar is expected (most songs in a gig have a neighbour), so the controls start there.
+  const lastHadBar = useRef(!!gigId);
+  // Re-renders once the next song is on this phone, for its key in the bar (the value itself is read from the cache).
+  const [, setNextLoaded] = useState<string | null>(null);
   const chords = useShowChords();
   const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
@@ -72,7 +89,7 @@ export default function SongPage() {
     songSave.load(null);
     setError(null);
     setRunning(false);
-    setShowTranspose(false);
+    setListening(false);
     setChoosingPrint(false);
     setPrintJob(null);
     setShowMetronome(false);
@@ -109,9 +126,11 @@ export default function SongPage() {
           breaks: breaksAfter[id] ?? [],
           title: titles[id] ?? null,
           place: { at: i + 1, of: ids.length },
+          nextTitle: next ? titles[next] ?? null : null,
         });
-        // Fetch the neighbours now so Next and Previous open instantly.
-        if (next) prefetchSong(next);
+        // Fetch the neighbours now so Next and Previous open instantly. The same one request prefetchSong makes;
+        // once the next song is here, the floating bar can show its key.
+        if (next) loadSong(next).then(() => alive && setNextLoaded(next), () => {});
         if (prev) prefetchSong(prev);
       },
       () => {
@@ -235,64 +254,122 @@ export default function SongPage() {
     );
   }
 
+  const hasListen = !!song.spotifyTrackId || (song.referenceVideos?.length ?? 0) > 0;
+  // The floating bar: only when opened from a gig and the song has a neighbour (as the old Previous / Next row).
+  // While the next song's neighbours load, the bar keeps its last answer, so the controls don't jump about.
+  const hasBar = gigId ? (neighbours.place ? !!(neighbours.prev || neighbours.next) : lastHadBar.current) : false;
+  lastHadBar.current = hasBar;
+  // The next song's key, only if this phone already holds that song (it is fetched ahead): never fetched for it.
+  const nextSong = neighbours.next ? peekSong(neighbours.next) : undefined;
+  const nextKey = nextSong ? shownBandKey(nextSong) : "";
+
+  const autoscroll = (
+    <button type="button" className={hasBar ? "bar-play" : "tool-btn tool-yellow"} aria-label="Autoscroll" aria-pressed={running} onClick={() => setRunning((r) => !r)}>
+      {running ? <PauseIcon size={hasBar ? 22 : 16} /> : <PlayIcon size={hasBar ? 22 : 16} />}
+      {!hasBar && <span aria-hidden="true">Autoscroll</span>}
+    </button>
+  );
+  const speedButton = (
+    <button type="button" className={hasBar ? "bar-speed" : "tool-btn"} onClick={speed.cycle}>
+      {`Speed: ${speed.speed}`}
+    </button>
+  );
+
   return (
-    <main className="page song-page">
+    <main className={hasBar ? "page song-page has-song-bar" : "page song-page"}>
       {exitStage}
+      <div className="page-bar song-bar-top">
+        {gigId ? (
+          <Link className="back-link" to={`/gigs/${gigId}`}>
+            <ChevronLeftIcon />
+            Back to gig
+          </Link>
+        ) : (
+          <Link className="back-link" to="/songs">
+            <ChevronLeftIcon />
+            All songs
+          </Link>
+        )}
+        {neighbours.place && <span className="song-place muted">{`${neighbours.place.at} of ${neighbours.place.of}`}</span>}
+        <Link
+          className="icon-btn"
+          aria-label="Edit"
+          to={`/songs/${song.id}/edit${gigId ? `?gig=${encodeURIComponent(gigId)}` : ""}`}
+        >
+          <PencilIcon size={20} />
+        </Link>
+      </div>
       <h1 className="song-title">{song.title}</h1>
       {song.artist && (
         <p className="song-by">
           <span className="muted">by</span> <strong>{song.artist}</strong>
         </p>
       )}
-      <div className="pill-row">
-        <button type="button" className="pill pill-yellow" onClick={() => setRunning((r) => !r)}>
-          <span aria-hidden="true">{running ? "\u23f8" : "\u25b6"}</span> Autoscroll
-        </button>
-        <button type="button" className="pill" onClick={speed.cycle}>
-          {`Speed: ${speed.speed}`}
-        </button>
-        <div className="pill pill-split" role="group" aria-label="Text size">
-          <button type="button" aria-label="Smaller text" disabled={!font.canShrink} onClick={font.smaller}>
-            {"A−"}
+      <p className="song-info">
+        <span className="key-chip info-chip">Key: <strong>{shownKey}</strong></span>
+        <span className="info-chip">{song.capo > 0 ? `Capo: ${song.capo}` : "No capo"}</span>
+        {source && <ExternalLink href={source}>Source</ExternalLink>}
+      </p>
+      {keyUnknown && <p className="muted key-note">{KEY_UNKNOWN}</p>}
+      {setlistNote && <p className="setlist-note" role="note">{setlistNote}</p>}
+      <div className="tool-scroll">
+        <div className="tool-row" role="toolbar" aria-label="Song tools">
+          {!hasBar && autoscroll}
+          {!hasBar && speedButton}
+          <TransposeControl bandKey={shownKey} onChange={transpose} busy={songSave.saving} />
+          <div className="tool-group" role="group" aria-label="Text size">
+            <button type="button" aria-label="Smaller text" disabled={!font.canShrink} onClick={font.smaller}>
+              {"A−"}
+            </button>
+            <button type="button" aria-label="Bigger text" disabled={!font.canGrow} onClick={font.bigger}>
+              A+
+            </button>
+          </div>
+          {/* Shows this phone's spelling for the song; only this phone changes, so it never saves. */}
+          <button
+            type="button"
+            className="tool-btn"
+            aria-label={showsFlats ? "Show sharps" : "Show flats"}
+            onClick={toggleSpelling}
+          >
+            {showsFlats ? "♭" : "♯"}
           </button>
-          <button type="button" aria-label="Bigger text" disabled={!font.canGrow} onClick={font.bigger}>
-            A+
+          <button type="button" className={chords.on ? "tool-btn tool-on" : "tool-btn"} aria-pressed={!chords.on} onClick={chords.toggle}>
+            {chords.on ? "Chords: on" : "Chords: off"}
+          </button>
+          {hasListen && (
+            <button
+              type="button"
+              className="tool-btn"
+              aria-expanded={listening}
+              aria-controls="listen-sheet"
+              onClick={() => setListening((v) => !v)}
+            >
+              <HeadphonesIcon size={16} />
+              Listen
+            </button>
+          )}
+          <button
+            type="button"
+            className="tool-btn"
+            aria-expanded={showMetronome}
+            onClick={() => setShowMetronome((v) => !v)}
+          >
+            {metroPlaying && <span className="live-dot" aria-hidden="true" />}
+            Metronome
+            {tempo.bpm !== null && ` · ${tempo.bpm}`}
+            {metroPlaying && <span className="sr-only"> (playing)</span>}
+          </button>
+          <button type="button" className="tool-btn" aria-pressed={stage.on} onClick={stage.toggle}>
+            <MonitorIcon size={16} />
+            Stage
+          </button>
+          <button type="button" className="tool-btn" aria-expanded={choosingPrint} onClick={() => setChoosingPrint((v) => !v)}>
+            Print lyrics
           </button>
         </div>
-        <button type="button" className="pill" aria-expanded={showTranspose} onClick={() => setShowTranspose((v) => !v)}>
-          Transpose
-        </button>
-        {/* Shows this phone's spelling for the song; only this phone changes, so it never saves. */}
-        <button
-          type="button"
-          className="pill"
-          aria-label={showsFlats ? "Show sharps" : "Show flats"}
-          onClick={toggleSpelling}
-        >
-          {showsFlats ? "♭" : "♯"}
-        </button>
-        <button type="button" className="pill" aria-pressed={!chords.on} onClick={chords.toggle}>
-          {chords.on ? "Chords: on" : "Chords: off"}
-        </button>
-        <button type="button" className="pill" aria-pressed={stage.on} onClick={stage.toggle}>
-          Stage
-        </button>
-        <button type="button" className="pill" aria-expanded={choosingPrint} onClick={() => setChoosingPrint((v) => !v)}>
-          Print lyrics
-        </button>
-        <button
-          type="button"
-          className="pill"
-          aria-expanded={showMetronome}
-          onClick={() => setShowMetronome((v) => !v)}
-        >
-          {metroPlaying && <span className="live-dot" aria-hidden="true" />}
-          Metronome
-          {tempo.bpm !== null && ` · ${tempo.bpm}`}
-          {metroPlaying && <span className="sr-only"> (playing)</span>}
-        </button>
-        <Link className="pill" to={`/songs/${song.id}/edit${gigId ? `?gig=${encodeURIComponent(gigId)}` : ""}`}>Edit</Link>
       </div>
+      <p className="muted transpose-note">Changes the key for the whole band.</p>
       {choosingPrint && (
         <PrintLyricsChoice
           busy={printer.busy}
@@ -314,32 +391,37 @@ export default function SongPage() {
           saving={songSave.saving}
         />
       )}
-      {showTranspose && <TransposeControl bandKey={shownKey} onChange={transpose} busy={songSave.saving} />}
       {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
       <SaveNotice error={songSave.error} conflict={songSave.conflict} onReload={songSave.reload} />
       {error && <p role="alert" className="error">{error}</p>}
-      {setlistNote && <p className="setlist-note" role="note">{setlistNote}</p>}
-      <p className="song-info">
-        <span>Key: <strong>{shownKey}</strong></span>
-        {" \u00b7 "}
-        <span>{song.capo > 0 ? `Capo: ${song.capo}` : "No capo"}</span>
-        {source && (
-          <>
-            {" \u00b7 "}
-            <ExternalLink href={source}>Source</ExternalLink>
-          </>
-        )}
-      </p>
-      {keyUnknown && <p className="muted key-note">{KEY_UNKNOWN}</p>}
       {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
-      {/* Copies saved before links existed have no spotifyTrackId: no player, the same as "". */}
-      {/* On stage only the chords show: neither player. */}
-      {!stage.on && song.spotifyTrackId && (
-        <OriginalRecording key={song.spotifyTrackId} spotifyTrackId={song.spotifyTrackId} />
-      )}
-      {/* Keyed by song, so the next song in a gig starts closed on its own first video. */}
-      {!stage.on && song.referenceVideos && song.referenceVideos.length > 0 && (
-        <ReferenceVideos key={song.id} videos={song.referenceVideos} />
+      {/* The players live in the Listen sheet, mounted while the song is open (closing only hides it, so a preview
+          keeps playing). On stage only the chords show: neither player (stage returns before this). */}
+      {hasListen && (
+        <>
+          {listening && <div className="sheet-backdrop" onClick={() => setListening(false)} />}
+          <section
+            id="listen-sheet"
+            className={listening ? "listen-sheet open" : "listen-sheet"}
+            role="region"
+            aria-label="Listen"
+          >
+            <div className="row">
+              <h2>Listen</h2>
+              <button type="button" className="icon-btn" aria-label="Close" onClick={() => setListening(false)}>
+                <CloseIcon size={20} />
+              </button>
+            </div>
+            {/* Copies saved before links existed have no spotifyTrackId: no player, the same as "". */}
+            {song.spotifyTrackId && (
+              <OriginalRecording key={song.spotifyTrackId} spotifyTrackId={song.spotifyTrackId} />
+            )}
+            {/* Keyed by song, so the next song in a gig starts closed on its own first video. */}
+            {song.referenceVideos && song.referenceVideos.length > 0 && (
+              <ReferenceVideos key={song.id} videos={song.referenceVideos} />
+            )}
+          </section>
+        </>
       )}
       {song.content.trim() === "" ? (
         <p className="muted">No lyrics or chords yet {"—"} tap Edit to add them.</p>
@@ -352,18 +434,37 @@ export default function SongPage() {
           onTap={() => setRunning(false)}
         />
       )}
-      {(neighbours.prev || neighbours.next) && (
-        <nav className="song-nav" aria-label="Setlist">
+      {hasBar && (
+        <nav className="song-bar" aria-label="Setlist">
           {neighbours.prev ? (
-            <Link className="pill" to={`/songs/${neighbours.prev}?gig=${gigId}`}>
-              <span aria-hidden="true">{"←"}</span> Previous song
+            <Link className="bar-prev" to={`/songs/${neighbours.prev}?gig=${gigId}`}>
+              <ChevronLeftIcon size={20} />
+              Previous song
             </Link>
-          ) : <span />}
+          ) : (
+            <span className="bar-prev bar-end">
+              <ChevronLeftIcon size={20} />
+              Start of set
+            </span>
+          )}
+          <span className="bar-middle">
+            {autoscroll}
+            {speedButton}
+          </span>
           {neighbours.next ? (
-            <Link className="pill pill-yellow" to={`/songs/${neighbours.next}?gig=${gigId}`}>
-              Next song <span aria-hidden="true">{"→"}</span>
+            <Link className="bar-next" to={`/songs/${neighbours.next}?gig=${gigId}`}>
+              <span className="bar-next-text">
+                <span className="bar-next-cap">{nextKey ? `Next song · ${nextKey}` : "Next song"}</span>
+                {neighbours.nextTitle && <span className="bar-next-title">{neighbours.nextTitle}</span>}
+              </span>
+              <ChevronRightIcon />
             </Link>
-          ) : <span />}
+          ) : (
+            <span className="bar-next bar-end">
+              End of set
+              <ChevronRightIcon />
+            </span>
+          )}
         </nav>
       )}
       {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}

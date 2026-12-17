@@ -125,3 +125,37 @@ export function GripIcon(p: IconProps) {
     </svg>
   );
 }
+
+export function PlayIcon(p: IconProps) {
+  return (
+    <svg className="icon" width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M8 5l12 7-12 7z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function PauseIcon(p: IconProps) {
+  return (
+    <svg className="icon" width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function PencilIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+    </Icon>
+  );
+}
+
+export function HeadphonesIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M3 14v-2a9 9 0 0 1 18 0v2" />
+      <rect x="3" y="14" width="4" height="6" rx="1" />
+      <rect x="17" y="14" width="4" height="6" rx="1" />
+    </Icon>
+  );
+}
