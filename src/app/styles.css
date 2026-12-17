@@ -1273,3 +1273,23 @@ body.stage { padding-bottom: 0; }
   .tool-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .tool-panel, .tool-panel.active { display: block; }
 }
+
+/* Stage mode controls: the new look (10 px corners, the dark bar surface). Slides, colours and layout are unchanged. */
+.stage-toolbar .pill,
+.stage-panel .pill,
+.stage-exit {
+  border-radius: var(--radius-ctl);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-color: var(--border);
+}
+.stage-toolbar .pill-split,
+.stage-panel .pill-split { padding: 3px; }
+.stage-toolbar .pill-split button,
+.stage-panel .pill-split button { min-height: 38px; border-radius: 7px; }
+.stage-toolbar .pill-split button[aria-pressed="true"],
+.stage-panel .pill-split button[aria-pressed="true"] { border-radius: 7px; }
+/* Yellow stays yellow (in light mode too), as before. */
+.stage-toolbar .pill.pill-yellow,
+.stage-panel .pill.pill-yellow { background: var(--pill-yellow); color: var(--pill-yellow-text); border-color: var(--pill-yellow); }
+.stage-toolbar > .stage-count { border-radius: var(--radius-ctl); }
+.stage-panel { border-radius: var(--radius-card); }
