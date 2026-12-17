@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
@@ -10,6 +10,7 @@ import { api } from "../../src/app/api";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import TracksPage from "../../src/app/pages/TracksPage";
 import { clearLists } from "../../src/app/listCache";
+import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 
 // The tab lists are kept between visits; each test starts with none.
 beforeEach(() => clearLists());
@@ -21,10 +22,12 @@ const track = { id: "t1", title: "Demo Song", size: 3, parts: 1, uploadedParts: 
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={["/tracks"]}>
-      <Routes>
-        <Route path="/tracks" element={<TracksPage />} />
-        <Route path="/songs/:id" element={<SongStub />} />
-      </Routes>
+      <NowPlayingProvider>
+        <Routes>
+          <Route path="/tracks" element={<TracksPage />} />
+          <Route path="/songs/:id" element={<SongStub />} />
+        </Routes>
+      </NowPlayingProvider>
     </MemoryRouter>,
   );
 }
@@ -126,9 +129,9 @@ describe("TracksPage upload title", () => {
     Object.values(mocked).forEach((f) => f.mockReset());
     mocked.listTracks.mockResolvedValue([]);
   });
-  // The upload form opens from Upload mp3.
+  // The upload form opens from Upload recording.
   const openUpload = () => {
-    if (!screen.queryByLabelText("mp3 file (max 25 MB)")) fireEvent.click(screen.getByRole("button", { name: "Upload mp3" }));
+    if (!screen.queryByLabelText("mp3 file (max 25 MB)")) fireEvent.click(screen.getByRole("button", { name: "Upload recording" }));
   };
   const pick = (name: string) => {
     openUpload();
@@ -226,10 +229,10 @@ describe("TracksPage redesign", () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  it("keeps the upload form closed until Upload mp3 opens it", async () => {
+  it("keeps the upload form closed until Upload recording opens it", async () => {
     renderPage();
     await screen.findByText("Demo Song");
-    const open = screen.getByRole("button", { name: "Upload mp3" });
+    const open = screen.getByRole("button", { name: "Upload recording" });
     expect(open).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText("mp3 file (max 25 MB)")).not.toBeInTheDocument();
     fireEvent.click(open);
@@ -240,7 +243,7 @@ describe("TracksPage redesign", () => {
     expect(screen.queryByLabelText("mp3 file (max 25 MB)")).not.toBeInTheDocument();
   });
 
-  it("plays the track in a docked player that names it, one at a time", async () => {
+  it("plays the track in the Now playing card that names it, one at a time", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
     const player = await screen.findByRole("region", { name: "Now playing" });
@@ -263,5 +266,81 @@ describe("TracksPage redesign", () => {
     expect(menu).toContainElement(screen.getByRole("button", { name: "Delete Demo Song" }));
     fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
     expect(screen.getByLabelText("Title for Demo Song")).toBeInTheDocument();
+  });
+});
+
+describe("TracksPage Now playing card", () => {
+  beforeEach(() => {
+    Object.values(mocked).forEach((f) => f.mockReset());
+    mocked.listTracks.mockResolvedValue([{ ...track, songId: "s1" }, { ...track, id: "t2", title: "Second", songId: "s2" }]);
+    mocked.getTrackPart.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
+    mocked.updateTrack.mockImplementation(async (_id: string, title: string) => ({ ...track, title }));
+    URL.createObjectURL = vi.fn(() => "blob:fake");
+    URL.revokeObjectURL = vi.fn();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("keeps playing after leaving the page", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    const audio = (await screen.findByRole("region", { name: "Now playing" })).querySelector("audio");
+    fireEvent.click(screen.getByRole("link", { name: "Second" }));
+    expect(await screen.findByText("song page s2")).toBeInTheDocument();
+    const player = screen.getByRole("region", { name: "Now playing" });
+    expect(player).toHaveTextContent("Demo Song");
+    // The same audio element: leaving the page didn't restart the song.
+    expect(player.querySelector("audio")).toBe(audio);
+  });
+
+  it("the card's title opens the song page", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    const player = await screen.findByRole("region", { name: "Now playing" });
+    fireEvent.click(within(player).getByRole("link", { name: "Demo Song" }));
+    expect(await screen.findByText("song page s1")).toBeInTheDocument();
+  });
+
+  it("the X stops the song and removes the card", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    await screen.findByRole("region", { name: "Now playing" });
+    fireEvent.click(screen.getByRole("button", { name: "Stop and close player" }));
+    expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake");
+    expect(document.querySelector(".track-card.playing")).toBeNull();
+  });
+
+  it("deleting the playing track stops it", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocked.deleteTrack.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    await screen.findByRole("region", { name: "Now playing" });
+    fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument());
+  });
+
+  it("renaming the playing track renames the card", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    await screen.findByRole("region", { name: "Now playing" });
+    fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
+    fireEvent.change(screen.getByLabelText("Title for Demo Song"), { target: { value: "Better" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Better"));
+  });
+
+  it("a slow first load doesn't replace a later pick", async () => {
+    let finishFirst: (b: ArrayBuffer) => void = () => {};
+    mocked.getTrackPart.mockImplementation((id: string) =>
+      id === "t1" ? new Promise((r) => (finishFirst = r)) : Promise.resolve(new Uint8Array([1]).buffer),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play Second" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second"));
+    finishFirst(new Uint8Array([1]).buffer);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second");
   });
 });

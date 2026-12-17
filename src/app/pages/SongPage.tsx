@@ -8,6 +8,7 @@ import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
 import { shownBandKey, useSpelling } from "../components/useSpelling";
 import ChordSheet from "../components/ChordSheet";
 import TrackPlayer from "../components/TrackPlayer";
+import { useNowPlaying } from "../components/NowPlaying";
 import ExternalLink from "../components/ExternalLink";
 import OriginalRecording from "../components/OriginalRecording";
 import ReferenceVideos from "../components/ReferenceVideos";
@@ -70,6 +71,7 @@ export default function SongPage() {
   const [running, setRunning] = useState(false);
   const speed = useSongSpeed(id);
   const stage = useStageMode();
+  const nowPlaying = useNowPlaying();
   // The Listen sheet: closed by hiding it, so a playing preview keeps playing.
   const [listening, setListening] = useState(false);
   // Opened from a gig, the bar is expected (most songs in a gig have a neighbour), so the controls start there.
@@ -184,9 +186,12 @@ export default function SongPage() {
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [openStage]);
 
-  // Autoscroll moves the page, which stage covers: stop it on the way in.
+  // Autoscroll moves the page, which stage covers: stop it on the way in. A band recording playing in the
+  // Now playing card stops too: the stage is for playing live.
   useEffect(() => {
-    if (stage.on) setRunning(false);
+    if (!stage.on) return;
+    setRunning(false);
+    nowPlaying.stop();
   }, [stage.on]);
 
   // Also shown while a song loads or fails to load: the top bar is hidden in stage mode, so this is the way out.

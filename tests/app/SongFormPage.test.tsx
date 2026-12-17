@@ -132,14 +132,14 @@ describe("SongFormPage", () => {
     expect(await screen.findByText("songs list")).toBeInTheDocument();
   });
 
-  it("warns that deleting an original song deletes the mp3, then returns to Original Songs", async () => {
+  it("warns that deleting an original song deletes its recording, then returns to Original Songs", async () => {
     mocked.getSong.mockResolvedValue({ ...stored, trackId: "t1" });
     mocked.deleteSong.mockResolvedValue(undefined);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderEdit();
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
     fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("This also deletes the mp3."));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("This also deletes its recording."));
     expect(await screen.findByText("original songs list")).toBeInTheDocument();
   });
 

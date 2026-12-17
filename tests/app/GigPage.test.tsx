@@ -1202,10 +1202,10 @@ describe("GigPage redesign: More menu, Stage mode, stage PDF", () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
-    const panel = screen.getByRole("region", { name: "Download" });
-    expect(within(panel).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+    const panel = screen.getByRole("region", { name: "Save" });
+    expect(within(panel).getByRole("button", { name: "Save stage PDF" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("region", { name: "Download" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Save" })).not.toBeInTheDocument();
   });
 
   it("shows each song's key as a chip, still read as '— Key: A'", async () => {

@@ -1218,28 +1218,70 @@ body.stage { padding-bottom: 0; }
   gap: 8px;
   padding-top: 4px;
 }
-.docked-player {
+/* Audio card: the one look for playing a band recording, inline on its song page or floating as Now playing. */
+.audio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 18px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+}
+.track-player .audio-card { margin-top: 10px; }
+/* Now playing: the card floating over every page while a band recording plays (the X stops it). */
+.now-playing {
   position: fixed;
   left: 12px;
   right: 12px;
   bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px);
   z-index: 15;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 14px;
-  border-radius: 18px;
-  background: var(--raised);
-  border: 1px solid var(--border);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
-.docked-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.docked-player audio { width: 100%; height: 40px; }
-.tracks-page.has-player { padding-bottom: 130px; }
+.audio-card-head { display: flex; align-items: center; gap: 4px; }
+.audio-card-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-card-close {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer;
+}
+.audio-card-close:hover { color: var(--text); background: var(--track); }
+.audio-card-row { display: flex; align-items: center; gap: 10px; }
+.audio-card-volume { flex: none; display: flex; align-items: center; gap: 4px; }
+.audio-card-mute {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer;
+}
+.audio-card-mute:hover { background: var(--track); }
+.audio-card-seek.audio-card-level { flex: none; width: 88px; }
+/* Phones: the seek bar keeps the width it needs; the volume moves to its own line under it. */
+@media (max-width: 599px) {
+  .audio-card-row { flex-wrap: wrap; row-gap: 2px; }
+  .audio-card-seek { flex-basis: 0; }
+  .audio-card-volume { order: 1; flex: 1 1 100%; padding-left: 46px; }
+  .audio-card-seek.audio-card-level { flex: 1; width: auto; }
+  .audio-card-volume.mute-only { order: 0; flex: none; padding-left: 0; }
+}
+.audio-card-toggle {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-text); cursor: pointer;
+}
+.audio-card-time { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.audio-card-seek {
+  flex: 1; min-width: 0; height: 4px; margin: 0; appearance: none; border-radius: 2px; cursor: pointer;
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--border) var(--filled));
+}
+.audio-card-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
+.audio-card-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
+body.has-player main.page { padding-bottom: 140px; }
+/* On a song opened from a gig the card sits just above the song bar (64px tall), so neither covers the other. */
+.has-song-bar ~ .now-playing { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px + 74px); }
+body.has-player main.page.has-song-bar { padding-bottom: 200px; }
+body.stage .now-playing { display: none; }
 @media (min-width: 900px) {
   .track-more-btn { display: none; }
   .track-menu, .track-menu.open { display: flex; flex-basis: auto; padding: 0; gap: 8px; }
-  .docked-player { left: 50%; right: auto; width: min(640px, 92vw); transform: translateX(-50%); bottom: 16px; }
+  .now-playing { left: 50%; right: auto; width: min(640px, 92vw); transform: translateX(-50%); bottom: 16px; }
+  .has-song-bar ~ .now-playing { bottom: calc(16px + 74px); }
 }
 .btn { white-space: nowrap; }
 .tracks-page h1 { font-size: 1.5rem; }
@@ -1295,5 +1337,5 @@ body.stage { padding-bottom: 0; }
 .stage-panel { border-radius: var(--radius-card); }
 /* The new floating parts never go on paper (the browser's own Print of a page). */
 @media print {
-  .song-bar, .docked-player, .listen-sheet, .sheet-backdrop, .gig-actions.open, .bottom-sheet { display: none !important; }
+  .song-bar, .now-playing, .listen-sheet, .sheet-backdrop, .gig-actions.open, .bottom-sheet { display: none !important; }
 }

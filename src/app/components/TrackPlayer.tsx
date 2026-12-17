@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { downloadFileName, loadTrackUrl } from "../upload";
+import AudioCard, { useBlobUrl } from "./AudioCard";
+import { useNowPlaying } from "./NowPlaying";
 
-/** Plays or downloads an original song's mp3. Nothing is fetched until a button is pressed. */
+/**
+ * A band recording's Play and Download on its song page. It plays here, in the same card as Now playing, but only
+ * on this page: moving to another song stops it. Nothing is fetched until a button is pressed.
+ */
 export default function TrackPlayer({ trackId }: { trackId: string }) {
-  const [url, setUrl] = useState<string | null>(null);
+  const nowPlaying = useNowPlaying();
+  const [url, swapUrl] = useBlobUrl();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const urlRef = useRef<string | null>(null);
-
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     };
   }, []);
 
@@ -34,9 +37,9 @@ export default function TrackPlayer({ trackId }: { trackId: string }) {
         URL.revokeObjectURL(loaded.url);
         return;
       }
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-      urlRef.current = loaded.url;
-      setUrl(loaded.url);
+      // One song at a time: a Now playing song from another page stops.
+      nowPlaying.stop();
+      swapUrl(loaded.url);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -74,7 +77,7 @@ export default function TrackPlayer({ trackId }: { trackId: string }) {
         </button>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
-      {url && <audio controls autoPlay src={url} style={{ width: "100%" }} />}
+      {url && <AudioCard label="Recording" url={url} onClose={() => swapUrl(null)} />}
     </div>
   );
 }

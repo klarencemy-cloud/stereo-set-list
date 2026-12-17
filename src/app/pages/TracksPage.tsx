@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useList } from "../listCache";
 import { downloadFileName, loadTrackUrl, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
+import { useNowPlaying } from "../components/NowPlaying";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
 
 export default function TracksPage() {
@@ -14,32 +15,19 @@ export default function TracksPage() {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadError, setUploadError] = useState("");
-  const [playing, setPlaying] = useState<{ id: string; url: string } | null>(null);
   const [loadingId, setLoadingId] = useState("");
   const [openingId, setOpeningId] = useState("");
   const [renamingId, setRenamingId] = useState("");
   const [draft, setDraft] = useState("");
-  // The upload form opens from Upload mp3; it stays open while an upload runs or has failed.
+  // The upload form opens from Upload recording; it stays open while an upload runs or has failed.
   const [showUpload, setShowUpload] = useState(false);
   // The track whose More menu (Rename, Delete) is open.
   const [menuId, setMenuId] = useState("");
   const navigate = useNavigate();
-  const urlRef = useRef<string | null>(null);
+  const player = useNowPlaying();
   const fileInput = useRef<HTMLInputElement>(null);
   // The title we filled in from a file name; only that (or an empty title) may be replaced by a later pick.
   const autoTitle = useRef("");
-
-  useEffect(() => {
-    return () => {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    };
-  }, []);
-
-  const stopPlaying = () => {
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    urlRef.current = null;
-    setPlaying(null);
-  };
 
   const onUpload = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,10 +53,7 @@ export default function TracksPage() {
     setError("");
     setLoadingId(t.id);
     try {
-      const url = await loadTrackUrl(t);
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-      urlRef.current = url;
-      setPlaying({ id: t.id, url });
+      await player.play(t);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -104,6 +89,7 @@ export default function TracksPage() {
     try {
       const updated = await api.updateTrack(t.id, draft.trim());
       setTracks((list) => (list ?? []).map((x) => (x.id === t.id ? { ...x, title: updated.title } : x)));
+      player.retitle(t.id, updated.title);
       setRenamingId("");
     } catch (err) {
       setError((err as Error).message);
@@ -127,7 +113,7 @@ export default function TracksPage() {
     if (!window.confirm(`Delete "${t.title}"? This also deletes its song page, lyrics and chords.`)) return;
     try {
       await api.deleteTrack(t.id);
-      if (playing?.id === t.id) stopPlaying();
+      if (player.now?.trackId === t.id) player.stop();
       await reload();
     } catch (err) {
       setError((err as Error).message);
@@ -137,11 +123,10 @@ export default function TracksPage() {
   // What went wrong with the last action here, else why the list couldn't be loaded.
   const shownError = error || loadError;
 
-  const playingTrack = playing ? (tracks ?? []).find((t) => t.id === playing.id) : undefined;
   const uploadOpen = showUpload || uploading || uploadError !== "";
 
   return (
-    <main className={playing ? "page tracks-page has-player" : "page tracks-page"}>
+    <main className="page tracks-page">
       <div className="row">
         <h1>Original Songs</h1>
         <button
@@ -153,7 +138,7 @@ export default function TracksPage() {
           onClick={() => setShowUpload((v) => !(v || uploadError !== ""))}
         >
           <UploadIcon size={18} />
-          Upload mp3
+          Upload recording
         </button>
       </div>
       {uploadOpen && (
@@ -193,7 +178,7 @@ export default function TracksPage() {
       {tracks !== null && tracks.length === 0 && <p className="muted">No songs yet. Upload the first one.</p>}
       <ul className="track-list">
         {(tracks ?? []).map((t) => (
-          <li key={t.id} className={playing?.id === t.id ? "track-card card playing" : "track-card card"}>
+          <li key={t.id} className={player.now?.trackId === t.id ? "track-card card playing" : "track-card card"}>
             <button
               type="button"
               className="track-play"
@@ -278,12 +263,6 @@ export default function TracksPage() {
           </li>
         ))}
       </ul>
-      {playing && (
-        <section className="docked-player" role="region" aria-label="Now playing">
-          <strong className="docked-title">{playingTrack?.title ?? ""}</strong>
-          <audio controls autoPlay src={playing.url} />
-        </section>
-      )}
     </main>
   );
 }

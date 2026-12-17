@@ -1,5 +1,5 @@
 import { SPOTIFY_PAGE_TRACKS, type PlaylistResult, type PlaylistTrack } from "../../../src/shared/playlist";
-import { isSpotifyTrackId } from "../../../src/shared/spotify";
+import { isSpotifyTrackId, spotifyIdFrom } from "../../../src/shared/spotify";
 
 /**
  * Reads a public Spotify playlist from its embed page, which needs no Spotify account or API key.
@@ -24,19 +24,7 @@ const ID = /^[A-Za-z0-9]{1,64}$/;
 
 /** The playlist id from an open.spotify.com playlist link or a spotify:playlist: URI, or null. */
 export function playlistIdFrom(input: string): string | null {
-  const s = input.trim();
-  const uri = s.match(/^spotify:playlist:([A-Za-z0-9]+)$/);
-  if (uri) return ID.test(uri[1]) ? uri[1] : null;
-  let u: URL;
-  try {
-    u = new URL(s);
-  } catch {
-    return null;
-  }
-  if (u.protocol !== "https:" || u.hostname !== "open.spotify.com") return null;
-  // /playlist/{id}, /intl-xx/playlist/{id}, /embed/playlist/{id}
-  const m = u.pathname.match(/^\/(?:intl-[a-z-]+\/|embed\/)?playlist\/([^/]+)\/?$/i);
-  return m && ID.test(m[1]) ? m[1] : null;
+  return spotifyIdFrom(input, "playlist", (id) => ID.test(id));
 }
 
 /** Spotify's own image servers. A cover link from anywhere else is never fetched or shown. */
