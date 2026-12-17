@@ -26,9 +26,6 @@ export function preferPlaybackAudio(): void {
 
 /** A bar of clicks the audio engine loops by itself: it keeps time with the screen off, when timers don't run. */
 export interface ClickLoop {
-  /** Audio time (s) at which this loop's bar 0 starts (or would have started), so its bar lines are origin + k·barS. */
-  origin: number;
-  barS: number;
   /** Stops it at `when` (audio s); before it has started, it never plays. Calling again moves the stop time. */
   stop(when?: number): void;
 }
@@ -61,8 +58,6 @@ export function startClickLoop(ctx: AudioContext, bpm: number, beatsPerBar: numb
   src.connect(ctx.destination);
   src.start(when, offset);
   return {
-    origin: when - offset,
-    barS,
     stop(at = 0) {
       try {
         src.stop(at);
