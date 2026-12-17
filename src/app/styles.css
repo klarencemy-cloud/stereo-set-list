@@ -1164,3 +1164,23 @@ body.stage { padding-bottom: 0; }
   .chords-write textarea { min-height: 60vh; }
   .chords-preview .sheet { max-height: 70vh; overflow: auto; font-size: 11px; }
 }
+
+/* Songs page */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.search-box:focus-within { border-color: var(--accent-ink); }
+.search-box input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: none; background: none; color: var(--text); font: inherit; }
+.chip-row { display: flex; gap: 8px; margin: 12px 0 4px; overflow-x: auto; scrollbar-width: none; }
+.chip-row .chip { flex: none; }
+.song-row { min-height: 60px; border-bottom-color: var(--raised); }
+.song-row > .icon { color: var(--muted); flex: none; }
+.song-row .badge { margin-right: 6px; }

@@ -52,9 +52,9 @@ describe("SongsPage original songs", () => {
     mocked.listSongs.mockResolvedValue([regular, { ...original, originalKey: "", bandKey: "" }]);
     renderPage();
     const row = (await screen.findByText("My Demo")).closest("a")!;
-    expect(row.querySelector(".pill")).toBeNull();
+    expect(row.querySelector(".key-chip")).toBeNull();
     const other = screen.getByText("Wonderwall").closest("a")!;
-    expect(within(other).getByText("C")).toHaveClass("pill");
+    expect(within(other).getByText("C")).toHaveClass("key-chip");
   });
 
   it("marks songs that have no chords yet", async () => {
@@ -69,5 +69,80 @@ describe("SongsPage original songs", () => {
     renderPage();
     const row = (await screen.findByText("My Demo")).closest("a")!;
     expect(row.querySelectorAll(".muted")).toHaveLength(0);
+  });
+});
+
+describe("SongsPage search and list (as on main)", () => {
+  it("lists songs A–Z, each opening its song page", async () => {
+    mocked.listSongs.mockResolvedValue([regular, original, { ...base, id: "s3", title: "Alpha" }]);
+    renderPage();
+    await screen.findByText("Wonderwall");
+    const titles = screen.getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("/songs/s")).map((a) => a.querySelector("strong")!.textContent);
+    expect(titles).toEqual(["Alpha", "My Demo", "Wonderwall"]);
+    expect(screen.getByText("Wonderwall").closest("a")).toHaveAttribute("href", "/songs/s1");
+    expect(screen.getByRole("link", { name: /Add song/ })).toHaveAttribute("href", "/songs/new");
+  });
+
+  it("searches by artist too, ignoring case, and says No matches.", async () => {
+    renderPage();
+    await screen.findByText("Wonderwall");
+    fireEvent.change(screen.getByLabelText("Search songs"), { target: { value: "OASIS" } });
+    expect(screen.getByText("Wonderwall")).toBeInTheDocument();
+    expect(screen.queryByText("My Demo")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search songs"), { target: { value: "zzz" } });
+    expect(screen.getByText("No matches.")).toBeInTheDocument();
+  });
+
+  it("says when there are no songs yet, while loading, and when loading failed", async () => {
+    mocked.listSongs.mockResolvedValue([]);
+    renderPage();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(await screen.findByText("No songs yet. Add the first one.")).toBeInTheDocument();
+  });
+
+  it("shows the load error", async () => {
+    mocked.listSongs.mockRejectedValue(new Error("offline"));
+    renderPage();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+});
+
+describe("SongsPage filter chips", () => {
+  const cover = { ...regular, hasChords: true };
+  const noChords = { ...base, id: "s3", title: "Bare", hasChords: false };
+  const chip = (name: string) => within(screen.getByRole("group", { name: "Filter songs" })).getByRole("button", { name });
+  const shownTitles = () => Array.from(document.querySelectorAll(".list-row strong"), (e) => e.textContent);
+
+  beforeEach(() => mocked.listSongs.mockResolvedValue([cover, original, noChords]));
+
+  it("starts on All", async () => {
+    renderPage();
+    await screen.findByText("Wonderwall");
+    expect(chip("All")).toHaveAttribute("aria-pressed", "true");
+    expect(shownTitles()).toEqual(["Bare", "My Demo", "Wonderwall"]);
+  });
+
+  it("filters to covers (no mp3), originals (with an mp3) and songs with no chords yet", async () => {
+    renderPage();
+    await screen.findByText("Wonderwall");
+    fireEvent.click(chip("Covers"));
+    expect(chip("Covers")).toHaveAttribute("aria-pressed", "true");
+    expect(chip("All")).toHaveAttribute("aria-pressed", "false");
+    expect(shownTitles()).toEqual(["Bare", "Wonderwall"]);
+    fireEvent.click(chip("Originals"));
+    expect(shownTitles()).toEqual(["My Demo"]);
+    fireEvent.click(chip("No chords"));
+    expect(shownTitles()).toEqual(["Bare"]);
+    fireEvent.click(chip("All"));
+    expect(shownTitles()).toEqual(["Bare", "My Demo", "Wonderwall"]);
+  });
+
+  it("works together with the search, and asks nothing more of the server", async () => {
+    renderPage();
+    await screen.findByText("Wonderwall");
+    fireEvent.click(chip("Covers"));
+    fireEvent.change(screen.getByLabelText("Search songs"), { target: { value: "demo" } });
+    expect(screen.getByText("No matches.")).toBeInTheDocument();
+    expect(mocked.listSongs).toHaveBeenCalledTimes(1);
   });
 });
