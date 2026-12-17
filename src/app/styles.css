@@ -1244,3 +1244,32 @@ body.stage { padding-bottom: 0; }
 .btn { white-space: nowrap; }
 .tracks-page h1 { font-size: 1.5rem; }
 @media (min-width: 900px) { .tracks-page h1 { font-size: 1.75rem; } }
+
+/* Tools: Tuner / Metronome tabs on phones (both mounted), side by side on wide screens. */
+.tool-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  margin: 8px 0 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.tool-tabs button { min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tool-tabs button[aria-selected="true"] { background: var(--border); color: var(--text); font-weight: 700; }
+.tool-panel { display: none; }
+.tool-panel.active { display: block; }
+.tool { border-radius: var(--radius-card); }
+.metro-flash { border-radius: var(--radius-card); background: var(--raised); border: 1px solid var(--border); }
+.metro-tempo .btn { min-width: 48px; min-height: 48px; border-radius: 12px; }
+.metro-slider { accent-color: var(--accent); }
+.tools-page .seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.tools-page .seg button { min-height: 46px; font-weight: 700; }
+.tools-page .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tools-page .actions .btn { min-height: 54px; border-radius: 14px; font-size: 15px; font-weight: 700; }
+@media (min-width: 900px) {
+  .tools-page { max-width: 1100px; }
+  .tool-tabs { display: none; }
+  .tool-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .tool-panel, .tool-panel.active { display: block; }
+}
