@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, RouterProvider, Route, Routes, createBrowserRouter, useLocation } from "react-router-dom";
 import { SITE_NAME } from "./config";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { CalendarIcon, DiscIcon, NoteIcon, SlidersIcon } from "./components/Icons";
 import SongsPage from "./pages/SongsPage";
 import SongFormPage from "./pages/SongFormPage";
 import SongPage from "./pages/SongPage";
@@ -25,8 +26,30 @@ export function AppRoutes() {
   return (
     <>
       <header className="topbar">
-        <img className="topbar-logo" src="/logo-64.png" alt="Stereobloc" width={28} height={28} />
-        <span>{SITE_NAME}</span>
+        <div className="topbar-brand">
+          <img className="topbar-logo" src="/logo-64.png" alt="Stereobloc" width={32} height={32} />
+          <span>{SITE_NAME}</span>
+        </div>
+        {/* One Main menu: a tab bar fixed to the bottom on phones, the top menu beside the logo on wide screens. */}
+        <nav className="bottom-nav" aria-label="Main">
+          <NavLink to="/" end>
+            <CalendarIcon />
+            <span>Gigs</span>
+          </NavLink>
+          <NavLink to="/songs">
+            <NoteIcon />
+            <span>Songs</span>
+          </NavLink>
+          <NavLink to="/tracks">
+            <DiscIcon />
+            <span className="nav-short">Originals</span>
+            <span className="nav-long">Original Songs</span>
+          </NavLink>
+          <NavLink to="/tools">
+            <SlidersIcon />
+            <span>Tools</span>
+          </NavLink>
+        </nav>
       </header>
       <ErrorBoundary resetKey={location.pathname}>
         <Routes>
@@ -41,12 +64,6 @@ export function AppRoutes() {
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>
       </ErrorBoundary>
-      <nav className="bottom-nav" aria-label="Main">
-        <NavLink to="/" end>Gigs</NavLink>
-        <NavLink to="/songs">Songs</NavLink>
-        <NavLink to="/tracks">Original Songs</NavLink>
-        <NavLink to="/tools">Tools</NavLink>
-      </nav>
     </>
   );
 }

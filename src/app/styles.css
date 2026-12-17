@@ -17,6 +17,14 @@
   /* Tuner: in tune, and the meter's track. */
   --good: #1a9e45;
   --track: #f1f1ec;
+  /* Redesign tokens. raised: chips, inputs on cards, floating bars. key: the key chip. */
+  --raised: #f1f1ec;
+  --key-bg: rgba(0, 114, 163, 0.12);
+  --key-text: #0072a3;
+  --radius-card: 14px;
+  --radius-ctl: 10px;
+  --topbar-h: 56px;
+  --tabbar-h: 68px;
   color-scheme: light dark;
 }
 
@@ -35,6 +43,9 @@
     --error: #ff8a9b;
     --good: #34c759;
     --track: #26262b;
+    --raised: #26262b;
+    --key-bg: rgba(0, 162, 232, 0.16);
+    --key-text: #5cc8f5;
   }
 }
 
@@ -46,7 +57,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  padding-bottom: 72px;
+  /* Room for the fixed tab bar, plus the iPhone home bar where the browser reports it. */
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 4px);
 }
 
 h1 { font-size: 1.5rem; margin: 0.5rem 0; }
@@ -55,15 +67,14 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-weight: 700;
-  padding: 12px 16px;
+  gap: 32px;
+  min-height: var(--topbar-h);
+  padding: 0 16px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--bg);
 }
-
-.topbar-logo { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+.topbar-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; }
+.topbar-logo { width: 32px; height: 32px; border-radius: 8px; flex: none; display: block; }
 
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
 
@@ -81,7 +92,7 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-ctl);
 }
 
 .field { display: block; margin: 12px 0; font-weight: 600; }
@@ -113,12 +124,15 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-ctl);
   text-decoration: none;
   cursor: pointer;
 }
 .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn.danger { color: var(--error); }
+/* Icon-only buttons (each carries an aria-label): a 44 px square. */
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: none; color: var(--text); cursor: pointer; }
 
 .seg { display: flex; gap: 8px; margin: 8px 0; }
 .seg button {
@@ -128,7 +142,7 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-ctl);
   cursor: pointer;
 }
 .seg button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
@@ -155,29 +169,132 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
   border-radius: 999px;
 }
 
+/* Main menu. Phones: a tab bar fixed to the bottom (it sits inside the top bar in the page, but fixed
+   positioning takes it out of the bar). Wide screens: the top menu beside the logo. */
 .bottom-nav {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
-  display: flex;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--surface);
   border-top: 1px solid var(--border);
 }
 .bottom-nav a {
-  flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 56px;
+  gap: 3px;
+  min-height: var(--tabbar-h);
   padding: 0 4px;
   color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
   text-align: center;
   line-height: 1.2;
   text-decoration: none;
 }
-.bottom-nav a.active { color: var(--accent-ink); box-shadow: inset 0 3px 0 var(--accent); }
+.bottom-nav a.active { color: var(--accent-ink); font-weight: 700; }
+.nav-long { display: none; }
+
+@media (min-width: 900px) {
+  :root { --topbar-h: 60px; }
+  body { padding-bottom: 0; }
+  .topbar { padding: 0 32px; background: var(--surface); }
+  .bottom-nav {
+    position: static;
+    display: flex;
+    gap: 4px;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  .bottom-nav a {
+    flex-direction: row;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .bottom-nav a .icon { display: none; }
+  .bottom-nav a.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .nav-short { display: none; }
+  .nav-long { display: inline; }
+}
+
+/* Shared parts: card, chip, key chip, bottom sheet (with its backdrop). */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 700; }
+.key-chip {
+  display: inline-block;
+  min-width: 38px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--key-bg);
+  color: var(--key-text);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.62); }
+.bottom-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 20px 20px 0 0;
+}
+.bottom-sheet::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 10px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.sheet-heading {
+  margin: 4px 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+@media (min-width: 900px) {
+  .bottom-sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: min(480px, 92vw); transform: translate(-50%, -50%); border: 1px solid var(--border); border-radius: var(--radius-card); }
+}
 
 :focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 
