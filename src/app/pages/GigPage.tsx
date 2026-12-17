@@ -22,7 +22,7 @@ import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared
 import { shownBandKey } from "../components/useSpelling";
 import { useSaveForOffline } from "../components/useSaveForOffline";
 import StageDownload from "../components/StageDownload";
-import { stageEntry } from "../components/stageEntry";
+import { songCountText, stageEntry } from "../components/gigSongs";
 import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../components/Icons";
 
 export default function GigPage() {
@@ -277,7 +277,7 @@ export default function GigPage() {
             <p className="muted">
               <span>{formatGigDate(gig.date)}</span>
               {" · "}
-              <span>{ids.length === 0 ? "No songs yet" : ids.length === 1 ? "1 song" : `${ids.length} songs`}</span>
+              <span>{songCountText(ids.length)}</span>
             </p>
           </div>
         </div>

@@ -1293,3 +1293,7 @@ body.stage { padding-bottom: 0; }
 .stage-panel .pill.pill-yellow { background: var(--pill-yellow); color: var(--pill-yellow-text); border-color: var(--pill-yellow); }
 .stage-toolbar > .stage-count { border-radius: var(--radius-ctl); }
 .stage-panel { border-radius: var(--radius-card); }
+/* The new floating parts never go on paper (the browser's own Print of a page). */
+@media print {
+  .song-bar, .docked-player, .listen-sheet, .sheet-backdrop, .gig-actions.open, .bottom-sheet { display: none !important; }
+}

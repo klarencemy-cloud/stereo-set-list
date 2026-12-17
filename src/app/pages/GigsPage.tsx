@@ -7,7 +7,7 @@ import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
-import { gigSongIds, stageEntry } from "../components/stageEntry";
+import { gigSongIds, songCountText, stageEntry } from "../components/gigSongs";
 import { ChevronRightIcon, MonitorIcon, PlusIcon } from "../components/Icons";
 import type { PlaylistTrack } from "../../shared/playlist";
 import type { Gig, GigInput, SongSummary } from "../../shared/types";
@@ -165,11 +165,7 @@ export default function GigsPage() {
   );
 }
 
-/** "3 songs", "1 song", or "No songs yet": the songs in the setlist, set breaks not counted. */
-function songCount(gig: Gig): string {
-  const n = gigSongIds(gig).length;
-  return n === 0 ? "No songs yet" : n === 1 ? "1 song" : `${n} songs`;
-}
+const songCount = (gig: Gig) => songCountText(gigSongIds(gig).length);
 
 /** "Today", "Tomorrow" or "In N days", from two "YYYY-MM-DD" dates (whole calendar days, any timezone). */
 function whenLabel(date: string, today: string): string {

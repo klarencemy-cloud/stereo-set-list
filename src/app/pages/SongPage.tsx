@@ -17,7 +17,7 @@ import { useAutoscroll } from "../components/useAutoscroll";
 import { useWakeLock } from "../components/useWakeLock";
 import { useSongSpeed } from "../components/useSongSpeed";
 import { useStageMode } from "../components/useStageMode";
-import type { StageState } from "../components/stageEntry";
+import type { StageState } from "../components/gigSongs";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,

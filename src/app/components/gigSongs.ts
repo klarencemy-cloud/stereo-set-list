@@ -20,3 +20,8 @@ export function stageEntry(gig: GigLike): { to: string; state: StageState } | nu
   const first = gigSongIds(gig)[0];
   return first ? { to: `/songs/${first}?gig=${gig.id}`, state: { openStage: true } } : null;
 }
+
+/** "3 songs", "1 song", or "No songs yet" (set breaks not counted). */
+export function songCountText(n: number): string {
+  return n === 0 ? "No songs yet" : n === 1 ? "1 song" : `${n} songs`;
+}
