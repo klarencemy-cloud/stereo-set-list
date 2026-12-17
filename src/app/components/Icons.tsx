@@ -168,3 +168,11 @@ export function SearchIcon(p: IconProps) {
     </Icon>
   );
 }
+
+export function UploadIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M12 15V3M7 8l5-5 5 5M5 21h14" />
+    </Icon>
+  );
+}

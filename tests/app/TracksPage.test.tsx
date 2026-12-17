@@ -126,11 +126,20 @@ describe("TracksPage upload title", () => {
     Object.values(mocked).forEach((f) => f.mockReset());
     mocked.listTracks.mockResolvedValue([]);
   });
-  const pick = (name: string) =>
+  // The upload form opens from Upload mp3.
+  const openUpload = () => {
+    if (!screen.queryByLabelText("mp3 file (max 25 MB)")) fireEvent.click(screen.getByRole("button", { name: "Upload mp3" }));
+  };
+  const pick = (name: string) => {
+    openUpload();
     fireEvent.change(screen.getByLabelText("mp3 file (max 25 MB)"), {
       target: { files: [new File(["x"], name, { type: "audio/mpeg" })] },
     });
-  const titleInput = () => screen.getByLabelText("Title") as HTMLInputElement;
+  };
+  const titleInput = () => {
+    openUpload();
+    return screen.getByLabelText("Title") as HTMLInputElement;
+  };
 
   it("fills an empty title from the file name", async () => {
     renderPage();
@@ -205,5 +214,54 @@ describe("TracksPage song links", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("lyrics and chords"));
     confirm.mockRestore();
+  });
+});
+
+describe("TracksPage redesign", () => {
+  beforeEach(() => {
+    Object.values(mocked).forEach((f) => f.mockReset());
+    mocked.listTracks.mockResolvedValue([{ ...track, songId: "s1" }, { ...track, id: "t2", title: "Second", songId: "s2" }]);
+    mocked.getTrackPart.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
+    URL.createObjectURL = vi.fn(() => "blob:fake");
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  it("keeps the upload form closed until Upload mp3 opens it", async () => {
+    renderPage();
+    await screen.findByText("Demo Song");
+    const open = screen.getByRole("button", { name: "Upload mp3" });
+    expect(open).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText("mp3 file (max 25 MB)")).not.toBeInTheDocument();
+    fireEvent.click(open);
+    expect(open).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("mp3 file (max 25 MB)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
+    fireEvent.click(open);
+    expect(screen.queryByLabelText("mp3 file (max 25 MB)")).not.toBeInTheDocument();
+  });
+
+  it("plays the track in a docked player that names it, one at a time", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    const player = await screen.findByRole("region", { name: "Now playing" });
+    expect(player).toHaveTextContent("Demo Song");
+    expect(player.querySelector("audio")).toHaveAttribute("src", "blob:fake");
+    fireEvent.click(screen.getByRole("button", { name: "Play Second" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second"));
+    expect(document.querySelectorAll("audio")).toHaveLength(1);
+  });
+
+  it("puts Rename and Delete behind each track's More button", async () => {
+    renderPage();
+    const more = await screen.findByRole("button", { name: "More for Demo Song" });
+    const menu = document.getElementById(more.getAttribute("aria-controls")!)!;
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(menu).not.toHaveClass("open");
+    fireEvent.click(more);
+    expect(menu).toHaveClass("open");
+    expect(menu).toContainElement(screen.getByRole("button", { name: "Rename Demo Song" }));
+    expect(menu).toContainElement(screen.getByRole("button", { name: "Delete Demo Song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
+    expect(screen.getByLabelText("Title for Demo Song")).toBeInTheDocument();
   });
 });

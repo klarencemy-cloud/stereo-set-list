@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useList } from "../listCache";
 import { downloadFileName, loadTrackUrl, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
+import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
 
 export default function TracksPage() {
   const { list: tracks, setList: setTracks, error: loadError, reload } = useList("tracks");
@@ -18,6 +19,10 @@ export default function TracksPage() {
   const [openingId, setOpeningId] = useState("");
   const [renamingId, setRenamingId] = useState("");
   const [draft, setDraft] = useState("");
+  // The upload form opens from Upload mp3; it stays open while an upload runs or has failed.
+  const [showUpload, setShowUpload] = useState(false);
+  // The track whose More menu (Rename, Delete) is open.
+  const [menuId, setMenuId] = useState("");
   const navigate = useNavigate();
   const urlRef = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -132,49 +137,75 @@ export default function TracksPage() {
   // What went wrong with the last action here, else why the list couldn't be loaded.
   const shownError = error || loadError;
 
+  const playingTrack = playing ? (tracks ?? []).find((t) => t.id === playing.id) : undefined;
+  const uploadOpen = showUpload || uploading || uploadError !== "";
+
   return (
-    <main className="page">
-      <h1>Original Songs</h1>
-      <form onSubmit={onUpload}>
-        <label className="field">
-          Title
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} disabled={uploading} />
-        </label>
-        <label className="field">
-          mp3 file (max 25 MB)
-          <input
-            ref={fileInput}
-            className="input"
-            type="file"
-            accept="audio/mpeg,.mp3"
-            disabled={uploading}
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              setFile(f);
-              if (f && (title.trim() === "" || title === autoTitle.current)) {
-                autoTitle.current = titleFromFileName(f.name);
-                setTitle(autoTitle.current);
-              }
-            }}
-          />
-        </label>
-        {uploading && <progress value={progress} max={1} aria-label="Upload progress" style={{ width: "100%" }} />}
-        {uploadError && <p className="error" role="alert">{uploadError}</p>}
-        <button className="btn primary" type="submit" disabled={uploading || !file || !title.trim()}>
-          {uploading ? "Uploading…" : uploadError ? "Retry upload" : "Upload"}
+    <main className={playing ? "page tracks-page has-player" : "page tracks-page"}>
+      <div className="row">
+        <h1>Original Songs</h1>
+        <button
+          type="button"
+          className="btn primary"
+          aria-expanded={uploadOpen}
+          aria-controls="upload-form"
+          disabled={uploading}
+          onClick={() => setShowUpload((v) => !(v || uploadError !== ""))}
+        >
+          <UploadIcon size={18} />
+          Upload mp3
         </button>
-      </form>
+      </div>
+      {uploadOpen && (
+        <form id="upload-form" className="card upload-card" onSubmit={onUpload}>
+          <label className="field">
+            Title
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} disabled={uploading} />
+          </label>
+          <label className="field">
+            mp3 file (max 25 MB)
+            <input
+              ref={fileInput}
+              className="input"
+              type="file"
+              accept="audio/mpeg,.mp3"
+              disabled={uploading}
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                setFile(f);
+                if (f && (title.trim() === "" || title === autoTitle.current)) {
+                  autoTitle.current = titleFromFileName(f.name);
+                  setTitle(autoTitle.current);
+                }
+              }}
+            />
+          </label>
+          {uploading && <progress className="upload-progress" value={progress} max={1} aria-label="Upload progress" />}
+          {uploadError && <p className="error" role="alert">{uploadError}</p>}
+          <button className="btn primary" type="submit" disabled={uploading || !file || !title.trim()}>
+            {uploading ? "Uploading…" : uploadError ? "Retry upload" : "Upload"}
+          </button>
+        </form>
+      )}
 
       {shownError && <p className="error" role="alert">{shownError}</p>}
       {tracks === null && !shownError && <p className="muted">Loading…</p>}
       {tracks !== null && tracks.length === 0 && <p className="muted">No songs yet. Upload the first one.</p>}
-      <ul className="list">
+      <ul className="track-list">
         {(tracks ?? []).map((t) => (
-          <li key={t.id} className="list-row" style={{ flexWrap: "wrap" }}>
+          <li key={t.id} className={playing?.id === t.id ? "track-card card playing" : "track-card card"}>
+            <button
+              type="button"
+              className="track-play"
+              onClick={() => onPlay(t)}
+              disabled={loadingId === t.id}
+              aria-label={`Play ${t.title}`}
+            >
+              {loadingId === t.id ? <span className="track-loading">Loading…</span> : <PlayIcon size={18} />}
+            </button>
             {renamingId === t.id ? (
               <form
-                className="grow"
-                style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+                className="grow rename-form"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void onRename(t);
@@ -190,44 +221,69 @@ export default function TracksPage() {
                 <button type="submit" className="btn primary">Save</button>
               </form>
             ) : (
-              <>
-                <span className="grow">
-                  {t.songId ? (
-                    <Link className="plain-link" to={`/songs/${t.songId}`}><strong>{t.title}</strong></Link>
-                  ) : (
-                    <button
-                      type="button"
-                      className="link-button"
-                      aria-label={`Open ${t.title}`}
-                      disabled={openingId === t.id}
-                      onClick={() => onOpen(t)}
-                    >
-                      <strong>{t.title}</strong>
-                    </button>
-                  )}
-                </span>
+              <span className="grow track-title">
+                {t.songId ? (
+                  <Link className="plain-link" to={`/songs/${t.songId}`}><strong>{t.title}</strong></Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="link-button"
+                    aria-label={`Open ${t.title}`}
+                    disabled={openingId === t.id}
+                    onClick={() => onOpen(t)}
+                  >
+                    <strong>{t.title}</strong>
+                  </button>
+                )}
+              </span>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => onDownload(t)}
+              disabled={loadingId === t.id}
+              aria-label={`Download ${t.title}`}
+            >
+              <DownloadIcon size={20} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn track-more-btn"
+              aria-label={`More for ${t.title}`}
+              aria-expanded={menuId === t.id}
+              aria-controls={`track-menu-${t.id}`}
+              onClick={() => setMenuId((m) => (m === t.id ? "" : t.id))}
+            >
+              <MoreIcon size={20} />
+            </button>
+            <div
+              id={`track-menu-${t.id}`}
+              className={menuId === t.id ? "track-menu open" : "track-menu"}
+              onClick={(e) => (e.target as Element).closest("button") && setMenuId("")}
+            >
+              {renamingId !== t.id && (
                 <button
-                  className="btn"
+                  type="button"
+                  className="btn small"
                   onClick={() => { setDraft(t.title); setError(""); setRenamingId(t.id); }}
                   aria-label={`Rename ${t.title}`}
                 >
                   Rename
                 </button>
-              </>
-            )}
-            <button className="btn" onClick={() => onPlay(t)} disabled={loadingId === t.id} aria-label={`Play ${t.title}`}>
-              {loadingId === t.id ? "Loading…" : "Play"}
-            </button>
-            <button className="btn" onClick={() => onDownload(t)} disabled={loadingId === t.id} aria-label={`Download ${t.title}`}>
-              Download
-            </button>
-            <button className="btn" onClick={() => onDelete(t)} aria-label={`Delete ${t.title}`}>Delete</button>
-            {playing?.id === t.id && (
-              <audio controls autoPlay src={playing.url} style={{ width: "100%" }} />
-            )}
+              )}
+              <button type="button" className="btn small danger" onClick={() => onDelete(t)} aria-label={`Delete ${t.title}`}>
+                Delete
+              </button>
+            </div>
           </li>
         ))}
       </ul>
+      {playing && (
+        <section className="docked-player" role="region" aria-label="Now playing">
+          <strong className="docked-title">{playingTrack?.title ?? ""}</strong>
+          <audio controls autoPlay src={playing.url} />
+        </section>
+      )}
     </main>
   );
 }
