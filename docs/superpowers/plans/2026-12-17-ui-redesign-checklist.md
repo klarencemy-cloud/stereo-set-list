@@ -25,7 +25,7 @@ Tick each line on a real phone (390 px) and on a laptop (1280 px), and try the p
 - [ ] **Real iPhone:** the floating song bar and the docked player sit clear of the home bar. `index.html` has no `viewport-fit=cover`, so the safe-area padding is 0 today; the bars sit 12 px above the tab bar.
 - [ ] **Real phone keyboard:** typing in the chords box (Chords tab) and in a setlist note doesn't hide what you type.
 - [ ] **Stage mode button on Gigs and Gig:** opens stage on the first song. Fullscreen may not come on, because the button navigates first; stage still works without it.
-- [ ] **Save stage PDF from the gig's More menu:** Download PDF makes the same PDF as from stage. Not tried, because it saves a file.
+- [ ] **Save stage PDF from the gig's More menu:** Its Save stage PDF makes the same PDF as from stage. Not tried, because it saves a file.
 - [ ] **Offline end to end:** Save for offline on a gig, turn on airplane mode, open its songs. No offline code changed, but this wasn't tried.
 - [ ] **Paper:** Print setlist, Print lyrics, and Ctrl+P on a gig look as they did on `main`.
 - [ ] **Edit setlist:** leaving the page with unsaved setlist changes gives **no** warning (see "Decide" below).

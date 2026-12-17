@@ -17,9 +17,18 @@ export function isSpotifyTrackId(v: unknown): v is string {
  * album, playlist and artist links.
  */
 export function spotifyTrackIdFrom(input: string): string | null {
+  return spotifyIdFrom(input, "track", isSpotifyTrackId);
+}
+
+/**
+ * The id from a Spotify link to one kind of thing (open.spotify.com/{kind}/…, with ?si=, intl-xx and embed
+ * forms) or a spotify:{kind}: URI, if `valid` accepts it; null for anything else. Tracks and playlists both
+ * read their links here.
+ */
+export function spotifyIdFrom(input: string, kind: "track" | "playlist", valid: (id: string) => boolean): string | null {
   const s = input.trim();
-  const uri = s.match(/^spotify:track:([^:]+)$/);
-  if (uri) return isSpotifyTrackId(uri[1]) ? uri[1] : null;
+  const uri = s.match(new RegExp(`^spotify:${kind}:([^:]+)$`));
+  if (uri) return valid(uri[1]) ? uri[1] : null;
   let u: URL;
   try {
     u = new URL(s);
@@ -27,8 +36,9 @@ export function spotifyTrackIdFrom(input: string): string | null {
     return null;
   }
   if (u.protocol !== "https:" || u.hostname !== "open.spotify.com") return null;
-  const m = u.pathname.match(/^\/(?:intl-[a-z-]+\/|embed\/)?track\/([^/]+)\/?$/i);
-  return m && isSpotifyTrackId(m[1]) ? m[1] : null;
+  // /{kind}/{id}, /intl-xx/{kind}/{id}, /embed/{kind}/{id}
+  const m = u.pathname.match(new RegExp(`^/(?:intl-[a-z-]+/|embed/)?${kind}/([^/]+)/?$`, "i"));
+  return m && valid(m[1]) ? m[1] : null;
 }
 
 /** The short links Spotify's phone apps share. They don't say which song until Spotify is asked. */

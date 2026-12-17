@@ -267,7 +267,7 @@ export default function SongFormPage() {
 
   async function removeSong() {
     if (!id || !window.confirm(
-        `Delete "${title || "this song"}"?${isOriginal ? " This also deletes the mp3." : ""} This cannot be undone.`,
+        `Delete "${title || "this song"}"?${isOriginal ? " This also deletes its recording." : ""} This cannot be undone.`,
       )) return;
     setDeleting(true);
     setMessage("");

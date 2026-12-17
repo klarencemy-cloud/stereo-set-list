@@ -2,6 +2,7 @@
 // build emits one self-contained file (a classic worker cannot import modules).
 import {
   API_CACHE,
+  AUDIO_CACHE,
   FRESH_HEADER,
   NETWORK_TIMEOUT_MS,
   SHELL_CACHE,
@@ -11,6 +12,8 @@ import {
   networkFirst,
   routeFor,
   saveShell,
+  savedAudioToDrop,
+  serveTrackAudio,
   staleAfterTrackChange,
 } from "./strategy";
 
@@ -46,7 +49,7 @@ sw.addEventListener("install", (event) => {
 sw.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL_CACHE, API_CACHE]);
+      const keep = new Set([SHELL_CACHE, API_CACHE, AUDIO_CACHE]);
       for (const name of await caches.keys()) {
         if (name.startsWith("stereo-set-") && !keep.has(name)) await caches.delete(name);
       }
@@ -69,9 +72,20 @@ sw.addEventListener("fetch", (event) => {
           const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
           const stale = [...invalidationKeys(url), ...staleAfterTrackChange(req.method, url, saved)];
           await Promise.all(stale.map((key) => cache.delete(key)));
+          const audio = await caches.open(AUDIO_CACHE);
+          const savedAudio = (await audio.keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);
+          await Promise.all(savedAudioToDrop(req.method, url, savedAudio).map((key) => audio.delete(key)));
         }
         return res;
       }),
+    );
+    return;
+  }
+  if (route === "audio") {
+    event.respondWith(
+      caches.open(AUDIO_CACHE).then((cache) =>
+        serveTrackAudio(url.pathname, req.headers.get("Range"), cache, () => fetch(req), (work) => event.waitUntil(work)),
+      ),
     );
     return;
   }

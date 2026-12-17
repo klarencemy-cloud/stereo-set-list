@@ -103,7 +103,7 @@ export default function StageView(props: StageViewProps) {
   const [columns, setColumns] = useStageColumns(songId);
   const [mode, setMode] = useSongStageMode(songId, gigId);
   const [choosingColours, setChoosingColours] = useState(false);
-  /** The Download panel stays open until its button (or another panel) closes it. */
+  /** The Save panel stays open until its button (or another panel) closes it. */
   const [choosingDownload, setChoosingDownload] = useState(false);
   /** Once opened, the panel is only hidden, never removed, so a PDF being made carries on behind another panel. */
   const [downloadOpened, setDownloadOpened] = useState(false);
@@ -351,7 +351,7 @@ export default function StageView(props: StageViewProps) {
               setChoosingDownload(!choosingDownload);
             }}
           >
-            Download
+            Save
           </button>
           <button type="button" className="pill" aria-label="Exit stage" onClick={onExit}>
             Exit

@@ -176,3 +176,21 @@ export function UploadIcon(p: IconProps) {
     </Icon>
   );
 }
+
+export function VolumeIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M11 5L6 9H3v6h3l5 4z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+    </Icon>
+  );
+}
+
+export function MutedIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M11 5L6 9H3v6h3l5 4z" />
+      <path d="M16 9l6 6M22 9l-6 6" />
+    </Icon>
+  );
+}

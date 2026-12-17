@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { CHUNK_SIZE } from "../../src/shared/types";
 import {
   API_CACHE,
+  AUDIO_CACHE,
+  AUDIO_PART_SIZE,
+  MAX_SAVED_TRACKS,
+  savedAudioToDrop,
+  serveTrackAudio,
+  type AudioCacheLike,
   NETWORK_TIMEOUT_MS,
   SHELL_CACHE,
   SHELL_KEY,
@@ -37,6 +44,11 @@ describe("constants", () => {
     expect(API_CACHE).toBe("stereo-set-api-v1");
     expect(NETWORK_TIMEOUT_MS).toBe(4000);
     expect(SHELL_KEY).toBe("/index.html");
+    expect(AUDIO_CACHE).toBe("stereo-set-audio-v1");
+  });
+
+  it("splits audio exactly as the server stores it (the worker can't import the shared constant)", () => {
+    expect(AUDIO_PART_SIZE).toBe(CHUNK_SIZE);
   });
 });
 
@@ -60,6 +72,8 @@ describe("routeFor", () => {
     ["GET", "/api/songs", true, "api"],
     ["GET", "/api/tracks", false, "pass"],
     ["GET", "/api/tracks/t1/parts/0", false, "pass"],
+    // The streamed mp3: answered from the saved pieces when it can be, so a replay stays on the phone.
+    ["GET", "/api/tracks/t1/audio", false, "audio"],
     ["GET", "/api/import", false, "pass"],
     ["GET", "/api/songs/s1/extra", false, "pass"],
     // Gig cover photos never change under their id: kept once loaded, so a gig saved for offline keeps its cover.
@@ -263,5 +277,127 @@ describe("saveShell", () => {
     const { cache, store } = fakeCache({ "/index.html": "old page" });
     await saveShell(new Response("png", { headers: { "Content-Type": "image/png" } }), cache, vi.fn());
     expect(await store.get("/index.html")!.text()).toBe("old page");
+  });
+});
+
+describe("serveTrackAudio", () => {
+  const P = AUDIO_PART_SIZE;
+  const SIZE = 2 * P + 10; // two whole pieces and a 10-byte last one
+  const path = (id = "t1") => `/api/tracks/${id}/audio`;
+
+  /** The test file's bytes: byte i is i % 251, so any slice can be checked. */
+  const fileBytes = (start: number, end: number) => Uint8Array.from({ length: end - start + 1 }, (_, i) => (start + i) % 251);
+
+  /** What the server sends for a range: at most to the end of the piece it starts in. */
+  function serverAnswer(range: string) {
+    const m = range.match(/bytes=(\d+)-(\d*)/)!;
+    const start = Number(m[1]);
+    const end = Math.min(m[2] === "" ? SIZE - 1 : Number(m[2]), (Math.floor(start / P) + 1) * P - 1, SIZE - 1);
+    return new Response(fileBytes(start, end), {
+      status: 206,
+      headers: { "Content-Type": "audio/mpeg", ETag: '"t1"', "Content-Range": `bytes ${start}-${end}/${SIZE}` },
+    });
+  }
+
+  function setup() {
+    const store = new Map<string, Response>();
+    const cache: AudioCacheLike = {
+      match: async (key) => store.get(key)?.clone(),
+      put: async (key, res) => {
+        // As browsers do: the Cache API refuses partial answers.
+        if (res.status === 206) throw new TypeError("Partial response (status code 206) is unsupported");
+        store.set(key, new Response(await res.arrayBuffer(), res));
+      },
+      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
+      delete: async (key) => store.delete(key),
+    };
+    const pending: Promise<unknown>[] = [];
+    const load = vi.fn(async (range: string | null) => (range && /^bytes=\d/.test(range) ? serverAnswer(range) : new Response("whole")));
+    const serve = async (range: string | null, id = "t1") => {
+      const res = await serveTrackAudio(path(id), range, cache, () => load(range), (p) => pending.push(p));
+      await Promise.all(pending);
+      return res;
+    };
+    return { store, load, serve };
+  }
+
+  const bytesOf = async (res: Response) => new Uint8Array(await res.arrayBuffer());
+
+  it("first play: asks the network for exactly what the player asked, and saves each whole piece", async () => {
+    const { store, load, serve } = setup();
+    const first = await serve("bytes=0-");
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(first.headers.get("Content-Range")).toBe(`bytes 0-${P - 1}/${SIZE}`);
+    await serve(`bytes=${P}-`);
+    await serve(`bytes=${2 * P}-`); // the short last piece counts as whole
+    expect([...store.keys()]).toEqual([`${path()}?part=0`, `${path()}?part=1`, `${path()}?part=2`]);
+  });
+
+  it("doesn't save part of a piece (Safari's 2-byte probe, a seek into the middle)", async () => {
+    const { store, serve } = setup();
+    await serve("bytes=0-1");
+    await serve(`bytes=${P + 5}-`);
+    expect(store.size).toBe(0);
+  });
+
+  it("replay: answers from the saved piece without the network, with the bytes and range asked for", async () => {
+    const { load, serve } = setup();
+    await serve("bytes=0-");
+    load.mockClear();
+    const res = await serve("bytes=100-");
+    expect(load).not.toHaveBeenCalled();
+    expect(res.status).toBe(206);
+    expect(res.headers.get("Content-Range")).toBe(`bytes 100-${P - 1}/${SIZE}`);
+    expect(res.headers.get("Content-Length")).toBe(String(P - 100));
+    expect(res.headers.get("Content-Type")).toBe("audio/mpeg");
+    expect(res.headers.get("ETag")).toBe('"t1"');
+    expect(await bytesOf(res)).toEqual(fileBytes(100, P - 1));
+
+    const probe = await serve("bytes=0-1");
+    expect(probe.headers.get("Content-Range")).toBe(`bytes 0-1/${SIZE}`);
+    expect(await bytesOf(probe)).toEqual(fileBytes(0, 1));
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("goes to the network for a piece it hasn't saved", async () => {
+    const { load, serve } = setup();
+    await serve("bytes=0-");
+    load.mockClear();
+    await serve(`bytes=${P}-`);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves requests with no range, or a range from the end, to the network", async () => {
+    const { load, store, serve } = setup();
+    expect(await (await serve(null)).text()).toBe("whole");
+    await serve("bytes=-10");
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(store.size).toBe(0);
+  });
+
+  it(`keeps the ${MAX_SAVED_TRACKS} songs saved most recently, dropping the oldest whole`, async () => {
+    const { store, serve } = setup();
+    // Each song saves its short last piece (quick to build); the oldest saves two, to check both go.
+    for (let i = 0; i <= MAX_SAVED_TRACKS; i++) {
+      await serve(`bytes=${2 * P}-`, `t${i}`);
+      if (i === 0) await serve("bytes=0-", "t0");
+    }
+    const ids = new Set([...store.keys()].map((k) => k.split("/")[3]));
+    expect(ids.size).toBe(MAX_SAVED_TRACKS);
+    expect(ids.has("t0")).toBe(false);
+    expect(ids.has(`t${MAX_SAVED_TRACKS}`)).toBe(true);
+  });
+});
+
+describe("savedAudioToDrop", () => {
+  const saved = ["/api/tracks/t1/audio?part=0", "/api/tracks/t1/audio?part=1", "/api/tracks/t2/audio?part=0"];
+
+  it("drops a deleted track's saved pieces", () => {
+    expect(savedAudioToDrop("DELETE", u("/api/tracks/t1"), saved)).toEqual(saved.slice(0, 2));
+  });
+
+  it("keeps them for any other change (a rename doesn't change the sound)", () => {
+    expect(savedAudioToDrop("PUT", u("/api/tracks/t1"), saved)).toEqual([]);
+    expect(savedAudioToDrop("DELETE", u("/api/songs/t1"), saved)).toEqual([]);
   });
 });

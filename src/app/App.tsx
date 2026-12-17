@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, RouterProvider, Route, Routes, createBrowserRouter, useLocation } from "react-router-dom";
 import { SITE_NAME } from "./config";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { NowPlayingProvider } from "./components/NowPlaying";
 import { CalendarIcon, DiscIcon, NoteIcon, SlidersIcon } from "./components/Icons";
 import SongsPage from "./pages/SongsPage";
 import SongFormPage from "./pages/SongFormPage";
@@ -24,7 +25,8 @@ function Placeholder({ title }: { title: string }) {
 export function AppRoutes() {
   const location = useLocation();
   return (
-    <>
+    // The Now playing card sits outside the routes, so a song keeps playing on every tab.
+    <NowPlayingProvider>
       <header className="topbar">
         <div className="topbar-brand">
           <img className="topbar-logo" src="/logo-64.png" alt="Stereobloc" width={32} height={32} />
@@ -64,7 +66,7 @@ export function AppRoutes() {
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>
       </ErrorBoundary>
-    </>
+    </NowPlayingProvider>
   );
 }
 

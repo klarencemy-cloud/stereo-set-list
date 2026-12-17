@@ -8,6 +8,7 @@ import { songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from 
 import { isSpotifyTrackId } from "../../../src/shared/spotify";
 import { isYoutubeVideoId, MAX_START } from "../../../src/shared/youtube";
 import type { KV } from "./kv";
+import { partSlice, type ByteSpan } from "./range";
 import { fetchSpotifyCover, isSpotifyImageUrl } from "./spotify";
 
 export class ValidationError extends Error {
@@ -487,6 +488,10 @@ export function makeRepo(kv: KV) {
 
   const readSongs = async () => (await readAll<StoredSong>("songs/")).map(toSong);
   const getTrack = (id: string) => readJson<Track>(`tracks/${id}`);
+  /** Every part has arrived: only then is a track listed, linked to a song, or played. */
+  const isFinished = (t: Track) => t.uploadedParts === t.parts;
+  /** Where part `n` of a track's mp3 is stored. */
+  const partKey = (id: string, n: number) => `audio/${id}/${n}`;
 
   /** Takes a song out of every setlist (the song record itself is deleted by the caller). */
   async function removeSongFromGigs(id: string) {
@@ -519,7 +524,7 @@ export function makeRepo(kv: KV) {
   async function linkTrackSong(trackId: string): Promise<Song> {
     const t = await getTrack(trackId);
     if (!t) throw new NotFoundError("track not found");
-    if (t.uploadedParts !== t.parts) throw new ValidationError("upload is not finished");
+    if (!isFinished(t)) throw new ValidationError("upload is not finished");
     if (t.songId) {
       const existing = await getSong(t.songId);
       if (existing) return existing;
@@ -729,7 +734,7 @@ export function makeRepo(kv: KV) {
     async listTracks(): Promise<Track[]> {
       const tracks = await readAll<Track>("tracks/");
       return tracks
-        .filter((t) => t.uploadedParts === t.parts)
+        .filter(isFinished)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
     async createTrack(input: { title: string; size: number }): Promise<Track> {
@@ -765,7 +770,7 @@ export function makeRepo(kv: KV) {
     async purgeAbandonedTracks(maxAgeMs: number, now: number = Date.now()): Promise<number> {
       let removed = 0;
       for (const t of await readAll<Track>("tracks/")) {
-        if (t.uploadedParts === t.parts) continue;
+        if (isFinished(t)) continue;
         if (now - Date.parse(t.createdAt) < maxAgeMs) continue;
         for (const k of await kv.list(`audio/${t.id}/`)) await kv.delete(k);
         await kv.delete(`tracks/${t.id}`);
@@ -778,8 +783,7 @@ export function makeRepo(kv: KV) {
       if (!t) throw new NotFoundError("track not found");
       if (!Number.isInteger(n) || n < 0 || n >= t.parts) throw new ValidationError("part number out of range");
       if (bytes.byteLength > CHUNK_SIZE) throw new ValidationError("part is too large");
-      const key = `audio/${id}/${n}`;
-      await kv.setBytes(key, bytes);
+      await kv.setBytes(partKey(id, n), bytes);
       const uploadedParts = (await kv.list(`audio/${id}/`)).length;
       // Re-read so a songId written by a concurrent call isn't dropped.
       const latest = (await readJson<Track>(`tracks/${id}`)) ?? t;
@@ -788,7 +792,25 @@ export function makeRepo(kv: KV) {
       if (uploadedParts === t.parts) await linkTrackSong(id);
     },
     async getTrackPart(id: string, n: number): Promise<ArrayBuffer | null> {
-      return kv.getBytes(`audio/${id}/${n}`);
+      return kv.getBytes(partKey(id, n));
+    },
+    /** A track that can be played: null if unknown or still uploading. */
+    async getFinishedTrack(id: string): Promise<Track | null> {
+      const t = await getTrack(id);
+      return t && isFinished(t) ? t : null;
+    },
+    /**
+     * The start of `span` in a finished track, as the bytes of one stored part (every part but the
+     * last is `CHUNK_SIZE` long, as `createTrack` counts them). Null if the part is gone.
+     */
+    async readTrackSpan(track: Track, span: ByteSpan): Promise<{ bytes: ArrayBuffer; sent: ByteSpan } | null> {
+      const slice = partSlice(span, CHUNK_SIZE);
+      const part = await kv.getBytes(partKey(track.id, slice.part));
+      if (!part) return null;
+      if (part.byteLength < slice.offset + slice.length) {
+        throw new Error(`part ${slice.part} of track ${track.id} is shorter than expected`);
+      }
+      return { bytes: part.slice(slice.offset, slice.offset + slice.length), sent: slice.sent };
     },
     async deleteTrack(id: string): Promise<void> {
       const t = await getTrack(id);

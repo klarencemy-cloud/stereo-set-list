@@ -2,6 +2,15 @@
 
 export const SHELL_CACHE = "stereo-set-shell-v1";
 export const API_CACHE = "stereo-set-api-v1";
+/** Pieces of streamed mp3s, so playing a song again doesn't fetch it again. */
+export const AUDIO_CACHE = "stereo-set-audio-v1";
+/**
+ * The size of each stored piece of an mp3, as the server cuts its answers. A copy of CHUNK_SIZE in
+ * src/shared/types.ts: this file can't import it (sw.js must stay one file), so a test pins the two.
+ */
+export const AUDIO_PART_SIZE = 3_145_728;
+/** How many songs' audio the phone keeps; saving another drops the one saved longest ago. */
+export const MAX_SAVED_TRACKS = 20;
 /** How long to wait on a weak signal before showing the saved copy. */
 export const NETWORK_TIMEOUT_MS = 4000;
 /** Every page of the app is the same index.html, stored under this key. */
@@ -14,12 +23,15 @@ export interface CacheLike {
   put(key: string, res: Response): Promise<void>;
 }
 
-export type Route = "asset" | "api" | "cover" | "mutate" | "navigate" | "pass";
+export type Route = "asset" | "api" | "audio" | "cover" | "mutate" | "navigate" | "pass";
 
 const CACHED_API = /^\/api\/(songs|gigs)(\/[^/]+)?$/;
 
 /** A gig cover photo. Its id changes whenever the photo does, so a saved copy never goes out of date. */
 const COVER = /^\/api\/covers\/[^/]+$/;
+
+/** A track's streamed mp3. */
+const TRACK_AUDIO = /^\/api\/tracks\/[^/]+\/audio$/;
 
 /** Changes to a recording: they also change its song page and the song list. */
 const TRACK_CHANGE = /^\/api\/tracks\/[^/]+(\/(song|parts\/\d+))?$/;
@@ -32,6 +44,7 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
   if (method !== "GET") return cachedApi || TRACK_CHANGE.test(url.pathname) ? "mutate" : "pass";
   if (url.pathname.startsWith("/assets/")) return "asset";
   if (COVER.test(url.pathname)) return "cover";
+  if (TRACK_AUDIO.test(url.pathname)) return "audio";
   if (cachedApi) return "api";
   // Other /api/ paths opened in a tab (an mp3 part, say) are not the app page.
   return isNavigation && !url.pathname.startsWith("/api/") ? "navigate" : "pass";
@@ -51,6 +64,87 @@ export function staleAfterTrackChange(method: string, url: URL, savedPaths: stri
   if (!TRACK_CHANGE.test(url.pathname)) return [];
   const gigsToo = method === "DELETE";
   return savedPaths.filter((p) => /^\/api\/songs(\/|$)/.test(p) || (gigsToo && /^\/api\/gigs(\/|$)/.test(p)));
+}
+
+/** A cache that can also list and drop what it holds, as the browser's does. */
+export interface AudioCacheLike extends CacheLike {
+  keys(): Promise<readonly { url: string }[]>;
+  delete(key: string): Promise<boolean>;
+}
+
+/** Path and query of a saved entry, which is how the keys here are written. */
+const keyOf = (entry: { url: string }) => {
+  const u = new URL(entry.url);
+  return u.pathname + u.search;
+};
+
+/** The saved pieces a change to a track makes useless: all of a deleted track's. */
+export function savedAudioToDrop(method: string, url: URL, savedKeys: string[]): string[] {
+  const track = url.pathname.match(/^\/api\/tracks\/([^/]+)$/);
+  if (method !== "DELETE" || !track) return [];
+  return savedKeys.filter((k) => k.startsWith(`/api/tracks/${track[1]}/audio?`));
+}
+
+/** "bytes 0-99/500" -> [0, 99, 500]. */
+function contentRange(res: Response): [number, number, number] | null {
+  const m = res.headers.get("Content-Range")?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/**
+ * A byte range of a track's mp3 (`path` is /api/tracks/:id/audio). From a saved piece when the
+ * range starts in one; otherwise from the network, exactly as asked, and an answer that is one
+ * whole piece is saved in the background (via `background`) so it never slows the player.
+ * Requests with no start (no Range, or a range from the end) always go to the network.
+ */
+export async function serveTrackAudio(
+  path: string,
+  rangeHeader: string | null,
+  cache: AudioCacheLike,
+  load: () => Promise<Response>,
+  background: (work: Promise<unknown>) => void,
+): Promise<Response> {
+  const asked = rangeHeader?.match(/^bytes=(\d+)-(\d*)$/);
+  if (!asked) return load();
+  const start = Number(asked[1]);
+  const part = Math.floor(start / AUDIO_PART_SIZE);
+  const key = `${path}?part=${part}`;
+
+  const saved = await cache.match(key);
+  const savedRange = saved && contentRange(saved);
+  if (saved && savedRange) {
+    const [partStart, partEnd, size] = savedRange;
+    const end = Math.min(asked[2] === "" ? partEnd : Number(asked[2]), partEnd);
+    const bytes = (await saved.arrayBuffer()).slice(start - partStart, end - partStart + 1);
+    const headers = new Headers(saved.headers);
+    headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+    headers.set("Content-Length", String(bytes.byteLength));
+    return new Response(bytes, { status: 206, headers });
+  }
+
+  const res = await load();
+  const got = res.status === 206 ? contentRange(res) : null;
+  const wholePiece =
+    got && got[0] === part * AUDIO_PART_SIZE && (got[1] - got[0] + 1 === AUDIO_PART_SIZE || got[1] === got[2] - 1);
+  if (wholePiece) background(saveAudioPiece(cache, key, res.clone()));
+  return res;
+}
+
+/** Saves one piece, then drops the songs saved longest ago beyond `MAX_SAVED_TRACKS`. */
+async function saveAudioPiece(cache: AudioCacheLike, key: string, res: Response): Promise<void> {
+  try {
+    // The Cache API refuses partial (206) answers: save the same bytes and headers as a 200.
+    // Its Content-Range still says where the piece sits in the file.
+    await cache.put(key, new Response(res.body, { status: 200, headers: res.headers }));
+    // Keys come back in the order they were saved: the first songs listed are the oldest.
+    const keys = (await cache.keys()).map(keyOf);
+    const songOf = (k: string) => k.slice(0, k.indexOf("?"));
+    const songs = [...new Set(keys.map(songOf))];
+    const old = new Set(songs.slice(0, Math.max(0, songs.length - MAX_SAVED_TRACKS)));
+    await Promise.all(keys.filter((k) => old.has(songOf(k))).map((k) => cache.delete(k)));
+  } catch {
+    // Storage full or unavailable: the song still played; it just isn't saved.
+  }
 }
 
 async function store(cache: CacheLike, key: string, res: Response): Promise<void> {

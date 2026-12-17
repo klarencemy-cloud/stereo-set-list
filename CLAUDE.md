@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `npm run dev` — `netlify dev` (serves the Vite app plus functions at http://localhost:8888; Vite runs on 5173 behind it). Local data is kept in a local Blobs store.
 - `npm run build` — `tsc --noEmit && vite build` (type-check is part of the build; there is no separate lint step).
-- `npm test` — `vitest run`. Single file: `npx vitest run tests/shared/transpose.test.ts`; by name: `npx vitest run -t "name"`.
+- `npm test` — `vitest run`, then `npm run check:copies` (jscpd, settings in `.jscpd.json`), which fails on any block of code copied between files: give it one home instead. Single file: `npx vitest run tests/shared/transpose.test.ts`; by name: `npx vitest run -t "name"`.
 - Node 22+ required.
 
 ## Architecture
@@ -38,6 +38,7 @@ Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app
 - When a key/field can be empty, check every place that displays or transposes it (Songs list, gig view/edit, AddSongsPicker, SongPage, TransposeControl).
 - Give each rule one home. Before writing a check, a condition or a small calculation, search for one that already does it (`src/shared/` first) and call it; when a second place needs logic you just wrote, move it into one named helper and call it from both. A rule written twice drifts: past reviews found the same "sharps unless flats" check in four files and one "shown as written" rule coded two different ways.
 - Things of the same kind behave the same way across the site. Embedded players (the Spotify original recording, the YouTube reference video) share one look and one set of rules: the same "needs internet" line when offline, a link to open it on the service itself whenever the player is showing (the reference video bar starts closed, and its link opens with it), the same card spacing. When you add or change one, bring the others in line, or say why they differ.
+- On-screen words follow `GLOSSARY.md`: `tests/shared/glossary.test.ts` fails when text the app shows uses a word an entry's `_Avoid_:` line lists. Reword it to the glossary term, or, when the word means something else there, add that exact text to the test's `ALLOWED` list with the reason.
 - Code-review findings: reproduce the claim first (a throwaway test is fine) before fixing; several past findings described a bug that couldn't actually happen.
 
 ## Environment quirks

@@ -32,6 +32,15 @@ export function downloadFileName(title: string): string {
   return `${clean || "track"}.mp3`;
 }
 
+/**
+ * Where a player streams a finished track from: it starts playing after the first few hundred KB
+ * and fetches the rest as it plays. Saving a copy needs the whole file: use `loadTrackUrl`.
+ */
+export function trackAudioUrl(trackId: string): string {
+  return `/api/tracks/${encodeURIComponent(trackId)}/audio`;
+}
+
+/** The whole track, every part fetched first, as an object URL (revoke it when done). */
 export async function loadTrackUrl(track: Track): Promise<string> {
   const parts: ArrayBuffer[] = [];
   for (let n = 0; n < track.parts; n++) parts.push(await api.getTrackPart(track.id, n));

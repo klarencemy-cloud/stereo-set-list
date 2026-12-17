@@ -26,6 +26,33 @@ export async function readBody<T>(req: Request): Promise<T> {
   return body as T;
 }
 
+/**
+ * A POST endpoint that reads one link from the body's `url` and imports from it. The importer's own errors
+ * (of `errorType`) become 422s carrying their `code` and the message for it; anything else goes to guard().
+ */
+export function linkImportEndpoint<C extends string>(
+  run: (url: string) => Promise<unknown>,
+  errorType: abstract new (...args: never[]) => Error & { code: C },
+  messages: Record<C, string>,
+) {
+  return guard(async (req) => {
+    // Not methodNotAllowed(): every error from these endpoints carries a `code`, so this one does too.
+    if (req.method !== "POST") return json({ code: "method", message: "Method not allowed" }, 405);
+    let url: unknown;
+    try {
+      url = ((await req.json()) as { url?: unknown })?.url;
+    } catch {
+      url = undefined;
+    }
+    try {
+      return json(await run(typeof url === "string" ? url : ""));
+    } catch (e) {
+      if (e instanceof errorType) return json({ code: e.code, message: messages[e.code] }, 422);
+      throw e;
+    }
+  });
+}
+
 /** Wrap a handler so repo errors become HTTP responses. */
 export function guard(fn: (req: Request) => Promise<Response>) {
   return async (req: Request): Promise<Response> => {

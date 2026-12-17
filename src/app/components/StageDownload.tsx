@@ -94,7 +94,7 @@ export default function StageDownload(props: { hidden: boolean; gigId: string | 
 
   const busy = pdf.kind === "working" || pdf.kind === "confirm";
   return (
-    <div className="stage-panel stage-download" role="region" aria-label="Download" hidden={hidden}>
+    <div className="stage-panel stage-download" role="region" aria-label="Save" hidden={hidden}>
       {pdf.kind === "working" ? (
         <>
           <p role="status">{pdf.progress ? progressText(pdf.progress) : "Getting ready…"}</p>
@@ -125,7 +125,7 @@ export default function StageDownload(props: { hidden: boolean; gigId: string | 
             </button>
           ) : (
             <button type="button" className="pill pill-yellow" onClick={makePdf}>
-              Download PDF
+              Save stage PDF
             </button>
           )}
         </>

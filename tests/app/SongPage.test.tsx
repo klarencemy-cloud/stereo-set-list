@@ -22,6 +22,7 @@ vi.mock("../../src/app/stagePdfFile", () => ({
 
 import { api, ApiError } from "../../src/app/api";
 import { savePdf } from "../../src/app/stagePdfFile";
+import { NowPlayingProvider, useNowPlaying } from "../../src/app/components/NowPlaying";
 import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, peekSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
@@ -44,10 +45,12 @@ const song = {
 function renderPage(path = "/songs/s1") {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/songs/:id" element={<SongPage />} />
-        <Route path="/songs/:id/edit" element={<div>edit page</div>} />
-      </Routes>
+      <NowPlayingProvider>
+        <Routes>
+          <Route path="/songs/:id" element={<SongPage />} />
+          <Route path="/songs/:id/edit" element={<div>edit page</div>} />
+        </Routes>
+      </NowPlayingProvider>
     </MemoryRouter>,
   );
 }
@@ -194,9 +197,11 @@ describe("SongPage", () => {
   it("opens straight in stage mode when a gig's Stage mode button sent it, once", async () => {
     render(
       <MemoryRouter initialEntries={[{ pathname: "/songs/s1", state: { openStage: true } }]}>
-        <Routes>
-          <Route path="/songs/:id" element={<SongPage />} />
-        </Routes>
+        <NowPlayingProvider>
+          <Routes>
+            <Route path="/songs/:id" element={<SongPage />} />
+          </Routes>
+        </NowPlayingProvider>
       </MemoryRouter>,
     );
     await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("Test Song"));
@@ -596,15 +601,64 @@ describe("SongPage original songs", () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  it("shows a player for an original song", async () => {
+  it("streams an original song: Play points the player at the track's audio, downloading nothing first", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
+    renderPage();
+    const playButton = await screen.findByRole("button", { name: "Play" });
+    expect(document.querySelector("audio")).toBeNull();
+    fireEvent.click(playButton);
+    // It plays here, in the same card as Now playing, but not as the floating Now playing.
+    const player = await screen.findByRole("region", { name: "Recording" });
+    expect(player).toHaveClass("audio-card");
+    expect(player.querySelector("audio")).toHaveAttribute("src", "/api/tracks/t1/audio");
+    expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument();
+    expect(mocked.getTrack).not.toHaveBeenCalled();
+    expect(mocked.getTrackPart).not.toHaveBeenCalled();
+    fireEvent.click(within(player).getByRole("button", { name: "Stop and close player" }));
+    expect(screen.queryByRole("region", { name: "Recording" })).not.toBeInTheDocument();
+  });
+
+  it("Download still fetches the whole file", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
     mocked.getTrack.mockResolvedValue(track);
     mocked.getTrackPart.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
     renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+    await waitFor(() => expect(mocked.getTrackPart).toHaveBeenCalledWith("t1", 0));
+  });
+
+  it("playing here stops a Now playing song from another page", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
+    function StartElsewhere() {
+      const player = useNowPlaying();
+      return <button onClick={() => player.play({ ...track, id: "t9", title: "Other Demo" })}>start other</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={["/songs/s1"]}>
+        <NowPlayingProvider>
+          <StartElsewhere />
+          <Routes>
+            <Route path="/songs/:id" element={<SongPage />} />
+          </Routes>
+        </NowPlayingProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "start other" }));
+    expect(await screen.findByRole("region", { name: "Now playing" })).toHaveTextContent("Other Demo");
     fireEvent.click(await screen.findByRole("button", { name: "Play" }));
-    await waitFor(() => expect(document.querySelector("audio")).not.toBeNull());
-    expect(mocked.getTrack).toHaveBeenCalledWith("t1");
-    expect(mocked.getTrackPart).toHaveBeenCalledWith("t1", 0);
+    await screen.findByRole("region", { name: "Recording" });
+    expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument();
+    expect(document.querySelectorAll("audio")).toHaveLength(1);
+  });
+
+  it("going on stage stops the song", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play" }));
+    await screen.findByRole("region", { name: "Recording" });
+    fireEvent.click(screen.getByRole("button", { name: "Stage" }));
+    expect(screen.queryByRole("region", { name: "Recording" })).not.toBeInTheDocument();
+    expect(document.querySelector("audio")).toBeNull();
   });
 
   it("has no player for a regular song", async () => {
@@ -615,10 +669,12 @@ describe("SongPage original songs", () => {
 
   it("keeps the chord sheet when the recording can't load", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
-    mocked.getTrack.mockRejectedValue(new Error("offline"));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Play" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
+    const player = await screen.findByRole("region", { name: "Recording" });
+    fireEvent.error(player.querySelector("audio")!);
+    // The card says why, and its X still closes it.
+    expect(within(player).getByRole("alert")).toHaveTextContent("Couldn't play the recording");
     expect(screen.getByText("Test Song")).toBeInTheDocument();
     expect(screen.getByText("la la")).toBeInTheDocument();
   });
@@ -1781,8 +1837,8 @@ describe("SongPage stage", () => {
   });
   describe("download", () => {
     const saved = () => vi.mocked(savePdf).mock.calls;
-    const download = () => fireEvent.click(screen.getByRole("button", { name: "Download" }));
-    const panel = () => screen.getByRole("region", { name: "Download" });
+    const download = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const panel = () => screen.getByRole("region", { name: "Save" });
 
     /** The gig, with each song's title in the songs list matching the song's own. */
     function gigWithTitles(setlist?: unknown[]) {
@@ -1805,21 +1861,21 @@ describe("SongPage stage", () => {
       delete (navigator as unknown as Record<string, unknown>).serviceWorker;
     });
 
-    it("offers Save for offline and Download PDF from a gig", async () => {
+    it("offers Save for offline and Save stage PDF from a gig", async () => {
       canSaveOffline();
       gigWithTitles();
       await openStage("/songs/s1?gig=g1");
       download();
       expect(within(panel()).getByRole("button", { name: "Save for offline" })).toBeInTheDocument();
-      expect(within(panel()).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+      expect(within(panel()).getByRole("button", { name: "Save stage PDF" })).toBeInTheDocument();
     });
 
-    it("offers only Download PDF from a gig on a device that can't save for offline, as the gig page does", async () => {
+    it("offers only Save stage PDF from a gig on a device that can't save for offline, as the gig page does", async () => {
       gigWithTitles();
       await openStage("/songs/s1?gig=g1");
       download();
       expect(within(panel()).queryByRole("button", { name: "Save for offline" })).not.toBeInTheDocument();
-      expect(within(panel()).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+      expect(within(panel()).getByRole("button", { name: "Save stage PDF" })).toBeInTheDocument();
     });
 
     it("leaves nothing drawn over the site when stage is left while asking about a song with no lyrics or chords", async () => {
@@ -1828,7 +1884,7 @@ describe("SongPage stage", () => {
       mocked.getSong.mockImplementation(async (id: string) => (id === "sC" ? { ...(await fine(id)), content: "" } : fine(id)));
       await openStage("/songs/s1?gig=g1");
       download();
-      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
       await within(panel()).findByText(/Make the PDF anyway/);
       key("Escape");
       expect(screen.queryByTestId("stage")).not.toBeInTheDocument();
@@ -1836,11 +1892,11 @@ describe("SongPage stage", () => {
       expect(saved()).toHaveLength(0);
     });
 
-    it("offers only Download PDF for a song on its own", async () => {
+    it("offers only Save stage PDF for a song on its own", async () => {
       await openStage();
       download();
       expect(within(panel()).queryByRole("button", { name: "Save for offline" })).not.toBeInTheDocument();
-      expect(within(panel()).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+      expect(within(panel()).getByRole("button", { name: "Save stage PDF" })).toBeInTheDocument();
     });
 
     it("makes the whole setlist's PDF from a gig: a page per slide, breaks included, named after the gig", async () => {
@@ -1852,7 +1908,7 @@ describe("SongPage stage", () => {
       ]);
       await openStage("/songs/s1?gig=g1");
       download();
-      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
       expect(await within(panel()).findByText("PDF saved.")).toBeInTheDocument();
       expect(saved()).toHaveLength(1);
       const [pages, , fileName] = saved()[0];
@@ -1872,7 +1928,7 @@ describe("SongPage stage", () => {
       await openStage("/songs/s1?gig=g1");
       fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
       download();
-      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
       await within(panel()).findByText("PDF saved.");
       const pages = saved()[0][0] as string[];
       expect(pages[2]).toContain("| Hello |");
@@ -1884,7 +1940,7 @@ describe("SongPage stage", () => {
     it("makes the PDF of a song on its own, named after it", async () => {
       await openStage();
       download();
-      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
       await within(panel()).findByText("PDF saved.");
       expect(saved()[0][0]).toHaveLength(2);
       expect(saved()[0][2]).toMatch(/^Test Song - stage - /);
@@ -1901,7 +1957,7 @@ describe("SongPage stage", () => {
       });
       await openStage("/songs/s1?gig=g1");
       download();
-      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
       expect(await within(panel()).findByRole("alert")).toHaveTextContent(
         "No PDF yet: 1 song couldn't load (Song sC). Try again with better signal.",
       );
@@ -1917,12 +1973,12 @@ describe("SongPage stage", () => {
       mocked.getSong.mockImplementation(async (id: string) => (id === "sC" ? { ...(await fine(id)), content: "" } : fine(id)));
       await openStage("/songs/s1?gig=g1");
       download();
-      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
       expect(await within(panel()).findByText("Song sC has no lyrics or chords yet. Make the PDF anyway?")).toBeInTheDocument();
       fireEvent.click(within(panel()).getByRole("button", { name: "Cancel" }));
       await waitFor(() => expect(within(panel()).queryByText(/Make the PDF anyway/)).not.toBeInTheDocument());
       expect(saved()).toHaveLength(0);
-      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
       fireEvent.click(await within(panel()).findByRole("button", { name: "Make PDF" }));
       expect(await within(panel()).findByText("PDF saved.")).toBeInTheDocument();
       expect((saved()[0][0] as string[]).at(-1)).toContain("No lyrics or chords yet");
@@ -1938,7 +1994,7 @@ describe("SongPage stage", () => {
         return fine(id);
       });
       download();
-      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
       await within(panel()).findByText("Loading songs\u2026 1 / 3");
       fireEvent.click(screen.getByRole("button", { name: "Colours" }));
       await act(async () => release());
@@ -1957,11 +2013,11 @@ describe("SongPage stage", () => {
         return fine(id);
       });
       download();
-      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
       expect(await within(panel()).findByText("Loading songs\u2026 1 / 3")).toBeInTheDocument();
       fireEvent.click(within(panel()).getByRole("button", { name: "Cancel" }));
       await act(async () => release());
-      expect(within(panel()).getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+      expect(within(panel()).getByRole("button", { name: "Save stage PDF" })).toBeInTheDocument();
       expect(within(panel()).queryByText(/PDF saved/)).not.toBeInTheDocument();
       expect(saved()).toHaveLength(0);
     });
