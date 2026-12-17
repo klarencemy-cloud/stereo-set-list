@@ -857,7 +857,7 @@ describe("GigsPage", () => {
     ]);
     renderList();
     expect(await screen.findByText("New Year")).toBeInTheDocument();
-    expect(screen.getByText("Fri, 1 Jan 2027")).toBeInTheDocument();
+    expect(screen.getByText(/^Fri, 1 Jan 2027/)).toBeInTheDocument();
     expect(screen.getByText("Winter Show").closest("a")).toHaveAttribute("href", "/gigs/g1");
   });
 
@@ -868,18 +868,22 @@ describe("GigsPage", () => {
     });
     afterEach(() => vi.useRealTimers());
 
-    it("shows upcoming gigs soonest first, and past gigs separately", async () => {
+    it("shows the soonest gig as Next up, the other upcoming gigs after it, and past gigs separately", async () => {
       mocked.listGigs.mockResolvedValue([
         { id: "a", name: "December", date: "2026-12-20", songIds: [] },
+        { id: "e", name: "Late Dec", date: "2026-12-28", songIds: [] },
         { id: "b", name: "Mid Nov", date: "2026-11-15", songIds: [] },
         { id: "c", name: "October", date: "2026-10-01", songIds: [] },
       ]);
       renderList();
-      const upcoming = await screen.findByRole("region", { name: "Upcoming" });
+      const next = await screen.findByRole("region", { name: "Next up" });
+      expect(within(next).getByRole("heading", { name: "Mid Nov" })).toBeInTheDocument();
+      const upcoming = screen.getByRole("region", { name: "Upcoming" });
       expect(within(upcoming).getAllByRole("link").map((l) => l.textContent)).toEqual([
-        expect.stringContaining("Mid Nov"),
         expect.stringContaining("December"),
+        expect.stringContaining("Late Dec"),
       ]);
+      fireEvent.click(screen.getByRole("button", { name: "Show past gigs" }));
       const past = screen.getByRole("region", { name: "Past" });
       expect(within(past).getByText("October")).toBeInTheDocument();
     });
@@ -894,8 +898,9 @@ describe("GigsPage", () => {
     it("has no Past section when there are no past gigs", async () => {
       mocked.listGigs.mockResolvedValue([{ id: "a", name: "December", date: "2026-12-20", songIds: [] }]);
       renderList();
-      await screen.findByRole("region", { name: "Upcoming" });
+      await screen.findByRole("region", { name: "Next up" });
       expect(screen.queryByRole("region", { name: "Past" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Show past gigs" })).not.toBeInTheDocument();
     });
   });
 

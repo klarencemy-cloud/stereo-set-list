@@ -194,6 +194,22 @@ describe("SongPage", () => {
     expect(screen.queryByRole("button", { name: "Exit stage" })).not.toBeInTheDocument();
   });
 
+  it("opens straight in stage mode when a gig's Stage mode button sent it, once", async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/songs/s1", state: { openStage: true } }]}>
+        <Routes>
+          <Route path="/songs/:id" element={<SongPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("Test Song"));
+    expect(document.body.classList.contains("stage")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Exit stage" }));
+    // Left stage stays left: the request was forgotten once used.
+    expect(await screen.findByRole("button", { name: "Stage" })).toHaveAttribute("aria-pressed", "false");
+    expect(document.body.classList.contains("stage")).toBe(false);
+  });
+
   it("stays in stage mode while moving to the next song in the gig", async () => {
     mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["s1", "sC"] });
     mocked.listSongs.mockResolvedValue(["s1", "sC"].map((id) => ({ ...song, id, content: undefined })));

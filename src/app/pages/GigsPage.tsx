@@ -7,6 +7,8 @@ import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
+import { gigSongIds, stageEntry } from "../components/stageEntry";
+import { ChevronRightIcon, MonitorIcon, PlusIcon } from "../components/Icons";
 import type { PlaylistTrack } from "../../shared/playlist";
 import type { Gig, GigInput, SongSummary } from "../../shared/types";
 
@@ -26,6 +28,7 @@ export default function GigsPage() {
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverError, setCoverError] = useState("");
+  const [showPast, setShowPast] = useState(false);
   const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
 
   // The preview of an added photo is freed once it is replaced, removed or the page closes.
@@ -72,14 +75,19 @@ export default function GigsPage() {
     }
   }
 
-  const sections = splitGigs(gigs ?? [], todayISO());
+  const today = todayISO();
+  const sections = splitGigs(gigs ?? [], today);
+  const [next, ...later] = sections.upcoming;
 
   return (
-    <main className="page">
+    <main className="page gigs-page">
       <div className="row">
         <h1>Gigs</h1>
         {!creating && (
-          <button type="button" className="btn primary" onClick={() => setCreating(true)}>New gig</button>
+          <button type="button" className="btn primary" onClick={() => setCreating(true)}>
+            <PlusIcon size={18} />
+            New gig
+          </button>
         )}
       </div>
       {creating && (
@@ -120,19 +128,36 @@ export default function GigsPage() {
       {gigs !== null && gigs.length === 0 && <p className="muted">No gigs yet. Add the first one.</p>}
       {gigs !== null && gigs.length > 0 && (
         <>
-          <section aria-labelledby="gigs-upcoming">
-            <h2 id="gigs-upcoming">Upcoming</h2>
-            {sections.upcoming.length === 0 ? (
-              <p className="muted">No upcoming gigs.</p>
-            ) : (
-              <GigRows gigs={sections.upcoming} />
-            )}
-          </section>
-          {sections.past.length > 0 && (
-            <section aria-labelledby="gigs-past">
-              <h2 id="gigs-past">Past</h2>
-              <GigRows gigs={sections.past} />
+          {next && (
+            <section className="gigs-section" aria-labelledby="gigs-next">
+              <h2 id="gigs-next" className="section-label">Next up</h2>
+              <NextGigCard gig={next} today={today} />
             </section>
+          )}
+          {(!next || later.length > 0) && (
+            <section className="gigs-section" aria-labelledby="gigs-upcoming">
+              <h2 id="gigs-upcoming" className="section-label">Upcoming</h2>
+              {next ? <GigRows gigs={later} /> : <p className="muted">No upcoming gigs.</p>}
+            </section>
+          )}
+          {sections.past.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="btn show-past"
+                aria-expanded={showPast}
+                aria-controls="gigs-past-section"
+                onClick={() => setShowPast((v) => !v)}
+              >
+                {showPast ? "Hide past gigs" : "Show past gigs"}
+              </button>
+              {showPast && (
+                <section id="gigs-past-section" className="gigs-section" aria-labelledby="gigs-past">
+                  <h2 id="gigs-past" className="section-label">Past</h2>
+                  <GigRows gigs={sections.past} />
+                </section>
+              )}
+            </>
           )}
         </>
       )}
@@ -140,17 +165,56 @@ export default function GigsPage() {
   );
 }
 
+/** "3 songs", "1 song", or "No songs yet": the songs in the setlist, set breaks not counted. */
+function songCount(gig: Gig): string {
+  const n = gigSongIds(gig).length;
+  return n === 0 ? "No songs yet" : n === 1 ? "1 song" : `${n} songs`;
+}
+
+/** "Today", "Tomorrow" or "In N days", from two "YYYY-MM-DD" dates (whole calendar days, any timezone). */
+function whenLabel(date: string, today: string): string {
+  const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+  const days = Math.round((day(date) - day(today)) / 86_400_000);
+  return days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
+}
+
+function NextGigCard({ gig, today }: { gig: Gig; today: string }) {
+  const stage = stageEntry(gig);
+  return (
+    <article className="card next-gig">
+      <Link className="next-gig-main" to={`/gigs/${gig.id}`}>
+        <GigCover src={gigCoverSrc(gig)} size={140} wide />
+        <span className="next-gig-text">
+          <span className="key-chip when-chip">{whenLabel(gig.date, today)}</span>
+          <h3>{gig.name}</h3>
+          <span className="muted">{formatGigDate(gig.date)} · {songCount(gig)}</span>
+        </span>
+      </Link>
+      <div className="next-gig-actions">
+        <Link className="btn primary" to={`/gigs/${gig.id}`}>Open setlist</Link>
+        {stage && (
+          <Link className="btn" to={stage.to} state={stage.state}>
+            <MonitorIcon size={18} />
+            Stage mode
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}
+
 function GigRows({ gigs }: { gigs: Gig[] }) {
   return (
-    <ul className="list">
+    <ul className="gig-rows">
       {gigs.map((g) => (
         <li key={g.id}>
-          <Link className="list-row" to={`/gigs/${g.id}`}>
-            <GigCover src={gigCoverSrc(g)} size={72} />
+          <Link className="gig-row" to={`/gigs/${g.id}`}>
+            <GigCover src={gigCoverSrc(g)} size={56} />
             <span className="grow">
               <strong>{g.name}</strong>
-              <span className="muted block">{formatGigDate(g.date)}</span>
+              <span className="muted block">{formatGigDate(g.date)} · {songCount(g)}</span>
             </span>
+            <ChevronRightIcon />
           </Link>
         </li>
       ))}

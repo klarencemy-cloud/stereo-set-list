@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
@@ -131,3 +131,100 @@ describe("GigsPage playlist import", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Create gig" })).toBeEnabled());
   });
 });
+
+describe("GigsPage next gig and past gigs", () => {
+  const g = (id: string, name: string, date: string, songs: string[] = []) => ({
+    id, name, date, setlist: songs.map((songId) => ({ type: "song" as const, songId })), songIds: songs, cover: "",
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 17, 12));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  function renderWithSong() {
+    return render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="/" element={<GigsPage />} />
+          <Route path="/gigs/:id" element={<div>gig page</div>} />
+          <Route path="/songs/:id" element={<SongProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it("shows the soonest upcoming gig as a large card, with its song count and how many days away it is", async () => {
+    mocked.listGigs.mockResolvedValue([
+      g("b", "Later", "2027-01-10"),
+      g("a", "Soon", "2026-12-20", ["s1", "s2"]),
+    ]);
+    renderList();
+    const next = await screen.findByRole("region", { name: "Next up" });
+    expect(within(next).getByRole("heading", { name: "Soon" })).toBeInTheDocument();
+    expect(next).toHaveTextContent("In 3 days");
+    expect(next).toHaveTextContent("Sun, 20 Dec 2026 · 2 songs");
+    expect(within(next).getByRole("link", { name: "Open setlist" })).toHaveAttribute("href", "/gigs/a");
+    const upcoming = screen.getByRole("region", { name: "Upcoming" });
+    expect(within(upcoming).getAllByRole("link").map((l) => l.textContent)).toEqual([expect.stringContaining("Later")]);
+    expect(upcoming).toHaveTextContent("Sun, 10 Jan 2027 · No songs yet");
+  });
+
+  it("says Today, Tomorrow and 1 song", async () => {
+    mocked.listGigs.mockResolvedValue([g("a", "Tonight", "2026-12-17", ["s1"])]);
+    renderList();
+    const next = await screen.findByRole("region", { name: "Next up" });
+    expect(next).toHaveTextContent("Today");
+    expect(next).toHaveTextContent("1 song");
+    expect(screen.queryByRole("region", { name: "Upcoming" })).not.toBeInTheDocument();
+    cleanupList();
+    mocked.listGigs.mockResolvedValue([g("a", "Tomorrow gig", "2026-12-18")]);
+    renderList();
+    expect(await screen.findByRole("region", { name: "Next up" })).toHaveTextContent("Tomorrow");
+  });
+
+  it("opens the gig's first song in stage mode from Stage mode, and offers no Stage mode without songs", async () => {
+    mocked.listGigs.mockResolvedValue([g("a", "Soon", "2026-12-20", ["s7", "s8"])]);
+    renderWithSong();
+    const next = await screen.findByRole("region", { name: "Next up" });
+    fireEvent.click(within(next).getByRole("link", { name: "Stage mode" }));
+    expect(await screen.findByText("song s7 gig=a stage=true")).toBeInTheDocument();
+    cleanupList();
+    mocked.listGigs.mockResolvedValue([g("a", "Empty", "2026-12-20")]);
+    renderList();
+    await screen.findByRole("region", { name: "Next up" });
+    expect(screen.queryByRole("link", { name: "Stage mode" })).not.toBeInTheDocument();
+  });
+
+  it("keeps past gigs folded behind Show past gigs", async () => {
+    mocked.listGigs.mockResolvedValue([g("a", "Soon", "2026-12-20"), g("c", "October", "2026-10-01")]);
+    renderList();
+    const show = await screen.findByRole("button", { name: "Show past gigs" });
+    expect(show).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("October")).not.toBeInTheDocument();
+    fireEvent.click(show);
+    expect(within(screen.getByRole("region", { name: "Past" })).getByText("October")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide past gigs" }));
+    expect(screen.queryByText("October")).not.toBeInTheDocument();
+  });
+
+  it("still says No upcoming gigs when only past ones exist", async () => {
+    mocked.listGigs.mockResolvedValue([g("c", "October", "2026-10-01")]);
+    renderList();
+    expect(within(await screen.findByRole("region", { name: "Upcoming" })).getByText("No upcoming gigs.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Next up" })).not.toBeInTheDocument();
+  });
+});
+
+function SongProbe() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const state = useLocation().state as { openStage?: boolean } | null;
+  return <div>{`song ${id} gig=${params.get("gig")} stage=${!!state?.openStage}`}</div>;
+}
+
+function cleanupList() {
+  cleanup();
+  clearLists();
+}

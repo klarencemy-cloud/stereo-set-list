@@ -17,6 +17,7 @@ import { useAutoscroll } from "../components/useAutoscroll";
 import { useWakeLock } from "../components/useWakeLock";
 import { useSongSpeed } from "../components/useSongSpeed";
 import { useStageMode } from "../components/useStageMode";
+import type { StageState } from "../components/stageEntry";
 import { useFontSize } from "../components/useFontSize";
 import { useVersionedRecord } from "../components/useVersionedRecord";
 import { useSwipe } from "../components/useSwipe";
@@ -42,10 +43,6 @@ interface Neighbours {
 }
 const NO_NEIGHBOURS: Neighbours = { prev: null, next: null, breaks: [], title: null, place: null };
 
-/** Navigation state asking stage to open the song on its last slide (moving back from the song after it). */
-interface StageState {
-  stageAt?: "end";
-}
 
 export default function SongPage() {
   const { id = "" } = useParams();
@@ -159,6 +156,14 @@ export default function SongPage() {
   useEffect(() => {
     if (stageAt && song?.id === id) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [stageAt, song?.id, id]);
+
+  // Sent here by a gig's "Stage mode" button: open in stage once, then forget it, so leaving stage stays left.
+  const openStage = (location.state as StageState | null)?.openStage;
+  useEffect(() => {
+    if (!openStage) return;
+    if (!stage.on) stage.toggle();
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [openStage]);
 
   // Autoscroll moves the page, which stage covers: stop it on the way in.
   useEffect(() => {

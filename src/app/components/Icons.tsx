@@ -60,3 +60,36 @@ export function SlidersIcon(p: IconProps) {
     </Icon>
   );
 }
+
+export function PlusIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  );
+}
+
+export function MonitorIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <rect x="2" y="4" width="20" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </Icon>
+  );
+}
+
+export function ChevronRightIcon(p: IconProps) {
+  return (
+    <Icon size={20} {...p}>
+      <path d="M9 18l6-6-6-6" />
+    </Icon>
+  );
+}
+
+export function ChevronLeftIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M15 18l-6-6 6-6" />
+    </Icon>
+  );
+}
