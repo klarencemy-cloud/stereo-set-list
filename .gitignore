@@ -5,3 +5,4 @@ dist/
 .claude/*
 !.claude/skills
 .env
+.vscode/
