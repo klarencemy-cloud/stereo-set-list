@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { guard, json, methodNotAllowed, notFound, routeParts } from "./lib/http";
-import { blobsKV } from "./lib/kv";
+import { storeKV } from "./lib/store";
 import { makeRepo, type Repo } from "./lib/repo";
 
 /**
@@ -26,6 +26,6 @@ export function makeCoversHandler(repo: Repo) {
   });
 }
 
-export default (req: Request) => makeCoversHandler(makeRepo(blobsKV()))(req);
+export default (req: Request) => makeCoversHandler(makeRepo(storeKV()))(req);
 
 export const config: Config = { path: ["/api/covers", "/api/covers/:id"] };

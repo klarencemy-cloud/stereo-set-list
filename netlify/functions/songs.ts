@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import type { BaseVersion, SongInput } from "../../src/shared/types";
 import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http";
-import { blobsKV } from "./lib/kv";
+import { storeKV } from "./lib/store";
 import { makeRepo, type Repo } from "./lib/repo";
 
 export function makeSongsHandler(repo: Repo) {
@@ -29,6 +29,6 @@ export function makeSongsHandler(repo: Repo) {
   });
 }
 
-export default (req: Request) => makeSongsHandler(makeRepo(blobsKV()))(req);
+export default (req: Request) => makeSongsHandler(makeRepo(storeKV()))(req);
 
 export const config: Config = { path: ["/api/songs", "/api/songs/:id"] };

@@ -55,9 +55,15 @@ export function memoryKV(): KV {
   };
 }
 
-export function blobsKV(): KV {
+/**
+ * With no options, the functions' store. With a site id and token, the same store opened from
+ * outside Netlify (the copy script), where strong reads aren't available.
+ */
+export function blobsKV(opts?: { siteID: string; token: string }): KV {
   // Strong consistency: a write must be visible to the very next read (transpose, setlist edits, uploads).
-  const store = getStore({ name: "band", consistency: "strong" });
+  const store = opts
+    ? getStore({ name: "band", siteID: opts.siteID, token: opts.token })
+    : getStore({ name: "band", consistency: "strong" });
   return {
     async getText(k) {
       return (await store.get(k, { type: "text" })) ?? null;

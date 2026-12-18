@@ -10,11 +10,17 @@ vi.mock("@netlify/blobs", () => ({ getStore: vi.fn(() => store) }));
 
 import { getStore } from "@netlify/blobs";
 import { blobsKV, memoryKV } from "../../netlify/functions/lib/kv";
+import { kvContract } from "./kvContract";
 
 describe("blobsKV", () => {
   it("opens the band store with strong consistency so writes read back at once", () => {
     blobsKV();
     expect(getStore).toHaveBeenCalledWith({ name: "band", consistency: "strong" });
+  });
+
+  it("opens the band store with a site id and token for the copy script", () => {
+    blobsKV({ siteID: "s", token: "t" });
+    expect(getStore).toHaveBeenLastCalledWith({ name: "band", siteID: "s", token: "t" });
   });
 
   it("writes conditionally with the etag it read", async () => {
@@ -42,17 +48,4 @@ describe("blobsKV", () => {
   });
 });
 
-describe("memoryKV conditional writes", () => {
-  it("writes only while the etag still matches", async () => {
-    const kv = memoryKV();
-    expect(await kv.getTextTagged("k")).toBeNull();
-    await kv.setText("k", "a");
-    const first = (await kv.getTextTagged("k"))!;
-    expect(await kv.setTextIfMatch("k", "b", first.etag)).toBe(true);
-    expect(await kv.setTextIfMatch("k", "c", first.etag)).toBe(false);
-    expect(await kv.getText("k")).toBe("b");
-    await kv.delete("k");
-    expect(await kv.setTextIfMatch("k", "d", first.etag)).toBe(false);
-    expect(await kv.getText("k")).toBeNull();
-  });
-});
+kvContract("memoryKV", () => memoryKV());
