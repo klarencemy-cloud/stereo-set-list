@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import type { BaseVersion, GigInput } from "../../src/shared/types";
 import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http";
-import { blobsKV } from "./lib/kv";
+import { storeKV } from "./lib/store";
 import { makeRepo, type Repo } from "./lib/repo";
 
 /** `fetchFn` copies Spotify playlist covers; tests pass a fake. */
@@ -31,6 +31,6 @@ export function makeGigsHandler(repo: Repo, fetchFn: typeof fetch = fetch) {
   });
 }
 
-export default (req: Request) => makeGigsHandler(makeRepo(blobsKV()))(req);
+export default (req: Request) => makeGigsHandler(makeRepo(storeKV()))(req);
 
 export const config: Config = { path: ["/api/gigs", "/api/gigs/:id"] };

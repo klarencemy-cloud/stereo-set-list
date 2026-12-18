@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http";
-import { blobsKV } from "./lib/kv";
+import { storeKV } from "./lib/store";
 import { parseRange } from "./lib/range";
 import { makeRepo, ValidationError, type Repo } from "./lib/repo";
 
@@ -96,6 +96,6 @@ async function streamAudio(repo: Repo, id: string, rangeHeader: string | null): 
   });
 }
 
-export default (req: Request) => makeTracksHandler(makeRepo(blobsKV()))(req);
+export default (req: Request) => makeTracksHandler(makeRepo(storeKV()))(req);
 
 export const config: Config = { path: ["/api/tracks", "/api/tracks/:id", "/api/tracks/:id/parts/:n", "/api/tracks/:id/song", "/api/tracks/:id/audio"] };

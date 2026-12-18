@@ -220,6 +220,18 @@ const COVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 const COVERS = "covers/";
 const coverKey = (id: string) => `${COVERS}${id}`;
 
+/**
+ * Every key prefix this file stores, and whether its values are text (JSON) or bytes.
+ * The copy script trusts this list, so a new prefix must be added here.
+ */
+export const STORED_KEY_KINDS: Readonly<Record<string, "text" | "bytes">> = {
+  "songs/": "text",
+  "gigs/": "text",
+  "tracks/": "text",
+  [COVERS]: "bytes",
+  "audio/": "bytes",
+};
+
 /** A new cover id: random, but starting with the time it was made (a version 7 UUID), so its age is known. */
 function newCoverId(): string {
   const time = Date.now().toString(16).padStart(12, "0");

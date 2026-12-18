@@ -4,18 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-- `npm run dev` — `netlify dev` (serves the Vite app plus functions at http://localhost:8888; Vite runs on 5173 behind it). Local data is kept in a local Blobs store.
+- `npm run dev` — `netlify dev` (serves the Vite app plus functions at http://localhost:8888; Vite runs on 5173 behind it). Local data is kept in a local Blobs store, unless `.env` (gitignored; names in `.env.example`) sets `STORAGE_BACKEND=supabase`, which then uses namespace `dev`, never `prod`.
 - `npm run build` — `tsc --noEmit && vite build` (type-check is part of the build; there is no separate lint step).
 - `npm test` — `vitest run`, then `npm run check:copies` (jscpd, settings in `.jscpd.json`), which fails on any block of code copied between files: give it one home instead. Single file: `npx vitest run tests/shared/transpose.test.ts`; by name: `npx vitest run -t "name"`.
+- Supabase integration test (real project, throwaway `test-*` namespaces), PowerShell: `$env:RUN_SUPABASE_TESTS='1'; node --env-file=.env node_modules/vitest/vitest.mjs run tests/server/supabaseKV.integration.test.ts; Remove-Item Env:RUN_SUPABASE_TESTS`
+- Copy all stored data between backends and verify it: `node --env-file=.env --import tsx scripts/copy-store.ts --from blobs --to supabase --namespace dev --dry-run` (drop `--dry-run` to write; `--from supabase --to blobs` is the way back). Blobs needs `NETLIFY_SITE_ID`/`NETLIFY_AUTH_TOKEN`. Logic in `scripts/lib/mirror.ts`; it refuses key prefixes missing from `STORED_KEY_KINDS` in `repo.ts`.
 - Node 22+ required.
 
 ## Architecture
 
-Private band site (setlists, chord sheets, mp3s). React 18 + react-router SPA on Netlify, with Netlify Functions as the API and Netlify Blobs as the only storage. There is no auth by design.
+Private band site (setlists, chord sheets, mp3s). React 18 + react-router SPA on Netlify, with Netlify Functions as the API. Storage is Netlify Blobs or Supabase (Postgres table `public.kv` plus private Storage bucket `band`), chosen by `STORAGE_BACKEND` in `netlify/functions/lib/store.ts`; the browser never talks to Supabase. There is no auth by design.
 
 - `src/shared/` — code imported by BOTH the client and the functions (`types.ts`, `transpose.ts`, `sheet.ts`, `spotify.ts`/`youtube.ts` link parsing, and more). Keep it free of browser/Node-specific APIs. Functions import it via relative paths (`../../src/shared/...`).
 - `netlify/functions/*.ts` — one function per resource (`songs`, `gigs`, `tracks`, `import`, `playlist`, `covers`, `video`), each mapped to `/api/...` via its exported `config.path`. Each exports `makeXHandler(repo)` for testing plus a default export wired to `blobsKV()`. Shared plumbing is in `lib/`:
-  - `kv.ts`: `KV` interface with `memoryKV()` (tests) and `blobsKV()` (strong consistency, store `band`).
+  - `kv.ts`: `KV` interface with `memoryKV()` (tests) and `blobsKV()` (strong consistency, store `band`; with `{ siteID, token }` for the copy script).
+  - `supabaseKV.ts`: `supabaseKV()` over Supabase with the server-only secret key: text in `public.kv` rows, bytes as objects in bucket `band` with a marker row, everything under `STORAGE_NAMESPACE` (`prod`, `dev`, `test-*`). Schema in `supabase/migrations/`.
+  - `store.ts`: `storeKV(env)` picks the backend from `STORAGE_BACKEND` (unset/`blobs` or `supabase`) and throws on a typo or a missing `SUPABASE_URL`/`SUPABASE_SECRET_KEY`/`STORAGE_NAMESPACE`, never falling back. The `songs`, `gigs`, `tracks` and `covers` functions use it.
+  - Every `KV` must pass `tests/server/kvContract.ts`; a new implementation runs it.
   - `repo.ts`: all validation (`ValidationError`/`NotFoundError`, `LIMITS`) and persistence logic over a `KV`. Add field validation here.
   - `http.ts`: `guard`, `json`, `routeParts`, etc.
   - `ug.ts`: Ultimate Guitar chord-page scraper (fixture in `tests/fixtures/ug-chords.html`); UG may block Netlify, so the UI falls back to pasting chords.
@@ -28,7 +33,7 @@ Private band site (setlists, chord sheets, mp3s). React 18 + react-router SPA on
 
 ## Testing
 
-Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app/setup.ts`); everything else runs in node. Server tests use `memoryKV()` rather than mocking Blobs.
+Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app/setup.ts`); everything else runs in node. Server tests use `memoryKV()` rather than mocking Blobs. `RUN_SUPABASE_TESTS=1` runs the KV contract against the real Supabase project (see Commands); otherwise that test is skipped.
 
 ## Conventions (learned from past bugs)
 
