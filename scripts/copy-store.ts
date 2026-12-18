@@ -58,10 +58,15 @@ async function main(): Promise<number> {
   return report.mismatches.length ? 1 : 0;
 }
 
+// Sets the exit code and lets Node finish on its own. Calling process.exit() while fetch's
+// connections are still closing crashes Node on Windows (a libuv assertion, exit code 127),
+// which hides whether the copy worked.
 main().then(
-  (code) => process.exit(code),
+  (code) => {
+    process.exitCode = code;
+  },
   (e) => {
     console.error(`copy failed: ${(e as Error).message}`);
-    process.exit(1);
+    process.exitCode = 1;
   },
 );
