@@ -89,6 +89,27 @@ describe("markupFromPlainText", () => {
   it("leaves repeat markers alone", () => {
     expect(markupFromPlainText("C  G  x2")).toBe("[ch]C[/ch]  [ch]G[/ch]  x2");
   });
+  it.each([
+    ["G  D  (x2)", "A  E  (x2)"],
+    ["| G | D ||", "| A | E ||"],
+    ["G / / D", "A / / E"],
+    ["G  D  %", "A  E  %"],
+    ["G  D  N.C.", "A  E  N.C."],
+    ["NC  G", "NC  A"],
+    ["( G  D )", "( A  E )"],
+    ["(G  D) x4", "(A  E) x4"],
+    ["E7(#9)  A", "F#7(#9)  B"],
+    ["Bm7(b5)  E7(b9,#11)", "C#m7(b5)  F#7(b9,#11)"],
+  ])("sees %s as a chord line, so it transposes", (line, moved) => {
+    const markup = markupFromPlainText(line);
+    expect(plainTextFromMarkup(markup)).toBe(line);
+    // Chord names change length, and the spaces with them: only the words matter here.
+    const words = (s: string) => s.trim().split(/\s+/);
+    expect(words(plainTextFromMarkup(transposeContent(markup, "G", "A", null)))).toEqual(words(moved));
+  });
+  it.each(["A day in the life", "Dead End Road", "(x2)", "N.C.", "%  ||", "A (long) way", "Am I / are you"])("leaves %s alone: words, or marks with no chord", (line) => {
+    expect(markupFromPlainText(line)).toBe(line);
+  });
   it("leaves section labels alone", () => {
     expect(markupFromPlainText("[Verse 1]")).toBe("[Verse 1]");
   });

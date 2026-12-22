@@ -80,7 +80,24 @@ describe("transposeChord", () => {
     expect(transposeChord("G6/9/B", 2, false)).toBe("A6/9/C#");
   });
   it("leaves chords with an unknown root alone", () => {
-    expect(transposeChord("Cb", 2, false)).toBe("Cb");
+    expect(transposeChord("H7", 2, false)).toBe("H7");
+    expect(transposeChord("N.C.", 2, false)).toBe("N.C.");
+  });
+  it("moves Cb, Fb, E# and B#, as a root and as a bass", () => {
+    expect(transposeChord("Cb", 2, true)).toBe("Db");
+    expect(transposeChord("Cb", 1, false)).toBe("C");
+    expect(transposeChord("Fbmaj7", 1, false)).toBe("Fmaj7");
+    expect(transposeChord("E#m7b5", 2, false)).toBe("Gm7b5");
+    expect(transposeChord("B#", 2, false)).toBe("D");
+    expect(transposeChord("C#/E#", 1, false)).toBe("D/F#");
+    expect(transposeChord("G#/B#", 2, false)).toBe("A#/D");
+    expect(transposeChord("Abm/Cb", 1, false)).toBe("Am/C");
+  });
+  it("moves a chord with only one of its brackets, as in (G  D)", () => {
+    expect(transposeChord("(G", 2, false)).toBe("(A");
+    expect(transposeChord("D)", 2, false)).toBe("E)");
+    expect(transposeChord("(C7(b9)", 2, false)).toBe("(D7(b9)");
+    expect(transposeChord("C7(b9))", 2, false)).toBe("D7(b9))");
   });
 });
 
@@ -96,6 +113,16 @@ describe("isValidKey", () => {
 describe("isChord", () => {
   it("accepts chords", () => {
     for (const t of ["G", "(G)", "C/G", "F#m7b5", "Bbmaj7", "A", "A7", "Em", "Cmaj7", "Gm7b5", "Dsus4", "Asus2", "Cadd9", "Bdim", "Caug", "C+", "Dm7", "G6", "E9", "A13", "D7sus4"]) expect(isChord(t)).toBe(true);
+  });
+  it("answers at once for a long run of digits that is no chord", () => {
+    const started = performance.now();
+    expect(isChord(`A${"1".repeat(5000)}x`)).toBe(false);
+    expect(isChord(`A(${"1".repeat(5000)}x`)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+  it("accepts bracketed alterations", () => {
+    for (const t of ["E7(#9)", "Bm7(b5)", "C(add9)", "Am(maj7)", "G7(b9,#11)", "(C7(b9))"]) expect(isChord(t)).toBe(true);
+    for (const t of ["A(long)", "G(x2)", "C()"]) expect(isChord(t)).toBe(false);
   });
   it("handles degree and o-slash suffixes", () => {
     expect(isChord("C°")).toBe(true);
