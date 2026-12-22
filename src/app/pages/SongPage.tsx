@@ -147,10 +147,10 @@ export default function SongPage() {
         note: notes[id] ?? null,
         waiting: false,
       });
-      // Fetch the neighbours now so Next and Previous open instantly. The same one request prefetchSong makes;
-      // once the next song is here, the floating bar can show its key.
-      if (next) loadSong(next).then(() => alive && setNextLoaded(next), () => {});
-      if (prev) prefetchSong(prev);
+      // Fetch the neighbours now so Next and Previous open instantly. Once the next song is here, the floating bar can
+      // show its key.
+      if (next) void prefetchSong(next).then((here) => here && alive && setNextLoaded(next));
+      if (prev) void prefetchSong(prev);
     };
     const seen = peekSetlist(gigId);
     if (!seen) setNeighbours(WAITING);

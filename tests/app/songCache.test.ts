@@ -343,3 +343,21 @@ describe("a gig with a song the saved Songs list doesn't know", () => {
     expect(mocked.listSongs).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("prefetchSong for a song already on this phone", () => {
+  it("asks nothing, even when the copy is old: opening the song refreshes it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await loadSong("s1");
+    vi.setSystemTime(Date.now() + CACHE_TTL_MS + 1);
+    await prefetchSong("s1");
+    expect(mocked.getSong).toHaveBeenCalledTimes(1);
+    await loadSong("s1");
+    expect(mocked.getSong).toHaveBeenCalledTimes(2);
+  });
+
+  it("says when the song is here, and never fails", async () => {
+    expect(await prefetchSong("s1")).toBe(true);
+    mocked.getSong.mockRejectedValue(new ApiError(0, "offline"));
+    expect(await prefetchSong("s2")).toBe(false);
+  });
+});

@@ -33,7 +33,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 ## Speed and usage
 
 - [x] **23.** Every list reads each record with its own request (151 for 150 songs); opening a gig reads every song in full. `repo.ts`, `kv.ts`, `supabaseKV.ts`
-- [ ] **24.** Moving between songs in a gig fetches songs the phone already has. `songCache.ts`
+- [x] **24.** Moving between songs in a gig fetches songs the phone already has. `songCache.ts`
 - [ ] **25.** Importing a playlist saves songs one after another: about 20 s for 100. `repo.ts`
 - [ ] **26.** Every deploy leaves old scripts on the phone for good, and makes the Stage PDF unavailable offline. `strategy.ts`, `vite.config.ts`
 - [ ] **27.** The band logo (shown when a cover can't load) isn't available offline. `strategy.ts`

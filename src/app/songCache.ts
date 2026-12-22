@@ -44,8 +44,16 @@ export function peekSong(id: string): Song | undefined {
   return songs.peek(id);
 }
 
-export function prefetchSong(id: string): void {
-  loadSong(id).catch(() => {});
+/**
+ * Brings a song to this phone ahead of time, unless it has a copy, however old: opening the song shows that at once and
+ * refreshes it then. Resolves whether the song is here; never fails.
+ */
+export async function prefetchSong(id: string): Promise<boolean> {
+  if (peekSong(id)) return true;
+  return loadSong(id).then(
+    () => true,
+    () => false,
+  );
 }
 
 /** Keeps the song a save sent back, and puts it in the Songs list too. */

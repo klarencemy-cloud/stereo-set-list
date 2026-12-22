@@ -2255,3 +2255,28 @@ describe("SongPage when an old copy answers after a transpose", () => {
     await waitFor(() => expect(mocked.updateSong).toHaveBeenLastCalledWith("s1", { bandKey: "B" }, "2026-12-02T00:00:00.000Z"));
   });
 });
+
+describe("SongPage moving through a gig, a song every few minutes", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("doesn't fetch the songs around it again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const ids = ["sA", "s1", "sC"];
+    mocked.getSong.mockImplementation(async (id: string) => ({ ...song, id, title: `Song ${id}` }));
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", setlist: ids.map((songId) => ({ type: "song", songId })), songIds: ids });
+    mocked.listSongs.mockResolvedValue(ids.map((id) => ({ ...song, id, title: `Song ${id}` })));
+    renderPage("/songs/sA?gig=g1");
+    await waitFor(() => expect(peekSong("s1")).toBeDefined());
+    fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
+    await waitFor(() => expect(peekSong("sC")).toBeDefined());
+
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    mocked.getSong.mockClear();
+    fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
+    await screen.findByRole("heading", { name: "Song sC" });
+    await waitFor(() => expect(mocked.getSong).toHaveBeenCalled());
+    await act(async () => {});
+    // Only the song being opened; the one just left (s1) is still here.
+    expect(mocked.getSong.mock.calls.map(([id]) => id)).toEqual(["sC"]);
+  });
+});
