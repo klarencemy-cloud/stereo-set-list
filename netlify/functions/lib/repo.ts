@@ -428,9 +428,7 @@ export function makeRepo(kv: KV) {
     await kv.setText(key, JSON.stringify(v));
   }
   async function readAll<T>(prefix: string): Promise<T[]> {
-    const keys = await kv.list(prefix);
-    const all: (T | null)[] = await Promise.all(keys.map((k) => readJson<T>(k)));
-    return all.filter((x) => x !== null) as T[];
+    return (await kv.getAllText(prefix)).map((t) => JSON.parse(t) as T);
   }
 
   /**
@@ -571,14 +569,14 @@ export function makeRepo(kv: KV) {
   }
 
   async function getGig(id: string): Promise<Gig | null> {
-    const stored = await readJson<StoredGig>(`gigs/${id}`);
-    if (!stored) return null;
-    const gig = toGig(stored);
-    const exists = new Map<string, boolean>();
-    await Promise.all(
-      songIdsOf(gig.setlist).map(async (sid) => exists.set(sid, (await kv.getText(`songs/${sid}`)) !== null)),
-    );
-    return withoutMissingSongs(gig, (sid) => exists.get(sid) === true);
+    const [stored, exists] = await Promise.all([readJson<StoredGig>(`gigs/${id}`), songExists()]);
+    return stored && withoutMissingSongs(toGig(stored), exists);
+  }
+
+  /** Tells which songs exist, from one listing of their keys rather than a read of each song. */
+  async function songExists(): Promise<(songId: string) => boolean> {
+    const keys = new Set(await kv.list("songs/"));
+    return (sid) => keys.has(`songs/${sid}`);
   }
 
   return {
@@ -643,11 +641,9 @@ export function makeRepo(kv: KV) {
     },
 
     async listGigs(): Promise<Gig[]> {
-      const [stored, songKeys] = await Promise.all([readAll<StoredGig>("gigs/"), kv.list("songs/")]);
-      // One listing of song keys covers every gig, instead of a lookup per song per gig.
-      const songs = new Set(songKeys);
+      const [stored, exists] = await Promise.all([readAll<StoredGig>("gigs/"), songExists()]);
       return stored
-        .map((g) => withoutMissingSongs(toGig(g), (sid) => songs.has(`songs/${sid}`)))
+        .map((g) => withoutMissingSongs(toGig(g), exists))
         .sort((a, b) => b.date.localeCompare(a.date));
     },
     getGig,

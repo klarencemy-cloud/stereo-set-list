@@ -95,11 +95,21 @@ export function kvContract(name: string, make: () => KV | Promise<KV>): void {
       expect(await kv.list("")).toEqual(["audio/t/0", "gigs/x", "songs/a", "songs/b", "songs/c", "songs/d", "songs/e"]);
     });
 
+    it("reads every text under a prefix at once, in key order, across pages, leaving bytes out", async () => {
+      const kv = await make();
+      for (const k of ["songs/c", "songs/a", "songs/b"]) await kv.setText(k, `text of ${k}`);
+      await kv.setText("gigs/x", "g");
+      await kv.setBytes("songs/odd", enc("b"));
+      expect(await kv.getAllText("songs/")).toEqual(["text of songs/a", "text of songs/b", "text of songs/c"]);
+      expect(await kv.getAllText("none/")).toEqual([]);
+    });
+
     it("treats _ and % in a prefix literally", async () => {
       const kv = await make();
       for (const k of ["a_b/1", "axb/1", "a%b/1", "azzb/1"]) await kv.setText(k, k);
       expect(await kv.list("a_b/")).toEqual(["a_b/1"]);
       expect(await kv.list("a%b/")).toEqual(["a%b/1"]);
+      expect(await kv.getAllText("a_b/")).toEqual(["a_b/1"]);
     });
 
     it("finds a key by its full name as a prefix (how repo checks a cover exists)", async () => {

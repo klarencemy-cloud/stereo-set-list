@@ -78,3 +78,30 @@ describe("supabaseKV when Supabase is failing", () => {
     expect(await prod.getBytes("covers/c")).not.toBeNull();
   });
 });
+
+describe("requests to Supabase", () => {
+  async function band(songs: number) {
+    const server = fakeSupabase();
+    const repo = makeRepo(open(server));
+    const made = await repo.importSongs(Array.from({ length: songs }, (_, i) => ({ title: `Song ${i}`, artist: "A" })));
+    const gig = await repo.createGig({ name: "G", date: "2026-12-20", setlist: made.slice(0, 20).map((s) => ({ type: "song", songId: s.id })) });
+    const count = async (run: () => Promise<unknown>) => {
+      const before = server.requests.length;
+      await run();
+      return server.requests.length - before;
+    };
+    return { repo, gig, count };
+  }
+
+  it("a list costs one request, however many songs there are", async () => {
+    const { repo, count } = await band(60);
+    expect(await count(() => repo.listSongs())).toBe(1);
+    expect(await count(() => repo.listGigs())).toBe(2);
+  });
+
+  it("opening a gig doesn't read its songs", async () => {
+    const { repo, gig, count } = await band(25);
+    expect(await count(() => repo.getGig(gig.id))).toBe(2);
+    expect((await repo.getGig(gig.id))!.songIds).toHaveLength(20);
+  });
+});
