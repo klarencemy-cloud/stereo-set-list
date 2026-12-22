@@ -1595,6 +1595,31 @@ describe("SongPage stage", () => {
       expect(noteBox()).toHaveValue("build");
     });
 
+    it("moves the lines clear of the controls while Notes is on, so the bottom ones can be tapped too", async () => {
+      const rect = (top: number, bottom: number) => ({ top, bottom, height: bottom - top, width: 400 }) as DOMRect;
+      let controlsTop = 650;
+      const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains("stage-view")) return rect(0, 800);
+        if (this.classList.contains("stage-controls")) return rect(controlsTop, 792);
+        return rect(0, 0);
+      });
+      try {
+        await openStage();
+        const body = document.querySelector<HTMLElement>(".stage-body")!;
+        expect(body.style.marginBottom).toBe("");
+        fireEvent.click(notesButton());
+        expect(body.style.marginBottom).toBe("150px");
+        fireEvent.click(notesButton());
+        expect(body.style.marginBottom).toBe("");
+        // On a very low screen the lines keep some room, whatever the controls take.
+        controlsTop = 100;
+        fireEvent.click(notesButton());
+        expect(body.style.marginBottom).toBe("480px");
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     it("throws a note away when it's left empty", async () => {
       await openStage();
       fireEvent.click(notesButton());

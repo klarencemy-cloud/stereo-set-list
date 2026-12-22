@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createAudioContext } from "../audio";
+import { createAudioContext, setMicrophoneAudio } from "../audio";
 import { analysisSize, detectPitch } from "./pitch";
 import { createSmoother } from "./smooth";
 
@@ -42,6 +42,7 @@ export function useTuner() {
       clearInterval(r.timer);
       r.stream.getTracks().forEach((t) => t.stop());
       r.ctx.close().catch(() => {});
+      setMicrophoneAudio(false);
     }
     if (alive.current) {
       setListening(false);
@@ -66,6 +67,7 @@ export function useTuner() {
       return;
     }
     setStarting(true);
+    setMicrophoneAudio(true);
     let stream: MediaStream;
     try {
       // Voice processing smears pitch: turn it all off.
@@ -73,6 +75,7 @@ export function useTuner() {
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
     } catch (e) {
+      setMicrophoneAudio(false);
       setStarting(false);
       setError(micErrorMessage(e));
       return;
@@ -81,6 +84,7 @@ export function useTuner() {
     if (!alive.current || !ctx) {
       stream.getTracks().forEach((t) => t.stop());
       ctx?.close().catch(() => {});
+      setMicrophoneAudio(false);
       setStarting(false);
       if (!ctx) setError("This browser can't analyse sound.");
       return;

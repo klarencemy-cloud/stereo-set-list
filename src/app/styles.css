@@ -649,7 +649,8 @@ body.stage { padding-bottom: 0; }
 /* A stage note: part of its line, in the chord colour, told apart by its plain italic letters. */
 .stage-note { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-style: italic; font-weight: 700; }
 .stage-writing-notes .stage-row { cursor: pointer; }
-.stage-note-panel { flex-wrap: nowrap; width: min(640px, calc(100vw - 16px)); width: min(640px, calc(100cqw - 16px)); }
+/* min-height: as tall with its hint as with its box, so opening a note doesn't move the lines. */
+.stage-note-panel { flex-wrap: nowrap; min-height: 70px; width: min(640px, calc(100vw - 16px)); width: min(640px, calc(100cqw - 16px)); }
 .stage-note-panel p { margin: 0; }
 /* Stage's Download panel: its message or question takes a line of its own above the buttons. */
 .stage-download p { margin: 0; flex: 1 1 100%; }

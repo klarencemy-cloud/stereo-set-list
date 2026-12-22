@@ -11,17 +11,30 @@ export function createAudioContext(): AudioContext | null {
   return Ctor ? new Ctor() : null;
 }
 
-/**
- * On iPhone, Web Audio is muted by the silent switch unless the page says it plays media (Safari 16.4+).
- * Elsewhere this does nothing.
- */
-export function preferPlaybackAudio(): void {
+// What this page uses sound for. An iPhone (Safari 16.4+) has to be told, and one answer covers the whole page, so the
+// metronome and the tuner share it here. Elsewhere this does nothing.
+let playsClicks = false;
+let usesMicrophone = false;
+
+function tellPhone(): void {
   const nav = navigator as Navigator & { audioSession?: { type: string } };
   try {
-    if (nav.audioSession) nav.audioSession.type = "playback";
+    if (nav.audioSession) nav.audioSession.type = usesMicrophone ? "play-and-record" : playsClicks ? "playback" : "auto";
   } catch {
     // Older Safari: the switch may mute the clicks; the visual beat still works.
   }
+}
+
+/** On iPhone, Web Audio is muted by the silent switch unless the page says it plays media. */
+export function preferPlaybackAudio(): void {
+  playsClicks = true;
+  tellPhone();
+}
+
+/** Say so before asking for the microphone, and when done with it: a page that only plays media isn't given it. */
+export function setMicrophoneAudio(on: boolean): void {
+  usesMicrophone = on;
+  tellPhone();
 }
 
 /** A bar of clicks the audio engine loops by itself: it keeps time with the screen off, when timers don't run. */

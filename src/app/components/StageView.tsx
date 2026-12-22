@@ -87,6 +87,36 @@ function useBox(ref: React.RefObject<HTMLElement>): StageBox {
   return box;
 }
 
+/** The controls never take more than this much of the screen from the lines. */
+const MOST_ROOM = 0.6;
+
+/**
+ * How much of the bottom of the screen the controls cover while `on`, in px (0 when off), measured again when they or
+ * the screen change size.
+ */
+function useControlsRoom(root: React.RefObject<HTMLElement>, on: boolean): number {
+  const [room, setRoom] = useState(0);
+  useLayoutEffect(() => {
+    const screen = root.current;
+    const controls = screen?.querySelector<HTMLElement>(".stage-controls");
+    if (!on || !screen || !controls) {
+      setRoom(0);
+      return;
+    }
+    const measure = () => {
+      const { bottom, height } = screen.getBoundingClientRect();
+      setRoom(Math.round(Math.min(bottom - controls.getBoundingClientRect().top, height * MOST_ROOM)));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(screen);
+    ro.observe(controls);
+    return () => ro.disconnect();
+  }, [root, on]);
+  return room;
+}
+
 /** Stage: the song full screen as slides, to read from while playing live. */
 export default function StageView(props: StageViewProps) {
   const { songId, title, gigId, content, breaks, onNextSong, onPrevSong, onExit, unavailable = null } = props;
@@ -113,6 +143,9 @@ export default function StageView(props: StageViewProps) {
   const [notes, setNotes] = useStageNotes(songId);
   /** Notes on: a tap on a line writes or opens its note instead of turning the slide. */
   const [writingNotes, setWritingNotes] = useState(false);
+  // The lines move clear of the controls meanwhile: every line has to be there to tap. (Otherwise the controls lie over
+  // the slide and hide by themselves.)
+  const roomBelow = useControlsRoom(rootRef, writingNotes);
   /** The note open in the panel. */
   const [editingId, setEditingId] = useState<string | null>(null);
   const shownNotes = useMemo(() => shownStageNotes(notes, editingId), [notes, editingId]);
@@ -296,6 +329,7 @@ export default function StageView(props: StageViewProps) {
       style={style}
       title={title}
       bodyRef={bodyRef}
+      roomBelow={roomBelow}
       toolbar={
         <>
           <StageCount at={index + 1} of={views.length} />

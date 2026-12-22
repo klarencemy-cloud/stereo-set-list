@@ -90,8 +90,10 @@ export const StageScreen = forwardRef<
     panels?: ReactNode;
     title: string | null;
     bodyRef?: Ref<HTMLDivElement>;
+    /** Height kept free under the slide, in px, when the controls mustn't cover it. */
+    roomBelow?: number;
   }
->(function StageScreen({ scheme, className, toolbar, panels, title, bodyRef, children, ...rest }, ref) {
+>(function StageScreen({ scheme, className, toolbar, panels, title, bodyRef, roomBelow = 0, children, ...rest }, ref) {
   return (
     <div {...rest} ref={ref} className={`stage-view stage-on-${scheme}${className ? ` ${className}` : ""}`}>
       <div className="stage-controls">
@@ -103,7 +105,7 @@ export const StageScreen = forwardRef<
           <h1 className="stage-title">{title}</h1>
         </header>
       )}
-      <div className="stage-body" ref={bodyRef}>
+      <div className="stage-body" ref={bodyRef} style={roomBelow > 0 ? { marginBottom: roomBelow } : undefined}>
         {children}
       </div>
     </div>

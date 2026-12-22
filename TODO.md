@@ -52,5 +52,5 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 
 ## Needs a phone or a decision
 
-- [ ] **37.** With Notes on, the stage controls cover the bottom lines, so those can't be tapped. `StageView.tsx`
-- [ ] **38.** On iPhone, starting the metronome may stop the tuner from using the microphone until a reload. `audio.ts`, `useTuner.ts`
+- [x] **37.** With Notes on, the stage controls cover the bottom lines, so those can't be tapped. `StageView.tsx`
+- [x] **38.** On iPhone, starting the metronome may stop the tuner from using the microphone until a reload. `audio.ts`, `useTuner.ts`
