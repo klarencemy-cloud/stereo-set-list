@@ -5,6 +5,7 @@ import { useList } from "../listCache";
 import { downloadFileName, loadTrackUrl, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 import { useNowPlaying } from "../components/NowPlaying";
+import { TracksSkeleton } from "../components/Skeleton";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
 
 export default function TracksPage() {
@@ -168,7 +169,7 @@ export default function TracksPage() {
       )}
 
       {shownError && <p className="error" role="alert">{shownError}</p>}
-      {tracks === null && !shownError && <p className="muted">Loading…</p>}
+      {tracks === null && !shownError && <TracksSkeleton />}
       {tracks !== null && tracks.length === 0 && <p className="muted">No songs yet. Upload the first one.</p>}
       <ul className="track-list">
         {(tracks ?? []).map((t) => (

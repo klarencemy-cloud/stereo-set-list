@@ -7,6 +7,7 @@ import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
+import { GigSkeleton } from "../components/Skeleton";
 import SaveNotice from "../components/SaveNotice";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
 import PrintEditor from "../components/PrintEditor";
@@ -83,10 +84,18 @@ export default function GigPage() {
     );
   }, [id]);
 
+  const backLink = (
+    <Link className="back-link" to="/">
+      <ChevronLeftIcon />
+      All gigs
+    </Link>
+  );
+
   if (!gig) {
     return (
-      <main className="page">
-        {error ? <p role="alert" className="error">{error}</p> : <p className="muted">Loading...</p>}
+      <main className="page gig-page">
+        <div className="page-bar">{backLink}</div>
+        {error ? <p role="alert" className="error">{error}</p> : <GigSkeleton />}
       </main>
     );
   }
@@ -236,10 +245,7 @@ export default function GigPage() {
   return (
     <main className="page gig-page">
       <div className="page-bar">
-        <Link className="back-link" to="/">
-          <ChevronLeftIcon />
-          All gigs
-        </Link>
+        {backLink}
         <button
           type="button"
           className="icon-btn more-btn"

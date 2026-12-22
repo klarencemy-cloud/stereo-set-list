@@ -7,7 +7,7 @@ import type { Gig, SongSummary, Track } from "../shared/types";
 
 /**
  * The lists behind the Gigs, Songs and Original Songs tabs, kept while the app is open so that
- * going back to a tab shows its list at once instead of "Loading…" (and doesn't cost a server call).
+ * going back to a tab shows its list at once instead of a skeleton (and doesn't cost a server call).
  * A list that is old, or that a save made out of date, is still shown, then refreshed quietly.
  */
 interface Lists {

@@ -1080,10 +1080,9 @@ describe("GigPage coming back to it", () => {
     first.unmount();
   }
 
-  it("shows the gig at once, without Loading or asking the server again", async () => {
+  it("shows the gig at once, without asking the server again", async () => {
     await visitOnce();
     renderGig();
-    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
     expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
     await waitFor(() => expect(mocked.getGig).toHaveBeenCalledTimes(1));
     expect(mocked.listSongs).toHaveBeenCalledTimes(1);
@@ -1094,7 +1093,6 @@ describe("GigPage coming back to it", () => {
     await loadList("gigs");
     await loadList("songs");
     renderGig();
-    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
   });
 
@@ -1131,7 +1129,7 @@ describe("GigPage coming back to it", () => {
     }
     mocked.listSongs.mockResolvedValue([{ ...songs[0], bandKey: "B" }, songs[1], songs[2]]);
     renderGig();
-    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
     expect(await screen.findByText(setlistRow("1. Alpha — Key: B"))).toBeInTheDocument();
   });
 
@@ -1146,7 +1144,6 @@ describe("GigPage coming back to it", () => {
     first.unmount();
 
     renderGig();
-    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
     expect(screen.getByText(setlistRow("1. Beta — Key: C"))).toBeInTheDocument();
   });
 });

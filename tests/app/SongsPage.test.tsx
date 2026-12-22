@@ -93,10 +93,9 @@ describe("SongsPage search and list (as on main)", () => {
     expect(screen.getByText("No matches.")).toBeInTheDocument();
   });
 
-  it("says when there are no songs yet, while loading, and when loading failed", async () => {
+  it("says when there are no songs yet", async () => {
     mocked.listSongs.mockResolvedValue([]);
     renderPage();
-    expect(screen.getByText("Loading…")).toBeInTheDocument();
     expect(await screen.findByText("No songs yet. Add the first one.")).toBeInTheDocument();
   });
 

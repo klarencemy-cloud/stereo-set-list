@@ -7,6 +7,7 @@ import { markupFromPlainText, mergeEditedText, plainTextFromMarkup } from "../..
 import ChordSheet from "../components/ChordSheet";
 import ConflictNotice from "../components/ConflictNotice";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
+import { SongFormSkeleton } from "../components/Skeleton";
 import type { ReferenceVideo, Song, SongInput } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
 import { songTempo } from "../../shared/song";
@@ -293,17 +294,31 @@ export default function SongFormPage() {
   const showsWrite = mode === "paste";
   const previewShown = !showsWrite || chordsView === "preview";
 
+  const formBar = (
+    <div className="form-bar">
+      <Link className="btn quiet small" to={id ? songUrl(id) : "/songs"}>
+        Cancel
+      </Link>
+      <h1>{editing ? "Edit song" : "Add song"}</h1>
+      <button type="button" className="btn primary small" disabled={!canSave} onClick={save}>
+        Save
+      </button>
+    </div>
+  );
+
+  // The song to edit isn't here yet, or couldn't be loaded: no fields, because the song would replace anything typed.
+  if (baseline === null) {
+    return (
+      <main className="page song-form">
+        {formBar}
+        {message ? <p className="error" role="alert">{message}</p> : <SongFormSkeleton />}
+      </main>
+    );
+  }
+
   return (
     <main className="page song-form">
-      <div className="form-bar">
-        <Link className="btn quiet small" to={id ? songUrl(id) : "/songs"}>
-          Cancel
-        </Link>
-        <h1>{editing ? "Edit song" : "Add song"}</h1>
-        <button type="button" className="btn primary small" disabled={!canSave} onClick={save}>
-          Save
-        </button>
-      </div>
+      {formBar}
       {dirty && <p className="unsaved-note">Not saved yet</p>}
 
       {message && conflict ? (
