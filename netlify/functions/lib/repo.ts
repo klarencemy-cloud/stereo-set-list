@@ -371,6 +371,9 @@ function blankSong({ id, title, artist, trackId, spotifyTrackId = "" }: {
   };
 }
 
+/** How many songs a playlist import saves at the same time. */
+const IMPORT_AT_ONCE = 10;
+
 /** How many times a conditional write is re-applied to a record that changed under it before giving up. */
 export const WRITE_ATTEMPTS = 5;
 
@@ -604,16 +607,17 @@ export function makeRepo(kv: KV) {
     async importSongs(input: unknown): Promise<Song[]> {
       const tracks = uniqueTracks(checkTracks(input));
       const byKey = songsByMatchKey(await readSongs());
-      const out: Song[] = [];
-      for (const t of tracks) {
+      const songFor = async (t: PlaylistTrack): Promise<Song> => {
         const found = byKey.get(songMatchKey(t.title, t.artist));
-        if (found) {
-          out.push(t.spotifyTrackId && !found.spotifyTrackId ? await fillSpotifyTrack(found, t.spotifyTrackId) : found);
-          continue;
-        }
+        if (found) return t.spotifyTrackId && !found.spotifyTrackId ? fillSpotifyTrack(found, t.spotifyTrackId) : found;
         const song = blankSong({ id: crypto.randomUUID(), title: t.title, artist: t.artist, spotifyTrackId: t.spotifyTrackId });
         await writeJson(`songs/${song.id}`, song);
-        out.push(song);
+        return song;
+      };
+      // Each track is a different song, so several can be saved together: one by one, 100 songs could outlast the function.
+      const out: Song[] = [];
+      for (let i = 0; i < tracks.length; i += IMPORT_AT_ONCE) {
+        out.push(...(await Promise.all(tracks.slice(i, i + IMPORT_AT_ONCE).map(songFor))));
       }
       return out;
     },

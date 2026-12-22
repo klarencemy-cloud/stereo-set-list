@@ -1118,3 +1118,42 @@ describe("an upload whose clean-up runs before its last part has landed", () => 
     expect(await kv.list("songs/")).toEqual([]);
   });
 });
+
+describe("importing a long playlist", () => {
+  /** A store whose every write takes a moment, counting how many run at once. */
+  function slowStore() {
+    const kv = memoryKV();
+    const seen = { now: 0, most: 0 };
+    const slowly = async <T,>(run: () => Promise<T>) => {
+      seen.most = Math.max(seen.most, ++seen.now);
+      await new Promise((r) => setTimeout(r, 1));
+      const out = await run();
+      seen.now--;
+      return out;
+    };
+    return {
+      seen,
+      kv,
+      repo: makeRepo({ ...kv, setText: (k, v) => slowly(() => kv.setText(k, v)), setTextIfMatch: (k, v, e) => slowly(() => kv.setTextIfMatch(k, v, e)) }),
+    };
+  }
+  const tracks = Array.from({ length: 35 }, (_, i) => ({ title: `Song ${i}`, artist: "A" }));
+
+  it("saves several songs at a time, but not all at once, and returns them in playlist order", async () => {
+    const { repo, seen } = slowStore();
+    const songs = await repo.importSongs(tracks);
+    expect(songs.map((s) => s.title)).toEqual(tracks.map((t) => t.title));
+    expect(seen.most).toBeGreaterThan(1);
+    expect(seen.most).toBeLessThanOrEqual(10);
+  });
+
+  it("makes no copies when run again, links and order kept", async () => {
+    const { repo, kv } = slowStore();
+    const first = await repo.importSongs(tracks);
+    const linked = tracks.map((t, i) => (i % 2 ? t : { ...t, spotifyTrackId: String(i).padStart(22, "a") }));
+    const again = await repo.importSongs([{ title: "New one", artist: "B" }, ...linked]);
+    expect(again.slice(1).map((s) => s.id)).toEqual(first.map((s) => s.id));
+    expect(again[1].spotifyTrackId).toBe("0".padStart(22, "a"));
+    expect(await kv.list("songs/")).toHaveLength(36);
+  });
+});
