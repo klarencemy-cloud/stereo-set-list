@@ -108,7 +108,7 @@ describe("Gigs list cover photos", () => {
   });
 
   it("shows the logo when a cover photo can't load (offline and not saved on this phone)", async () => {
-    mocked.listGigs.mockResolvedValue([{ ...gig, cover: ID }]);
+    mocked.listGigs.mockResolvedValue([{ ...gig, date: "2099-01-01", cover: ID }]);
     renderAt("/");
     await screen.findByText("Winter Show");
     fireEvent.error(document.querySelector(".gig-cover img")!);

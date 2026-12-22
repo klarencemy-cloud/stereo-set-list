@@ -1,9 +1,9 @@
 import { api, onChange } from "./api";
 import { createStore, forEachId } from "./cache";
-import { loadList, replaceRow } from "./listCache";
+import { loadList, peekList, replaceRow } from "./listCache";
 import { setlistOf } from "../shared/setlist";
 import { toSongSummary } from "../shared/song";
-import type { Gig, Song } from "../shared/types";
+import type { Gig, Song, SongSummary } from "../shared/types";
 
 /**
  * Songs and gigs opened before, kept while the app is open. An old copy is still shown (peekSong,
@@ -58,9 +58,12 @@ export function loadGig(id: string): Promise<Gig> {
   return gigs.load(id);
 }
 
-/** The gig, if it has arrived, even when it is old: loadGig then fetches a newer one. */
+/**
+ * The gig, if this phone has it, even when it is old: opened before, or else its row in the Gigs list (the same
+ * gig, from the same server read). loadGig then fetches a newer one.
+ */
 export function peekGig(id: string): Gig | undefined {
-  return gigs.peek(id);
+  return gigs.peek(id) ?? peekList("gigs")?.find((g) => g.id === id);
 }
 
 /** Keeps the gig a save sent back, and puts it in the Gigs list too. */
@@ -72,6 +75,20 @@ export function rememberGig(gig: Gig): void {
 /** The gig's songs in order (and their notes), skipping songs deleted after they were added. */
 export async function loadSetlist(gigId: string): Promise<LoadedSetlist> {
   const [gig, all] = await Promise.all([loadGig(gigId), loadList("songs")]);
+  return setlistFrom(gig, all);
+}
+
+/**
+ * The setlist from the gig and songs list already on this phone, however old; undefined if either is missing.
+ * Moving between a gig's songs shows this at once, so the bar never empties while loadSetlist asks again.
+ */
+export function peekSetlist(gigId: string): LoadedSetlist | undefined {
+  const gig = peekGig(gigId);
+  const all = peekList("songs");
+  return gig && all ? setlistFrom(gig, all) : undefined;
+}
+
+function setlistFrom(gig: Gig, all: SongSummary[]): LoadedSetlist {
   const titleOf = new Map(all.map((s) => [s.id, s.title]));
   const ids: string[] = [];
   const titles: Record<string, string> = {};

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
-import { loadSetlist, loadSong, peekSong, prefetchSong, rememberSong } from "../songCache";
+import { loadSetlist, loadSong, peekSetlist, peekSong, prefetchSong, rememberSong } from "../songCache";
+import type { LoadedSetlist } from "../songCache";
 import { showThenRefresh } from "../cache";
 import type { Song, SongInput } from "../../shared/types";
 import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
@@ -53,16 +54,22 @@ interface Neighbours {
   place: { at: number; of: number } | null;
   /** The next song's title, for the floating bar. */
   nextTitle: string | null;
+  /** The gig's note for this song. */
+  note: string | null;
+  /** No answer yet about this song's place: the bar stays, but says nothing about the start or end of the set. */
+  waiting: boolean;
 }
-const NO_NEIGHBOURS: Neighbours = { prev: null, next: null, breaks: [], title: null, place: null, nextTitle: null };
+const NO_NEIGHBOURS: Neighbours = {
+  prev: null, next: null, breaks: [], title: null, place: null, nextTitle: null, note: null, waiting: false,
+};
+const WAITING: Neighbours = { ...NO_NEIGHBOURS, waiting: true };
 
 
 export default function SongPage() {
   const { id = "" } = useParams();
   const [searchParams] = useSearchParams();
   const gigId = searchParams.get("gig");
-  const [neighbours, setNeighbours] = useState<Neighbours>(NO_NEIGHBOURS);
-  const [setlistNote, setSetlistNote] = useState<string | null>(null);
+  const [neighbours, setNeighbours] = useState<Neighbours>(gigId ? WAITING : NO_NEIGHBOURS);
   // The key change and the metronome's tempo save both save through this one copy.
   const songSave = useVersionedRecord<Song, Partial<SongInput>>(api.updateSong, { onStored: rememberSong });
   const song = songSave.record;
@@ -108,39 +115,47 @@ export default function SongPage() {
     return stopLoading;
   }, [id]);
 
-  // Opened from a gig's setlist: work out the neighbouring songs.
+  // Opened from a gig's setlist: work out the neighbouring songs. A setlist already on this phone (however old)
+  // answers at once, and a failed fetch (a weak signal at the gig) leaves that answer in place. With none here yet
+  // the bar waits, saying nothing about the start or end of the set; if the fetch fails too, the bar goes.
   useEffect(() => {
-    setNeighbours(NO_NEIGHBOURS);
-    setSetlistNote(null);
-    if (!gigId) return;
+    if (!gigId) {
+      setNeighbours(NO_NEIGHBOURS);
+      return;
+    }
+    // showThenRefresh ignores a setlist that arrives after this song is left; this also covers the next song's
+    // prefetch, which ends later.
     let alive = true;
-    loadSetlist(gigId).then(
-      ({ ids, notes, breaksAfter, titles }) => {
-        if (!alive) return;
-        const i = ids.indexOf(id);
-        if (i === -1) return;
-        setSetlistNote(notes[id] ?? null);
-        const prev = ids[i - 1] ?? null;
-        const next = ids[i + 1] ?? null;
-        setNeighbours({
-          prev,
-          next,
-          breaks: breaksAfter[id] ?? [],
-          title: titles[id] ?? null,
-          place: { at: i + 1, of: ids.length },
-          nextTitle: next ? titles[next] ?? null : null,
-        });
-        // Fetch the neighbours now so Next and Previous open instantly. The same one request prefetchSong makes;
-        // once the next song is here, the floating bar can show its key.
-        if (next) loadSong(next).then(() => alive && setNextLoaded(next), () => {});
-        if (prev) prefetchSong(prev);
-      },
-      () => {
-        // Navigation is a convenience; the song itself still works without it.
-      },
-    );
+    const show = ({ ids, notes, breaksAfter, titles }: LoadedSetlist) => {
+      const i = ids.indexOf(id);
+      if (i === -1) {
+        setNeighbours(NO_NEIGHBOURS);
+        return;
+      }
+      const prev = ids[i - 1] ?? null;
+      const next = ids[i + 1] ?? null;
+      setNeighbours({
+        prev,
+        next,
+        breaks: breaksAfter[id] ?? [],
+        title: titles[id] ?? null,
+        place: { at: i + 1, of: ids.length },
+        nextTitle: next ? titles[next] ?? null : null,
+        note: notes[id] ?? null,
+        waiting: false,
+      });
+      // Fetch the neighbours now so Next and Previous open instantly. The same one request prefetchSong makes;
+      // once the next song is here, the floating bar can show its key.
+      if (next) loadSong(next).then(() => alive && setNextLoaded(next), () => {});
+      if (prev) prefetchSong(prev);
+    };
+    const seen = peekSetlist(gigId);
+    if (!seen) setNeighbours(WAITING);
+    // Navigation is a convenience: if the setlist can't load, the song itself still works without it.
+    const stop = showThenRefresh(seen, () => loadSetlist(gigId), show, () => setNeighbours(NO_NEIGHBOURS));
     return () => {
       alive = false;
+      stop();
     };
   }, [id, gigId]);
 
@@ -261,8 +276,8 @@ export default function SongPage() {
 
   const hasListen = !!song.spotifyTrackId || (song.referenceVideos?.length ?? 0) > 0;
   // The floating bar: only when opened from a gig and the song has a neighbour (as the old Previous / Next row).
-  // While the next song's neighbours load, the bar keeps its last answer, so the controls don't jump about.
-  const hasBar = gigId ? (neighbours.place ? !!(neighbours.prev || neighbours.next) : lastHadBar.current) : false;
+  // While this song's place is waited for, the bar keeps its last answer, so the controls don't jump about.
+  const hasBar = gigId ? (neighbours.waiting ? lastHadBar.current : !!(neighbours.prev || neighbours.next)) : false;
   lastHadBar.current = hasBar;
   // The next song's key, only if this phone already holds that song (it is fetched ahead): never fetched for it.
   const nextSong = neighbours.next ? peekSong(neighbours.next) : undefined;
@@ -316,7 +331,7 @@ export default function SongPage() {
         {source && <ExternalLink href={source}>Source</ExternalLink>}
       </p>
       {keyUnknown && <p className="muted key-note">{KEY_UNKNOWN}</p>}
-      {setlistNote && <p className="setlist-note" role="note">{setlistNote}</p>}
+      {neighbours.note && <p className="setlist-note" role="note">{neighbours.note}</p>}
       <div className="tool-scroll">
         <div className="tool-row" role="toolbar" aria-label="Song tools">
           {!hasBar && autoscroll}
@@ -446,6 +461,8 @@ export default function SongPage() {
               <ChevronLeftIcon size={20} />
               Previous song
             </Link>
+          ) : neighbours.waiting ? (
+            <span className="bar-prev" />
           ) : (
             <span className="bar-prev bar-end">
               <ChevronLeftIcon size={20} />
@@ -464,6 +481,8 @@ export default function SongPage() {
               </span>
               <ChevronRightIcon />
             </Link>
+          ) : neighbours.waiting ? (
+            <span className="bar-next" />
           ) : (
             <span className="bar-next bar-end">
               End of set

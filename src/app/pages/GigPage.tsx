@@ -70,7 +70,7 @@ export default function GigPage() {
     // A gig seen before (here, or in the Gigs list) shows straight away, with no loading screen,
     // as long as the songs are known too (without them the setlist would look empty);
     // loadGig and loadList then bring newer copies if these are old.
-    const seenGig = peekGig(id) ?? peekList("gigs")?.find((g) => g.id === id);
+    const seenGig = peekGig(id);
     const seenSongs = peekList("songs");
     return showThenRefresh<[Gig, SongSummary[]]>(
       seenGig && seenSongs ? [seenGig, seenSongs] : undefined,
