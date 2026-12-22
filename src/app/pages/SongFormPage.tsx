@@ -119,15 +119,27 @@ export default function SongFormPage() {
   // What the form looked like when it was loaded (edit) or empty (new); null until an edit has loaded.
   const [baseline, setBaseline] = useState<string | null>(() => (id ? null : snapshotOf(BLANK)));
 
+  // Raised by Try again, to load the song once more.
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     if (!id) {
       setBaseline(snapshotOf(BLANK));
       return;
     }
     setBaseline(null);
+    setLoaded(null);
+    setMessage("");
+    let alive = true;
     // Fresh, not a saved offline copy: Save compares against it and sends its version.
-    api.getSong(id, { fresh: true }).then(fill, (e: Error) => setMessage(e.message));
-  }, [id]);
+    api.getSong(id, { fresh: true }).then(
+      (s) => alive && fill(s),
+      (e: Error) => alive && setMessage(e.message),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, attempt]);
 
   function fill(s: Song) {
     setLoaded(s);
@@ -293,12 +305,38 @@ export default function SongFormPage() {
   const showsWrite = mode === "paste";
   const previewShown = !showsWrite || chordsView === "preview";
 
+  const cancel = (
+    <Link className="btn quiet small" to={id ? songUrl(id) : "/songs"}>
+      Cancel
+    </Link>
+  );
+
+  // No form until the song is here: saving a blank one would write its blanks over the song.
+  if (editing && !loaded) {
+    return (
+      <main className="page song-form">
+        <div className="form-bar">
+          {cancel}
+          <h1>Edit song</h1>
+        </div>
+        {message ? (
+          <>
+            <p className="error" role="alert">{message}</p>
+            <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p className="muted">Loading...</p>
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className="page song-form">
       <div className="form-bar">
-        <Link className="btn quiet small" to={id ? songUrl(id) : "/songs"}>
-          Cancel
-        </Link>
+        {cancel}
         <h1>{editing ? "Edit song" : "Add song"}</h1>
         <button type="button" className="btn primary small" disabled={!canSave} onClick={save}>
           Save

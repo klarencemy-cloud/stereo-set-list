@@ -818,3 +818,30 @@ describe("SongFormPage redesign", () => {
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs/s1");
   });
 });
+
+describe("SongFormPage before the song has loaded", () => {
+  it("shows no form to type in (or save) while the song loads", async () => {
+    let arrive = (_: unknown) => {};
+    mocked.getSong.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    renderEdit();
+    expect(await screen.findByText("Loading...")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs/s1");
+    await act(async () => arrive(stored));
+    expect(screen.getByLabelText("Title")).toHaveValue("Stored");
+  });
+
+  it("when the song can't load, says so and tries again, never offering a blank form over the song", async () => {
+    mocked.getSong.mockRejectedValueOnce(new ApiError(0, "Can't reach the server. Check your connection."));
+    renderEdit();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server.");
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    mocked.getSong.mockResolvedValue(stored);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(mocked.updateSong).not.toHaveBeenCalled();
+  });
+});
