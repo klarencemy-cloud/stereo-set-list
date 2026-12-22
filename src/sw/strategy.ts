@@ -17,6 +17,8 @@ export const NETWORK_TIMEOUT_MS = 4000;
 export const SHELL_KEY = "/index.html";
 /** A request with this header waits for the server instead of falling back after a timeout. */
 export const FRESH_HEADER = "X-Fresh";
+/** Marks a saved copy from before a change on this phone: shown only when the server can't be reached at all. */
+export const OUTDATED_HEADER = "X-Outdated";
 
 export interface CacheLike {
   match(key: string): Promise<Response | undefined>;
@@ -48,6 +50,30 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
   if (cachedApi) return "api";
   // Other /api/ paths opened in a tab (an mp3 part, say) are not the app page.
   return isNavigation && !url.pathname.startsWith("/api/") ? "navigate" : "pass";
+}
+
+/**
+ * Brings the saved copies up to date after a change the server accepted (`res` is its answer). A changed song or gig is
+ * saved as the server sent it back, and a deleted one goes. The other copies the change touches (the lists, and every
+ * song when a recording changes) are only marked outdated, never dropped: without signal at the gig, an old list still
+ * opens the gig, and no list at all doesn't.
+ */
+export async function afterChange(method: string, url: URL, res: Response, cache: AudioCacheLike): Promise<void> {
+  const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
+  const item = CACHED_API.exec(url.pathname)?.[2] ? url.pathname : null;
+  if (item && method === "PUT") await store(cache, item, res);
+  if (item && method === "DELETE") await cache.delete(item);
+  const stale = new Set([...invalidationKeys(url), ...staleAfterTrackChange(method, url, saved)]);
+  if (item) stale.delete(item);
+  await Promise.all([...stale].map((key) => markOutdated(cache, key)));
+}
+
+async function markOutdated(cache: CacheLike, key: string): Promise<void> {
+  const copy = await cache.match(key);
+  if (!copy || copy.headers.has(OUTDATED_HEADER)) return;
+  const headers = new Headers(copy.headers);
+  headers.set(OUTDATED_HEADER, "1");
+  await store(cache, key, new Response(copy.body, { status: 200, headers }));
 }
 
 /** Saved copies a successful change makes out of date: the item and its list. */
@@ -167,7 +193,7 @@ export async function cacheFirst(key: string, cache: CacheLike, load: () => Prom
 
 /**
  * Fresh from the network when it answers in time; otherwise the saved copy.
- * With nothing saved, it keeps waiting on the network. `timeoutMs: Infinity` waits for the
+ * With nothing saved, or only a copy marked outdated, it keeps waiting on the network. `timeoutMs: Infinity` waits for the
  * network and uses the saved copy only if the network fails. `save`, if given, receives a
  * copy of each good response in place of storing it under `key`.
  */
@@ -203,7 +229,13 @@ export async function networkFirst(
     clearTimeout(timer);
   }
   const saved = await cache.match(key);
-  return saved ?? net;
+  if (saved && !saved.headers.has(OUTDATED_HEADER)) return saved;
+  try {
+    return await net;
+  } catch (e) {
+    if (saved) return saved;
+    throw e;
+  }
 }
 
 /**

@@ -12,6 +12,8 @@ import {
   SHELL_CACHE,
   SHELL_KEY,
   FRESH_HEADER,
+  OUTDATED_HEADER,
+  afterChange,
   assetUrlsFromHtml,
   cacheFirst,
   invalidationKeys,
@@ -399,5 +401,83 @@ describe("savedAudioToDrop", () => {
   it("keeps them for any other change (a rename doesn't change the sound)", () => {
     expect(savedAudioToDrop("PUT", u("/api/tracks/t1"), saved)).toEqual([]);
     expect(savedAudioToDrop("DELETE", u("/api/songs/t1"), saved)).toEqual([]);
+  });
+});
+
+describe("afterChange: what a save does to the copies kept for offline", () => {
+  const offline = async (): Promise<Response> => {
+    throw new TypeError("Failed to fetch");
+  };
+
+  function setup(saved: Record<string, string>) {
+    const { cache, store } = fakeCache(saved);
+    const full: AudioCacheLike = {
+      ...cache,
+      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
+      delete: async (key) => store.delete(key),
+    };
+    const change = (method: string, path: string, answer = "{}") => afterChange(method, u(path), new Response(answer), full);
+    return { cache: full, store, change };
+  }
+
+  const GIG = { "/api/songs": "list", "/api/songs/s1": "one", "/api/songs/s2": "two", "/api/gigs": "gigs", "/api/gigs/g1": "gig" };
+
+  it("a changed song still opens offline, as it was saved", async () => {
+    const { cache, change } = setup(GIG);
+    await change("PUT", "/api/songs/s1", "one, in the new key");
+    expect(await (await networkFirst("/api/songs/s1", cache, offline)).text()).toBe("one, in the new key");
+  });
+
+  it("a gig saved for offline still opens whole after a song, the setlist or a recording changes", async () => {
+    const { cache, change } = setup(GIG);
+    await change("PUT", "/api/songs/s1");
+    await change("PUT", "/api/gigs/g1");
+    await change("PUT", "/api/tracks/t1/parts/0");
+    await change("PUT", "/api/tracks/t1");
+    await change("POST", "/api/songs");
+    for (const path of Object.keys(GIG)) expect((await networkFirst(path, cache, offline)).ok).toBe(true);
+  });
+
+  it("never stores a list of imported songs as if it were one song", async () => {
+    const { store, change } = setup(GIG);
+    await change("POST", "/api/songs/batch", "[]");
+    expect(store.has("/api/songs/batch")).toBe(false);
+  });
+
+  it("drops a deleted song or gig", async () => {
+    const { store, change } = setup(GIG);
+    await change("DELETE", "/api/songs/s1");
+    await change("DELETE", "/api/gigs/g1");
+    expect([...store.keys()]).toEqual(["/api/songs", "/api/songs/s2", "/api/gigs"]);
+  });
+
+  it("a list from before the change waits for a slow server instead of showing after 4 seconds", async () => {
+    vi.useFakeTimers();
+    const { cache, store, change } = setup(GIG);
+    await change("PUT", "/api/songs/s1");
+    const slow = () => new Promise<Response>((r) => setTimeout(() => r(new Response("new list")), 9_000));
+    const pending = networkFirst("/api/songs", cache, slow);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(await (await pending).text()).toBe("new list");
+    // The new answer is an ordinary copy again.
+    expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(false);
+  });
+
+  it("uses that list after all when the slow connection fails", async () => {
+    vi.useFakeTimers();
+    const { cache, change } = setup(GIG);
+    await change("PUT", "/api/songs/s1");
+    const drops = () => new Promise<Response>((_, reject) => setTimeout(() => reject(new TypeError("Failed to fetch")), 9_000));
+    const pending = networkFirst("/api/songs", cache, drops);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(await (await pending).text()).toBe("list");
+  });
+
+  it("keeps a saved copy's own headers when marking it", async () => {
+    const { store, change } = setup({});
+    store.set("/api/songs", new Response("[]", { headers: { "Content-Type": "application/json" } }));
+    await change("POST", "/api/songs");
+    expect(store.get("/api/songs")!.headers.get("Content-Type")).toBe("application/json");
+    expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
   });
 });

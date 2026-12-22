@@ -7,14 +7,13 @@ import {
   NETWORK_TIMEOUT_MS,
   SHELL_CACHE,
   SHELL_KEY,
+  afterChange,
   cacheFirst,
-  invalidationKeys,
   networkFirst,
   routeFor,
   saveShell,
   savedAudioToDrop,
   serveTrackAudio,
-  staleAfterTrackChange,
 } from "./strategy";
 
 // A narrow view of the worker globals we use; the "webworker" lib clashes with "DOM" in one tsconfig.
@@ -68,10 +67,7 @@ sw.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req).then(async (res) => {
         if (res.ok) {
-          const cache = await caches.open(API_CACHE);
-          const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
-          const stale = [...invalidationKeys(url), ...staleAfterTrackChange(req.method, url, saved)];
-          await Promise.all(stale.map((key) => cache.delete(key)));
+          await afterChange(req.method, url, res.clone(), await caches.open(API_CACHE));
           const audio = await caches.open(AUDIO_CACHE);
           const savedAudio = (await audio.keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);
           await Promise.all(savedAudioToDrop(req.method, url, savedAudio).map((key) => audio.delete(key)));
