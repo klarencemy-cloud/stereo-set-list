@@ -26,6 +26,7 @@ import { NowPlayingProvider, useNowPlaying } from "../../src/app/components/NowP
 import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, peekSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
+import { CACHE_TTL_MS } from "../../src/app/cache";
 import { fakeDarkMode } from "./darkMode";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -403,6 +404,67 @@ describe("SongPage", () => {
       await screen.findByText("[Intro]");
       expect(screen.queryByRole("link", { name: /Previous song|Next song/ })).not.toBeInTheDocument();
       expect(mocked.getGig).not.toHaveBeenCalled();
+    });
+
+    describe("moving on once the setlist on this phone is old", () => {
+      afterEach(() => vi.useRealTimers());
+      // Opens sA, then lets the setlist on this phone go stale, as it does after a song or two at a gig.
+      async function openFirstThenWait() {
+        renderPage("/songs/sA?gig=g1");
+        const next = await screen.findByRole("link", { name: /Next song/ });
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(Date.now() + CACHE_TTL_MS + 1);
+        return next;
+      }
+
+      it("keeps the next song in the bar while the setlist is fetched again", async () => {
+        const next = await openFirstThenWait();
+        mocked.getGig.mockReturnValue(new Promise(() => {}));
+        fireEvent.click(next);
+        await screen.findByRole("heading", { name: "Test Song" });
+        expect(screen.queryByText("End of set")).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: /Next song/ })).toHaveAttribute("href", "/songs/sC?gig=g1");
+      });
+
+      it("keeps the next song in the bar when the setlist can't be fetched again", async () => {
+        const next = await openFirstThenWait();
+        mocked.getGig.mockRejectedValue(new ApiError(0, "Network error"));
+        fireEvent.click(next);
+        await screen.findByRole("heading", { name: "Test Song" });
+        await waitFor(() => expect(mocked.getGig).toHaveBeenCalledTimes(2));
+        expect(screen.queryByText("End of set")).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: /Next song/ })).toHaveAttribute("href", "/songs/sC?gig=g1");
+      });
+    });
+
+    describe("opened from a gig with no setlist on this phone yet", () => {
+      const bar = () => screen.queryByRole("navigation", { name: "Setlist" });
+
+      it("doesn't call the song the start or end of the set before the setlist arrives", async () => {
+        mocked.getGig.mockReturnValue(new Promise(() => {}));
+        renderPage("/songs/s1?gig=g1");
+        await screen.findByRole("heading", { name: "Test Song" });
+        expect(bar()).toBeInTheDocument();
+        expect(screen.queryByText("Start of set")).not.toBeInTheDocument();
+        expect(screen.queryByText("End of set")).not.toBeInTheDocument();
+      });
+
+      it("drops the bar when the setlist can't be loaded, leaving autoscroll on the toolbar", async () => {
+        mocked.getGig.mockRejectedValue(new ApiError(0, "Network error"));
+        renderPage("/songs/s1?gig=g1");
+        await screen.findByRole("heading", { name: "Test Song" });
+        await waitFor(() => expect(bar()).not.toBeInTheDocument());
+        expect(screen.queryByText("End of set")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Autoscroll" })).toHaveTextContent("Autoscroll");
+      });
+
+      it("drops the bar for a song that isn't in the setlist", async () => {
+        mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["sA", "sC"] });
+        renderPage("/songs/s1?gig=g1");
+        await waitFor(() => expect(mocked.listSongs).toHaveBeenCalled());
+        await waitFor(() => expect(bar()).not.toBeInTheDocument());
+        expect(screen.queryByText("End of set")).not.toBeInTheDocument();
+      });
     });
 
     it("still shows the song if the gig cannot be loaded", async () => {
@@ -1298,6 +1360,28 @@ describe("SongPage stage", () => {
       expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
     });
     expect(slide()).toHaveTextContent("[Chorus]");
+  });
+
+  describe("once the setlist on this phone is old", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("still runs on into the next song while the setlist is fetched again", async () => {
+      gig();
+      await openStage("/songs/sA?gig=g1");
+      await waitFor(() => expect(mocked.listSongs).toHaveBeenCalled());
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + CACHE_TTL_MS + 1);
+      mocked.getGig.mockReturnValue(new Promise(() => {}));
+      await waitFor(() => {
+        key("ArrowRight");
+        expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
+      });
+      await waitFor(() => {
+        key("ArrowRight");
+        expect(screen.getByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+      });
+    });
   });
 
   it("starts on the first slide again when stage is reopened after coming back from the next song", async () => {

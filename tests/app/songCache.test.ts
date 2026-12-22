@@ -18,6 +18,7 @@ import {
   loadSetlist,
   loadSong,
   peekGig,
+  peekSetlist,
   peekSong,
   prefetchSong,
   rememberGig,
@@ -211,6 +212,43 @@ describe("songCache", () => {
     mocked.listSongs.mockResolvedValue([song("a")]);
     await expect(loadSetlist("g1")).rejects.toThrow("offline");
     expect((await loadSetlist("g1")).ids).toEqual(["a"]);
+  });
+
+  describe("peekSetlist", () => {
+    beforeEach(() => {
+      mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a", "gone", "b"] });
+      mocked.listSongs.mockResolvedValue([song("a"), song("b")]);
+    });
+
+    it("is undefined until both the gig and the songs list are on this phone, and never fetches", async () => {
+      expect(peekSetlist("g1")).toBeUndefined();
+      await loadGig("g1");
+      expect(peekSetlist("g1")).toBeUndefined();
+      await loadList("songs");
+      expect(peekSetlist("g1")?.ids).toEqual(["a", "b"]);
+      expect(mocked.getGig).toHaveBeenCalledTimes(1);
+      expect(mocked.listSongs).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives the same answer as loadSetlist", async () => {
+      const loaded = await loadSetlist("g1");
+      expect(peekSetlist("g1")).toEqual(loaded);
+    });
+
+    it("still answers once the copies on this phone are old", async () => {
+      await loadSetlist("g1");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + CACHE_TTL_MS + 1);
+      expect(peekSetlist("g1")?.ids).toEqual(["a", "b"]);
+    });
+
+    it("uses the gig from the Gigs list when the gig itself wasn't opened", async () => {
+      mocked.listGigs.mockResolvedValue([{ id: "g1", name: "G", date: "2026-12-20", songIds: ["b", "a"] }]);
+      await loadList("gigs");
+      await loadList("songs");
+      expect(peekSetlist("g1")?.ids).toEqual(["b", "a"]);
+      expect(mocked.getGig).not.toHaveBeenCalled();
+    });
   });
 
   describe("gigs", () => {
