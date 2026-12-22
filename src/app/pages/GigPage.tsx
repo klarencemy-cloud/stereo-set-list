@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -11,8 +11,8 @@ import SaveNotice from "../components/SaveNotice";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
 import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
-import { loadGig, loadSong, peekGig, rememberGig } from "../songCache";
-import { loadList, peekList, refreshList } from "../listCache";
+import { loadGigAndSongs, loadSong, peekGig, rememberGig } from "../songCache";
+import { peekList, refreshList } from "../listCache";
 import { showThenRefresh } from "../cache";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
 import { useVersionedRecord } from "../components/useVersionedRecord";
@@ -66,17 +66,24 @@ export default function GigPage() {
     return () => document.removeEventListener("keydown", onKey);
   }, [menuOpen, stagePdfOpen]);
 
+  // While something made from the copy on show waits to be saved, that copy stays, with its version: a newer one arriving
+  // underneath would let the save pass for up to date and undo a bandmate's change instead of reporting a conflict.
+  const holding = useRef<string | null>(null);
+  holding.current = gig && (editing || editingDetails || importBusy) ? gig.id : null;
+  const showNewer = useRef(gigSave.refresh);
+  showNewer.current = gigSave.refresh;
+
   useEffect(() => {
     // A gig seen before (here, or in the Gigs list) shows straight away, with no loading screen,
     // as long as the songs are known too (without them the setlist would look empty);
-    // loadGig and loadList then bring newer copies if these are old.
+    // loadGigAndSongs then brings newer copies if these are old.
     const seenGig = peekGig(id);
     const seenSongs = peekList("songs");
     return showThenRefresh<[Gig, SongSummary[]]>(
       seenGig && seenSongs ? [seenGig, seenSongs] : undefined,
-      () => Promise.all([loadGig(id), loadList("songs")]),
+      () => loadGigAndSongs(id),
       ([g, s]) => {
-        gigSave.load(g);
+        if (holding.current !== g.id) showNewer.current(g);
         setSongs(s);
       },
       (e) => setError(e instanceof ApiError ? e.message : "Could not load this gig."),
@@ -92,13 +99,21 @@ export default function GigPage() {
   }
 
   const byId = new Map(songs.map((s) => [s.id, s]));
-  // Songs deleted after being added simply drop out of the setlist.
-  const items = setlistOf(gig).filter((item) => item.type === "break" || byId.has(item.songId));
+  // The whole setlist, which is what edits start from and what is saved. The page shows only the songs this phone knows;
+  // any other is one its songs list hasn't caught up with (the server takes deleted songs out), so it is never dropped.
+  const setlist = setlistOf(gig);
+  const items = setlist.filter((item) => item.type === "break" || byId.has(item.songId));
   const ids = songIdsOf(items);
 
   // The editor works on a draft: nothing is saved until Save setlist, and Cancel throws the draft away.
-  const editorItems = draft ?? items;
-  const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(items);
+  const editorItems = draft ?? setlist;
+  const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(setlist);
+
+  /** Shows the newer copy that arrived during an edit, if one did, now that the edit is over. */
+  function catchUp() {
+    const newer = peekGig(id);
+    if (newer) gigSave.refresh(newer);
+  }
 
   function startEditing() {
     setDraft(null);
@@ -124,6 +139,7 @@ export default function GigPage() {
     if (setlistChanged && !window.confirm("Throw away your changes to the setlist?")) return;
     setDraft(null);
     setEditing(false);
+    if (!editingDetails) catchUp();
   }
 
   /** Adds the ticked playlist tracks to the end of the setlist; the panel stays open until it saved. */
@@ -143,8 +159,9 @@ export default function GigPage() {
         const known = new Set(prev.map((s) => s.id));
         return [...prev, ...added.filter((s) => !known.has(s.id)).map(toSongSummary)];
       });
-      const fresh = added.filter((s) => !ids.includes(s.id));
-      const next: SetlistItem[] = [...items, ...fresh.map((s) => ({ type: "song" as const, songId: s.id }))];
+      const present = songIdsOf(setlist);
+      const fresh = added.filter((s) => !present.includes(s.id));
+      const next: SetlistItem[] = [...setlist, ...fresh.map((s) => ({ type: "song" as const, songId: s.id }))];
       setError("");
       // The server uses the playlist's cover only for a gig that has none; it never replaces one.
       const offer = playlistCover ? { spotifyCover: playlistCover } : {};
@@ -192,6 +209,13 @@ export default function GigPage() {
     setDate(gig.date);
     setError("");
     setEditingDetails(true);
+  }
+
+  function cancelDetails() {
+    setEditingDetails(false);
+    setError("");
+    gigSave.dismiss();
+    if (!editing) catchUp();
   }
 
   async function saveDetails(e: FormEvent) {
@@ -263,7 +287,7 @@ export default function GigPage() {
             <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           <div className="row">
-            <button type="button" className="btn" onClick={() => { setEditingDetails(false); setError(""); gigSave.dismiss(); }}>
+            <button type="button" className="btn" onClick={cancelDetails}>
               Cancel
             </button>
             <button type="submit" className="btn primary" disabled={gigSave.saving}>Save</button>

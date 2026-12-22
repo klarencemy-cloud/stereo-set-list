@@ -141,8 +141,20 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                   </SortableRow>
                 );
               }
-              const song = songs.get(item.songId)!;
+              const song = songs.get(item.songId);
               songNumber++;
+              // A bandmate's new song this phone hasn't loaded: it keeps its place, and can be moved or taken out.
+              if (!song) {
+                return (
+                  <SortableRow key={itemKey(item)} id={itemKey(item)} dragLabel={`Drag song ${songNumber}`} disabled={busy}>
+                    <span className="grow setlist-line">
+                      <span className="setlist-num">{`${songNumber}.`}</span>{" "}
+                      <span className="setlist-title muted">A song not loaded on this phone yet</span>
+                    </span>
+                    {buttons}
+                  </SortableRow>
+                );
+              }
               return (
                 <SortableRow key={itemKey(item)} id={itemKey(item)} dragLabel={`Drag ${song.title}`} disabled={busy}>
                   {/* Read as "1. Title — Key: A", as in the setlist view; the key shows as a chip. */}

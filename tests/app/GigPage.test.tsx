@@ -1214,3 +1214,81 @@ describe("GigPage redesign: More menu, Stage mode, stage PDF", () => {
     expect(line.querySelector(".key-chip")).toHaveTextContent(/A$/);
   });
 });
+
+describe("GigPage when a newer copy arrives while it is being edited", () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** Opens the gig from an old copy (v1), with the server's newer one (v2) still on its way. */
+  async function openOldCopy(newer: object) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const first = renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    first.unmount();
+    vi.setSystemTime(Date.now() + 60_001);
+    let answer = () => {};
+    mocked.getGig.mockReturnValue(new Promise((resolve) => (answer = () => resolve({ ...gig, updatedAt: "v2", ...newer }))));
+    renderGig();
+    return () => act(async () => answer());
+  }
+
+  it("saves a setlist against the version it was edited from, so a bandmate's change is a conflict, not lost", async () => {
+    const arrive = await openOldCopy({ setlist: sl("s1", "s2", "s3"), songIds: ["s1", "s2", "s3"] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove" }));
+    await arrive();
+    saveSetlist();
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s2") }, "v1"));
+  });
+
+  it("does the same for the name and date", async () => {
+    const arrive = await openOldCopy({ date: "2026-12-27" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
+    await arrive();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", expect.objectContaining({ name: "Winter Ball" }), "v1"));
+  });
+
+  it("shows the newer copy once the edit is cancelled", async () => {
+    const arrive = await openOldCopy({ setlist: sl("s3"), songIds: ["s3"] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    await arrive();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+    expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+  });
+});
+
+describe("GigPage when the gig has a song this phone's Songs list doesn't know", () => {
+  const withNew = { ...gig, setlist: sl("s1", "s9", "s2"), songIds: ["s1", "s9", "s2"] };
+
+  it("asks for the Songs list again and shows the song", async () => {
+    mocked.getGig.mockResolvedValue(withNew);
+    await loadList("songs");
+    mocked.listSongs.mockResolvedValue([...songs, mk("s9", "Brand New", "D")]);
+    renderGig();
+    expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
+  });
+
+  it("keeps the song in the setlist when the list still doesn't have it", async () => {
+    mocked.getGig.mockResolvedValue(withNew);
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    expect(screen.getByText("A song not loaded on this phone yet")).toBeInTheDocument();
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove" }));
+    saveSetlist();
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s9", "s2") }, "v1"));
+  });
+
+  it("keeps it when a playlist is added too", async () => {
+    mocked.getGig.mockResolvedValue(withNew);
+    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
+    mocked.importSongs.mockResolvedValue([songs[2]]);
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s1", "s9", "s2", "s3") }, "v1"));
+  });
+});

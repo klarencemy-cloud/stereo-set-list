@@ -1,7 +1,7 @@
 import { api, onChange } from "./api";
 import { createStore, forEachId } from "./cache";
-import { loadList, peekList, replaceRow } from "./listCache";
-import { setlistOf } from "../shared/setlist";
+import { loadList, peekList, refreshList, replaceRow } from "./listCache";
+import { setlistOf, songIdsOf } from "../shared/setlist";
 import { toSongSummary } from "../shared/song";
 import type { Gig, Song, SongSummary } from "../shared/types";
 
@@ -72,10 +72,37 @@ export function rememberGig(gig: Gig): void {
   replaceRow("gigs", gig);
 }
 
+/** Songs a gig named that a songs list asked for since didn't have: gone, so there is no use asking for them again. */
+const notInList = new Set<string>();
+
+/**
+ * The gig and the songs list to show it with. The two are saved apart, so the gig can hold a song a bandmate added
+ * after this phone last loaded the list (the server has already taken deleted songs out): then the list is asked for
+ * again (once), or the song would be missing from the setlist and from stage.
+ */
+export async function loadGigAndSongs(gigId: string): Promise<[Gig, SongSummary[]]> {
+  const before = peekList("songs");
+  const [gig, all] = await Promise.all([loadGig(gigId), loadList("songs")]);
+  const unknownIn = (list: SongSummary[]) => {
+    const known = new Set(list.map((s) => s.id));
+    return songIdsOf(setlistOf(gig)).filter((id) => !known.has(id) && !notInList.has(id));
+  };
+  let list = all;
+  // Only a list from before can be behind: one that has just arrived is as new as the gig.
+  if (all === before && unknownIn(all).length > 0) {
+    try {
+      list = await refreshList("songs");
+    } catch {
+      return [gig, all];
+    }
+  }
+  for (const id of unknownIn(list)) notInList.add(id);
+  return [gig, list];
+}
+
 /** The gig's songs in order (and their notes), skipping songs deleted after they were added. */
 export async function loadSetlist(gigId: string): Promise<LoadedSetlist> {
-  const [gig, all] = await Promise.all([loadGig(gigId), loadList("songs")]);
-  return setlistFrom(gig, all);
+  return setlistFrom(...(await loadGigAndSongs(gigId)));
 }
 
 /**
@@ -113,4 +140,5 @@ function setlistFrom(gig: Gig, all: SongSummary[]): LoadedSetlist {
 export function clearSongCache(): void {
   songs.clear();
   gigs.clear();
+  notInList.clear();
 }

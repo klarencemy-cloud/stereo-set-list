@@ -73,6 +73,9 @@ export default function SongPage() {
   // The key change and the metronome's tempo save both save through this one copy.
   const songSave = useVersionedRecord<Song, Partial<SongInput>>(api.updateSong, { onStored: rememberSong });
   const song = songSave.record;
+  // The latest one, for a copy that arrives long after the effect that asked for it ran.
+  const refreshSong = useRef(songSave.refresh);
+  refreshSong.current = songSave.refresh;
   // Loading the song, or a key that can't be transposed. Save errors (and any conflict) are songSave's own.
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -109,7 +112,7 @@ export default function SongPage() {
     const stopLoading = showThenRefresh(
       peekSong(id),
       () => loadSong(id),
-      songSave.load,
+      (s) => refreshSong.current(s),
       (e) => setError(e instanceof ApiError ? e.message : "Could not load this song."),
     );
     return stopLoading;

@@ -2190,3 +2190,29 @@ describe("SongPage redesign", () => {
     expect(info.querySelector(".key-chip")).toHaveTextContent("Key: A");
   });
 });
+
+describe("SongPage when an old copy answers after a transpose", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("keeps the new key, so the next tap isn't a false conflict", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const old = { ...song, bandKey: "A", updatedAt: "2026-12-01T00:00:00.000Z" };
+    mocked.getSong.mockResolvedValue(old);
+    const first = renderPage();
+    await screen.findByText("No capo");
+    first.unmount();
+
+    // Back after a while: the old copy shows while a slow refresh runs, and the key is changed meanwhile.
+    vi.setSystemTime(Date.now() + 60_001);
+    let answer = (_: unknown) => {};
+    mocked.getSong.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mocked.updateSong.mockImplementation(async (_id: string, patch: object) => ({ ...old, ...patch, updatedAt: "2026-12-02T00:00:00.000Z" }));
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Transpose up" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Transpose up" })).toBeEnabled());
+    await act(async () => answer(old));
+    expect(screen.getByText("No capo").parentElement).toHaveTextContent("Key: A#");
+    fireEvent.click(screen.getByRole("button", { name: "Transpose up" }));
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenLastCalledWith("s1", { bandKey: "B" }, "2026-12-02T00:00:00.000Z"));
+  });
+});

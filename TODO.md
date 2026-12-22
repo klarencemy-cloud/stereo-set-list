@@ -8,8 +8,8 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 - [x] **2.** Deleting a song (or a recording) removes the cover photo of every gig it was in, for good after a day. `repo.ts` `removeSongFromGigs`
 - [x] **3.** Edit song can be saved before the song has loaded, or after it failed to load: it overwrites the song with blanks. `SongFormPage.tsx`
 - [x] **4.** One save (a transpose, a setlist edit, any recording upload) deletes the phone's offline copies and nothing puts them back. `sw.ts`
-- [ ] **5.** A gig that refreshes while its setlist or details are being edited lets the save overwrite a bandmate's change without a conflict. `GigPage.tsx`
-- [ ] **6.** Saving a setlist drops a bandmate's new song when this phone's Songs list is older than the gig. `GigPage.tsx`, `songCache.ts`
+- [x] **5.** A gig that refreshes while its setlist or details are being edited lets the save overwrite a bandmate's change without a conflict. `GigPage.tsx`
+- [x] **6.** Saving a setlist drops a bandmate's new song when this phone's Songs list is older than the gig. `GigPage.tsx`, `songCache.ts`
 - [ ] **7.** The copy script empties its target when the source is empty (a mistyped namespace) and reports success. `scripts/lib/mirror.ts`
 - [ ] **8.** On stage, the controls hide while they are being used, and the next tap turns the slide or changes song. `StageView.tsx`
 - [ ] **9.** Pasted chord lines with `(x2)`, `||`, `/`, `%`, `N.C.` or `E7(#9)` aren't seen as chords, so they never transpose. `sheet.ts`
@@ -20,7 +20,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 
 - [ ] **12.** A server error hides the copy saved for offline. `strategy.ts`
 - [ ] **13.** Leaving a gig with an unsaved setlist loses it without asking. `GigPage.tsx`
-- [ ] **14.** A song refresh that answers after a transpose puts the old key back on screen; the next tap is then a false conflict. `useVersionedRecord.ts`
+- [x] **14.** A song refresh that answers after a transpose puts the old key back on screen; the next tap is then a false conflict. `useVersionedRecord.ts`
 - [ ] **15.** The next song's title covers the Speed button in the floating bar, so tapping Speed can open the next song. `styles.css`
 - [ ] **16.** iPhones zoom in on the chords box, setlist notes and tuner reference (text under 16px). `styles.css`, `SongFormPage.tsx`
 - [ ] **17.** After a deploy, a missing script can be saved as a web page, breaking Stage PDF or the offline app. `strategy.ts`

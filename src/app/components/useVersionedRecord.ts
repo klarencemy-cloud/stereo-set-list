@@ -49,6 +49,19 @@ export function useVersionedRecord<T extends Versioned, P extends Partial<T>>(
     dismiss();
   }
 
+  /**
+   * Shows a newer copy that arrived in the background. Ignored when it can't be newer than what the user is looking at
+   * (it is older, or a save is running), and while a conflict waits for the user's answer.
+   */
+  function refresh(r: T) {
+    const now = shown.current;
+    if (now?.id === r.id) {
+      const older = now.updatedAt !== undefined && r.updatedAt !== undefined && r.updatedAt < now.updatedAt;
+      if (older || busy.current.has(r.id) || conflict) return;
+    }
+    load(r);
+  }
+
   /** Resolves true when the server stored the change. */
   async function save(patch: P, failMessage: string): Promise<boolean> {
     const r = shown.current;
@@ -89,5 +102,5 @@ export function useVersionedRecord<T extends Versioned, P extends Partial<T>>(
   // Only the record on screen counts: a save left running on another one doesn't hold this one up.
   const saving = record !== null && savingIds.has(record.id);
 
-  return { record, saving, error, conflict, load, save, reload, dismiss };
+  return { record, saving, error, conflict, load, refresh, save, reload, dismiss };
 }
