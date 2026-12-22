@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import BeatDisplay from "../../src/app/components/BeatDisplay";
 import SongMetronome from "../../src/app/components/SongMetronome";
 import { METRONOME_KEY } from "../../src/app/components/Metronome";
 import type { Song } from "../../src/shared/types";
@@ -150,5 +151,17 @@ describe("SongMetronome", () => {
     expect(loop.stoppedAt).toBeDefined();
     expect(bpm()).toBe("140");
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+  });
+});
+
+describe("BeatDisplay above 180 BPM", () => {
+  it("flashes on the bar's first beat only; the dots still show every beat", () => {
+    const { container, rerender } = render(<BeatDisplay bpm={200} beatsPerBar={4} beat={{ index: 0, n: 1 }} />);
+    expect(container.querySelector(".metro-flash")).toHaveClass("on", "accent");
+    rerender(<BeatDisplay bpm={200} beatsPerBar={4} beat={{ index: 1, n: 2 }} />);
+    expect(container.querySelector(".metro-flash")).not.toHaveClass("on");
+    expect(container.querySelectorAll(".metro-dot")[1]).toHaveClass("lit");
+    rerender(<BeatDisplay bpm={120} beatsPerBar={4} beat={{ index: 1, n: 3 }} />);
+    expect(container.querySelector(".metro-flash")).toHaveClass("on");
   });
 });

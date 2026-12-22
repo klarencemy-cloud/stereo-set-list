@@ -61,6 +61,14 @@ export class BeatScheduler {
   }
 }
 
+/** The fastest tempo whose every beat may flash: 3 a second. More than that can cause a seizure (WCAG 2.3.1). */
+const MAX_FLASH_BPM = 180;
+
+/** Whether the big display flashes on this beat. Faster than 3 beats a second, only as each bar starts. */
+export function flashesOn(beat: { index: number }, bpm: number): boolean {
+  return bpm <= MAX_FLASH_BPM || beat.index === 0;
+}
+
 /** Taps further apart than this start a new tap tempo. */
 const TAP_RESET_MS = 2000;
 /** How many of the latest taps to average. */

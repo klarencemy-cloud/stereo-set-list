@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BeatScheduler, MAX_BPM, MIN_BPM, bpmFromTaps, clampBpm } from "../../src/app/metronome/schedule";
+import { BEATS_PER_BAR, BeatScheduler, MAX_BPM, MIN_BPM, bpmFromTaps, clampBpm, flashesOn } from "../../src/app/metronome/schedule";
 
 describe("clampBpm", () => {
   it("rounds and keeps tempo within range", () => {
@@ -69,5 +69,26 @@ describe("bpmFromTaps", () => {
 
   it("keeps the result within the tempo range", () => {
     expect(bpmFromTaps([0, 100, 200])).toBe(MAX_BPM);
+  });
+});
+
+describe("flashesOn", () => {
+  it("flashes on every beat up to 180 BPM", () => {
+    expect([0, 1, 2, 3].map((index) => flashesOn({ index }, 180))).toEqual([true, true, true, true]);
+  });
+
+  it("above that, flashes only as each bar starts", () => {
+    expect([0, 1, 2, 3].map((index) => flashesOn({ index }, 181))).toEqual([true, false, false, false]);
+  });
+
+  it("never flashes more than 3 times in a second, which can cause a seizure, at any tempo and bar", () => {
+    for (let bpm = MIN_BPM; bpm <= MAX_BPM; bpm++) {
+      for (const beats of BEATS_PER_BAR) {
+        const flashes = Array.from({ length: 60 }, (_, k) => k).filter((k) => flashesOn({ index: k % beats }, bpm));
+        const times = flashes.map((k) => (k * 60) / bpm);
+        // Four flashes always take a second or more.
+        for (let i = 3; i < times.length; i++) expect(times[i] - times[i - 3]).toBeGreaterThanOrEqual(1 - 1e-9);
+      }
+    }
   });
 });
