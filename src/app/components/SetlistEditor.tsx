@@ -11,6 +11,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { itemKey, reorderByKeys, songIdsOf } from "../../shared/setlist";
 import AddSongsPicker from "./AddSongsPicker";
+import { dragAnnouncements } from "./dragAnnouncements";
 import SortableRow from "./SortableRow";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import { shownBandKey } from "./useSpelling";
@@ -100,6 +101,14 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
     .filter((s) => !inSetlist.has(s.id))
     .sort((a, b) => a.title.localeCompare(b.title));
 
+  /** What each row is called when it is moved or removed: a song this phone hasn't loaded goes by its number. */
+  let count = 0;
+  const names = items.map((item) => {
+    if (item.type === "break") return item.label;
+    count++;
+    return songs.get(item.songId)?.title ?? `song ${count}`;
+  });
+
   let songNumber = 0;
   return (
     <>
@@ -109,12 +118,23 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
         busy={busy}
         onAdd={(ids) => onChange([...items, ...ids.map((songId): SetlistItem => ({ type: "song", songId }))])}
       />
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        accessibility={{ announcements: dragAnnouncements(items.map((item, i) => ({ id: itemKey(item), name: names[i] }))) }}
+        onDragEnd={onDragEnd}
+      >
         <SortableContext items={items.map(itemKey)} strategy={verticalListSortingStrategy}>
           <ul className="list">
             {items.map((item, i) => {
               const buttons = (
-                <button type="button" className="icon-btn remove-btn" aria-label="Remove" disabled={busy} onClick={() => remove(i)}>
+                <button
+                  type="button"
+                  className="icon-btn remove-btn"
+                  aria-label={`Remove ${names[i]}`}
+                  disabled={busy}
+                  onClick={() => remove(i)}
+                >
                   <CloseIcon size={18} />
                 </button>
               );
@@ -123,7 +143,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                   <SortableRow
                     key={itemKey(item)}
                     id={itemKey(item)}
-                    dragLabel={`Drag ${item.label}`}
+                    dragLabel={`Drag ${names[i]}`}
                     disabled={busy}
                     className="setlist-break"
                   >
@@ -146,7 +166,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
               // A bandmate's new song this phone hasn't loaded: it keeps its place, and can be moved or taken out.
               if (!song) {
                 return (
-                  <SortableRow key={itemKey(item)} id={itemKey(item)} dragLabel={`Drag song ${songNumber}`} disabled={busy}>
+                  <SortableRow key={itemKey(item)} id={itemKey(item)} dragLabel={`Drag ${names[i]}`} disabled={busy}>
                     <span className="grow setlist-line">
                       <span className="setlist-num">{`${songNumber}.`}</span>{" "}
                       <span className="setlist-title muted">A song not loaded on this phone yet</span>
@@ -156,7 +176,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                 );
               }
               return (
-                <SortableRow key={itemKey(item)} id={itemKey(item)} dragLabel={`Drag ${song.title}`} disabled={busy}>
+                <SortableRow key={itemKey(item)} id={itemKey(item)} dragLabel={`Drag ${names[i]}`} disabled={busy}>
                   {/* Read as "1. Title — Key: A", as in the setlist view; the key shows as a chip. */}
                   <span className="grow setlist-line">
                     <span className="setlist-num">{`${songNumber}.`}</span>{" "}

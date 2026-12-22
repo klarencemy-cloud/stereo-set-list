@@ -4,6 +4,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSo
 import { api } from "../api";
 import { MAX_REFERENCE_VIDEOS, type ReferenceVideo } from "../../shared/types";
 import { youtubeVideoFrom } from "../../shared/youtube";
+import { dragAnnouncements } from "./dragAnnouncements";
 import FieldError from "./FieldError";
 import SortableRow from "./SortableRow";
 
@@ -89,7 +90,12 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
     <fieldset className="field reference-videos-editor">
       <legend>Reference videos</legend>
       {videos.length > 0 && (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          accessibility={{ announcements: dragAnnouncements(videos.map((v, i) => ({ id: v.videoId, name: v.title || `Video ${i + 1}` }))) }}
+          onDragEnd={onDragEnd}
+        >
           <SortableContext items={videos.map((v) => v.videoId)} strategy={verticalListSortingStrategy}>
             <ul className="list">
               {videos.map((v, i) => (
