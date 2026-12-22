@@ -8,6 +8,8 @@ export interface SupabaseKVOptions {
   namespace: string;
   /** Rows per list request. PostgREST caps a response at 1000 rows by default. */
   pageSize?: number;
+  /** Reaches Supabase; tests pass a stand-in. */
+  fetch?: typeof fetch;
 }
 
 const BUCKET = "band";
@@ -31,6 +33,7 @@ export function supabaseKV(opts: SupabaseKVOptions): KV {
   const pageSize = opts.pageSize ?? 1000;
   const db = createClient(opts.url, opts.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    ...(opts.fetch ? { global: { fetch: opts.fetch } } : {}),
   });
   const table = () => db.from("kv");
   const bucket = () => db.storage.from(BUCKET);
@@ -104,12 +107,11 @@ export function supabaseKV(opts: SupabaseKVOptions): KV {
       await upsertRow("write", k, null, true);
     },
     async delete(k) {
-      const data = check(
-        "delete",
-        k,
-        await table().delete().eq("namespace", ns).eq("key", k).select("is_bytes"),
-      ) as { is_bytes: boolean }[] | null;
-      if (data?.some((r) => r.is_bytes)) check("remove", k, await bucket().remove([path(k)]));
+      // Object first, row second (the reverse of writing): if removing the object fails, its row still lists it, so
+      // deleting again finds it. The other way round the file would stay in the bucket with nothing pointing at it.
+      const r = await row(k);
+      if (r?.is_bytes) check("remove", k, await bucket().remove([path(k)]));
+      if (r) check("delete", k, await table().delete().eq("namespace", ns).eq("key", k));
     },
     async list(prefix) {
       const keys: string[] = [];

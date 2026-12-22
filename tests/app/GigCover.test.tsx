@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
@@ -90,6 +90,8 @@ async function loadPlaylist() {
   fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
   fireEvent.click(screen.getByRole("button", { name: "Load" }));
   await screen.findByText("Yellow — Coldplay");
+  // The form hears of the ticked songs and the cover just after the list shows: let that finish before going on.
+  await act(async () => {});
 }
 
 describe("Gigs list cover photos", () => {
