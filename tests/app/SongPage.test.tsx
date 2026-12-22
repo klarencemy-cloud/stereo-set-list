@@ -2280,3 +2280,18 @@ describe("SongPage moving through a gig, a song every few minutes", () => {
     expect(mocked.getSong.mock.calls.map(([id]) => id)).toEqual(["sC"]);
   });
 });
+
+describe("SongPage Listen sheet and the keyboard", () => {
+  it("takes the focus, closes on Escape and gives the focus back to Listen", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: "a".repeat(22) });
+    renderPage();
+    const listen = await screen.findByRole("button", { name: "Listen" });
+    listen.focus();
+    fireEvent.click(listen);
+    const sheet = screen.getByRole("region", { name: "Listen" });
+    expect(sheet).toHaveFocus();
+    fireEvent.keyDown(sheet, { key: "Escape" });
+    expect(sheet).not.toHaveClass("open");
+    expect(listen).toHaveFocus();
+  });
+});

@@ -32,6 +32,7 @@ import {
 } from "../components/Icons";
 import { useFontSize } from "../components/useFontSize";
 import { useVersionedRecord } from "../components/useVersionedRecord";
+import { usePanelFocus } from "../components/usePanelFocus";
 import { useSwipe } from "../components/useSwipe";
 import { useShowChords } from "../components/useShowChords";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
@@ -84,6 +85,8 @@ export default function SongPage() {
   const nowPlaying = useNowPlaying();
   // The Listen sheet: closed by hiding it, so a playing preview keeps playing.
   const [listening, setListening] = useState(false);
+  const listenRef = useRef<HTMLElement>(null);
+  usePanelFocus(listenRef, listening, () => setListening(false));
   // Opened from a gig, the bar is expected (most songs in a gig have a neighbour), so the controls start there.
   const lastHadBar = useRef(!!gigId);
   // Re-renders once the next song is on this phone, for its key in the bar (the value itself is read from the cache).
@@ -425,6 +428,8 @@ export default function SongPage() {
           {listening && <div className="sheet-backdrop" onClick={() => setListening(false)} />}
           <section
             id="listen-sheet"
+            ref={listenRef}
+            tabIndex={-1}
             className={listening ? "listen-sheet open" : "listen-sheet"}
             role="region"
             aria-label="Listen"

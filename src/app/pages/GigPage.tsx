@@ -15,6 +15,7 @@ import { loadGigAndSongs, loadSong, peekGig, rememberGig } from "../songCache";
 import { peekList, refreshList } from "../listCache";
 import { showThenRefresh } from "../cache";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
+import { usePanelFocus } from "../components/usePanelFocus";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useVersionedRecord } from "../components/useVersionedRecord";
 import type { PlaylistTrack } from "../../shared/playlist";
@@ -56,16 +57,10 @@ export default function GigPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [stagePdfOpen, setStagePdfOpen] = useState(false);
 
-  useEffect(() => {
-    if (!menuOpen && !stagePdfOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setMenuOpen(false);
-      setStagePdfOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [menuOpen, stagePdfOpen]);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const stagePdfRef = useRef<HTMLDivElement>(null);
+  usePanelFocus(menuRef, menuOpen, () => setMenuOpen(false));
+  usePanelFocus(stagePdfRef, stagePdfOpen, () => setStagePdfOpen(false));
 
   // The whole setlist, which is what edits start from and what is saved. The page shows only the songs this phone knows;
   // any other is one its songs list hasn't caught up with (the server takes deleted songs out), so it is never dropped.
@@ -467,6 +462,8 @@ export default function GigPage() {
       {menuOpen && <div className="sheet-backdrop menu-backdrop" onClick={() => setMenuOpen(false)} />}
       <div
         id="gig-actions"
+        ref={menuRef}
+        tabIndex={-1}
         className={menuOpen ? "gig-actions open" : "gig-actions"}
         role="group"
         aria-label="More actions"
@@ -536,7 +533,7 @@ export default function GigPage() {
         <>
           {/* Opaque: the PDF's pages are drawn underneath while it is made. */}
           <div className="sheet-backdrop solid" onClick={() => setStagePdfOpen(false)} />
-          <div className="bottom-sheet stage-pdf-sheet">
+          <div ref={stagePdfRef} className="bottom-sheet stage-pdf-sheet" role="dialog" aria-modal="true" aria-label="Stage PDF" tabIndex={-1}>
             <div className="row">
               <h2>Stage PDF</h2>
               <button type="button" className="btn" onClick={() => setStagePdfOpen(false)}>Close</button>

@@ -1348,3 +1348,42 @@ describe("GigPage leaving with unsaved changes", () => {
     expect(await screen.findByText("home")).toBeInTheDocument();
   });
 });
+
+describe("GigPage menus and the keyboard", () => {
+  async function open(name: string) {
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    const more = screen.getByRole("button", { name: "More actions" });
+    more.focus();
+    fireEvent.click(more);
+    if (name) fireEvent.click(screen.getByRole("button", { name }));
+    return more;
+  }
+
+  it("moves to the More menu, and back to its button on Escape", async () => {
+    const more = await open("");
+    expect(document.getElementById("gig-actions")).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(document.getElementById("gig-actions")).not.toHaveClass("open");
+    expect(more).toHaveFocus();
+  });
+
+  it("moves to the Stage PDF sheet, a named dialog, and Escape closes it", async () => {
+    await open("Save stage PDF");
+    const sheet = screen.getByRole("dialog", { name: "Stage PDF" });
+    expect(sheet).toHaveFocus();
+    fireEvent.keyDown(sheet, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Stage PDF" })).toBeNull();
+  });
+
+  it("moves to the print editor, to its question when closing, and back into it on Keep editing", async () => {
+    await open("Print setlist");
+    const editor = screen.getByRole("dialog", { name: "Print editor" });
+    expect(editor).toHaveFocus();
+    fireEvent.input(within(editor).getByRole("textbox", { name: "Floor sheet" }));
+    fireEvent.click(within(editor).getByRole("button", { name: "Close" }));
+    expect(within(editor).getByRole("button", { name: "Keep editing" })).toHaveFocus();
+    fireEvent.click(within(editor).getByRole("button", { name: "Keep editing" }));
+    expect(editor).toHaveFocus();
+  });
+});
