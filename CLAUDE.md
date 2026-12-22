@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run build` — `tsc --noEmit && vite build` (type-check is part of the build; there is no separate lint step).
 - `npm test` — `vitest run`, then `npm run check:copies` (jscpd, settings in `.jscpd.json`), which fails on any block of code copied between files: give it one home instead. Single file: `npx vitest run tests/shared/transpose.test.ts`; by name: `npx vitest run -t "name"`.
 - Supabase integration test (real project, throwaway `test-*` namespaces), PowerShell: `$env:RUN_SUPABASE_TESTS='1'; node --env-file=.env node_modules/vitest/vitest.mjs run tests/server/supabaseKV.integration.test.ts; Remove-Item Env:RUN_SUPABASE_TESTS`
-- Copy all stored data between backends and verify it: `node --env-file=.env --import tsx scripts/copy-store.ts --from blobs --to supabase --namespace dev --dry-run` (drop `--dry-run` to write; `--from supabase --to blobs` is the way back). Blobs needs `NETLIFY_SITE_ID`/`NETLIFY_AUTH_TOKEN`. Logic in `scripts/lib/mirror.ts`; it refuses key prefixes missing from `STORED_KEY_KINDS` in `repo.ts`.
+- Copy all stored data between backends and verify it: `node --env-file=.env --import tsx scripts/copy-store.ts --from blobs --to supabase --namespace dev --dry-run` (drop `--dry-run` to write; `--from supabase --to blobs` is the way back). Blobs needs `NETLIFY_SITE_ID`/`NETLIFY_AUTH_TOKEN`. Logic in `scripts/lib/mirror.ts`; it refuses key prefixes missing from `STORED_KEY_KINDS` in `repo.ts`, an empty source, and (without `--allow-delete`) any copy that would delete what only the target has: do a dry run first.
 - Node 22+ required.
 
 ## Architecture
