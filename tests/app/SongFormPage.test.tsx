@@ -880,3 +880,34 @@ describe("SongFormPage correcting the original key", () => {
     await waitFor(() => expect(mocked.updateSong.mock.calls[0][1]).toEqual({ originalKey: "G" }));
   });
 });
+
+describe("SongFormPage says what stops Save", () => {
+  const save = () => screen.getByRole("button", { name: "Save" });
+  const NEEDS_TITLE = "To save, give the song a title.";
+
+  it("says a title is needed, by the button and to screen readers, until there is one", () => {
+    renderForm();
+    expect(screen.getByText(NEEDS_TITLE)).toBeInTheDocument();
+    expect(save()).toHaveAccessibleDescription(NEEDS_TITLE);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New one" } });
+    expect(screen.queryByText(NEEDS_TITLE)).toBeNull();
+    expect(save()).toBeEnabled();
+    expect(save()).not.toHaveAccessibleDescription();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  " } });
+    expect(screen.getByText(NEEDS_TITLE)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Tempo (BPM)", "999", /^Tempo must be a whole number/],
+    ["Spotify link", "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", /^Paste one song's link from Spotify/],
+    ["YouTube link", "https://www.youtube.com/playlist?list=PL123", /^Paste one video's link from YouTube/],
+  ])("announces a wrong %s and ties the message to its box", async (label, value, message) => {
+    renderForm();
+    const box = screen.getByLabelText(label);
+    expect(box).not.toHaveAccessibleDescription();
+    fireEvent.change(box, { target: { value } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(box).toBeInvalid();
+    expect(box).toHaveAccessibleDescription(message);
+  });
+});

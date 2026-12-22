@@ -4,6 +4,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSo
 import { api } from "../api";
 import { MAX_REFERENCE_VIDEOS, type ReferenceVideo } from "../../shared/types";
 import { youtubeVideoFrom } from "../../shared/youtube";
+import FieldError from "./FieldError";
 import SortableRow from "./SortableRow";
 
 const LINK_HELP = "Paste one video's link from YouTube (Share, then Copy link), not a playlist or channel.";
@@ -131,12 +132,13 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
             value={draft}
             placeholder="https://youtu.be/..."
             aria-invalid={problem !== ""}
+            aria-describedby={problem ? "song-video-error" : undefined}
             onChange={(e) => changed(e.target.value)}
           />
         </label>
       )}
       {checking && <p className="muted">Asking YouTube about the video...</p>}
-      {problem && <p className="error">{problem}</p>}
+      {problem && <FieldError id="song-video-error">{problem}</FieldError>}
     </fieldset>
   );
 }

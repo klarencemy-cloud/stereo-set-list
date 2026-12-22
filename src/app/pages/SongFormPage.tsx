@@ -7,6 +7,7 @@ import { KEYS } from "../../shared/transpose";
 import { markupFromPlainText, mergeEditedText, plainTextFromMarkup } from "../../shared/sheet";
 import ChordSheet from "../components/ChordSheet";
 import ConflictNotice from "../components/ConflictNotice";
+import FieldError from "../components/FieldError";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
 import type { ReferenceVideo, Song, SongInput } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
@@ -237,8 +238,9 @@ export default function SongFormPage() {
   const bpmValue = parseBpm(bpm);
   const spotifyTrackId = parseSpotifyLink(spotify);
   // A YouTube link still in its box isn't in the list yet (being checked, or not a video): saving would drop it.
+  const needsTitle = title.trim() === "";
   const canSave =
-    title.trim() !== "" && bpmValue !== undefined && spotifyTrackId !== null && videoLink.trim() === "" && !saving;
+    !needsTitle && bpmValue !== undefined && spotifyTrackId !== null && videoLink.trim() === "" && !saving;
 
   async function save() {
     setSaving(true);
@@ -340,11 +342,18 @@ export default function SongFormPage() {
       <div className="form-bar">
         {cancel}
         <h1>{editing ? "Edit song" : "Add song"}</h1>
-        <button type="button" className="btn primary small" disabled={!canSave} onClick={save}>
+        <button
+          type="button"
+          className="btn primary small"
+          disabled={!canSave}
+          aria-describedby={needsTitle ? "song-needs-title" : undefined}
+          onClick={save}
+        >
           Save
         </button>
       </div>
       {dirty && <p className="unsaved-note">Not saved yet</p>}
+      {needsTitle && <p id="song-needs-title" className="muted">To save, give the song a title.</p>}
 
       {message && conflict ? (
         <ConflictNotice
@@ -435,6 +444,7 @@ export default function SongFormPage() {
                 value={bpm}
                 placeholder="Not set"
                 aria-invalid={bpmValue === undefined}
+                aria-describedby={bpmValue === undefined ? "song-tempo-error" : undefined}
                 onChange={(e) => setBpm(e.target.value)}
               />
             </label>
@@ -449,7 +459,7 @@ export default function SongFormPage() {
             </label>
           </div>
           {bpmValue === undefined && (
-            <p className="error">{`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM}.`}</p>
+            <FieldError id="song-tempo-error">{`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM}.`}</FieldError>
           )}
           {editing && (
             <p className="danger-zone">
@@ -469,11 +479,14 @@ export default function SongFormPage() {
               value={spotify}
               placeholder="https://open.spotify.com/track/..."
               aria-invalid={spotifyTrackId === null}
+              aria-describedby={spotifyTrackId === null ? "song-spotify-error" : undefined}
               onChange={(e) => setSpotify(e.target.value)}
             />
           </label>
           {spotifyTrackId === null && (
-            <p className="error">{isSpotifyShortLink(spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}</p>
+            <FieldError id="song-spotify-error">
+              {isSpotifyShortLink(spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}
+            </FieldError>
           )}
           <ReferenceVideosEditor videos={videos} onVideosChange={setVideos} draft={videoLink} onDraftChange={setVideoLink} />
         </section>
