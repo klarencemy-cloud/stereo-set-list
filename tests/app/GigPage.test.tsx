@@ -911,23 +911,23 @@ describe("GigsPage", () => {
     );
   }
 
-  it("lists gigs with name and date", async () => {
-    mocked.listGigs.mockResolvedValue([
-      { id: "g2", name: "New Year", date: "2027-01-01", songIds: [], setlist: [] },
-      { ...gig },
-    ]);
-    renderList();
-    expect(await screen.findByText("New Year")).toBeInTheDocument();
-    expect(screen.getByText(/^Fri, 1 Jan 2027/)).toBeInTheDocument();
-    expect(screen.getByText("Winter Show").closest("a")).toHaveAttribute("href", "/gigs/g1");
-  });
-
   describe("sections", () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(2026, 10, 12, 12));
     });
     afterEach(() => vi.useRealTimers());
+
+    it("lists gigs with name and date", async () => {
+      mocked.listGigs.mockResolvedValue([
+        { id: "g2", name: "New Year", date: "2027-01-01", songIds: [], setlist: [] },
+        { ...gig },
+      ]);
+      renderList();
+      expect(await screen.findByText("New Year")).toBeInTheDocument();
+      expect(screen.getByText(/^Fri, 1 Jan 2027/)).toBeInTheDocument();
+      expect(screen.getByText("Winter Show").closest("a")).toHaveAttribute("href", "/gigs/g1");
+    });
 
     it("shows the soonest gig as Next up, the other upcoming gigs after it, and past gigs separately", async () => {
       mocked.listGigs.mockResolvedValue([
@@ -967,14 +967,14 @@ describe("GigsPage", () => {
 
   it("creates a gig from name and date and opens it", async () => {
     mocked.listGigs.mockResolvedValue([]);
-    mocked.createGig.mockResolvedValue({ id: "g9", name: "Pub", date: "2026-12-31", songIds: [] });
+    mocked.createGig.mockResolvedValue({ id: "g9", name: "Pub", date: "2099-12-31", songIds: [] });
     renderList();
     fireEvent.click(await screen.findByRole("button", { name: "New gig" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: " Pub " } });
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-31" } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-12-31" } });
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     await waitFor(() =>
-      expect(mocked.createGig).toHaveBeenCalledWith({ name: "Pub", date: "2026-12-31", setlist: [] }),
+      expect(mocked.createGig).toHaveBeenCalledWith({ name: "Pub", date: "2099-12-31", setlist: [] }),
     );
     expect(await screen.findByText("gig page")).toBeInTheDocument();
   });
@@ -1015,7 +1015,7 @@ describe("GigsPage", () => {
     renderList();
     fireEvent.click(await screen.findByRole("button", { name: "New gig" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pub" } });
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-31" } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-12-31" } });
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("bad date");
   });
