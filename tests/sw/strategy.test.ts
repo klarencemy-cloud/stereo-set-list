@@ -507,3 +507,29 @@ describe("readApi: a song, gig or list for a page", () => {
     expect((await read(cache, broken, true)).status).toBe(500);
   });
 });
+
+describe("a script that is gone after a deploy (the site answers with its web page instead)", () => {
+  const page = () => new Response("<!doctype html>", { status: 200, headers: { "Content-Type": "text/html; charset=UTF-8" } });
+
+  it("isn't saved under the script's name", async () => {
+    const { cache, store } = fakeCache();
+    await cacheFirst("/assets/jspdf-old.js", cache, async () => page());
+    expect(store.size).toBe(0);
+  });
+
+  it("is asked for again when a phone already saved the page as the script", async () => {
+    const { cache, store } = fakeCache();
+    store.set("/assets/jspdf.js", page());
+    const res = await cacheFirst("/assets/jspdf.js", cache, async () => new Response("script"));
+    expect(await res.text()).toBe("script");
+    expect(await store.get("/assets/jspdf.js")!.clone().text()).toBe("script");
+  });
+
+  it("never becomes part of the offline app: the page before it stays", async () => {
+    const { cache, store } = fakeCache({ "/index.html": "old page" });
+    const res = new Response('<script type="module" src="/assets/main-new.js"></script>', { headers: { "Content-Type": "text/html" } });
+    await expect(saveShell(res, cache, async () => page())).rejects.toThrow();
+    expect(await store.get("/index.html")!.text()).toBe("old page");
+    expect(store.has("/assets/main-new.js")).toBe(false);
+  });
+});

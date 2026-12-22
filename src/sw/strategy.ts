@@ -182,12 +182,18 @@ async function store(cache: CacheLike, key: string, res: Response): Promise<void
   }
 }
 
+/**
+ * True for a web page. The site answers with its own page (and a 200) for any address it doesn't have, so a script that
+ * is gone after a deploy arrives as one: it must never be saved as the script.
+ */
+const isPage = (res: Response) => (res.headers.get("Content-Type") ?? "").includes("text/html");
+
 /** For files whose names change on every build: once saved, they never change. */
 export async function cacheFirst(key: string, cache: CacheLike, load: () => Promise<Response>): Promise<Response> {
   const saved = await cache.match(key);
-  if (saved) return saved;
+  if (saved && !isPage(saved)) return saved;
   const res = await load();
-  await store(cache, key, res);
+  if (!isPage(res)) await store(cache, key, res);
   return res;
 }
 
@@ -259,12 +265,13 @@ export async function saveShell(
   cache: CacheLike,
   loadAsset: (url: string) => Promise<Response>,
 ): Promise<void> {
-  if (!(res.headers.get("Content-Type") ?? "").includes("text/html")) return;
+  if (!isPage(res)) return;
   const html = await res.clone().text();
   for (const url of assetUrlsFromHtml(html)) {
-    if (await cache.match(url)) continue;
+    const saved = await cache.match(url);
+    if (saved && !isPage(saved)) continue;
     const asset = await loadAsset(url);
-    if (!asset.ok) throw new Error(`Could not save ${url} (${asset.status})`);
+    if (!asset.ok || isPage(asset)) throw new Error(`Could not save ${url} (${asset.status})`);
     await cache.put(url, asset);
   }
   await cache.put(SHELL_KEY, res);

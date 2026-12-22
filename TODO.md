@@ -23,7 +23,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 - [x] **14.** A song refresh that answers after a transpose puts the old key back on screen; the next tap is then a false conflict. `useVersionedRecord.ts`
 - [x] **15.** The next song's title covers the Speed button in the floating bar, so tapping Speed can open the next song. `styles.css`
 - [x] **16.** iPhones zoom in on the chords box, setlist notes and tuner reference (text under 16px). `styles.css`, `SongFormPage.tsx`
-- [ ] **17.** After a deploy, a missing script can be saved as a web page, breaking Stage PDF or the offline app. `strategy.ts`
+- [x] **17.** After a deploy, a missing script can be saved as a web page, breaking Stage PDF or the offline app. `strategy.ts`
 - [ ] **18.** "Saved N songs for offline" counts songs that weren't stored; full storage never makes room. `offline.ts`, `strategy.ts`
 - [ ] **19.** If deleting a file from Supabase storage fails, the file stays there for good and can't be found again. `supabaseKV.ts`
 - [ ] **20.** An upload that failed can come back after its clean-up, as a duplicate recording. `repo.ts`
