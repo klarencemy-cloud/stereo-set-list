@@ -156,29 +156,51 @@ export async function serveTrackAudio(
   return res;
 }
 
-/** Saves one piece, then drops the songs saved longest ago beyond `MAX_SAVED_TRACKS`. */
-async function saveAudioPiece(cache: AudioCacheLike, key: string, res: Response): Promise<void> {
-  try {
-    // The Cache API refuses partial (206) answers: save the same bytes and headers as a 200.
-    // Its Content-Range still says where the piece sits in the file.
-    await cache.put(key, new Response(res.body, { status: 200, headers: res.headers }));
-    // Keys come back in the order they were saved: the first songs listed are the oldest.
-    const keys = (await cache.keys()).map(keyOf);
-    const songOf = (k: string) => k.slice(0, k.indexOf("?"));
-    const songs = [...new Set(keys.map(songOf))];
-    const old = new Set(songs.slice(0, Math.max(0, songs.length - MAX_SAVED_TRACKS)));
-    await Promise.all(keys.filter((k) => old.has(songOf(k))).map((k) => cache.delete(k)));
-  } catch {
-    // Storage full or unavailable: the song still played; it just isn't saved.
-  }
+/** The song an audio key belongs to. */
+const songOf = (key: string) => key.split("?")[0];
+
+/** The songs with saved audio, the one saved longest ago first: keys come back in the order they were saved. */
+async function savedTracks(cache: AudioCacheLike): Promise<{ keys: string[]; songs: string[] }> {
+  const keys = (await cache.keys()).map(keyOf);
+  return { keys, songs: [...new Set(keys.map(songOf))] };
 }
 
-async function store(cache: CacheLike, key: string, res: Response): Promise<void> {
+async function dropTracks(cache: AudioCacheLike, keys: string[], songs: string[]): Promise<void> {
+  await Promise.all(keys.filter((k) => songs.includes(songOf(k))).map((k) => cache.delete(k)));
+}
+
+/** Makes room by dropping the audio saved longest ago (never `keep`'s, a song's path). False when there is none to drop. */
+export async function dropOldestTrack(cache: AudioCacheLike, keep?: string): Promise<boolean> {
+  const { keys, songs } = await savedTracks(cache);
+  const oldest = songs.find((s) => s !== keep);
+  if (oldest === undefined) return false;
+  await dropTracks(cache, keys, [oldest]);
+  return true;
+}
+
+/** Saves one piece, then drops the songs saved longest ago beyond `MAX_SAVED_TRACKS`. */
+async function saveAudioPiece(cache: AudioCacheLike, key: string, res: Response): Promise<void> {
+  // The Cache API refuses partial (206) answers: save the same bytes and headers as a 200.
+  // Its Content-Range still says where the piece sits in the file.
+  await store(cache, key, new Response(res.body, { status: 200, headers: res.headers }), () => dropOldestTrack(cache, songOf(key)));
+  const { keys, songs } = await savedTracks(cache);
+  await dropTracks(cache, keys, songs.slice(0, Math.max(0, songs.length - MAX_SAVED_TRACKS)));
+}
+
+/**
+ * Saves a good response under `key`. When storage is full, `makeRoom` drops something less needed, as often as it takes;
+ * it resolves false when nothing is left to drop.
+ */
+async function store(cache: CacheLike, key: string, res: Response, makeRoom?: () => Promise<boolean>): Promise<void> {
   if (!res.ok) return;
-  try {
-    await cache.put(key, res.clone());
-  } catch {
-    // Storage full or unavailable: still serve the response.
+  for (;;) {
+    try {
+      await cache.put(key, res.clone());
+      return;
+    } catch (e) {
+      // Storage unavailable, or full with nothing to drop: the response is still served, it just isn't saved.
+      if ((e as Error)?.name !== "QuotaExceededError" || !makeRoom || !(await makeRoom().catch(() => false))) return;
+    }
   }
 }
 
@@ -248,9 +270,16 @@ export async function networkFirst(
  * A song, gig or list for a page: networkFirst, and the saved copy also when the server answers but is failing (its
  * storage paused or down), which is no better than no signal. With `fresh` (Edit song), it waits for the server however
  * long that takes, and an error is passed on: an edit mustn't start from an old copy the server didn't confirm.
+ * `makeRoom` is asked to drop something when storage is full: the words to a gig matter more than a saved recording.
  */
-export async function readApi(key: string, cache: CacheLike, load: () => Promise<Response>, fresh: boolean): Promise<Response> {
-  const res = await networkFirst(key, cache, load, fresh ? Infinity : NETWORK_TIMEOUT_MS);
+export async function readApi(
+  key: string,
+  cache: CacheLike,
+  load: () => Promise<Response>,
+  fresh: boolean,
+  makeRoom?: () => Promise<boolean>,
+): Promise<Response> {
+  const res = await networkFirst(key, cache, load, fresh ? Infinity : NETWORK_TIMEOUT_MS, (r) => store(cache, key, r, makeRoom));
   if (res.status < 500 || fresh) return res;
   return (await cache.match(key)) ?? res;
 }

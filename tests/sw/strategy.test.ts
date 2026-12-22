@@ -16,6 +16,7 @@ import {
   afterChange,
   assetUrlsFromHtml,
   cacheFirst,
+  dropOldestTrack,
   invalidationKeys,
   saveShell,
   networkFirst,
@@ -531,5 +532,57 @@ describe("a script that is gone after a deploy (the site answers with its web pa
     await expect(saveShell(res, cache, async () => page())).rejects.toThrow();
     expect(await store.get("/index.html")!.text()).toBe("old page");
     expect(store.has("/assets/main-new.js")).toBe(false);
+  });
+});
+
+describe("when the phone's storage is full", () => {
+  const full = () => Object.assign(new Error("full"), { name: "QuotaExceededError" });
+
+  /** A cache of audio pieces, and a room that holds `limit` things counting them. */
+  function setup(limit: number, tracks: string[]) {
+    const audio = new Map(tracks.map((t) => [`/api/tracks/${t}/audio?part=0`, new Response("mp3")]));
+    const api = new Map<string, Response>();
+    const cacheOf = (store: Map<string, Response>): AudioCacheLike => ({
+      match: async (key) => store.get(key)?.clone(),
+      put: async (key, res) => {
+        if (!store.has(key) && audio.size + api.size >= limit) throw full();
+        store.set(key, res);
+      },
+      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
+      delete: async (key) => store.delete(key),
+    });
+    return { audio, api, audioCache: cacheOf(audio), apiCache: cacheOf(api) };
+  }
+
+  it("saving a gig's song drops the recording saved longest ago to make room", async () => {
+    const { audio, api, audioCache, apiCache } = setup(2, ["t1", "t2"]);
+    const res = await readApi("/api/songs/s1", apiCache, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
+    expect(await res.text()).toBe("song");
+    expect(await api.get("/api/songs/s1")!.clone().text()).toBe("song");
+    expect([...audio.keys()]).toEqual(["/api/tracks/t2/audio?part=0"]);
+  });
+
+  it("still shows the song when there is nothing left to drop", async () => {
+    const { api, audioCache, apiCache } = setup(0, []);
+    const res = await readApi("/api/songs/s1", apiCache, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
+    expect(await res.text()).toBe("song");
+    expect(api.size).toBe(0);
+  });
+
+  it("saving a recording drops an older one, never a piece of the same one", async () => {
+    const { audio, audioCache } = setup(2, ["t1", "t2"]);
+    const pending: Promise<unknown>[] = [];
+    const piece = () =>
+      new Response(new Uint8Array(10), { status: 206, headers: { "Content-Range": `bytes ${AUDIO_PART_SIZE}-${AUDIO_PART_SIZE + 9}/${AUDIO_PART_SIZE + 10}` } });
+    await serveTrackAudio("/api/tracks/t1/audio", `bytes=${AUDIO_PART_SIZE}-`, audioCache, async () => piece(), (p) => pending.push(p));
+    await Promise.all(pending);
+    expect([...audio.keys()]).toEqual(["/api/tracks/t1/audio?part=0", "/api/tracks/t1/audio?part=1"]);
+  });
+
+  it("drops nothing for any other failure", async () => {
+    const { audio, audioCache, apiCache } = setup(9, ["t1"]);
+    const broken: CacheLike = { ...apiCache, put: async () => Promise.reject(new TypeError("no")) };
+    await readApi("/api/songs/s1", broken, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
+    expect(audio.size).toBe(1);
   });
 });

@@ -24,7 +24,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 - [x] **15.** The next song's title covers the Speed button in the floating bar, so tapping Speed can open the next song. `styles.css`
 - [x] **16.** iPhones zoom in on the chords box, setlist notes and tuner reference (text under 16px). `styles.css`, `SongFormPage.tsx`
 - [x] **17.** After a deploy, a missing script can be saved as a web page, breaking Stage PDF or the offline app. `strategy.ts`
-- [ ] **18.** "Saved N songs for offline" counts songs that weren't stored; full storage never makes room. `offline.ts`, `strategy.ts`
+- [x] **18.** "Saved N songs for offline" counts songs that weren't stored; full storage never makes room. `offline.ts`, `strategy.ts`
 - [ ] **19.** If deleting a file from Supabase storage fails, the file stays there for good and can't be found again. `supabaseKV.ts`
 - [ ] **20.** An upload that failed can come back after its clean-up, as a duplicate recording. `repo.ts`
 - [ ] **21.** "Try again" after a recording fails to play does nothing. `AudioCard.tsx`

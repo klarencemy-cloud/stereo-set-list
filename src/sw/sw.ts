@@ -9,6 +9,7 @@ import {
   SHELL_KEY,
   afterChange,
   cacheFirst,
+  dropOldestTrack,
   networkFirst,
   readApi,
   routeFor,
@@ -90,7 +91,10 @@ sw.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.open(cacheName).then((cache) => {
       if (route === "asset" || route === "cover") return cacheFirst(url.pathname, cache, () => fetch(req));
-      if (route === "api") return readApi(url.pathname, cache, () => fetch(req), req.headers.has(FRESH_HEADER));
+      if (route === "api") {
+        const makeRoom = async () => dropOldestTrack(await caches.open(AUDIO_CACHE));
+        return readApi(url.pathname, cache, () => fetch(req), req.headers.has(FRESH_HEADER), makeRoom);
+      }
       // A new app page replaces the saved one only after its scripts are saved, in the background.
       return networkFirst(SHELL_KEY, cache, () => fetch(req), NETWORK_TIMEOUT_MS, async (res) => {
         event.waitUntil(saveShell(res, cache, (asset) => fetch(asset)).catch(() => {}));
