@@ -25,7 +25,10 @@ export interface CacheLike {
   put(key: string, res: Response): Promise<void>;
 }
 
-export type Route = "asset" | "api" | "audio" | "cover" | "mutate" | "navigate" | "pass";
+export type Route = "asset" | "api" | "audio" | "cover" | "logo" | "mutate" | "navigate" | "pass";
+
+/** The band's logo in the top bar, and in place of a gig cover photo that can't load. */
+const LOGOS = ["/logo-64.png", "/logo-192.png"];
 
 const CACHED_API = /^\/api\/(songs|gigs)(\/[^/]+)?$/;
 
@@ -45,6 +48,7 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
   const cachedApi = CACHED_API.test(url.pathname);
   if (method !== "GET") return cachedApi || TRACK_CHANGE.test(url.pathname) ? "mutate" : "pass";
   if (url.pathname.startsWith("/assets/")) return "asset";
+  if (LOGOS.includes(url.pathname)) return "logo";
   if (COVER.test(url.pathname)) return "cover";
   if (TRACK_AUDIO.test(url.pathname)) return "audio";
   if (cachedApi) return "api";
@@ -305,6 +309,31 @@ export async function saveShell(
   }
   await cache.put(SHELL_KEY, res);
 }
+
+/**
+ * Saves a new version of the app (saveShell) with the logos, then drops the scripts and styles it replaces, or each
+ * deploy would leave its own on the phone for good. The version just before stays: a tab may still be showing it. So
+ * does any file the page doesn't name (the stage PDF's libraries, loaded when needed), as nothing tells if it is in use.
+ */
+export async function updateShell(res: Response, cache: AudioCacheLike, load: (url: string) => Promise<Response>): Promise<void> {
+  if (!isPage(res)) return;
+  const inUse = assetUrlsFromHtml(await res.clone().text());
+  const before = await cache.match(SHELL_KEY);
+  const had = before ? assetUrlsFromHtml(await before.text()) : [];
+  await saveShell(res, cache, load);
+  for (const logo of LOGOS) {
+    if (!(await cache.match(logo))) await load(logo).then((r) => store(cache, logo, r), () => {});
+  }
+  // The same page again: the version before it was sorted out when it was new.
+  if (inUse.join() === had.join()) return;
+  const keep = new Set([...inUse, ...had]);
+  const replaced = new Set(inUse.map(unhashed));
+  const saved = (await cache.keys()).map(keyOf);
+  await Promise.all(saved.filter((k) => k.startsWith("/assets/") && !keep.has(k) && replaced.has(unhashed(k))).map((k) => cache.delete(k)));
+}
+
+/** An asset's name without the part that changes with every build: "/assets/main-CkIgArnx.js" -> "/assets/main.js". */
+const unhashed = (asset: string) => asset.replace(/-[\w-]{8}(\.\w+)$/, "$1");
 
 /** The built /assets/ files a page references, so they can be saved on install. */
 export function assetUrlsFromHtml(html: string): string[] {

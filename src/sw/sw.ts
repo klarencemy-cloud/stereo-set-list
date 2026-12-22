@@ -13,9 +13,9 @@ import {
   networkFirst,
   readApi,
   routeFor,
-  saveShell,
   savedAudioToDrop,
   serveTrackAudio,
+  updateShell,
 } from "./strategy";
 
 // A narrow view of the worker globals we use; the "webworker" lib clashes with "DOM" in one tsconfig.
@@ -41,7 +41,7 @@ sw.addEventListener("install", (event) => {
       // Fetch "/" rather than "/index.html": a host may redirect the latter, and a
       // redirected response can't be used to answer a page navigation.
       const res = await fetch("/", { cache: "no-store" });
-      if (res.ok) await saveShell(res, shell, (url) => fetch(url));
+      if (res.ok) await updateShell(res, shell, (url) => fetch(url));
       await sw.skipWaiting();
     })(),
   );
@@ -95,9 +95,10 @@ sw.addEventListener("fetch", (event) => {
         const makeRoom = async () => dropOldestTrack(await caches.open(AUDIO_CACHE));
         return readApi(url.pathname, cache, () => fetch(req), req.headers.has(FRESH_HEADER), makeRoom);
       }
+      if (route === "logo") return networkFirst(url.pathname, cache, () => fetch(req));
       // A new app page replaces the saved one only after its scripts are saved, in the background.
       return networkFirst(SHELL_KEY, cache, () => fetch(req), NETWORK_TIMEOUT_MS, async (res) => {
-        event.waitUntil(saveShell(res, cache, (asset) => fetch(asset)).catch(() => {}));
+        event.waitUntil(updateShell(res, cache, (asset) => fetch(asset)).catch(() => {}));
       });
     }),
   );

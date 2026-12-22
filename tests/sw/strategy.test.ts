@@ -21,6 +21,7 @@ import {
   saveShell,
   networkFirst,
   readApi,
+  updateShell,
   routeFor,
   staleAfterTrackChange,
   type CacheLike,
@@ -89,6 +90,8 @@ describe("routeFor", () => {
     ["GET", "/songs/s1", true, "navigate"],
     ["GET", "/", true, "navigate"],
     ["GET", "/manifest.webmanifest", false, "pass"],
+    ["GET", "/logo-192.png", false, "logo"],
+    ["GET", "/logo-64.png", false, "logo"],
   ] as const)("%s %s (navigation: %s) → %s", (method, path, nav, expected) => {
     expect(routeFor(method, u(path), nav, ORIGIN)).toBe(expected);
   });
@@ -584,5 +587,79 @@ describe("when the phone's storage is full", () => {
     const broken: CacheLike = { ...apiCache, put: async () => Promise.reject(new TypeError("no")) };
     await readApi("/api/songs/s1", broken, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
     expect(audio.size).toBe(1);
+  });
+});
+
+describe("updateShell: a new version of the app after a deploy", () => {
+  const page = (...assets: string[]) =>
+    new Response(assets.map((a) => `<script src="/assets/${a}"></script>`).join(""), { headers: { "Content-Type": "text/html" } });
+
+  function setup() {
+    const { cache, store } = fakeCache();
+    const full: AudioCacheLike = {
+      ...cache,
+      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
+      delete: async (key) => store.delete(key),
+    };
+    const load = vi.fn(async (url: string) => new Response(`file ${url}`));
+    const assets = () => [...store.keys()].filter((k) => k.startsWith("/assets/")).sort();
+    return { store, load, assets, deploy: (...files: string[]) => updateShell(page(...files), full, load) };
+  }
+
+  it("drops the scripts of versions before the last, so they don't pile up", async () => {
+    const { assets, deploy } = setup();
+    await deploy("main-AAAAAAA1.js", "main-AAAAAAA1.css", "helpers-HHHHHHH1.js");
+    await deploy("main-BBBBBBB2.js", "main-AAAAAAA1.css", "helpers-HHHHHHH1.js");
+    // The version before stays for now: a tab may still be showing it.
+    expect(assets()).toContain("/assets/main-AAAAAAA1.js");
+    await deploy("main-CCCCCC-3.js", "main-DDDDDDD4.css", "helpers-HHHHHHH1.js");
+    expect(assets()).toEqual([
+      "/assets/helpers-HHHHHHH1.js",
+      "/assets/main-AAAAAAA1.css",
+      "/assets/main-BBBBBBB2.js",
+      "/assets/main-CCCCCC-3.js",
+      "/assets/main-DDDDDDD4.css",
+    ]);
+  });
+
+  it("keeps files the page doesn't name, such as the stage PDF's libraries", async () => {
+    const { store, assets, deploy } = setup();
+    store.set("/assets/jspdf.es.min-PPPPPPP1.js", new Response("pdf"));
+    for (const v of ["AAAAAAA1", "BBBBBBB2", "CCCCCCC3"]) await deploy(`main-${v}.js`);
+    expect(assets()).toContain("/assets/jspdf.es.min-PPPPPPP1.js");
+  });
+
+  it("the same version again changes nothing", async () => {
+    const { assets, deploy } = setup();
+    await deploy("main-AAAAAAA1.js");
+    await deploy("main-BBBBBBB2.js");
+    await deploy("main-BBBBBBB2.js");
+    expect(assets()).toEqual(["/assets/main-AAAAAAA1.js", "/assets/main-BBBBBBB2.js"]);
+  });
+
+  it("drops nothing when the new version couldn't be saved whole", async () => {
+    const { load, store, assets, deploy } = setup();
+    await deploy("main-AAAAAAA1.js");
+    load.mockResolvedValue(new Response("", { status: 404 }));
+    await expect(deploy("main-BBBBBBB2.js")).rejects.toThrow();
+    expect(assets()).toEqual(["/assets/main-AAAAAAA1.js"]);
+    expect(await store.get("/index.html")!.clone().text()).toContain("AAAAAAA1");
+  });
+
+  it("saves the band logo too, which stands in for a cover that can't load offline", async () => {
+    const { store, load, deploy } = setup();
+    await deploy("main-AAAAAAA1.js");
+    expect(await store.get("/logo-192.png")!.clone().text()).toBe("file /logo-192.png");
+    expect(store.has("/logo-64.png")).toBe(true);
+    load.mockClear();
+    await deploy("main-AAAAAAA1.js");
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("still saves the app when a logo can't load", async () => {
+    const { store, load, deploy } = setup();
+    load.mockImplementation(async (url: string) => (url.includes("logo") ? Promise.reject(new TypeError("no")) : new Response("js")));
+    await deploy("main-AAAAAAA1.js");
+    expect(store.has("/index.html")).toBe(true);
   });
 });
