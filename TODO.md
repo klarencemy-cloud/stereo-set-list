@@ -48,7 +48,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 - [ ] **33.** Song form: Save is greyed out without saying a title is needed, and field errors aren't announced. `SongFormPage.tsx`
 - [ ] **34.** The metronome flashes more than 3 times a second above 180 BPM (a seizure risk). `BeatDisplay.tsx`
 - [ ] **35.** Screen readers get a stream of cents from the tuner, raw ids when reordering, and "Remove" with no name. `Tuner.tsx`, `SetlistEditor.tsx`
-- [ ] **36.** No `noindex` or `nosniff` headers, though the site's address is its only protection. `public/_headers`
+- [x] **36.** No `noindex` or `nosniff` headers, though the site's address is its only protection. `public/_headers`
 
 ## Needs a phone or a decision
 
