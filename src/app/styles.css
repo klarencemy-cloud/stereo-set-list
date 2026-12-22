@@ -1276,10 +1276,11 @@ body.stage { padding-bottom: 0; }
 }
 .audio-card-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
 .audio-card-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
-body.has-player main.page { padding-bottom: 140px; }
+/* Room for the card at its tallest: on Android the volume has a line of its own. */
+body.has-player main.page { padding-bottom: 168px; }
 /* On a song opened from a gig the card sits just above the song bar (64px tall), so neither covers the other. */
 .has-song-bar ~ .now-playing { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px + 74px); }
-body.has-player main.page.has-song-bar { padding-bottom: 200px; }
+body.has-player main.page.has-song-bar { padding-bottom: 242px; }
 body.stage .now-playing { display: none; }
 @media (min-width: 900px) {
   .track-more-btn { display: none; }
