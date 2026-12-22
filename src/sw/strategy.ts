@@ -239,6 +239,17 @@ export async function networkFirst(
 }
 
 /**
+ * A song, gig or list for a page: networkFirst, and the saved copy also when the server answers but is failing (its
+ * storage paused or down), which is no better than no signal. With `fresh` (Edit song), it waits for the server however
+ * long that takes, and an error is passed on: an edit mustn't start from an old copy the server didn't confirm.
+ */
+export async function readApi(key: string, cache: CacheLike, load: () => Promise<Response>, fresh: boolean): Promise<Response> {
+  const res = await networkFirst(key, cache, load, fresh ? Infinity : NETWORK_TIMEOUT_MS);
+  if (res.status < 500 || fresh) return res;
+  return (await cache.match(key)) ?? res;
+}
+
+/**
  * Saves a freshly loaded app page, but only once every script and stylesheet it needs is
  * saved too. Until then the previous page stays, so an offline start never gets a page
  * whose scripts are missing. Responses that are not HTML are ignored.

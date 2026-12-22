@@ -19,6 +19,7 @@ import {
   invalidationKeys,
   saveShell,
   networkFirst,
+  readApi,
   routeFor,
   staleAfterTrackChange,
   type CacheLike,
@@ -479,5 +480,30 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
     await change("POST", "/api/songs");
     expect(store.get("/api/songs")!.headers.get("Content-Type")).toBe("application/json");
     expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+  });
+});
+
+describe("readApi: a song, gig or list for a page", () => {
+  const broken = async () => new Response("Something went wrong", { status: 500 });
+  const read = (cache: CacheLike, load: () => Promise<Response>, fresh = false) => readApi("/api/gigs/g1", cache, load, fresh);
+
+  it("shows the saved copy when the server is failing, as it does with no signal", async () => {
+    const { cache, store } = fakeCache({ "/api/gigs/g1": "saved gig" });
+    expect(await (await read(cache, broken)).text()).toBe("saved gig");
+    expect(await store.get("/api/gigs/g1")!.clone().text()).toBe("saved gig");
+  });
+
+  it("passes the error on when nothing is saved", async () => {
+    expect((await read(fakeCache().cache, broken)).status).toBe(500);
+  });
+
+  it("passes on what the server says about the gig itself (deleted, say)", async () => {
+    const { cache } = fakeCache({ "/api/gigs/g1": "saved gig" });
+    expect((await read(cache, async () => new Response("{}", { status: 404 }))).status).toBe(404);
+  });
+
+  it("never answers a request for a fresh copy (Edit song) with a saved one because of a server error", async () => {
+    const { cache } = fakeCache({ "/api/gigs/g1": "saved gig" });
+    expect((await read(cache, broken, true)).status).toBe(500);
   });
 });

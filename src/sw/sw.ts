@@ -10,6 +10,7 @@ import {
   afterChange,
   cacheFirst,
   networkFirst,
+  readApi,
   routeFor,
   saveShell,
   savedAudioToDrop,
@@ -89,10 +90,7 @@ sw.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.open(cacheName).then((cache) => {
       if (route === "asset" || route === "cover") return cacheFirst(url.pathname, cache, () => fetch(req));
-      if (route === "api") {
-        const timeout = req.headers.has(FRESH_HEADER) ? Infinity : NETWORK_TIMEOUT_MS;
-        return networkFirst(url.pathname, cache, () => fetch(req), timeout);
-      }
+      if (route === "api") return readApi(url.pathname, cache, () => fetch(req), req.headers.has(FRESH_HEADER));
       // A new app page replaces the saved one only after its scripts are saved, in the background.
       return networkFirst(SHELL_KEY, cache, () => fetch(req), NETWORK_TIMEOUT_MS, async (res) => {
         event.waitUntil(saveShell(res, cache, (asset) => fetch(asset)).catch(() => {}));
