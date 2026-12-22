@@ -794,6 +794,8 @@ describe("SongFormPage redesign", () => {
     expect(document.querySelector(".chords-write")).not.toHaveClass("active");
     const box = screen.getByLabelText("Chords") as HTMLTextAreaElement;
     const before = parseFloat(box.style.fontSize);
+    // Under 16px, an iPhone zooms the page in when the box is tapped.
+    expect(before).toBeGreaterThanOrEqual(16);
     fireEvent.click(screen.getByRole("button", { name: "Bigger editor text" }));
     expect(parseFloat(box.style.fontSize)).toBeGreaterThan(before);
     fireEvent.click(screen.getByRole("button", { name: "Smaller editor text" }));

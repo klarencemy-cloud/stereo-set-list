@@ -110,8 +110,8 @@ export default function SongFormPage() {
   // Phones show one tab of the form at a time (all stay mounted); wide screens show all three columns.
   const [tab, setTab] = useState<"details" | "chords" | "links">("details");
   const [chordsView, setChordsView] = useState<"write" | "preview">("write");
-  // The chords box's text size, for this visit only.
-  const [editorSize, setEditorSize] = useState(15);
+  // The chords box's text size, for this visit only. It starts at 16: under that, an iPhone zooms in on the box.
+  const [editorSize, setEditorSize] = useState(16);
   // The song as it was loaded: what Save compares against, and the version it sends.
   const [loaded, setLoaded] = useState<Song | null>(null);
   // A bandmate saved the song first: what is stored now, loaded into the form on Reload.
@@ -519,16 +519,16 @@ export default function SongFormPage() {
                   <button
                     type="button"
                     aria-label="Smaller editor text"
-                    disabled={editorSize <= 11}
-                    onClick={() => setEditorSize((n) => Math.max(11, n - 2))}
+                    disabled={editorSize <= 10}
+                    onClick={() => setEditorSize((n) => Math.max(10, n - 2))}
                   >
                     {"A−"}
                   </button>
                   <button
                     type="button"
                     aria-label="Bigger editor text"
-                    disabled={editorSize >= 25}
-                    onClick={() => setEditorSize((n) => Math.min(25, n + 2))}
+                    disabled={editorSize >= 26}
+                    onClick={() => setEditorSize((n) => Math.min(26, n + 2))}
                   >
                     A+
                   </button>

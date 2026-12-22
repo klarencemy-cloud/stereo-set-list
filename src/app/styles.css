@@ -755,7 +755,7 @@ body.stage { padding-bottom: 0; }
 /* The - / + buttons do the stepping, so the browser's spinners are hidden to keep the box narrow. */
 .tuner-ref-input {
   width: 4ch; padding: 0; border: 0; background: transparent; color: var(--text); text-align: center;
-  font: inherit; font-size: 15px; font-weight: 700; outline: none; -moz-appearance: textfield; appearance: textfield;
+  font: inherit; font-size: 16px; font-weight: 700; outline: none; -moz-appearance: textfield; appearance: textfield;
 }
 .tuner-ref-input::-webkit-inner-spin-button, .tuner-ref-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .tuner-ref-unit { font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -978,7 +978,7 @@ body.stage { padding-bottom: 0; }
 .list-row.editing { gap: 6px; min-height: 52px; padding: 4px 0; border-bottom-color: var(--raised); }
 .list-row.editing .setlist-line { flex: 1 1 0; flex-basis: 0; min-width: 0; }
 .list-row.editing .setlist-note-edit { padding-left: 50px; padding-bottom: 6px; }
-.list-row.editing .setlist-note-edit .input { min-height: 40px; padding: 6px 10px; font-size: 14px; background: var(--raised); border-color: transparent; }
+.list-row.editing .setlist-note-edit .input { min-height: 40px; padding: 6px 10px; font-size: 16px; background: var(--raised); border-color: transparent; }
 .list-row.editing.setlist-break .input { font-weight: 700; color: var(--accent-ink); }
 .drag-handle { color: var(--muted); }
 .remove-btn { color: var(--muted); flex: none; }
@@ -1084,7 +1084,8 @@ body.stage { padding-bottom: 0; }
 .bar-end { color: var(--muted); opacity: 0.7; }
 .bar-next-text { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; line-height: 1.2; }
 .bar-next-cap { color: var(--muted); font-size: 11px; }
-.bar-next-title { max-width: 120px; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 100%: never wider than its side of the bar. Wider, it lay over the Speed button and took its taps. */
+.bar-next-title { max-width: min(120px, 100%); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-middle { display: flex; align-items: center; gap: 6px; }
 .bar-play {
   display: inline-flex;
