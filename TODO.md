@@ -44,7 +44,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 - [x] **29.** The recording's seek and volume sliders are 14px targets. `styles.css`
 - [ ] **30.** A new page opens at the old page's scroll position, and every page has the same title. `App.tsx`
 - [x] **31.** The Now playing card covers the last line of a gig's song on Android. `styles.css`
-- [ ] **32.** Text below the 4.5:1 contrast minimum: start/end of set, "In tune", key chips. `styles.css`
+- [x] **32.** Text below the 4.5:1 contrast minimum: start/end of set, "In tune", key chips. `styles.css`
 - [ ] **33.** Song form: Save is greyed out without saying a title is needed, and field errors aren't announced. `SongFormPage.tsx`
 - [ ] **34.** The metronome flashes more than 3 times a second above 180 BPM (a seizure risk). `BeatDisplay.tsx`
 - [ ] **35.** Screen readers get a stream of cents from the tuner, raw ids when reordering, and "Remove" with no name. `Tuner.tsx`, `SetlistEditor.tsx`

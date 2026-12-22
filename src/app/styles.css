@@ -15,12 +15,12 @@
   --chord: var(--accent-ink);
   --error: #b00020;
   /* Tuner: in tune, and the meter's track. */
-  --good: #1a9e45;
+  --good: #137a35;
   --track: #f1f1ec;
   /* Redesign tokens. raised: chips, inputs on cards, floating bars. key: the key chip. */
   --raised: #f1f1ec;
   --key-bg: rgba(0, 114, 163, 0.12);
-  --key-text: #0072a3;
+  --key-text: #005f88;
   --radius-card: 14px;
   --radius-ctl: 10px;
   --topbar-h: 56px;
@@ -1083,7 +1083,7 @@ body.stage { padding-bottom: 0; }
 }
 .bar-next { justify-content: flex-end; text-align: right; }
 .bar-next > .icon { color: var(--accent-ink); flex: none; }
-.bar-end { color: var(--muted); opacity: 0.7; }
+.bar-end { color: var(--muted); }
 .bar-next-text { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; line-height: 1.2; }
 .bar-next-cap { color: var(--muted); font-size: 11px; }
 /* 100%: never wider than its side of the bar. Wider, it lay over the Speed button and took its taps. */
