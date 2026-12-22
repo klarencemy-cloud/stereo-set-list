@@ -15,6 +15,7 @@ import { loadGigAndSongs, loadSong, peekGig, rememberGig } from "../songCache";
 import { peekList, refreshList } from "../listCache";
 import { showThenRefresh } from "../cache";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
+import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useVersionedRecord } from "../components/useVersionedRecord";
 import type { PlaylistTrack } from "../../shared/playlist";
 import { toSongSummary } from "../../shared/song";
@@ -66,6 +67,13 @@ export default function GigPage() {
     return () => document.removeEventListener("keydown", onKey);
   }, [menuOpen, stagePdfOpen]);
 
+  // The whole setlist, which is what edits start from and what is saved. The page shows only the songs this phone knows;
+  // any other is one its songs list hasn't caught up with (the server takes deleted songs out), so it is never dropped.
+  const setlist = gig ? setlistOf(gig) : [];
+  const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(setlist);
+  const detailsChanged = editingDetails && gig !== null && (name !== gig.name || date !== gig.date);
+  const { allowNavigation } = useUnsavedChanges(setlistChanged || detailsChanged);
+
   // While something made from the copy on show waits to be saved, that copy stays, with its version: a newer one arriving
   // underneath would let the save pass for up to date and undo a bandmate's change instead of reporting a conflict.
   const holding = useRef<string | null>(null);
@@ -99,15 +107,11 @@ export default function GigPage() {
   }
 
   const byId = new Map(songs.map((s) => [s.id, s]));
-  // The whole setlist, which is what edits start from and what is saved. The page shows only the songs this phone knows;
-  // any other is one its songs list hasn't caught up with (the server takes deleted songs out), so it is never dropped.
-  const setlist = setlistOf(gig);
   const items = setlist.filter((item) => item.type === "break" || byId.has(item.songId));
   const ids = songIdsOf(items);
 
   // The editor works on a draft: nothing is saved until Save setlist, and Cancel throws the draft away.
   const editorItems = draft ?? setlist;
-  const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(setlist);
 
   /** Shows the newer copy that arrived during an edit, if one did, now that the edit is over. */
   function catchUp() {
@@ -245,6 +249,7 @@ export default function GigPage() {
     if (!gig || !window.confirm(`Delete "${gig.name}"? This cannot be undone.`)) return;
     try {
       await api.deleteGig(gig.id);
+      allowNavigation();
       navigate("/");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not delete the gig.");

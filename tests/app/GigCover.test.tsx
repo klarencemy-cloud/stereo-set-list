@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
@@ -67,14 +67,15 @@ beforeEach(() => {
 });
 
 function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/" element={<GigsPage />} />
-        <Route path="/gigs/:id" element={path === "/" ? <div>gig page</div> : <GigPage />} />
-      </Routes>
-    </MemoryRouter>,
+  // A data router, as the app has: the gig page's warning before leaving with unsaved changes needs one.
+  const router = createMemoryRouter(
+    [
+      { path: "/", element: <GigsPage /> },
+      { path: "/gigs/:id", element: path === "/" ? <div>gig page</div> : <GigPage /> },
+    ],
+    { initialEntries: [path] },
   );
+  return render(<RouterProvider router={router} />);
 }
 
 async function openForm() {

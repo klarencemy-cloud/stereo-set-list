@@ -19,7 +19,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 ## Gets in the way at a gig or rehearsal
 
 - [x] **12.** A server error hides the copy saved for offline. `strategy.ts`
-- [ ] **13.** Leaving a gig with an unsaved setlist loses it without asking. `GigPage.tsx`
+- [x] **13.** Leaving a gig with an unsaved setlist loses it without asking. `GigPage.tsx`
 - [x] **14.** A song refresh that answers after a transpose puts the old key back on screen; the next tap is then a false conflict. `useVersionedRecord.ts`
 - [ ] **15.** The next song's title covers the Speed button in the floating bar, so tapping Speed can open the next song. `styles.css`
 - [ ] **16.** iPhones zoom in on the chords box, setlist notes and tuner reference (text under 16px). `styles.css`, `SongFormPage.tsx`

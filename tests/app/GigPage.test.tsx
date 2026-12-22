@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
@@ -57,16 +57,17 @@ const saveSetlist = () => fireEvent.click(screen.getByRole("button", { name: "Sa
 /** An edit-mode row (a song or a break), found through its drag handle. */
 const rowOf = (dragLabel: string) => screen.getByRole("button", { name: dragLabel }).closest("li") as HTMLElement;
 
+/** The page in a data router, as the app has: its warning before leaving with unsaved changes needs one. */
 function renderGig() {
-  return render(
-    <MemoryRouter initialEntries={["/gigs/g1"]}>
-      <Routes>
-        <Route path="/gigs/:id" element={<GigPage />} />
-        <Route path="/songs/:id" element={<div>song page</div>} />
-        <Route path="/" element={<div>home</div>} />
-      </Routes>
-    </MemoryRouter>,
+  const router = createMemoryRouter(
+    [
+      { path: "/gigs/:id", element: <GigPage /> },
+      { path: "/songs/:id", element: <div>song page</div> },
+      { path: "/", element: <div>home</div> },
+    ],
+    { initialEntries: ["/gigs/g1"] },
   );
+  return render(<RouterProvider router={router} />);
 }
 
 beforeEach(() => {
@@ -1290,5 +1291,60 @@ describe("GigPage when the gig has a song this phone's Songs list doesn't know",
     fireEvent.click(screen.getByRole("button", { name: "Load" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s1", "s9", "s2", "s3") }, "v1"));
+  });
+});
+
+describe("GigPage leaving with unsaved changes", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const leave = () => act(async () => void fireEvent.click(screen.getByRole("link", { name: "All gigs" })));
+
+  async function editSetlist() {
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove" }));
+  }
+
+  it("asks first when the setlist has changes, and keeps them when you stay", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await editSetlist();
+    await leave();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(rowOf("Drag Beta")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
+    confirm.mockReturnValue(true);
+    await leave();
+    expect(screen.getByText("home")).toBeInTheDocument();
+  });
+
+  it("asks when the name or date was changed", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
+    await leave();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
+  });
+
+  it("doesn't ask when nothing changed, or once it is saved", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    await editSetlist();
+    saveSetlist();
+    await screen.findByRole("button", { name: "Edit setlist" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    await leave();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByText("home")).toBeInTheDocument();
+  });
+
+  it("deleting the gig asks only about the delete", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocked.deleteGig.mockResolvedValue(undefined);
+    await editSetlist();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Delete gig" })));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("home")).toBeInTheDocument();
   });
 });
