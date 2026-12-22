@@ -2,6 +2,14 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: Grey shapes while a page loads
+
+### Changed
+
+- **Pages show their outline while they load.** Gigs, Songs, Original Songs, a gig, a song and Edit song now show grey shapes laid out like the page that is coming, with a light sweeping across them, instead of the word "Loading". They appear only when loading takes longer than 0.2 seconds, and stay still on a phone set to reduce motion. Stage still says "Loading...".
+- **You can go back while a gig or song loads.** The back link at the top is there straight away, and stays if the page can't load.
+- **Edit song waits for the song.** The form used to open empty and then fill itself in, replacing anything typed meanwhile. Now the boxes appear once the song is there, and if it can't load you see why, without an empty form.
+
 ## Unreleased: A simpler metronome
 
 ### Removed

@@ -1,6 +1,6 @@
 /**
  * What songCache and listCache are built on: copies of what the server sent, kept while the app is
- * open so that going back to a page shows it at once instead of "Loading…".
+ * open so that going back to a page shows it at once instead of a skeleton.
  */
 
 /**

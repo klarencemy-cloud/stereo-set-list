@@ -6,6 +6,7 @@ import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
 import PlaylistImport from "../components/PlaylistImport";
+import { GigsSkeleton } from "../components/Skeleton";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
 import { gigSongIds, songCountText, stageEntry } from "../components/gigSongs";
 import { ChevronRightIcon, MonitorIcon, PlusIcon } from "../components/Icons";
@@ -124,7 +125,7 @@ export default function GigsPage() {
         </form>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      {gigs === null && !error && <p className="muted">Loading...</p>}
+      {gigs === null && !error && <GigsSkeleton />}
       {gigs !== null && gigs.length === 0 && <p className="muted">No gigs yet. Add the first one.</p>}
       {gigs !== null && gigs.length > 0 && (
         <>

@@ -1339,3 +1339,25 @@ body.stage .now-playing { display: none; }
 @media print {
   .song-bar, .now-playing, .listen-sheet, .sheet-backdrop, .gig-actions.open, .bottom-sheet { display: none !important; }
 }
+
+/* Skeletons (Skeleton.tsx): grey blocks in a loading page's own layout, with a light sweeping across each one.
+   They stay still on a device set to reduce motion. */
+.skeleton { --bone: color-mix(in srgb, var(--text) 12%, transparent); }
+.skeleton .bone { display: block; flex: none; max-width: 100%; border: 0; background: var(--bone); }
+/* :where() lets a real element's class (gig-cover, track-play) keep its own corners. */
+:where(.skeleton .bone) { border-radius: 6px; }
+.skeleton .sheet-line .bone { position: relative; top: 5px; }
+.skeleton .form-tabs { justify-items: center; align-items: center; min-height: 46px; }
+.skeleton .tool-row { overflow: hidden; padding-bottom: 28px; }
+.skeleton .tool-scroll::after { content: none; }
+@media (min-width: 900px) {
+  /* Its two halves are the gig page's two columns. */
+  .gig-skeleton { display: contents; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton .bone {
+    background: linear-gradient(100deg, var(--bone) 40%, color-mix(in srgb, var(--text) 26%, transparent) 50%, var(--bone) 60%) 0 0 / 300% 100%;
+    animation: bone-shimmer 1.6s linear infinite;
+  }
+}
+@keyframes bone-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }

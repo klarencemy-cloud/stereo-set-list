@@ -14,6 +14,7 @@ import ExternalLink from "../components/ExternalLink";
 import OriginalRecording from "../components/OriginalRecording";
 import ReferenceVideos from "../components/ReferenceVideos";
 import TransposeControl from "../components/TransposeControl";
+import { SongSkeleton } from "../components/Skeleton";
 import SaveNotice from "../components/SaveNotice";
 import { useAutoscroll } from "../components/useAutoscroll";
 import { useWakeLock } from "../components/useWakeLock";
@@ -222,6 +223,13 @@ export default function SongPage() {
     ? () => navigate(`/songs/${prev}?gig=${gigId}`, { state: { stageAt: "end" } satisfies StageState })
     : null;
 
+  const backLink = (
+    <Link className="back-link" to={gigId ? `/gigs/${gigId}` : "/songs"}>
+      <ChevronLeftIcon />
+      {gigId ? "Back to gig" : "All songs"}
+    </Link>
+  );
+
   if (!song) {
     // In stage the clicker must keep working, so the player can go on (or back) partway through a gig.
     // Keyed apart from the loaded song's stage, so the song opens at its start once it arrives.
@@ -243,9 +251,10 @@ export default function SongPage() {
       );
     }
     return (
-      <main className="page">
+      <main className="page song-page">
         {exitStage}
-        {error ? <p role="alert" className="error">{error}</p> : <p className="muted">Loading...</p>}
+        <div className="page-bar">{backLink}</div>
+        {error ? <p role="alert" className="error">{error}</p> : <SongSkeleton />}
       </main>
     );
   }
@@ -299,17 +308,7 @@ export default function SongPage() {
     <main className={hasBar ? "page song-page has-song-bar" : "page song-page"}>
       {exitStage}
       <div className="page-bar song-bar-top">
-        {gigId ? (
-          <Link className="back-link" to={`/gigs/${gigId}`}>
-            <ChevronLeftIcon />
-            Back to gig
-          </Link>
-        ) : (
-          <Link className="back-link" to="/songs">
-            <ChevronLeftIcon />
-            All songs
-          </Link>
-        )}
+        {backLink}
         {neighbours.place && <span className="song-place muted">{`${neighbours.place.at} of ${neighbours.place.of}`}</span>}
         <Link
           className="icon-btn"
