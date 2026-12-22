@@ -61,6 +61,8 @@ export default function AudioCard({
   const [volume, setVolume] = useSetting(VOLUME_KEY, 1, isVolume);
   const [muted, setMuted] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** Where a player that failed partway goes on from, once it has loaded again. */
+  const resumeAt = useRef(0);
 
   useEffect(() => {
     if (!audio.current) return;
@@ -74,11 +76,20 @@ export default function AudioCard({
     setDuration(0);
     setMuted(false);
     setFailed(false);
+    resumeAt.current = 0;
   }, [url]);
 
   const toggle = () => {
     const a = audio.current;
     if (!a) return;
+    if (failed) {
+      // A player that failed stays failed until it is loaded afresh: playing it again would do nothing.
+      setFailed(false);
+      resumeAt.current = time;
+      a.load();
+      void a.play()?.catch(() => {});
+      return;
+    }
     if (a.paused) void a.play()?.catch(() => {});
     else a.pause();
   };
@@ -100,7 +111,11 @@ export default function AudioCard({
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onLoadedMetadata={(e) => {
+          setDuration(e.currentTarget.duration);
+          if (resumeAt.current > 0) e.currentTarget.currentTime = resumeAt.current;
+          resumeAt.current = 0;
+        }}
         onError={() => setFailed(true)}
       />
       {title && (
