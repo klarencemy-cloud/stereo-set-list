@@ -845,3 +845,36 @@ describe("SongFormPage before the song has loaded", () => {
     expect(mocked.updateSong).not.toHaveBeenCalled();
   });
 });
+
+describe("SongFormPage correcting the original key", () => {
+  async function correctTo(key: string, song: object) {
+    mocked.getSong.mockResolvedValue({ ...stored, ...song });
+    mocked.updateSong.mockResolvedValue(stored);
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    fireEvent.change(screen.getByLabelText("Original key"), { target: { value: key } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    return mocked.updateSong.mock.calls[0][1];
+  }
+
+  it("moves the band key along when nobody had transposed the song, so its chords stay as written", async () => {
+    expect(await correctTo("G", { originalKey: "C", bandKey: "C" })).toEqual({ originalKey: "G", bandKey: "G" });
+  });
+
+  it("keeps a band key the band had chosen", async () => {
+    expect(await correctTo("G", { originalKey: "C", bandKey: "D" })).toEqual({ originalKey: "G" });
+  });
+
+  it("keeps the chosen band key even when a passing choice happens to match it", async () => {
+    mocked.getSong.mockResolvedValue({ ...stored, originalKey: "C", bandKey: "D" });
+    mocked.updateSong.mockResolvedValue(stored);
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    const select = screen.getByLabelText("Original key");
+    fireEvent.change(select, { target: { value: "D" } });
+    fireEvent.change(select, { target: { value: "G" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocked.updateSong.mock.calls[0][1]).toEqual({ originalKey: "G" }));
+  });
+});

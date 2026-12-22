@@ -14,7 +14,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 - [x] **8.** On stage, the controls hide while they are being used, and the next tap turns the slide or changes song. `StageView.tsx`
 - [x] **9.** Pasted chord lines with `(x2)`, `||`, `/`, `%`, `N.C.` or `E7(#9)` aren't seen as chords, so they never transpose. `sheet.ts`
 - [x] **10.** `Cb`, `Fb`, `E#` and `B#` chords (and `C#/E#`) don't transpose. `transpose.ts`
-- [ ] **11.** Correcting a song's original key in Edit transposes its chords, because the band key stays behind. `SongFormPage.tsx`
+- [x] **11.** Correcting a song's original key in Edit transposes its chords, because the band key stays behind. `SongFormPage.tsx`
 
 ## Gets in the way at a gig or rehearsal
 

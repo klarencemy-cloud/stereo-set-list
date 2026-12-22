@@ -397,7 +397,8 @@ export default function SongFormPage() {
                 value={originalKey}
                 onChange={(e) => {
                   setOriginalKey(e.target.value);
-                  if (!editing) setBandKey(e.target.value);
+                  // A song nobody transposed is played as written: correcting its key mustn't move its chords.
+                  if (!editing || loaded?.bandKey === loaded?.originalKey) setBandKey(e.target.value);
                 }}
               >
                 <option value="">Choose...</option>
