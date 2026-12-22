@@ -5,6 +5,7 @@ import { api, ApiError } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
+import { usePageTitle } from "../components/usePageTitle";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
 import { gigSongIds, songCountText, stageEntry } from "../components/gigSongs";
@@ -13,6 +14,7 @@ import type { PlaylistTrack } from "../../shared/playlist";
 import type { Gig, GigInput, SongSummary } from "../../shared/types";
 
 export default function GigsPage() {
+  usePageTitle("Gigs");
   const navigate = useNavigate();
   const { list: gigs, error } = useList("gigs");
   const [creating, setCreating] = useState(false);

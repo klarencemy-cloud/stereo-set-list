@@ -245,7 +245,6 @@ describe("GigPage print setlist", () => {
   });
 
   it("prints from the editor, naming the PDF after the gig, and stays open", async () => {
-    document.title = "Stereo Set";
     let titleWhilePrinting = "";
     const print = vi.spyOn(window, "print").mockImplementation(() => {
       titleWhilePrinting = document.title;
@@ -256,7 +255,7 @@ describe("GigPage print setlist", () => {
     expect(print).toHaveBeenCalledTimes(1);
     expect(titleWhilePrinting).toBe("Winter Show – Floor sheet");
     fireEvent(window, new Event("afterprint"));
-    expect(document.title).toBe("Stereo Set");
+    expect(document.title).toBe("Winter Show · Stereo Set");
     expect(editor()).toBeInTheDocument();
   });
 

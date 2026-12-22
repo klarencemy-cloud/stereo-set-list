@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Metronome from "../components/Metronome";
+import { usePageTitle } from "../components/usePageTitle";
 import Tuner from "../components/Tuner";
 
 const TOOLS = [
@@ -8,6 +9,7 @@ const TOOLS = [
 ] as const;
 
 export default function ToolsPage() {
+  usePageTitle("Tools");
   // Phones show one tool at a time; both stay mounted, so switching never stops the microphone or the click.
   // Wide screens show both side by side.
   const [tool, setTool] = useState<"tuner" | "metronome">("tuner");

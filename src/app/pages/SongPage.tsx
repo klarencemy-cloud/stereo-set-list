@@ -30,6 +30,7 @@ import {
   PencilIcon,
   PlayIcon,
 } from "../components/Icons";
+import { usePageTitle } from "../components/usePageTitle";
 import { useFontSize } from "../components/useFontSize";
 import { useVersionedRecord } from "../components/useVersionedRecord";
 import { usePanelFocus } from "../components/usePanelFocus";
@@ -74,6 +75,7 @@ export default function SongPage() {
   // The key change and the metronome's tempo save both save through this one copy.
   const songSave = useVersionedRecord<Song, Partial<SongInput>>(api.updateSong, { onStored: rememberSong });
   const song = songSave.record;
+  usePageTitle(song?.title ?? neighbours.title);
   // The latest one, for a copy that arrives long after the effect that asked for it ran.
   const refreshSong = useRef(songSave.refresh);
   refreshSong.current = songSave.refresh;

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { MemoryRouter, RouterProvider, createMemoryRouter } from "react-router-dom";
 
 vi.mock("../../src/app/pages/SongsPage", () => ({
   default: () => {
@@ -12,7 +12,7 @@ vi.mock("../../src/app/api", async () => {
   return { ...actual, api: { listGigs: vi.fn(() => new Promise(() => {})), listTracks: vi.fn(() => new Promise(() => {})) } };
 });
 
-import { AppRoutes } from "../../src/app/App";
+import App, { AppRoutes } from "../../src/app/App";
 import ErrorBoundary from "../../src/app/components/ErrorBoundary";
 
 afterEach(() => vi.restoreAllMocks());
@@ -103,5 +103,38 @@ describe("ErrorBoundary", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
     expect(onReload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("moving between pages", () => {
+  it("opens a new page at the top, and goes Back to where the last one was left", async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 400 });
+    try {
+      window.history.replaceState(null, "", "/");
+      render(<App />);
+      fireEvent.click(screen.getByRole("link", { name: "Tools" }));
+      await screen.findByRole("heading", { name: "Tools" });
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+      act(() => window.history.back());
+      await screen.findByRole("heading", { name: "Gigs" });
+      await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith(0, 400));
+    } finally {
+      delete (window as { scrollY?: number }).scrollY;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ["/", "Gigs · Stereo Set"],
+    ["/songs/new", "Add song · Stereo Set"],
+    ["/tracks", "Original Songs · Stereo Set"],
+    ["/tools", "Tools · Stereo Set"],
+    ["/nowhere", "Not found · Stereo Set"],
+  ])("names %s in the browser's tab and history", (path, title) => {
+    const router = createMemoryRouter([{ path: "*", element: <AppRoutes /> }], { initialEntries: [path] });
+    render(<RouterProvider router={router} />);
+    expect(document.title).toBe(title);
   });
 });

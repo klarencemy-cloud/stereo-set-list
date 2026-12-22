@@ -16,6 +16,7 @@ import { peekList, refreshList } from "../listCache";
 import { showThenRefresh } from "../cache";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
 import { usePanelFocus } from "../components/usePanelFocus";
+import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useVersionedRecord } from "../components/useVersionedRecord";
 import type { PlaylistTrack } from "../../shared/playlist";
@@ -33,6 +34,7 @@ export default function GigPage() {
   // The setlist and the details both save through this one copy.
   const gigSave = useVersionedRecord<Gig, Partial<GigInput>>(api.updateGig, { onStored: rememberGig });
   const gig = gigSave.record;
+  usePageTitle(gig?.name);
   const [songs, setSongs] = useState<SongSummary[]>([]);
   // Loading, importing, deleting, or a details form left blank. Save errors (and any conflict) are gigSave's own.
   const [error, setError] = useState("");

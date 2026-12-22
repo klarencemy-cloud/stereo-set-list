@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf } from "../api";
+import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
 import { markupFromPlainText, mergeEditedText, plainTextFromMarkup } from "../../shared/sheet";
@@ -81,6 +82,7 @@ export default function SongFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const editing = Boolean(id);
+  usePageTitle(editing ? "Edit song" : "Add song");
   // Opened from a song in a gig's setlist: go back there with the gig kept, so Previous/Next still show.
   const [searchParams] = useSearchParams();
   const gigId = searchParams.get("gig");
