@@ -1270,8 +1270,9 @@ body.stage { padding-bottom: 0; }
 }
 .audio-card-time { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .audio-card-seek {
-  flex: 1; min-width: 0; height: 4px; margin: 0; appearance: none; border-radius: 2px; cursor: pointer;
-  background: linear-gradient(to right, var(--accent) var(--filled), var(--border) var(--filled));
+  /* As tall as the buttons beside it, so a finger can grab it; only the 4px line in its middle is drawn. */
+  flex: 1; min-width: 0; height: 40px; margin: 0; appearance: none; cursor: pointer;
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--border) var(--filled)) center / 100% 4px no-repeat;
 }
 .audio-card-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
 .audio-card-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }

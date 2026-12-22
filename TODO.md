@@ -41,7 +41,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 ## Mobile and accessibility
 
 - [x] **28.** Menus and sheets don't take focus, give it back, or (Listen) close with Escape. `GigPage.tsx`, `SongPage.tsx`, `PrintEditor.tsx`
-- [ ] **29.** The recording's seek and volume sliders are 14px targets. `styles.css`
+- [x] **29.** The recording's seek and volume sliders are 14px targets. `styles.css`
 - [ ] **30.** A new page opens at the old page's scroll position, and every page has the same title. `App.tsx`
 - [ ] **31.** The Now playing card covers the last line of a gig's song on Android. `styles.css`
 - [ ] **32.** Text below the 4.5:1 contrast minimum: start/end of set, "In tune", key chips. `styles.css`

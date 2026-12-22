@@ -18,3 +18,11 @@ describe("boxes to type in", () => {
     expect(px(styleOf(selector)["font-size"])).toBeGreaterThanOrEqual(16);
   });
 });
+
+describe("the audio card's sliders", () => {
+  it("can be grabbed anywhere in a finger's height, with the thin line drawn in the middle", () => {
+    const seek = styleOf(".audio-card-seek");
+    expect(px(seek.height)).toBeGreaterThanOrEqual(40);
+    expect(seek.background).toContain("center / 100% 4px no-repeat");
+  });
+});
