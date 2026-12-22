@@ -11,11 +11,9 @@ export default defineConfig({
       output: { entryFileNames: (chunk) => (chunk.name === "sw" ? "sw.js" : "assets/[name]-[hash].js") },
     },
   },
+  // Shared by both sets of tests; vitest.workspace.ts says which run in jsdom and which in Node.
   test: {
     globals: true,
-    environment: "node",
-    environmentMatchGlobs: [["tests/app/**", "jsdom"]],
     setupFiles: ["tests/app/setup.ts"],
-    include: ["tests/**/*.test.{ts,tsx}"],
   },
 });
