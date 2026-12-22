@@ -264,3 +264,51 @@ describe("gig cover photo: nothing left behind", () => {
     });
   });
 });
+
+describe("deleting a song or recording that is in a gig with a cover photo", () => {
+  async function gigWithCover(songId: string, repo: ReturnType<typeof makeRepo>) {
+    const cover = await repo.saveCover(jpeg().buffer);
+    const setlist = [
+      { type: "song" as const, songId, note: "capo on" },
+      { type: "break" as const, id: "b1", label: "Set 2" },
+    ];
+    return { cover, gig: await repo.createGig({ name: "Show", date: "2026-12-20", setlist, cover }) };
+  }
+
+  async function expectCoverKept(repo: ReturnType<typeof makeRepo>, id: string, cover: string) {
+    const after = (await repo.getGig(id))!;
+    expect(after).toMatchObject({ name: "Show", date: "2026-12-20", cover, songIds: [] });
+    expect(after.setlist).toEqual([{ type: "break", id: "b1", label: "Set 2" }]);
+    expect((await repo.listGigs())[0].cover).toBe(cover);
+    expect(await repo.getCover(cover)).not.toBeNull();
+  }
+
+  it("keeps the gig's cover photo when a song is deleted", async () => {
+    const repo = makeRepo(memoryKV());
+    const [song] = await repo.importSongs([{ title: "Alpha", artist: "A" }]);
+    const { cover, gig } = await gigWithCover(song.id, repo);
+    await repo.deleteSong(song.id);
+    await expectCoverKept(repo, gig.id, cover);
+  });
+
+  it("keeps it when a recording (and so its song) is deleted", async () => {
+    const repo = makeRepo(memoryKV());
+    const track = await repo.createTrack({ title: "Demo", size: 5 });
+    await repo.putTrackPart(track.id, 0, new ArrayBuffer(5));
+    const song = await repo.linkTrackSong(track.id);
+    const { cover, gig } = await gigWithCover(song.id, repo);
+    await repo.deleteTrack(track.id);
+    await expectCoverKept(repo, gig.id, cover);
+  });
+
+  it("drops the old songIds list from a gig saved before setlists, so it can't disagree with the setlist", async () => {
+    const kv = memoryKV();
+    const repo = makeRepo(kv);
+    const [a, b] = await repo.importSongs([{ title: "Alpha", artist: "A" }, { title: "Beta", artist: "A" }]);
+    await kv.setText("gigs/old", JSON.stringify({ id: "old", name: "Old", date: "2026-01-01", songIds: [a.id, b.id] }));
+    await repo.deleteSong(a.id);
+    const stored = JSON.parse((await kv.getText("gigs/old"))!);
+    expect(stored).not.toHaveProperty("songIds");
+    expect(stored.setlist).toEqual([{ type: "song", songId: b.id }]);
+  });
+});

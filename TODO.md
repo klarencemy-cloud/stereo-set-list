@@ -5,7 +5,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 ## Lost data and wrong chords
 
 - [x] **1.** Tests fail when run from a terminal that says `c:` instead of `C:` (jsdom isn't applied: 364 false failures). `vite.config.ts`
-- [ ] **2.** Deleting a song (or a recording) removes the cover photo of every gig it was in, for good after a day. `repo.ts` `removeSongFromGigs`
+- [x] **2.** Deleting a song (or a recording) removes the cover photo of every gig it was in, for good after a day. `repo.ts` `removeSongFromGigs`
 - [ ] **3.** Edit song can be saved before the song has loaded, or after it failed to load: it overwrites the song with blanks. `SongFormPage.tsx`
 - [ ] **4.** One save (a transpose, a setlist edit, any recording upload) deletes the phone's offline copies and nothing puts them back. `sw.ts`
 - [ ] **5.** A gig that refreshes while its setlist or details are being edited lets the save overwrite a bandmate's change without a conflict. `GigPage.tsx`

@@ -514,7 +514,9 @@ export function makeRepo(kv: KV) {
         const items = setlistOf(g);
         if (!songIdsOf(items).includes(id)) return null;
         const setlist = items.filter((item) => item.type === "break" || item.songId !== id);
-        return { id: g.id, name: g.name, date: g.date, setlist, updatedAt: nextStamp(g.updatedAt) };
+        // Everything else about the gig (its cover photo, say) stays; only a legacy song list goes, now in `setlist`.
+        const { songIds: _legacy, ...rest } = g;
+        return { ...rest, setlist, updatedAt: nextStamp(g.updatedAt) };
       });
     }
   }
