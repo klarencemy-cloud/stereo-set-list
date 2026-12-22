@@ -1048,3 +1048,73 @@ describe("song tempo (bpm, beatsPerBar)", () => {
     expect(s).toMatchObject({ bpm: null, beatsPerBar: null });
   });
 });
+
+describe("an upload whose clean-up runs before its last part has landed", () => {
+  /** A store where `run` happens in full at the moment a part's bytes are written. */
+  function racing(run: (repo: ReturnType<typeof makeRepo>) => Promise<unknown>) {
+    const kv = memoryKV();
+    let armed = true;
+    const repo = makeRepo({
+      ...kv,
+      setBytes: async (k, v) => {
+        await kv.setBytes(k, v);
+        if (armed) {
+          armed = false;
+          await run(makeRepo(kv));
+        }
+      },
+    });
+    return { kv, repo };
+  }
+
+  it("stays deleted when the delete comes between reading the recording and storing its part", async () => {
+    const kv = memoryKV();
+    const plain = makeRepo(kv);
+    const { id } = await plain.createTrack({ title: "Demo", size: 10 });
+    // Deleted first, then the part's bytes land: the order a phone giving up on a slow upload causes.
+    const repo = makeRepo({
+      ...kv,
+      setBytes: async (k, v) => {
+        await plain.deleteTrack(id);
+        await kv.setBytes(k, v);
+      },
+    });
+    await expect(repo.putTrackPart(id, 0, bytes(10))).rejects.toBeInstanceOf(NotFoundError);
+    expect(await kv.list("")).toEqual([]);
+  });
+
+  it("stays deleted when the delete comes just after the part is stored", async () => {
+    let id = "";
+    const { kv, repo } = racing((other) => other.deleteTrack(id));
+    id = (await repo.createTrack({ title: "Demo", size: 10 })).id;
+    await expect(repo.putTrackPart(id, 0, bytes(10))).rejects.toBeInstanceOf(NotFoundError);
+    expect(await kv.list("")).toEqual([]);
+  });
+
+  it("keeps a rename made while a part was landing", async () => {
+    let id = "";
+    const { repo } = racing((other) => other.renameTrack(id, "New name"));
+    id = (await repo.createTrack({ title: "Demo", size: 10 })).id;
+    await repo.putTrackPart(id, 0, bytes(10));
+    expect((await repo.listTracks())[0]).toMatchObject({ title: "New name", uploadedParts: 1 });
+  });
+
+  it("makes no song for a recording deleted while its song was being made", async () => {
+    const kv = memoryKV();
+    const plain = makeRepo(kv);
+    const t = await plain.createTrack({ title: "Demo", size: 10 });
+    await plain.putTrackPart(t.id, 0, bytes(10));
+    // As for a track uploaded before songs were linked.
+    await kv.delete(`songs/${t.id}`);
+    await kv.setText(`tracks/${t.id}`, JSON.stringify({ ...t, uploadedParts: 1 }));
+    const repo = makeRepo({
+      ...kv,
+      setText: async (k, v) => {
+        await kv.setText(k, v);
+        if (k.startsWith("songs/")) await kv.delete(`tracks/${t.id}`);
+      },
+    });
+    await expect(repo.linkTrackSong(t.id)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await kv.list("songs/")).toEqual([]);
+  });
+});

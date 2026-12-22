@@ -556,9 +556,11 @@ export function makeRepo(kv: KV) {
     }
     const song = blankSong({ id: t.songId ? crypto.randomUUID() : t.id, title: t.title, artist: "", trackId: t.id });
     await writeJson(`songs/${song.id}`, song);
-    // Re-read so a concurrent part upload's newer fields aren't overwritten with our stale copy.
-    const latest = (await getTrack(t.id)) ?? t;
-    await writeJson(`tracks/${t.id}`, { ...latest, songId: song.id });
+    // Only the link changes, on the recording as it is now. One deleted meanwhile stays deleted, and needs no song.
+    if (!(await modify<Track>(`tracks/${t.id}`, (latest) => ({ ...latest, songId: song.id })))) {
+      await kv.delete(`songs/${song.id}`);
+      throw new NotFoundError("track not found");
+    }
     return song;
   }
 
@@ -798,12 +800,17 @@ export function makeRepo(kv: KV) {
       if (!Number.isInteger(n) || n < 0 || n >= t.parts) throw new ValidationError("part number out of range");
       if (bytes.byteLength > CHUNK_SIZE) throw new ValidationError("part is too large");
       await kv.setBytes(partKey(id, n), bytes);
-      const uploadedParts = (await kv.list(`audio/${id}/`)).length;
-      // Re-read so a songId written by a concurrent call isn't dropped.
-      const latest = (await readJson<Track>(`tracks/${id}`)) ?? t;
-      await writeJson(`tracks/${id}`, { ...latest, uploadedParts });
+      const counted = (await kv.list(`audio/${id}/`)).length;
+      // On the recording as it is now, so a rename or link made meanwhile stays. The highest count wins: another part
+      // landing at the same moment may have counted this one too.
+      const now = await modify<Track>(`tracks/${id}`, (latest) => ({ ...latest, uploadedParts: Math.max(latest.uploadedParts, counted) }));
+      if (!now) {
+        // Deleted while this part was on its way (the phone gave up on the upload): it must not come back.
+        await kv.delete(partKey(id, n));
+        throw new NotFoundError("track not found");
+      }
       // The last part just landed: the recording becomes a song (also appears in the Songs list).
-      if (uploadedParts === t.parts) await linkTrackSong(id);
+      if (isFinished(now)) await linkTrackSong(id);
     },
     async getTrackPart(id: string, n: number): Promise<ArrayBuffer | null> {
       return kv.getBytes(partKey(id, n));
