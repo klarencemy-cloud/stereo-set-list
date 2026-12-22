@@ -28,7 +28,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 - [x] **19.** If deleting a file from Supabase storage fails, the file stays there for good and can't be found again. `supabaseKV.ts`
 - [x] **20.** An upload that failed can come back after its clean-up, as a duplicate recording. `repo.ts`
 - [x] **21.** "Try again" after a recording fails to play does nothing. `AudioCard.tsx`
-- [ ] **22.** Two parts of a song can share a key, so a stage note shows on both. `stage.ts`
+- [x] **22.** Two parts of a song can share a key, so a stage note shows on both. `stage.ts`
 
 ## Speed and usage
 
