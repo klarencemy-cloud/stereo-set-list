@@ -92,6 +92,10 @@ describe("AudioCard when the recording couldn't be fetched", () => {
       fireEvent.click(screen.getByRole("button", { name: "Resume" }));
       // Loading starts the player over; once it knows the song, it moves on to where it was.
       audio().currentTime = 0;
+      fireEvent.timeUpdate(audio());
+      // Still no signal the first time: the place is kept for the next try.
+      fireEvent.error(audio());
+      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
       fireEvent.loadedMetadata(audio());
       expect(audio().currentTime).toBe(42);
     } finally {

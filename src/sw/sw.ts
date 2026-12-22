@@ -59,6 +59,9 @@ sw.addEventListener("activate", (event) => {
   );
 });
 
+/** Drops the recording saved longest ago: the words to a gig matter more. */
+const makeRoom = async () => dropOldestTrack(await caches.open(AUDIO_CACHE));
+
 sw.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
@@ -69,7 +72,7 @@ sw.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req).then(async (res) => {
         if (res.ok) {
-          await afterChange(req.method, url, res.clone(), await caches.open(API_CACHE));
+          await afterChange(req.method, url, res.clone(), await caches.open(API_CACHE), makeRoom);
           const audio = await caches.open(AUDIO_CACHE);
           const savedAudio = (await audio.keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);
           await Promise.all(savedAudioToDrop(req.method, url, savedAudio).map((key) => audio.delete(key)));
@@ -92,7 +95,6 @@ sw.addEventListener("fetch", (event) => {
     caches.open(cacheName).then((cache) => {
       if (route === "asset" || route === "cover") return cacheFirst(url.pathname, cache, () => fetch(req));
       if (route === "api") {
-        const makeRoom = async () => dropOldestTrack(await caches.open(AUDIO_CACHE));
         return readApi(url.pathname, cache, () => fetch(req), req.headers.has(FRESH_HEADER), makeRoom);
       }
       if (route === "logo") return networkFirst(url.pathname, cache, () => fetch(req));

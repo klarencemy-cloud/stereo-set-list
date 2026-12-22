@@ -1,5 +1,5 @@
 import { api, onChange } from "./api";
-import { createStore, forEachId } from "./cache";
+import { createStore, forEachId, isOlder } from "./cache";
 import { loadList, peekList, refreshList, replaceRow } from "./listCache";
 import { setlistOf, songIdsOf } from "../shared/setlist";
 import { toSongSummary } from "../shared/song";
@@ -45,14 +45,16 @@ export function peekSong(id: string): Song | undefined {
 }
 
 /**
- * Brings a song to this phone ahead of time, unless it has a copy, however old: opening the song shows that at once and
- * refreshes it then. Resolves whether the song is here; never fails.
+ * Brings a song to this phone ahead of time, unless its copy is as new as the songs list says the song is, however long
+ * ago it was fetched. Resolves whether the song is here; never fails.
  */
 export async function prefetchSong(id: string): Promise<boolean> {
-  if (peekSong(id)) return true;
-  return loadSong(id).then(
+  const have = peekSong(id);
+  const listed = peekList("songs")?.find((s) => s.id === id);
+  if (have && !(listed && isOlder(have, listed))) return true;
+  return songs.refresh(id).then(
     () => true,
-    () => false,
+    () => !!have,
   );
 }
 

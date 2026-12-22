@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ApiError, conflictOf } from "../api";
+import { isOlder } from "../cache";
 
 interface Versioned {
   id: string;
@@ -13,6 +14,8 @@ export type SendChange<T, P> = (id: string, patch: P, baseVersion: string | unde
 export interface VersionedRecordOptions<T> {
   /** Called with every copy the server has stored: after a save (even one the page has moved on from), and on Reload. */
   onStored?: (record: T) => void;
+  /** The copy to show from the very first render, if there is one: a page that starts empty can't go back to its scroll. */
+  initial?: () => T | undefined;
 }
 
 /**
@@ -22,16 +25,16 @@ export interface VersionedRecordOptions<T> {
  */
 export function useVersionedRecord<T extends Versioned, P extends Partial<T>>(
   send: SendChange<T, P>,
-  { onStored }: VersionedRecordOptions<T> = {},
+  { onStored, initial }: VersionedRecordOptions<T> = {},
 ) {
-  const [record, setRecord] = useState<T | null>(null);
+  const [record, setRecord] = useState<T | null>(() => initial?.() ?? null);
   // The ids of records with a save running. Checked before React re-renders, so two quick taps can't both start one.
   const busy = useRef(new Set<string>());
   const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState("");
   // A bandmate saved first: the record as it is stored now, shown on Reload.
   const [conflict, setConflict] = useState<T | null>(null);
-  const shown = useRef<T | null>(null);
+  const shown = useRef<T | null>(record);
 
   function show(r: T | null) {
     shown.current = r;
@@ -56,8 +59,7 @@ export function useVersionedRecord<T extends Versioned, P extends Partial<T>>(
   function refresh(r: T) {
     const now = shown.current;
     if (now?.id === r.id) {
-      const older = now.updatedAt !== undefined && r.updatedAt !== undefined && r.updatedAt < now.updatedAt;
-      if (older || busy.current.has(r.id) || conflict) return;
+      if (isOlder(r, now) || busy.current.has(r.id) || conflict) return;
     }
     load(r);
   }

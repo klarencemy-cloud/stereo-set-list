@@ -60,24 +60,34 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
  * Brings the saved copies up to date after a change the server accepted (`res` is its answer). A changed song or gig is
  * saved as the server sent it back, and a deleted one goes. The other copies the change touches (the lists, and every
  * song when a recording changes) are only marked outdated, never dropped: without signal at the gig, an old list still
- * opens the gig, and no list at all doesn't.
+ * opens the gig, and no list at all doesn't. `makeRoom` is asked to drop something when storage is full.
  */
-export async function afterChange(method: string, url: URL, res: Response, cache: AudioCacheLike): Promise<void> {
+export async function afterChange(
+  method: string,
+  url: URL,
+  res: Response,
+  cache: AudioCacheLike,
+  makeRoom?: () => Promise<boolean>,
+): Promise<void> {
   const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
   const item = CACHED_API.exec(url.pathname)?.[2] ? url.pathname : null;
-  if (item && method === "PUT") await store(cache, item, res);
+  if (item && method === "PUT" && !(await store(cache, item, res, makeRoom))) {
+    // No room beside the old copy, which mustn't pass for the new one: it goes, and may leave room enough.
+    await cache.delete(item);
+    await store(cache, item, res);
+  }
   if (item && method === "DELETE") await cache.delete(item);
   const stale = new Set([...invalidationKeys(url), ...staleAfterTrackChange(method, url, saved)]);
   if (item) stale.delete(item);
-  await Promise.all([...stale].map((key) => markOutdated(cache, key)));
+  await Promise.all([...stale].map((key) => markOutdated(cache, key, makeRoom)));
 }
 
-async function markOutdated(cache: CacheLike, key: string): Promise<void> {
+async function markOutdated(cache: CacheLike, key: string, makeRoom?: () => Promise<boolean>): Promise<void> {
   const copy = await cache.match(key);
   if (!copy || copy.headers.has(OUTDATED_HEADER)) return;
   const headers = new Headers(copy.headers);
   headers.set(OUTDATED_HEADER, "1");
-  await store(cache, key, new Response(copy.body, { status: 200, headers }));
+  await store(cache, key, new Response(copy.body, { status: 200, headers }), makeRoom);
 }
 
 /** Saved copies a successful change makes out of date: the item and its list. */
@@ -193,17 +203,17 @@ async function saveAudioPiece(cache: AudioCacheLike, key: string, res: Response)
 
 /**
  * Saves a good response under `key`. When storage is full, `makeRoom` drops something less needed, as often as it takes;
- * it resolves false when nothing is left to drop.
+ * it resolves false when nothing is left to drop. Resolves whether the response was saved.
  */
-async function store(cache: CacheLike, key: string, res: Response, makeRoom?: () => Promise<boolean>): Promise<void> {
-  if (!res.ok) return;
+async function store(cache: CacheLike, key: string, res: Response, makeRoom?: () => Promise<boolean>): Promise<boolean> {
+  if (!res.ok) return false;
   for (;;) {
     try {
       await cache.put(key, res.clone());
-      return;
+      return true;
     } catch (e) {
       // Storage unavailable, or full with nothing to drop: the response is still served, it just isn't saved.
-      if ((e as Error)?.name !== "QuotaExceededError" || !makeRoom || !(await makeRoom().catch(() => false))) return;
+      if ((e as Error)?.name !== "QuotaExceededError" || !makeRoom || !(await makeRoom().catch(() => false))) return false;
     }
   }
 }
@@ -234,7 +244,7 @@ export async function networkFirst(
   cache: CacheLike,
   load: () => Promise<Response>,
   timeoutMs: number = NETWORK_TIMEOUT_MS,
-  save?: (res: Response) => Promise<void>,
+  save?: (res: Response) => Promise<unknown>,
 ): Promise<Response> {
   const net = load().then(async (res) => {
     if (save) {

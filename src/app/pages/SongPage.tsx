@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { api, ApiError } from "../api";
 import { loadSetlist, loadSong, peekSetlist, peekSong, prefetchSong, rememberSong } from "../songCache";
 import type { LoadedSetlist } from "../songCache";
+import { peekList } from "../listCache";
 import { showThenRefresh } from "../cache";
 import type { Song, SongInput } from "../../shared/types";
 import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
@@ -73,7 +74,10 @@ export default function SongPage() {
   const gigId = searchParams.get("gig");
   const [neighbours, setNeighbours] = useState<Neighbours>(gigId ? WAITING : NO_NEIGHBOURS);
   // The key change and the metronome's tempo save both save through this one copy.
-  const songSave = useVersionedRecord<Song, Partial<SongInput>>(api.updateSong, { onStored: rememberSong });
+  const songSave = useVersionedRecord<Song, Partial<SongInput>>(api.updateSong, {
+    onStored: rememberSong,
+    initial: () => peekSong(id),
+  });
   const song = songSave.record;
   usePageTitle(song?.title ?? neighbours.title);
   // The latest one, for a copy that arrives long after the effect that asked for it ran.
@@ -91,8 +95,6 @@ export default function SongPage() {
   usePanelFocus(listenRef, listening, () => setListening(false));
   // Opened from a gig, the bar is expected (most songs in a gig have a neighbour), so the controls start there.
   const lastHadBar = useRef(!!gigId);
-  // Re-renders once the next song is on this phone, for its key in the bar (the value itself is read from the cache).
-  const [, setNextLoaded] = useState<string | null>(null);
   const chords = useShowChords();
   const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
@@ -102,7 +104,7 @@ export default function SongPage() {
   const [metroPlaying, setMetroPlaying] = useState(false);
 
   useEffect(() => {
-    // Moving between songs reuses this component: start each one fresh, at the top.
+    // Moving between songs reuses this component: start each one fresh. (App's ScrollRestoration does the scrolling.)
     songSave.load(null);
     setError(null);
     setRunning(false);
@@ -111,7 +113,6 @@ export default function SongPage() {
     setPrintJob(null);
     setShowMetronome(false);
     setMetroPlaying(false);
-    window.scrollTo?.(0, 0);
     // A song fetched before (even long ago) shows straight away, with no loading screen;
     // loadSong then brings a newer copy if this one is old.
     const stopLoading = showThenRefresh(
@@ -131,9 +132,6 @@ export default function SongPage() {
       setNeighbours(NO_NEIGHBOURS);
       return;
     }
-    // showThenRefresh ignores a setlist that arrives after this song is left; this also covers the next song's
-    // prefetch, which ends later.
-    let alive = true;
     const show = ({ ids, notes, breaksAfter, titles }: LoadedSetlist) => {
       const i = ids.indexOf(id);
       if (i === -1) {
@@ -152,19 +150,14 @@ export default function SongPage() {
         note: notes[id] ?? null,
         waiting: false,
       });
-      // Fetch the neighbours now so Next and Previous open instantly. Once the next song is here, the floating bar can
-      // show its key.
-      if (next) void prefetchSong(next).then((here) => here && alive && setNextLoaded(next));
+      // Fetch the neighbours now so Next and Previous open instantly.
+      if (next) void prefetchSong(next);
       if (prev) void prefetchSong(prev);
     };
     const seen = peekSetlist(gigId);
     if (!seen) setNeighbours(WAITING);
     // Navigation is a convenience: if the setlist can't load, the song itself still works without it.
-    const stop = showThenRefresh(seen, () => loadSetlist(gigId), show, () => setNeighbours(NO_NEIGHBOURS));
-    return () => {
-      alive = false;
-      stop();
-    };
+    return showThenRefresh(seen, () => loadSetlist(gigId), show, () => setNeighbours(NO_NEIGHBOURS));
   }, [id, gigId]);
 
   useAutoscroll(speed.speed, running);
@@ -287,8 +280,8 @@ export default function SongPage() {
   // While this song's place is waited for, the bar keeps its last answer, so the controls don't jump about.
   const hasBar = gigId ? (neighbours.waiting ? lastHadBar.current : !!(neighbours.prev || neighbours.next)) : false;
   lastHadBar.current = hasBar;
-  // The next song's key, only if this phone already holds that song (it is fetched ahead): never fetched for it.
-  const nextSong = neighbours.next ? peekSong(neighbours.next) : undefined;
+  // The next song's key, from the songs list its title came from: this phone's copy of the song itself may be older.
+  const nextSong = peekList("songs")?.find((s) => s.id === neighbours.next);
   const nextKey = nextSong ? shownBandKey(nextSong) : "";
 
   const autoscroll = (

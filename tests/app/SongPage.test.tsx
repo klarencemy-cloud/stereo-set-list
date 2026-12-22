@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -24,7 +25,7 @@ import { api, ApiError } from "../../src/app/api";
 import { savePdf } from "../../src/app/stagePdfFile";
 import { NowPlayingProvider, useNowPlaying } from "../../src/app/components/NowPlaying";
 import SongPage from "../../src/app/pages/SongPage";
-import { clearSongCache, peekSong } from "../../src/app/songCache";
+import { clearSongCache, loadSong, peekSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
 import { fakeDarkMode } from "./darkMode";
@@ -1620,6 +1621,46 @@ describe("SongPage stage", () => {
       }
     });
 
+    it("comes back to the same slide after Notes is turned on and off, though the song is cut again each time", async () => {
+      // The slide area is lower while Notes is on: the lines make room for the controls.
+      const writing = () => document.querySelector(".stage-writing-notes") !== null;
+      const size = (name: "clientWidth" | "clientHeight", px: () => number) =>
+        vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(function (this: HTMLElement) {
+          return this.classList.contains("stage-body") ? px() : 0;
+        });
+      const spies = [size("clientWidth", () => 400), size("clientHeight", () => (writing() ? 210 : 330))];
+      const resize = new Set<() => void>();
+      vi.stubGlobal("ResizeObserver", class {
+        constructor(cb: () => void) {
+          resize.add(cb);
+        }
+        observe() {}
+        disconnect() {}
+      });
+      const toggle = () => {
+        fireEvent.click(notesButton());
+        act(() => resize.forEach((cb) => cb()));
+      };
+      try {
+        const verse = Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`).join("\n");
+        mocked.getSong.mockResolvedValue({ ...song, content: `[Verse 1]\n${verse}` });
+        await openStage();
+        act(() => resize.forEach((cb) => cb()));
+        for (let turn = 0; turn < 3; turn++) {
+          const before = slide().textContent;
+          toggle();
+          expect(slide().textContent).not.toBe(before);
+          toggle();
+          expect(slide().textContent).toBe(before);
+          key("ArrowRight");
+          expect(slide().textContent).not.toBe(before);
+        }
+      } finally {
+        spies.forEach((s) => s.mockRestore());
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("throws a note away when it's left empty", async () => {
       await openStage();
       fireEvent.click(notesButton());
@@ -2173,7 +2214,8 @@ describe("SongPage stage", () => {
 });
 
 describe("SongPage redesign", () => {
-  const summary = (id: string) => ({ ...song, id, title: id === "s1" ? song.title : `Song ${id}`, content: undefined });
+  const summary = (id: string) =>
+    id === "s1" ? { ...song, content: undefined } : { ...song, id, title: `Song ${id}`, bandKey: "E", originalKey: "E", content: undefined };
   beforeEach(() => {
     mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["sA", "s1", "sC"] });
     mocked.listSongs.mockResolvedValue([summary("sA"), summary("s1"), summary("sC")]);
@@ -2190,7 +2232,7 @@ describe("SongPage redesign", () => {
     expect(within(bar).getByRole("link", { name: /Previous song/ })).toHaveAttribute("href", "/songs/sA?gig=g1");
     const next = within(bar).getByRole("link", { name: /Next song/ });
     await waitFor(() => expect(next).toHaveTextContent("Song sC"));
-    // The next song's key shows once the song is already on this phone (fetched ahead), never fetched for it.
+    // The next song's key comes from the songs list, as its title does.
     await waitFor(() => expect(next).toHaveTextContent("Next song · E"));
     expect(document.querySelector(".song-page")).toHaveClass("has-song-bar");
   });
@@ -2318,5 +2360,51 @@ describe("SongPage Listen sheet and the keyboard", () => {
     fireEvent.keyDown(sheet, { key: "Escape" });
     expect(sheet).not.toHaveClass("open");
     expect(listen).toHaveFocus();
+  });
+});
+
+describe("SongPage next song's key, changed by a bandmate", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("shows the new key in the bar, and has the new copy ready to open", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let nextSong = { ...song, id: "sC", title: "Song sC", bandKey: "G", originalKey: "G", updatedAt: "2026-12-01T00:00:00.000Z" };
+    mocked.getSong.mockImplementation(async (id: string) => (id === "sC" ? nextSong : song));
+    mocked.listSongs.mockImplementation(async () => [song, nextSong]);
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["s1", "sC"] });
+    const first = renderPage("/songs/s1?gig=g1");
+    expect(await screen.findByText("Next song · G")).toBeInTheDocument();
+    await waitFor(() => expect(peekSong("sC")).toBeDefined());
+    first.unmount();
+
+    nextSong = { ...nextSong, bandKey: "A", updatedAt: "2026-12-02T00:00:00.000Z" };
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    renderPage("/songs/s1?gig=g1");
+    expect(await screen.findByText("Next song · A")).toBeInTheDocument();
+    await waitFor(() => expect(peekSong("sC")?.bandKey).toBe("A"));
+  });
+});
+
+describe("SongPage coming back to a song", () => {
+  it("shows it on the very first render, tall enough to scroll to where it was left, and doesn't scroll itself", async () => {
+    await loadSong("s1");
+    let first = "";
+    function Probe() {
+      useLayoutEffect(() => {
+        first = document.body.textContent ?? "";
+      }, []);
+      return null;
+    }
+    render(
+      <MemoryRouter initialEntries={["/songs/s1"]}>
+        <Routes>
+          <Route path="/songs/:id" element={<NowPlayingProvider><SongPage /></NowPlayingProvider>} />
+        </Routes>
+        <Probe />
+      </MemoryRouter>,
+    );
+    expect(first).toContain("[Intro]");
+    await act(async () => {});
+    expect(window.scrollTo).not.toHaveBeenCalled();
   });
 });

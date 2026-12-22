@@ -32,10 +32,14 @@ export default function GigPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   // The setlist and the details both save through this one copy.
-  const gigSave = useVersionedRecord<Gig, Partial<GigInput>>(api.updateGig, { onStored: rememberGig });
+  const gigSave = useVersionedRecord<Gig, Partial<GigInput>>(api.updateGig, {
+    onStored: rememberGig,
+    // Without the songs the setlist would look empty.
+    initial: () => (peekList("songs") ? peekGig(id) : undefined),
+  });
   const gig = gigSave.record;
   usePageTitle(gig?.name);
-  const [songs, setSongs] = useState<SongSummary[]>([]);
+  const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
   // Loading, importing, deleting, or a details form left blank. Save errors (and any conflict) are gigSave's own.
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
@@ -95,6 +99,16 @@ export default function GigPage() {
     );
   }, [id]);
 
+  /** Shows the newer copy that arrived during an edit, if one did, now that the edit is over. */
+  function catchUp() {
+    const newer = peekGig(id);
+    if (newer) gigSave.refresh(newer);
+  }
+  // After an import that saved nothing. A save that failed keeps its message, and the gig it is about, until the next one.
+  useEffect(() => {
+    if (gig && !importBusy && !editing && !editingDetails && !gigSave.error) catchUp();
+  }, [importBusy]);
+
   if (!gig) {
     return (
       <main className="page">
@@ -110,12 +124,6 @@ export default function GigPage() {
   // The editor works on a draft: nothing is saved until Save setlist, and Cancel throws the draft away.
   const editorItems = draft ?? setlist;
 
-  /** Shows the newer copy that arrived during an edit, if one did, now that the edit is over. */
-  function catchUp() {
-    const newer = peekGig(id);
-    if (newer) gigSave.refresh(newer);
-  }
-
   function startEditing() {
     setDraft(null);
     setEditing(true);
@@ -127,6 +135,7 @@ export default function GigPage() {
     if (!setlistChanged) {
       setDraft(null);
       setEditing(false);
+      if (!editingDetails) catchUp();
       return;
     }
     setError("");

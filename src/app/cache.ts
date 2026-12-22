@@ -83,6 +83,11 @@ export function createStore<K, V>(fetch: (key: K) => Promise<V>): Store<K, V> {
   return store;
 }
 
+/** Whether copy `a` of a song or gig was stored before `b`. A copy from before versions existed can't tell: false. */
+export function isOlder(a: { updatedAt?: string }, b: { updatedAt?: string }): boolean {
+  return a.updatedAt !== undefined && b.updatedAt !== undefined && a.updatedAt < b.updatedAt;
+}
+
 /** Runs `each` for the ids a Change names; "all" runs `all`. */
 export function forEachId(ids: string[] | "all" | undefined, each: (id: string) => void, all: () => void): void {
   if (ids === "all") all();

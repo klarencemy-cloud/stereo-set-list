@@ -663,3 +663,40 @@ describe("updateShell: a new version of the app after a deploy", () => {
     expect(store.has("/index.html")).toBe(true);
   });
 });
+
+describe("a change saved while the phone's storage is full", () => {
+  /** Room for `limit` saved answers; `recordings` can be dropped, each making room for one more. */
+  function setup(limit: number, recordings: number) {
+    const { cache, store } = fakeCache({ "/api/songs": "list", "/api/songs/s1": "old key" });
+    // As a full phone does it: replacing a copy needs room for the new one beside the old.
+    const full: AudioCacheLike = {
+      ...cache,
+      put: async (key, res) => {
+        if (store.size >= limit) throw Object.assign(new Error("full"), { name: "QuotaExceededError" });
+        store.set(key, res);
+      },
+      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
+      delete: async (key) => store.delete(key),
+    };
+    const makeRoom = async () => {
+      if (recordings === 0) return false;
+      recordings--;
+      limit++;
+      return true;
+    };
+    return { store, save: () => afterChange("PUT", u("/api/songs/s1"), new Response("new key"), full, makeRoom) };
+  }
+
+  it("drops a recording to keep the song as it was saved, and to mark the list outdated", async () => {
+    const { store, save } = setup(2, 1);
+    await save();
+    expect(await store.get("/api/songs/s1")!.clone().text()).toBe("new key");
+    expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+  });
+
+  it("with nothing to drop, never leaves the old song passing for the new one", async () => {
+    const { store, save } = setup(2, 0);
+    await save();
+    expect(await store.get("/api/songs/s1")!.clone().text()).toBe("new key");
+  });
+});

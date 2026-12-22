@@ -161,17 +161,28 @@ export default function StageView(props: StageViewProps) {
 
   // When the slides are cut again (a new text size, columns or mode), stay on the lines that were showing, not on
   // the same slide number, which may now hold another part of the song.
+  // The line stays the same one through every new cut, until the reader turns the slide: taken again from each cut, it
+  // would creep back up the song (Notes cuts the song twice, on the way in and out).
   const showing = useRef<LineRef | null>(null);
+  const cut = useRef(views);
+  /** The new cut has the line on another slide, which shows next: not a slide the reader turned to. */
+  const following = useRef(false);
   useLayoutEffect(() => {
+    const newCut = cut.current !== views;
+    cut.current = views;
     const was = showing.current;
     // Opened on the last slide (back from the next song): it stays on the last slide, whatever comes in.
-    if (!was || pos === "end") return;
-    // Song slides come first in views, so a slide's place among them is its place in views.
-    const i = slideShowing(was, views.flatMap((v) => (v.kind === "song" ? [v.slide] : [])));
-    if (i >= 0 && i !== index) setPos(i);
-    // Only a new cut moves the slide; turning a slide is the reader's own doing.
-  }, [views]);
-  useLayoutEffect(() => {
+    if (newCut && was && pos !== "end") {
+      // Song slides come first in views, so a slide's place among them is its place in views.
+      const i = slideShowing(was, views.flatMap((v) => (v.kind === "song" ? [v.slide] : [])));
+      following.current = i >= 0 && i !== index;
+      if (following.current) setPos(i);
+      if (i >= 0) return;
+    }
+    if (following.current) {
+      following.current = false;
+      return;
+    }
     if (view.kind !== "song") {
       showing.current = null;
       return;
@@ -179,7 +190,7 @@ export default function StageView(props: StageViewProps) {
     const rows = view.slide.columns.flat();
     const first = rows.find((r) => r.sourceIndex >= 0) ?? rows[0];
     showing.current = first ? { part: first.part, sourceIndex: first.sourceIndex } : null;
-  }, [view]);
+  }, [views, index]);
 
   // Made afresh each render, so the clicker, swipes and taps always see the slide showing now.
   const nav = {

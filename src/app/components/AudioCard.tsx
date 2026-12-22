@@ -85,7 +85,8 @@ export default function AudioCard({
     if (failed) {
       // A player that failed stays failed until it is loaded afresh: playing it again would do nothing.
       setFailed(false);
-      resumeAt.current = time;
+      // 0 after a try that failed too (loading starts the time over): then the place it was given still stands.
+      resumeAt.current = time || resumeAt.current;
       a.load();
       void a.play()?.catch(() => {});
       return;

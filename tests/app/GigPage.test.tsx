@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from "react-router-dom";
@@ -30,7 +31,7 @@ import { NOT_READY, canSaveOffline, saveGigForOffline } from "../../src/app/offl
 import GigPage from "../../src/app/pages/GigPage";
 import GigsPage from "../../src/app/pages/GigsPage";
 import { clearLists, loadList, peekList } from "../../src/app/listCache";
-import { clearSongCache } from "../../src/app/songCache";
+import { loadGigAndSongs, clearSongCache } from "../../src/app/songCache";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -1255,6 +1256,51 @@ describe("GigPage when a newer copy arrives while it is being edited", () => {
     await arrive();
     fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
     expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+  });
+
+  it("shows it after Save with nothing changed, too", async () => {
+    const arrive = await openOldCopy({ setlist: sl("s3"), songIds: ["s3"] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    await arrive();
+    saveSetlist();
+    expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+  });
+
+  it("shows it after a playlist import that failed, and still says why it failed", async () => {
+    const arrive = await openOldCopy({ setlist: sl("s3"), songIds: ["s3"] });
+    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Delta", artist: "A" }], truncated: false });
+    let fail = () => {};
+    mocked.importSongs.mockReturnValue(new Promise((_, reject) => (fail = () => reject(new ApiError(500, "Import is down")))));
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
+    await arrive();
+    expect(screen.queryByText(setlistRow("1. Gamma — Key: E"))).toBeNull();
+    await act(async () => fail());
+    expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.getByText("Import is down")).toBeInTheDocument();
+  });
+});
+
+describe("GigPage coming back to a gig", () => {
+  it("shows it on the very first render, tall enough to scroll to where it was left", async () => {
+    await loadGigAndSongs("g1");
+    let first = "";
+    function Probe() {
+      useLayoutEffect(() => {
+        first = document.body.textContent ?? "";
+      }, []);
+      return null;
+    }
+    const router = createMemoryRouter(
+      [{ path: "/gigs/:id", element: <><GigPage /><Probe /></> }],
+      { initialEntries: ["/gigs/g1"] },
+    );
+    render(<RouterProvider router={router} />);
+    expect(first).toContain("Alpha");
+    await act(async () => {});
   });
 });
 
