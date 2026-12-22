@@ -11,7 +11,7 @@ From the 2026-12-23 review, most serious first. Each was confirmed in the code. 
 - [x] **5.** A gig that refreshes while its setlist or details are being edited lets the save overwrite a bandmate's change without a conflict. `GigPage.tsx`
 - [x] **6.** Saving a setlist drops a bandmate's new song when this phone's Songs list is older than the gig. `GigPage.tsx`, `songCache.ts`
 - [x] **7.** The copy script empties its target when the source is empty (a mistyped namespace) and reports success. `scripts/lib/mirror.ts`
-- [ ] **8.** On stage, the controls hide while they are being used, and the next tap turns the slide or changes song. `StageView.tsx`
+- [x] **8.** On stage, the controls hide while they are being used, and the next tap turns the slide or changes song. `StageView.tsx`
 - [ ] **9.** Pasted chord lines with `(x2)`, `||`, `/`, `%`, `N.C.` or `E7(#9)` aren't seen as chords, so they never transpose. `sheet.ts`
 - [ ] **10.** `Cb`, `Fb`, `E#` and `B#` chords (and `C#/E#`) don't transpose. `transpose.ts`
 - [ ] **11.** Correcting a song's original key in Edit transposes its chords, because the band key stays behind. `SongFormPage.tsx`

@@ -1901,6 +1901,45 @@ describe("SongPage stage", () => {
       expect(slide()).toHaveTextContent("[Verse 1]");
     });
 
+    it("keeps the controls up while they are being used, so the next tap isn't taken for a slide turn", async () => {
+      await openStage();
+      vi.useFakeTimers();
+      const stage = screen.getByTestId("stage");
+      fireEvent.click(stage, { clientX: window.innerWidth / 2 });
+      for (let i = 0; i < 3; i++) {
+        act(() => vi.advanceTimersByTime(2000));
+        fireEvent.click(screen.getByRole("button", { name: i % 2 ? "Smaller text" : "Bigger text" }));
+        expect(stage).not.toHaveClass("stage-idle");
+      }
+      act(() => vi.advanceTimersByTime(3000));
+      expect(stage).toHaveClass("stage-idle");
+    });
+
+    it("gives the controls their 3 seconds again after a panel closes", async () => {
+      await openStage();
+      vi.useFakeTimers();
+      const stage = screen.getByTestId("stage");
+      fireEvent.click(screen.getByRole("button", { name: "Colours" }));
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(stage).not.toHaveClass("stage-idle");
+      // Closed by a press on the slide, which is no tap on the controls.
+      fireEvent(stage, new MouseEvent("pointerdown", { bubbles: true }));
+      expect(stage).not.toHaveClass("stage-idle");
+      act(() => vi.advanceTimersByTime(3000));
+      expect(stage).toHaveClass("stage-idle");
+    });
+
+    it("shows the controls when the keyboard reaches one, so focus is never on something invisible", async () => {
+      await openStage();
+      vi.useFakeTimers();
+      const stage = screen.getByTestId("stage");
+      pointerMove(stage, "mouse");
+      act(() => vi.advanceTimersByTime(3000));
+      expect(stage).toHaveClass("stage-idle");
+      act(() => screen.getByRole("button", { name: "Colours" }).focus());
+      expect(stage).not.toHaveClass("stage-idle");
+    });
+
     it("keeps the controls hidden when a tap on a side changes the slide", async () => {
       await openStage();
       vi.useFakeTimers();

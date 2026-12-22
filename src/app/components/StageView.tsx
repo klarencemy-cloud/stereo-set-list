@@ -33,6 +33,9 @@ const BACKGROUND_NAMES: Record<StageBackground, string> = { auto: "Auto", white:
 /** The controls and the pointer hide after this long without a mouse move or a tap. */
 export const STAGE_IDLE_MS = 3000;
 
+/** Everything on stage a tap belongs to, rather than to the slide. */
+const CONTROLS = "button, textarea, input, .stage-toolbar, .stage-panel";
+
 /** A click this soon after the press that closed a panel belongs to that press, so it doesn't turn the slide. */
 const TAP_MS = 1000;
 
@@ -173,9 +176,17 @@ export default function StageView(props: StageViewProps) {
       if (idleTimer.current) clearTimeout(idleTimer.current);
     };
   }, []);
+  // A closed panel leaves the controls up for as long again: they may have gone idle behind it.
+  useEffect(() => {
+    if (!keepControls) wake();
+  }, [keepControls]);
 
   function onTap(e: ReactMouseEvent) {
-    if ((e.target as HTMLElement).closest("button, textarea, input, .stage-toolbar, .stage-panel")) return;
+    // A tap on the controls keeps them up. Hidden mid-use, they would let the next tap through to turn the slide.
+    if ((e.target as HTMLElement).closest(CONTROLS)) {
+      wake();
+      return;
+    }
     if (writingNotes) {
       tapForNote(e.target as HTMLElement);
       return;
@@ -275,6 +286,9 @@ export default function StageView(props: StageViewProps) {
       data-testid="stage"
       ref={rootRef}
       onClick={onTap}
+      onFocus={(e) => {
+        if ((e.target as HTMLElement).closest(CONTROLS)) wake();
+      }}
       onPointerMove={(e) => {
         // A touch screen reports a move with every tap: only a mouse moving brings the controls back.
         if (e.pointerType !== "touch") wake();
