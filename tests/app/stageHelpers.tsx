@@ -1,11 +1,14 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { onTestFinished, vi } from "vitest";
 import StageView from "../../src/app/components/StageView";
 import type { StageViewProps } from "../../src/app/components/StageView";
 
 const NO_BREAKS: string[] = [];
 
-/** Draws stage on its own: a song of two parts, already in the band key, opened from the Songs list. */
+/**
+ * Draws stage on its own: a song of two parts, already in the band key, opened from the Songs list. Asking to leave takes
+ * stage off the page, as the song page does, so a test also fails when stage leaves by mistake.
+ */
 export function renderStage(props: Partial<StageViewProps> = {}) {
   return render(
     <StageView
@@ -17,7 +20,7 @@ export function renderStage(props: Partial<StageViewProps> = {}) {
       startAtEnd={false}
       onNextSong={null}
       onPrevSong={null}
-      onExit={() => {}}
+      onExit={() => cleanup()}
       {...props}
     />,
   );

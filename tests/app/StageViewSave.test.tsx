@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, screen, waitFor, fireEvent, within } from "@testing-library/react";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
@@ -42,7 +42,7 @@ describe("StageView's Save panel", () => {
   const panel = () => screen.getByRole("region", { name: "Save" });
 
   /** Stage showing s1 in the gig sA, s1, sC. */
-  const renderFromGig = (props: Parameters<typeof renderStage>[0] = {}) => renderStage({ gigId: "g1", ...props });
+  const renderFromGig = () => renderStage({ gigId: "g1" });
 
   /** From here on the server answers for the song `id` with `answer`, which can ask for the song as it was. */
   function serveInstead(id: string, answer: (asBefore: () => Promise<ReturnType<typeof servedSong>>) => Promise<unknown>) {
@@ -87,8 +87,7 @@ describe("StageView's Save panel", () => {
   it("leaves nothing drawn over the site when stage is left while asking about a song with no lyrics or chords", async () => {
     serveGig(mocked);
     serveInstead("sC", async () => servedSong("sC", ""));
-    // Leaving takes stage off the page.
-    renderFromGig({ onExit: () => cleanup() });
+    renderFromGig();
     pressSave();
     makePdf();
     await within(panel()).findByText(/Make the PDF anyway/);
