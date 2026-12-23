@@ -41,6 +41,10 @@ _Avoid_: Sample, snippet
 A gig's picture. It is a photo a bandmate added or, failing that, the cover of the Spotify playlist the gig's songs were imported from. A photo a bandmate added always wins over a playlist cover. A gig has at most one. A gig without one shows the band logo, which is not its cover photo.
 _Avoid_: Gig photo, playlist photo, thumbnail, artwork
 
+**Place**:
+Where a song sits in one gig's setlist: which song comes before it, which comes after, and its number, such as "2 of 3". Breaks aren't counted. A song has one place in a gig, and none when it is opened from the Songs list.
+_Avoid_: Neighbours, slot
+
 ### Editing
 
 **Conflict**:
