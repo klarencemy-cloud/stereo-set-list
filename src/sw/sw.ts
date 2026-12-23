@@ -68,10 +68,10 @@ sw.addEventListener("fetch", (event) => {
   const route = routeFor(req.method, url, req.mode === "navigate", sw.location.origin);
   if (route === "pass") return;
   if (route === "mutate") {
-    // A saved change makes the saved copies of that item and its list out of date.
+    // A saved change makes the saved copies it touches out of date. So does a 409: a bandmate changed it first.
     event.respondWith(
       fetch(req).then(async (res) => {
-        if (res.ok) {
+        if (res.ok || res.status === 409) {
           await afterChange(req.method, url, res.clone(), await caches.open(API_CACHE), makeRoom);
           const audio = await caches.open(AUDIO_CACHE);
           const savedAudio = (await audio.keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);

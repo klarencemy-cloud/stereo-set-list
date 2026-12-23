@@ -2,6 +2,13 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: No old songs or gigs on a slow signal
+
+### Fixed
+
+- **A slow signal no longer brings back an old version after some changes.** After you deleted a song, a gig could still show it, and after a bandmate saved a song or gig before you, the version from before their change could show again. Songs reused by Import Playlist had the same fault. Now the site waits for the latest version, and with no signal at all your saved gigs still open.
+- **Songs open faster on a slow signal after a recording changes.** Uploading or renaming one recording, or opening its song, made every saved song wait for the server. Now only that recording's song and the songs list do.
+
 ## Unreleased: Deleted recordings stay deleted
 
 ### Fixed

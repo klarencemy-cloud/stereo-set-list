@@ -57,10 +57,10 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
 }
 
 /**
- * Brings the saved copies up to date after a change the server accepted (`res` is its answer). A changed song or gig is
- * saved as the server sent it back, and a deleted one goes. The other copies the change touches (see `staleAfter`) are
- * only marked outdated, never dropped: without signal at the gig, an old list still opens the gig, and no list at all
- * doesn't. `makeRoom` is asked to drop something when storage is full.
+ * Brings the saved copies up to date after a change the server accepted, or refused because a bandmate saved first (409);
+ * `res` is its answer. A changed song or gig is saved as the server has it now, and a deleted one goes. The other copies
+ * the change touches (see `staleAfter`) are only marked outdated, never dropped: without signal at the gig, an old list
+ * still opens the gig, and no list at all doesn't. `makeRoom` is asked to drop something when storage is full.
  */
 export async function afterChange(
   method: string,
@@ -71,15 +71,26 @@ export async function afterChange(
 ): Promise<void> {
   const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
   const item = CACHED_API.exec(url.pathname)?.[2] ? url.pathname : null;
-  if (item && method === "PUT" && !(await store(cache, item, res, makeRoom))) {
+  const current = item && method === "PUT" ? await versionIn(res) : null;
+  if (item && current && !(await store(cache, item, current, makeRoom))) {
     // No room beside the old copy, which mustn't pass for the new one: it goes, and may leave room enough.
     await cache.delete(item);
-    await store(cache, item, res);
+    await store(cache, item, current);
   }
   if (item && method === "DELETE") await cache.delete(item);
   const stale = new Set(await staleAfter(method, url.pathname, res, saved));
-  if (item) stale.delete(item);
+  if (item && current) stale.delete(item);
   await Promise.all([...stale].map((key) => markOutdated(cache, key, makeRoom)));
+}
+
+/**
+ * The song or gig as the server has it now, from its answer to a save. A 409 carries the bandmate's version as `current`,
+ * the same as a normal read gives; null when it has none (the gig is gone, say).
+ */
+async function versionIn(res: Response): Promise<Response | null> {
+  if (res.status !== 409) return res;
+  const current = (await res.json().catch(() => null))?.current;
+  return current ? new Response(JSON.stringify(current), { headers: { "Content-Type": "application/json" } }) : null;
 }
 
 async function markOutdated(cache: CacheLike, key: string, makeRoom?: () => Promise<boolean>): Promise<void> {

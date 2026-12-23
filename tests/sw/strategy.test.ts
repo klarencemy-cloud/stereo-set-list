@@ -471,6 +471,32 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
     expect(await (await pending).text()).toBe("gig without the song");
   });
 
+  describe("when a bandmate saved first (409)", () => {
+    const refused = (body: unknown) => new Response(JSON.stringify(body), { status: 409 });
+
+    it("the bandmate's version opens offline, and the list counts as outdated", async () => {
+      const { cache, store } = setup(GIG);
+      const theirs = { id: "s1", title: "Their title" };
+      await afterChange("PUT", u("/api/songs/s1"), refused({ message: "Someone else changed this song.", current: theirs }), cache);
+      const opened = await networkFirst("/api/songs/s1", cache, offline);
+      expect(await opened.json()).toEqual(theirs);
+      expect(opened.headers.get("Content-Type")).toBe("application/json");
+      expect(opened.headers.has(OUTDATED_HEADER)).toBe(false);
+      expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+    });
+
+    it.each([
+      ["none", refused({ message: "Someone else changed this gig." })],
+      ["an answer that can't be read", new Response("<html>", { status: 409 })],
+    ])("with %s in place of their version, the old copy counts as outdated but is kept", async (_what, answer) => {
+      const { cache, store } = setup(GIG);
+      await afterChange("PUT", u("/api/gigs/g1"), answer, cache);
+      expect(await (await networkFirst("/api/gigs/g1", cache, offline)).text()).toBe("gig");
+      expect(store.get("/api/gigs/g1")!.headers.has(OUTDATED_HEADER)).toBe(true);
+      expect(store.get("/api/gigs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+    });
+  });
+
   it("keeps a saved copy's own headers when marking it", async () => {
     const { store, change } = setup({});
     store.set("/api/songs", new Response("[]", { headers: { "Content-Type": "application/json" } }));

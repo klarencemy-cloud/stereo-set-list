@@ -157,9 +157,27 @@ const CHANGES: Row[] = [
     outdated: ["song", "songs list"],
   },
   { change: "updateSong", run: ({ song }) => api.updateSong(song.id, { capo: 2 }, song.updatedAt), outdated: ["song", "songs list"] },
+  {
+    change: "updateSong",
+    when: " when a bandmate saved first (409)",
+    run: async ({ repo, song }) => {
+      await repo.updateSong(song.id, { capo: 3 });
+      await expect(api.updateSong(song.id, { capo: 2 }, song.updatedAt)).rejects.toMatchObject({ status: 409 });
+    },
+    outdated: ["song", "songs list"],
+  },
   { change: "deleteSong", run: ({ song }) => api.deleteSong(song.id), outdated: ["song", "songs list", ...EVERY_GIG] },
   { change: "createGig", run: () => api.createGig({ name: "New", date: "2027-02-01", setlist: [] }), outdated: ["gigs list"] },
   { change: "updateGig", run: ({ gig }) => api.updateGig(gig.id, { name: "Renamed" }, gig.updatedAt), outdated: ["gig", "gigs list"] },
+  {
+    change: "updateGig",
+    when: " when a bandmate saved first (409)",
+    run: async ({ repo, gig }) => {
+      await repo.updateGig(gig.id, { name: "Their name" });
+      await expect(api.updateGig(gig.id, { name: "Renamed" }, gig.updatedAt)).rejects.toMatchObject({ status: 409 });
+    },
+    outdated: ["gig", "gigs list"],
+  },
   { change: "deleteGig", run: ({ gig }) => api.deleteGig(gig.id), outdated: ["gig", "gigs list"] },
   {
     change: "createTrack",
