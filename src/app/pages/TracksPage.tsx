@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useList } from "../listCache";
-import { downloadFileName, loadTrackUrl, titleFromFileName, uploadTrack } from "../upload";
+import { downloadTrack, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 import { usePageTitle } from "../components/usePageTitle";
 import { useNowPlaying } from "../components/NowPlaying";
@@ -62,14 +62,7 @@ export default function TracksPage() {
     setError("");
     setLoadingId(t.id);
     try {
-      const url = await loadTrackUrl(t);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = downloadFileName(t.title);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await downloadTrack(t);
     } catch (err) {
       setError((err as Error).message);
     } finally {

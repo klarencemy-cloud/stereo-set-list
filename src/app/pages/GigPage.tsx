@@ -429,10 +429,7 @@ export default function GigPage() {
           items={editorItems}
           songs={byId}
           busy={shown.saving}
-          onChange={async (next) => {
-            setDraft(next);
-            return true;
-          }}
+          onChange={setDraft}
         />
       ) : (
         <>

@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, COULD_NOT_READ_PHOTO, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types.js";
+import { CHUNK_SIZE, COULD_NOT_READ_PHOTO, LIMITS, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types.js";
 import type { BaseVersion, Gig, GigInput, ReferenceVideo, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types.js";
 import { fromSongIds, setlistOf, songIdsOf } from "../../../src/shared/setlist.js";
 import { toSongSummary } from "../../../src/shared/song.js";
@@ -34,19 +34,6 @@ export class ConflictError extends Error {
     this.current = current;
   }
 }
-
-export const LIMITS = {
-  title: 200,
-  artist: 200,
-  sourceUrl: 500,
-  content: 100_000,
-  gigName: 200,
-  gigSongs: 100,
-  setlistItems: 150,
-  note: 200,
-  breakLabel: 100,
-  videoTitle: 200,
-} as const;
 
 const SONG_FIELDS = [
   "title", "artist", "sourceUrl", "originalKey", "bandKey", "capo", "content", "bpm", "beatsPerBar", "spotifyTrackId",

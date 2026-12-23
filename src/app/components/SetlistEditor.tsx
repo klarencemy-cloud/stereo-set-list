@@ -13,6 +13,7 @@ import { itemKey, reorderByKeys, songIdsOf } from "../../shared/setlist";
 import AddSongsPicker from "./AddSongsPicker";
 import { dragAnnouncements } from "./dragAnnouncements";
 import SortableRow from "./SortableRow";
+import { LIMITS } from "../../shared/types";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import { shownBandKey } from "./useSpelling";
 import { CloseIcon, PlusIcon } from "./Icons";
@@ -21,13 +22,13 @@ interface Props {
   items: SetlistItem[];
   songs: Map<string, SongSummary>;
   busy: boolean;
-  /** Saves the new setlist; resolves true when the save succeeded. */
-  onChange: (items: SetlistItem[]) => Promise<boolean>;
+  /** Reports the edited setlist. Nothing is saved here: the page holds it until Save setlist. */
+  onChange: (items: SetlistItem[]) => void;
 }
 
 /**
  * A text box that only reports a change when it loses focus and the trimmed text differs.
- * What the user typed stays in the box until the save succeeds, so a failed save can be retried.
+ * The reported text comes back as `value`, so the box then shows that.
  */
 function BlurField({
   label,
@@ -44,9 +45,9 @@ function BlurField({
   allowEmpty: boolean;
   disabled: boolean;
   placeholder?: string;
-  onCommit: (text: string) => Promise<boolean>;
+  onCommit: (text: string) => void;
 }) {
-  // null means "show the saved value"; a string is the user's unsaved text.
+  // null means "show `value`"; a string is what is being typed.
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <input
@@ -63,14 +64,8 @@ function BlurField({
       onBlur={() => {
         if (draft === null) return;
         const t = draft.trim();
-        if (t === value || (!t && !allowEmpty)) {
-          setDraft(null);
-          return;
-        }
-        setDraft(t);
-        void onCommit(t).then((ok) => {
-          if (ok) setDraft(null);
-        });
+        setDraft(null);
+        if (t !== value && (t || allowEmpty)) onCommit(t);
       }}
     />
   );
@@ -151,7 +146,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                       <BlurField
                         label={`Label for ${item.label}`}
                         value={item.label}
-                        maxLength={100}
+                        maxLength={LIMITS.breakLabel}
                         allowEmpty={false}
                         disabled={busy}
                         onCommit={(label) => replace(i, { ...item, label })}
@@ -193,13 +188,13 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                     <BlurField
                       label={`Note for ${song.title}`}
                       value={item.note ?? ""}
-                      maxLength={200}
+                      maxLength={LIMITS.note}
                       allowEmpty
                       disabled={busy}
                       placeholder="Note (optional)"
                       onCommit={(note) => {
                         const { note: _old, ...rest } = item;
-                        return replace(i, note ? { ...rest, note } : rest);
+                        replace(i, note ? { ...rest, note } : rest);
                       }}
                     />
                   </span>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { api } from "../api";
-import { MAX_REFERENCE_VIDEOS, type ReferenceVideo } from "../../shared/types";
+import { LIMITS, MAX_REFERENCE_VIDEOS, type ReferenceVideo } from "../../shared/types";
 import { youtubeVideoFrom } from "../../shared/youtube";
 import { dragAnnouncements } from "./dragAnnouncements";
 import FieldError from "./FieldError";
@@ -105,7 +105,7 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
                       className="input"
                       aria-label={`Video title ${i + 1}`}
                       value={v.title}
-                      maxLength={200}
+                      maxLength={LIMITS.videoTitle}
                       placeholder={`Reference video ${i + 1}`}
                       onChange={(e) => onVideosChange(videos.map((x) => (x === v ? { ...x, title: e.target.value } : x)))}
                     />

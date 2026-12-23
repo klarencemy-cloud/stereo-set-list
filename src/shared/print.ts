@@ -1,7 +1,8 @@
-import { hasChord, lyricsOnly, parseSheet, plainOfParts, songParts, transposeContent } from "./sheet.js";
+import { hasChord, lyricsOnly, parseSheet, plainOfParts, songParts } from "./sheet.js";
 import type { SheetLine, SheetPart } from "./sheet.js";
 import { isLyricLine, pairSegments } from "./chordPairs.js";
 import type { PairSegment } from "./chordPairs.js";
+import { shownSheet } from "./song.js";
 import { spellKey } from "./transpose.js";
 import type { Spelling } from "./transpose.js";
 import type { Song } from "./types.js";
@@ -79,13 +80,7 @@ export function printableSong(song: PrintSource, withChords: boolean, spelling: 
   const base = { id: song.id, title: song.title, meta };
   if (song.content.trim() === "") return { ...base, empty: true, blocks: [] };
 
-  let content = song.content;
-  try {
-    content = transposeContent(song.content, song.originalKey, song.bandKey, spelling);
-  } catch {
-    // A key we can't read: print the sheet as written, the same as the song page shows it.
-  }
-  const parsed = parseSheet(content);
+  const parsed = parseSheet(shownSheet(song, spelling).content);
   const lines = withChords ? parsed : lyricsOnly(parsed);
 
   const blocks = songParts(lines).map((part): PrintBlock => ({ label: part.label, rows: printRows(part.lines) }));

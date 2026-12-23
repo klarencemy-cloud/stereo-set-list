@@ -98,6 +98,20 @@ export interface Track {
 /** What the Ultimate Guitar import finds: no band key, and no tempo (the page doesn't give one). */
 export type ImportedSong = Omit<SongInput, "bandKey" | "bpm" | "beatsPerBar">;
 
+/** The most the server takes: characters in a text, or songs and items in a setlist. A text box can use the same number for its maxLength. */
+export const LIMITS = {
+  title: 200,
+  artist: 200,
+  sourceUrl: 500,
+  content: 100_000,
+  gigName: 200,
+  gigSongs: 100,
+  setlistItems: 150,
+  note: 200,
+  breakLabel: 100,
+  videoTitle: 200,
+} as const;
+
 /** Audio is uploaded in chunks of at most this many bytes. */
 export const CHUNK_SIZE = 3_145_728;
 /** Largest accepted audio file. */

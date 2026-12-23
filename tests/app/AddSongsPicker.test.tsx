@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import AddSongsPicker from "../../src/app/components/AddSongsPicker";
 
 const mk = (id: string, title: string, artist = "Band") => ({
@@ -7,8 +7,8 @@ const mk = (id: string, title: string, artist = "Band") => ({
 });
 const songs = [mk("s1", "Alpha"), mk("s4", "Delta"), mk("s3", "Gamma", "Zed")];
 
-function setup(props: Partial<{ busy: boolean; saved: boolean }> = {}) {
-  const onAdd = vi.fn(async () => props.saved ?? true);
+function setup(props: { busy?: boolean } = {}) {
+  const onAdd = vi.fn();
   const view = render(<AddSongsPicker songs={songs} busy={props.busy ?? false} onAdd={onAdd} />);
   return { onAdd, ...view };
 }
@@ -51,42 +51,18 @@ describe("AddSongsPicker", () => {
     expect(screen.getByRole("button", { name: "Add 1 song" })).toBeDisabled();
   });
 
-  it("clears the selection and the search after adding", async () => {
+  it("clears the selection and the search after adding", () => {
     setup();
     fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "gam" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — A" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    await waitFor(() => expect(screen.getByLabelText("Find songs to add")).toHaveValue(""));
+    expect(screen.getByLabelText("Find songs to add")).toHaveValue("");
     expect(screen.getByRole("checkbox", { name: "Gamma — A" })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Add songs" })).toBeDisabled();
   });
 
-  it("keeps a song ticked while the save was running", async () => {
-    let finish!: (ok: boolean) => void;
-    const onAdd = vi.fn(() => new Promise<boolean>((r) => (finish = r)));
-    render(<AddSongsPicker songs={songs} busy={false} onAdd={onAdd} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — A" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Delta — A" }));
-    finish(true);
-    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Gamma — A" })).not.toBeChecked());
-    expect(screen.getByRole("checkbox", { name: "Delta — A" })).toBeChecked();
-  });
-
-  it("keeps the selection and the search when the save fails", async () => {
-    const { onAdd } = setup({ saved: false });
-    fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "gam" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — A" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    await waitFor(() => expect(onAdd).toHaveBeenCalled());
-    await Promise.resolve();
-    expect(screen.getByLabelText("Find songs to add")).toHaveValue("gam");
-    expect(screen.getByRole("checkbox", { name: "Gamma — A" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled();
-  });
-
   it("says so when every song is already in the setlist", () => {
-    render(<AddSongsPicker songs={[]} busy={false} onAdd={async () => true} />);
+    render(<AddSongsPicker songs={[]} busy={false} onAdd={() => {}} />);
     expect(screen.getByText("Every song is already in the setlist.")).toBeInTheDocument();
   });
   it("marks songs with no chords yet, but not older copies that don't say", () => {

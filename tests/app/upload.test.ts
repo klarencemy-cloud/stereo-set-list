@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("../../src/app/api", () => ({
   api: {
@@ -10,7 +10,7 @@ vi.mock("../../src/app/api", () => ({
 }));
 
 import { api } from "../../src/app/api";
-import { uploadTrack, loadTrackUrl, titleFromFileName } from "../../src/app/upload";
+import { downloadTrack, uploadTrack, titleFromFileName } from "../../src/app/upload";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const track = (size: number, parts: number) => ({
@@ -73,17 +73,61 @@ describe("uploadTrack", () => {
   });
 });
 
-describe("loadTrackUrl", () => {
-  it("joins all parts into one audio/mpeg blob URL", async () => {
-    mocked.getTrackPart.mockImplementation(async (_id: string, n: number) => new Uint8Array([n, n]).buffer);
-    const create = vi.fn().mockReturnValue("blob:abc");
+/** What is in a blob (jsdom's Blob has no arrayBuffer()). It reads on a real timer. */
+function bytesOf(blob: Blob): Promise<number[]> {
+  vi.useRealTimers();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve([...new Uint8Array(reader.result as ArrayBuffer)]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+describe("downloadTrack", () => {
+  const create = vi.fn();
+  const revoke = vi.fn();
+  let clicked: { href: string; download: string }[];
+  beforeEach(() => {
+    vi.useFakeTimers();
+    create.mockReset().mockReturnValue("blob:abc");
+    revoke.mockReset();
     URL.createObjectURL = create;
-    const url = await loadTrackUrl(track(6, 3));
-    expect(url).toBe("blob:abc");
+    URL.revokeObjectURL = revoke;
+    clicked = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push({ href: this.href, download: this.download });
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("saves every part, in order, as one mp3 named after the title", async () => {
+    mocked.getTrackPart.mockImplementation(async (_id: string, n: number) => new Uint8Array([n, n]).buffer);
+    await downloadTrack(track(6, 3));
+    expect(clicked).toEqual([{ href: "blob:abc", download: "Demo.mp3" }]);
     expect(mocked.getTrackPart.mock.calls.map((c) => c[1])).toEqual([0, 1, 2]);
     const blob = create.mock.calls[0][0] as Blob;
     expect(blob.type).toBe("audio/mpeg");
-    expect(blob.size).toBe(6);
+    expect(await bytesOf(blob)).toEqual([0, 0, 1, 1, 2, 2]);
+    expect(document.querySelector("a")).toBeNull();
+  });
+
+  it("lets go of the temporary link after 10 seconds, once the browser has the file", async () => {
+    mocked.getTrackPart.mockResolvedValue(new Uint8Array([1]).buffer);
+    await downloadTrack(track(1, 1));
+    vi.advanceTimersByTime(9_999);
+    expect(revoke).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(revoke).toHaveBeenCalledWith("blob:abc");
+  });
+
+  it("saves nothing when a part can't be fetched, and passes the error on", async () => {
+    mocked.getTrackPart.mockRejectedValue(new Error("offline"));
+    await expect(downloadTrack(track(1, 1))).rejects.toThrow("offline");
+    expect(clicked).toEqual([]);
   });
 });
 
