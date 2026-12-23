@@ -6,8 +6,8 @@ interface Props {
   /** Songs not in the setlist yet, sorted by title. */
   songs: SongSummary[];
   busy: boolean;
-  /** Resolves true when the songs were saved. */
-  onAdd: (ids: string[]) => Promise<boolean>;
+  /** Reports the ticked songs, in the order they were ticked. */
+  onAdd: (ids: string[]) => void;
 }
 
 /** Search + checkboxes, so several songs can go into the setlist in one go. */
@@ -23,15 +23,11 @@ export default function AddSongsPicker({ songs, busy, onAdd }: Props) {
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   }
 
-  async function add() {
+  function add() {
     if (picked.length === 0 || busy) return;
-    // Only clear once saved: if the save fails, the picks are still here to try again.
-    // Songs ticked while the save was running stay ticked.
-    const adding = picked;
-    if (await onAdd(adding)) {
-      setPicked((p) => p.filter((id) => !adding.includes(id)));
-      setQuery("");
-    }
+    onAdd(picked);
+    setPicked([]);
+    setQuery("");
   }
 
   if (songs.length === 0) return <p className="muted">Every song is already in the setlist.</p>;
