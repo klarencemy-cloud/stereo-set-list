@@ -13,6 +13,7 @@ import { itemKey, reorderByKeys, songIdsOf } from "../../shared/setlist";
 import AddSongsPicker from "./AddSongsPicker";
 import { dragAnnouncements } from "./dragAnnouncements";
 import SortableRow from "./SortableRow";
+import { LIMITS } from "../../shared/types";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import { shownBandKey } from "./useSpelling";
 import { CloseIcon, PlusIcon } from "./Icons";
@@ -145,7 +146,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                       <BlurField
                         label={`Label for ${item.label}`}
                         value={item.label}
-                        maxLength={100}
+                        maxLength={LIMITS.breakLabel}
                         allowEmpty={false}
                         disabled={busy}
                         onCommit={(label) => replace(i, { ...item, label })}
@@ -187,7 +188,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                     <BlurField
                       label={`Note for ${song.title}`}
                       value={item.note ?? ""}
-                      maxLength={200}
+                      maxLength={LIMITS.note}
                       allowEmpty
                       disabled={busy}
                       placeholder="Note (optional)"

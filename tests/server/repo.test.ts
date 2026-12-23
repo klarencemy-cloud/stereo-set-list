@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memoryKV } from "../../netlify/functions/lib/kv";
-import { ConflictError, LIMITS, makeRepo, NotFoundError, ValidationError } from "../../netlify/functions/lib/repo";
+import { ConflictError, makeRepo, NotFoundError, ValidationError } from "../../netlify/functions/lib/repo";
+import { LIMITS } from "../../src/shared/types";
 import type { SongInput } from "../../src/shared/types";
 import { songMatchKey, songsByMatchKey } from "../../src/shared/playlist";
 

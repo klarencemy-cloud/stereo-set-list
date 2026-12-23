@@ -26,7 +26,7 @@ The live site runs on **Supabase** since 2026-12-19: project `stereo-set-list` (
   - `supabaseKV.ts`: `supabaseKV()` over Supabase with the server-only secret key: text in `public.kv` rows, bytes as objects in bucket `band` with a marker row, everything under `STORAGE_NAMESPACE` (`prod`, `dev`, `test-*`). Schema in `supabase/migrations/`.
   - `store.ts`: `storeKV(env)` picks the backend from `STORAGE_BACKEND` (unset/`blobs` or `supabase`) and throws on a typo or a missing `SUPABASE_URL`/`SUPABASE_SECRET_KEY`/`STORAGE_NAMESPACE`, never falling back. The `songs`, `gigs`, `tracks` and `covers` functions use it.
   - Every `KV` must pass `tests/server/kvContract.ts`; a new implementation runs it.
-  - `repo.ts`: all validation (`ValidationError`/`NotFoundError`, `LIMITS`) and persistence logic over a `KV`. Add field validation here.
+  - `repo.ts`: all validation (`ValidationError`/`NotFoundError`) and persistence logic over a `KV`. Add field validation here; the limits it checks (`LIMITS`) are in `src/shared/types.ts`, so text boxes stop at the same length.
   - `http.ts`: `guard`, `json`, `routeParts`, etc.
   - `ug.ts`: Ultimate Guitar chord-page scraper (fixture in `tests/fixtures/ug-chords.html`); UG may block the host, so the UI falls back to pasting chords.
   - `youtube.ts`: asks YouTube's oEmbed for a reference video's title and whether it may play in other sites (the browser can't: no CORS). Served by `video.ts` (`GET /api/video/:videoId`), which stores nothing, so it exports `makeVideoHandler(fetchFn)` instead of taking a repo. The edit form calls it once per pasted link; the song page never does.
@@ -43,7 +43,7 @@ Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app
 ## Conventions (learned from past bugs)
 
 - Relative imports in `api/`, `netlify/functions/` and `src/shared/` end in `.js` (`./repo.js` for `repo.ts`). Vercel compiles each file on its own and Node needs the ending: without it everything builds and every request then crashes. `tests/server/importExtensions.test.ts` checks.
-- Optimistic saves (e.g. `GigPage.save`) resolve `true`/`false`. Never clear what the user entered (typed text, ticked songs, search) until the save resolved `true`; a failed save must leave it in place to retry.
+- Saves (`save` from `useShownRecord`) resolve `true`/`false`. Never clear what the user entered (typed text, ticked songs, search) until the save resolved `true`; a failed save must leave it in place to retry.
 - When the same resource can be read more than one way (e.g. `getGig` and `listGigs`), every read path goes through the same normalising helper, so the responses can't disagree.
 - Don't invent placeholder data. If a value isn't known, store it empty and show it as unknown in the UI (an original song with no key has `originalKey: ""`; the app shows `?` or nothing, never a made-up `C`).
 - When a key/field can be empty, check every place that displays or transposes it (Songs list, gig view/edit, AddSongsPicker, SongPage, TransposeControl).
