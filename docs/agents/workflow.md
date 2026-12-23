@@ -1,6 +1,6 @@
 # Agent workflow
 
-Two lanes, built only from the skills in `.agents/skills` (Matt Pocock's set plus `/bug`). No custom agents: the skills start their own subagents.
+Two lanes, built only from the skills in `.agents/skills` (Matt Pocock's set plus `/bug` and `/build-it-boi`). No custom agents: the skills start their own subagents.
 
 ## Lane 1: bugs
 
@@ -12,12 +12,12 @@ One command, one session. It reads the issue, branches `fix/<slug>` from `main` 
 
 ## Lane 2: features
 
-Every skill here is user-invoked, so you type each one.
+Every skill here is user-invoked, so you type each one. Your part is the grilling; after `/build-it-boi` the rest runs by itself.
 
 **Small change** (one session):
 
 ```
-/grill-with-docs  ->  /implement
+/grill-with-docs  ->  /build-it-boi
 ```
 
 **Big change** (several sessions):
@@ -26,13 +26,15 @@ Every skill here is user-invoked, so you type each one.
 /grill-with-docs  ->  /to-spec  ->  /to-tickets  ->  /implement-spec
 ```
 
-`/implement-spec` builds the whole spec on one integration branch. To drive tickets by hand instead, run `/implement #<ticket>` per ticket and `/clear` between them.
+`/implement-spec` builds the whole spec on one integration branch. To drive tickets by hand instead, run `/build-it-boi #<ticket>` per ticket (one PR each) and `/clear` between them.
 
 On the small-change route, the agreed decisions are the spec: once grilling ends, save them to `docs/superpowers/specs/<date>-<topic>.md`, and update that file whenever a decision changes. `code-review` reads it from there.
 
-`/implement` and `/implement-spec` run the tests and `code-review`; the CLAUDE.md rule adds `npm run build` before any PR, and CI runs both on every PR into `main`.
+`/build-it-boi` goes all the way to an open PR: branch, build, checks, `code-review`, fixes, PR. It never merges. Plain `/implement` still builds, reviews and commits to the current branch, with no PR.
 
-**Rule of thumb:** if the work needs more than one session, or splits into more than about 3 separate pieces after grilling, use `/to-spec` -> `/to-tickets` -> `/implement-spec`. Otherwise `/implement`.
+`/implement-spec` runs the tests and `code-review`; the CLAUDE.md rule adds `npm run build` before any PR, and CI runs both on every PR into `main`.
+
+**Rule of thumb:** if the work needs more than one session, or splits into more than about 3 separate pieces after grilling, use `/to-spec` -> `/to-tickets` -> `/implement-spec`. Otherwise `/build-it-boi`.
 
 ## Which skill does what
 
@@ -42,7 +44,8 @@ On the small-change route, the agreed decisions are the spec: once grilling ends
 | `/grill-with-docs` | you type | Interview that sharpens a plan; writes `GLOSSARY.md` and ADRs as it goes |
 | `/to-spec` | you type | Turns the conversation into a spec issue, no interview |
 | `/to-tickets` | you type | Splits a spec into tracer-bullet tickets with blocking edges |
-| `/implement` | you type | Builds one change or ticket, test-first |
+| `/build-it-boi` | you type | Agreed plan or ticket to open PR (lane 2) |
+| `/implement` | you type | Builds one change or ticket, test-first, without opening a PR |
 | `/implement-spec` | you type | Builds the whole spec on one integration branch with parallel subagents |
 | `/triage` | you type | Moves issues through triage labels. Only you run it |
 | `diagnosing-bugs` | model | Builds a failing check, then hypotheses, fix, cleanup |
@@ -65,6 +68,6 @@ On the small-change route, the agreed decisions are the spec: once grilling ends
 powershell -ExecutionPolicy Bypass -File scripts/setup-skills.ps1
 ```
 
-It deletes the folder or text-file stand-in at `.claude/skills` (if it isn't a real link), makes a junction to `.agents/skills`, and prints what it did. No admin needed. Anything that was in an old `.claude/skills` folder stops loading. Check it worked by typing `/` in Claude Code and looking for `/bug`, `/grill-with-docs` and `/implement`.
+It deletes the folder or text-file stand-in at `.claude/skills` (if it isn't a real link), makes a junction to `.agents/skills`, and prints what it did. No admin needed. Anything that was in an old `.claude/skills` folder stops loading. Check it worked by typing `/` in Claude Code and looking for `/bug`, `/grill-with-docs` and `/build-it-boi`.
 
 Git will then show `.claude/skills` as modified (the junction versus the committed symlink). Don't commit that.
