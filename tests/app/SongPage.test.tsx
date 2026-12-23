@@ -325,12 +325,11 @@ describe("SongPage", () => {
       expect(mocked.getSong).toHaveBeenCalledWith("sA");
     });
 
-    it("opens the next song without a loading screen", async () => {
+    it("opens the next song at once", async () => {
       renderPage("/songs/s1?gig=g1");
       const next = await screen.findByRole("link", { name: /Next song/ });
       await waitFor(() => expect(peekSong("sC")).toBeDefined());
       fireEvent.click(next);
-      expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Song sC" })).toBeInTheDocument();
     });
 
@@ -1238,7 +1237,6 @@ describe("SongPage coming back to it", () => {
     vi.setSystemTime(Date.now() + 60_001);
     mocked.getSong.mockResolvedValue({ ...song, title: "Renamed Song", updatedAt: "y" });
     renderPage();
-    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Test Song" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Renamed Song" })).toBeInTheDocument();
     expect(mocked.getSong).toHaveBeenCalledTimes(2);

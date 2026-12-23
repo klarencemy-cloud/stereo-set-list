@@ -9,6 +9,7 @@ import ChordSheet from "../components/ChordSheet";
 import ConflictNotice from "../components/ConflictNotice";
 import FieldError from "../components/FieldError";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
+import { SongFormSkeleton } from "../components/Skeleton";
 import type { ReferenceVideo, Song, SongInput } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
 import { songTempo } from "../../shared/song";
@@ -237,10 +238,12 @@ export default function SongFormPage() {
   // A song may have no key yet (an original nobody has worked out, or a song imported from a playlist).
   const bpmValue = parseBpm(bpm);
   const spotifyTrackId = parseSpotifyLink(spotify);
-  // A YouTube link still in its box isn't in the list yet (being checked, or not a video): saving would drop it.
   const needsTitle = title.trim() === "";
+  // The song to edit isn't here yet, or couldn't be loaded.
+  const waiting = editing && !loaded;
+  // A YouTube link still in its box isn't in the list yet (being checked, or not a video): saving would drop it.
   const canSave =
-    !needsTitle && bpmValue !== undefined && spotifyTrackId !== null && videoLink.trim() === "" && !saving;
+    !waiting && !needsTitle && bpmValue !== undefined && spotifyTrackId !== null && videoLink.trim() === "" && !saving;
 
   async function save() {
     setSaving(true);
@@ -309,20 +312,29 @@ export default function SongFormPage() {
   const showsWrite = mode === "paste";
   const previewShown = !showsWrite || chordsView === "preview";
 
-  const cancel = (
-    <Link className="btn quiet small" to={id ? songUrl(id) : "/songs"}>
-      Cancel
-    </Link>
+  const formBar = (
+    <div className="form-bar">
+      <Link className="btn quiet small" to={id ? songUrl(id) : "/songs"}>
+        Cancel
+      </Link>
+      <h1>{editing ? "Edit song" : "Add song"}</h1>
+      <button
+        type="button"
+        className="btn primary small"
+        disabled={!canSave}
+        aria-describedby={needsTitle && !waiting ? "song-needs-title" : undefined}
+        onClick={save}
+      >
+        Save
+      </button>
+    </div>
   );
 
-  // No form until the song is here: saving a blank one would write its blanks over the song.
-  if (editing && !loaded) {
+  // No fields until the song is here: it would replace anything typed, and saving blanks would write them over the song.
+  if (waiting) {
     return (
       <main className="page song-form">
-        <div className="form-bar">
-          {cancel}
-          <h1>Edit song</h1>
-        </div>
+        {formBar}
         {message ? (
           <>
             <p className="error" role="alert">{message}</p>
@@ -331,7 +343,7 @@ export default function SongFormPage() {
             </button>
           </>
         ) : (
-          <p className="muted">Loading...</p>
+          <SongFormSkeleton />
         )}
       </main>
     );
@@ -339,19 +351,7 @@ export default function SongFormPage() {
 
   return (
     <main className="page song-form">
-      <div className="form-bar">
-        {cancel}
-        <h1>{editing ? "Edit song" : "Add song"}</h1>
-        <button
-          type="button"
-          className="btn primary small"
-          disabled={!canSave}
-          aria-describedby={needsTitle ? "song-needs-title" : undefined}
-          onClick={save}
-        >
-          Save
-        </button>
-      </div>
+      {formBar}
       {dirty && <p className="unsaved-note">Not saved yet</p>}
       {needsTitle && <p id="song-needs-title" className="muted">To save, give the song a title.</p>}
 

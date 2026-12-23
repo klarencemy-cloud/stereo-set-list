@@ -826,12 +826,21 @@ describe("SongFormPage before the song has loaded", () => {
     let arrive = (_: unknown) => {};
     mocked.getSong.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
     renderEdit();
-    expect(await screen.findByText("Loading...")).toBeInTheDocument();
+    expect(await screen.findByTestId("skeleton")).toBeInTheDocument();
     expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs/s1");
     await act(async () => arrive(stored));
     expect(screen.getByLabelText("Title")).toHaveValue("Stored");
+  });
+
+  it("turns Save off while another song loads, so the first song's text can't be saved over it", async () => {
+    mocked.getSong.mockResolvedValueOnce(stored).mockReturnValue(new Promise(() => {}));
+    const router = renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    await act(async () => void router.navigate("/songs/s2/edit"));
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("when the song can't load, says so and tries again, never offering a blank form over the song", async () => {
@@ -839,7 +848,7 @@ describe("SongFormPage before the song has loaded", () => {
     renderEdit();
     expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server.");
     expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     mocked.getSong.mockResolvedValue(stored);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));

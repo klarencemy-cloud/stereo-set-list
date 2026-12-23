@@ -4,6 +4,7 @@ import { useList } from "../listCache";
 import { usePageTitle } from "../components/usePageTitle";
 import { shownBandKey } from "../components/useSpelling";
 import { ChevronRightIcon, PlusIcon, SearchIcon } from "../components/Icons";
+import { SongsSkeleton } from "../components/Skeleton";
 import type { SongSummary } from "../../shared/types";
 
 /** The filter chips, over the list the page already has (no extra request). */
@@ -56,7 +57,7 @@ export default function SongsPage() {
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {songs === null && !error && <p className="muted">Loading…</p>}
+      {songs === null && !error && <SongsSkeleton />}
       {songs !== null && shown.length === 0 && (
         <p className="muted">{songs.length === 0 ? "No songs yet. Add the first one." : "No matches."}</p>
       )}
