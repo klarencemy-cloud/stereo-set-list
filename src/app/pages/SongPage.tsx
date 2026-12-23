@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, ApiError } from "../api";
+import { api } from "../api";
 import { loadSetlist, loadSong, peekSetlist, peekSong, prefetchSong, rememberSong } from "../songCache";
 import type { LoadedSetlist } from "../songCache";
 import { peekList } from "../listCache";
@@ -34,7 +34,7 @@ import {
 } from "../components/Icons";
 import { usePageTitle } from "../components/usePageTitle";
 import { useFontSize } from "../components/useFontSize";
-import { useVersionedRecord } from "../components/useVersionedRecord";
+import { useShownRecord } from "../components/useShownRecord";
 import { usePanelFocus } from "../components/usePanelFocus";
 import { useSwipe } from "../components/useSwipe";
 import { useShowChords } from "../components/useShowChords";
@@ -75,16 +75,16 @@ export default function SongPage() {
   const gigId = searchParams.get("gig");
   const [neighbours, setNeighbours] = useState<Neighbours>(gigId ? WAITING : NO_NEIGHBOURS);
   // The key change and the metronome's tempo save both save through this one copy.
-  const songSave = useVersionedRecord<Song, Partial<SongInput>>(api.updateSong, {
-    onStored: rememberSong,
-    initial: () => peekSong(id),
+  const shown = useShownRecord<Song, Partial<SongInput>>(id, {
+    peek: peekSong,
+    load: loadSong,
+    save: api.updateSong,
+    remember: rememberSong,
+    loadFailed: "Could not load this song.",
   });
-  const song = songSave.record;
+  const song = shown.record;
   usePageTitle(song?.title ?? neighbours.title);
-  // The latest one, for a copy that arrives long after the effect that asked for it ran.
-  const refreshSong = useRef(songSave.refresh);
-  refreshSong.current = songSave.refresh;
-  // Loading the song, or a key that can't be transposed. Save errors (and any conflict) are songSave's own.
+  // A key that can't be transposed. Load and save errors (and any conflict) are shown's own.
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const speed = useSongSpeed(id);
@@ -106,7 +106,6 @@ export default function SongPage() {
 
   useEffect(() => {
     // Moving between songs reuses this component: start each one fresh. (App's ScrollRestoration does the scrolling.)
-    songSave.load(null);
     setError(null);
     setRunning(false);
     setListening(false);
@@ -114,15 +113,6 @@ export default function SongPage() {
     setPrintJob(null);
     setShowMetronome(false);
     setMetroPlaying(false);
-    // A song fetched before (even long ago) shows straight away, with no loading screen;
-    // loadSong then brings a newer copy if this one is old.
-    const stopLoading = showThenRefresh(
-      peekSong(id),
-      () => loadSong(id),
-      (s) => refreshSong.current(s),
-      (e) => setError(e instanceof ApiError ? e.message : "Could not load this song."),
-    );
-    return stopLoading;
   }, [id]);
 
   // Opened from a gig's setlist: work out the neighbouring songs. A setlist already on this phone (however old)
@@ -176,7 +166,7 @@ export default function SongPage() {
   });
 
   async function transpose(semitones: number) {
-    if (!song || songSave.saving) return;
+    if (!song || shown.saving) return;
     let next: string;
     try {
       next = transposeKey(song.bandKey, semitones);
@@ -185,7 +175,7 @@ export default function SongPage() {
       return;
     }
     setError(null);
-    await songSave.save({ bandKey: next }, "Could not save the new key.");
+    await shown.save({ bandKey: next }, "Could not save the new key.");
   }
 
   // "Open on the last slide" is for the one arrival from the next song: once stage has opened there, forget it, so
@@ -247,7 +237,7 @@ export default function SongPage() {
           onNextSong={goNext}
           onPrevSong={goPrev}
           onExit={stage.toggle}
-          unavailable={{ error, place: neighbours.place }}
+          unavailable={{ error: shown.loadError, place: neighbours.place }}
         />
       );
     }
@@ -255,7 +245,7 @@ export default function SongPage() {
       <main className="page song-page">
         {exitStage}
         <div className="page-bar">{backLink}</div>
-        {error ? <p role="alert" className="error">{error}</p> : <SongSkeleton />}
+        {shown.loadError ? <p role="alert" className="error">{shown.loadError}</p> : <SongSkeleton />}
       </main>
     );
   }
@@ -336,7 +326,7 @@ export default function SongPage() {
         <div className="tool-row" role="toolbar" aria-label="Song tools">
           {!hasBar && autoscroll}
           {!hasBar && speedButton}
-          <TransposeControl bandKey={shownKey} onChange={transpose} busy={songSave.saving} />
+          <TransposeControl bandKey={shownKey} onChange={transpose} busy={shown.saving} />
           <div className="tool-group" role="group" aria-label="Text size">
             <button type="button" aria-label="Smaller text" disabled={!font.canShrink} onClick={font.smaller}>
               {"A−"}
@@ -407,12 +397,12 @@ export default function SongPage() {
         <SongMetronome
           song={song}
           onRunning={setMetroPlaying}
-          onSaveTempo={(tempo) => songSave.save(tempo, "Could not save the tempo.")}
-          saving={songSave.saving}
+          onSaveTempo={(tempo) => shown.save(tempo, "Could not save the tempo.")}
+          saving={shown.saving}
         />
       )}
       {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
-      <SaveNotice error={songSave.error} conflict={songSave.conflict} onReload={songSave.reload} />
+      <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />
       {error && <p role="alert" className="error">{error}</p>}
       {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
       {/* The players live in the Listen sheet, mounted while the song is open (closing only hides it, so a preview

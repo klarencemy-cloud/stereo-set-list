@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -14,12 +14,11 @@ import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
 import { loadGigAndSongs, loadSong, peekGig, rememberGig } from "../songCache";
 import { peekList, refreshList } from "../listCache";
-import { showThenRefresh } from "../cache";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
 import { usePanelFocus } from "../components/usePanelFocus";
 import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
-import { useVersionedRecord } from "../components/useVersionedRecord";
+import { useShownRecord } from "../components/useShownRecord";
 import type { PlaylistTrack } from "../../shared/playlist";
 import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
@@ -29,19 +28,14 @@ import StageDownload from "../components/StageDownload";
 import { songCountText, stageEntry } from "../components/gigSongs";
 import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../components/Icons";
 
+/** This phone's copy of the gig, once the Songs list is here too: without the songs the setlist would look empty. */
+const peekGigWithSongs = (id: string) => (peekList("songs") ? peekGig(id) : undefined);
+
 export default function GigPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  // The setlist and the details both save through this one copy.
-  const gigSave = useVersionedRecord<Gig, Partial<GigInput>>(api.updateGig, {
-    onStored: rememberGig,
-    // Without the songs the setlist would look empty.
-    initial: () => (peekList("songs") ? peekGig(id) : undefined),
-  });
-  const gig = gigSave.record;
-  usePageTitle(gig?.name);
   const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
-  // Loading, importing, deleting, or a details form left blank. Save errors (and any conflict) are gigSave's own.
+  // Importing, deleting, or a details form left blank. Load and save errors (and any conflict) are shown's own.
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
   // While editing the setlist: the changes not saved yet (null = none, the editor shows the gig's setlist).
@@ -49,9 +43,24 @@ export default function GigPage() {
   const [editingDetails, setEditingDetails] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
-  const offline = useSaveForOffline(gig?.id ?? null);
   const [importing, setImporting] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
+  // The setlist, the details, the cover photo and Import Playlist all save through this one copy.
+  const shown = useShownRecord<Gig, Partial<GigInput>>(id, {
+    peek: peekGigWithSongs,
+    load: async (gigId) => {
+      const [g, s] = await loadGigAndSongs(gigId);
+      setSongs(s);
+      return g;
+    },
+    save: api.updateGig,
+    remember: rememberGig,
+    held: editing || editingDetails || importBusy,
+    loadFailed: "Could not load this gig.",
+  });
+  const gig = shown.record;
+  usePageTitle(gig?.name);
+  const offline = useSaveForOffline(gig?.id ?? null);
   const [ticked, setTicked] = useState<PlaylistTrack[]>([]);
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverBusy, setCoverBusy] = useState(false);
@@ -76,40 +85,6 @@ export default function GigPage() {
   const detailsChanged = editingDetails && gig !== null && (name !== gig.name || date !== gig.date);
   const { allowNavigation } = useUnsavedChanges(setlistChanged || detailsChanged);
 
-  // While something made from the copy on show waits to be saved, that copy stays, with its version: a newer one arriving
-  // underneath would let the save pass for up to date and undo a bandmate's change instead of reporting a conflict.
-  const holding = useRef<string | null>(null);
-  holding.current = gig && (editing || editingDetails || importBusy) ? gig.id : null;
-  const showNewer = useRef(gigSave.refresh);
-  showNewer.current = gigSave.refresh;
-
-  useEffect(() => {
-    // A gig seen before (here, or in the Gigs list) shows straight away, with no loading screen,
-    // as long as the songs are known too (without them the setlist would look empty);
-    // loadGigAndSongs then brings newer copies if these are old.
-    const seenGig = peekGig(id);
-    const seenSongs = peekList("songs");
-    return showThenRefresh<[Gig, SongSummary[]]>(
-      seenGig && seenSongs ? [seenGig, seenSongs] : undefined,
-      () => loadGigAndSongs(id),
-      ([g, s]) => {
-        if (holding.current !== g.id) showNewer.current(g);
-        setSongs(s);
-      },
-      (e) => setError(e instanceof ApiError ? e.message : "Could not load this gig."),
-    );
-  }, [id]);
-
-  /** Shows the newer copy that arrived during an edit, if one did, now that the edit is over. */
-  function catchUp() {
-    const newer = peekGig(id);
-    if (newer) gigSave.refresh(newer);
-  }
-  // After an import that saved nothing. A save that failed keeps its message, and the gig it is about, until the next one.
-  useEffect(() => {
-    if (gig && !importBusy && !editing && !editingDetails && !gigSave.error) catchUp();
-  }, [importBusy]);
-
   const backLink = (
     <Link className="back-link" to="/">
       <ChevronLeftIcon />
@@ -121,7 +96,7 @@ export default function GigPage() {
     return (
       <main className="page gig-page">
         <div className="page-bar">{backLink}</div>
-        {error ? <p role="alert" className="error">{error}</p> : <GigSkeleton />}
+        {shown.loadError ? <p role="alert" className="error">{shown.loadError}</p> : <GigSkeleton />}
       </main>
     );
   }
@@ -138,17 +113,32 @@ export default function GigPage() {
     setEditing(true);
   }
 
+  /** A bandmate's setlist may have songs this page hasn't loaded yet. */
+  function refreshSongs() {
+    refreshList("songs").then(setSongs, () => {});
+  }
+
+  /** What every Cancel ends with: after a save that failed, the message goes and a bandmate's version may take over. */
+  function giveUpSave() {
+    if (shown.error) refreshSongs();
+    shown.dismiss();
+  }
+
+  function closeEditor() {
+    setDraft(null);
+    setEditing(false);
+    giveUpSave();
+  }
+
   /** Saves the edited setlist; the editor (and the draft) stay until the save went through. */
   async function saveSetlist() {
-    if (gigSave.saving) return;
+    if (shown.saving) return;
     if (!setlistChanged) {
-      setDraft(null);
-      setEditing(false);
-      if (!editingDetails) catchUp();
+      closeEditor();
       return;
     }
     setError("");
-    if (await gigSave.save({ setlist: draft! }, "Could not save the setlist.")) {
+    if (await shown.save({ setlist: draft! }, "Could not save the setlist.")) {
       setDraft(null);
       setEditing(false);
     }
@@ -156,14 +146,18 @@ export default function GigPage() {
 
   function cancelEditing() {
     if (setlistChanged && !window.confirm("Throw away your changes to the setlist?")) return;
-    setDraft(null);
-    setEditing(false);
-    if (!editingDetails) catchUp();
+    closeEditor();
+  }
+
+  function cancelImport() {
+    setImporting(false);
+    setError("");
+    giveUpSave();
   }
 
   /** Adds the ticked playlist tracks to the end of the setlist; the panel stays open until it saved. */
   async function addFromPlaylist() {
-    if (ticked.length === 0 || importBusy || gigSave.saving) return;
+    if (ticked.length === 0 || importBusy || shown.saving) return;
     setImportBusy(true);
     setError("");
     try {
@@ -184,7 +178,7 @@ export default function GigPage() {
       setError("");
       // The server uses the playlist's cover only for a gig that has none; it never replaces one.
       const offer = playlistCover ? { spotifyCover: playlistCover } : {};
-      if (await gigSave.save({ setlist: next, ...offer }, "Could not save the setlist.")) {
+      if (await shown.save({ setlist: next, ...offer }, "Could not save the setlist.")) {
         setImporting(false);
         setTicked([]);
       }
@@ -199,7 +193,7 @@ export default function GigPage() {
    * the page closes.
    */
   async function changeCover(photo: Blob | null) {
-    if (coverBusy || gigSave.saving) return;
+    if (coverBusy || shown.saving) return;
     setCoverBusy(true);
     setUnsavedPhoto(null);
     setError("");
@@ -215,7 +209,7 @@ export default function GigPage() {
           return;
         }
       }
-      const saved = await gigSave.save({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.");
+      const saved = await shown.save({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.");
       if (!saved && photo) setUnsavedPhoto(photo);
     } finally {
       setCoverBusy(false);
@@ -233,31 +227,29 @@ export default function GigPage() {
   function cancelDetails() {
     setEditingDetails(false);
     setError("");
-    gigSave.dismiss();
-    if (!editing) catchUp();
+    giveUpSave();
   }
 
   async function saveDetails(e: FormEvent) {
     e.preventDefault();
-    if (!gig || gigSave.saving) return;
+    if (!gig || shown.saving) return;
     if (!name.trim() || !date) {
       setError("Enter a name and a date.");
       return;
     }
     setError("");
     // The form stays open, with what was typed, until the save went through.
-    if (await gigSave.save({ name: name.trim(), date }, "Could not save the gig.")) setEditingDetails(false);
+    if (await shown.save({ name: name.trim(), date }, "Could not save the gig.")) setEditingDetails(false);
   }
 
   /** Reload after a conflict: the bandmate's gig replaces the form too. */
   function reload() {
-    gigSave.reload();
+    shown.reload();
     setError("");
     setEditingDetails(false);
     // Their setlist replaces the one being edited.
     setDraft(null);
-    // Their setlist may have songs this page hasn't loaded yet.
-    refreshList("songs").then(setSongs, () => {});
+    refreshSongs();
   }
 
   async function removeGig() {
@@ -307,7 +299,7 @@ export default function GigPage() {
             <button type="button" className="btn" onClick={cancelDetails}>
               Cancel
             </button>
-            <button type="submit" className="btn primary" disabled={gigSave.saving}>Save</button>
+            <button type="submit" className="btn primary" disabled={shown.saving}>Save</button>
           </div>
         </form>
       ) : (
@@ -351,7 +343,7 @@ export default function GigPage() {
             type="button"
             className="btn small primary"
             aria-label="Save setlist"
-            disabled={gigSave.saving}
+            disabled={shown.saving}
             onClick={() => void saveSetlist()}
           >
             Save
@@ -370,16 +362,16 @@ export default function GigPage() {
             inSetlist={new Set(ids)}
             onTicked={setTicked}
             onCover={setPlaylistCover}
-            disabled={importBusy || gigSave.saving}
+            disabled={importBusy || shown.saving}
           />
           <div className="row">
-            <button type="button" className="btn" disabled={importBusy} onClick={() => setImporting(false)}>
+            <button type="button" className="btn" disabled={importBusy} onClick={cancelImport}>
               Cancel
             </button>
             <button
               type="button"
               className="btn primary"
-              disabled={importBusy || gigSave.saving || ticked.length === 0}
+              disabled={importBusy || shown.saving || ticked.length === 0}
               onClick={addFromPlaylist}
             >
               {ticked.length === 0 ? "Add songs" : `Add ${ticked.length} ${ticked.length === 1 ? "song" : "songs"}`}
@@ -408,7 +400,7 @@ export default function GigPage() {
         ) : (
           <p role="alert" className="error">{offline.report.text}</p>
         ))}
-      <SaveNotice error={gigSave.error} conflict={gigSave.conflict} onReload={reload} />
+      <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} />
       {error && <p role="alert" className="error">{error}</p>}
       {unsavedPhoto && (
         <p className="row">
@@ -416,7 +408,7 @@ export default function GigPage() {
           <button
             type="button"
             className="btn"
-            disabled={coverBusy || gigSave.saving}
+            disabled={coverBusy || shown.saving}
             onClick={() => void changeCover(unsavedPhoto)}
           >
             Try again
@@ -428,7 +420,7 @@ export default function GigPage() {
         <SetlistEditor
           items={editorItems}
           songs={byId}
-          busy={gigSave.saving}
+          busy={shown.saving}
           onChange={async (next) => {
             setDraft(next);
             return true;
@@ -492,7 +484,7 @@ export default function GigPage() {
             <button type="button" className="action" onClick={startEditDetails}>Edit details</button>
             <CoverButtons
               hasPhoto={!!gig.cover}
-              busy={coverBusy || gigSave.saving}
+              busy={coverBusy || shown.saving}
               onPicked={(photo) => {
                 setMenuOpen(false);
                 void changeCover(photo);
