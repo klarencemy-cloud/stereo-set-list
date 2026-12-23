@@ -1011,6 +1011,15 @@ describe("versions (lost-update protection)", () => {
     expect(await makeRepo(kv).renameTrack(id, "New")).toMatchObject({ title: "New", songId });
     expect(await setup.getTrack(id)).toMatchObject({ title: "New", songId });
   });
+
+  it("a recording deleted while its song's title is being saved stays deleted, and the save succeeds", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const t = await upload(setup);
+    const kv = interleave(base, `tracks/${t.id}`, () => setup.deleteTrack(t.id));
+    expect(await makeRepo(kv).updateSong(t.songId!, { title: "New" })).toMatchObject({ id: t.songId, title: "New" });
+    expect(await base.list("")).toEqual([]);
+  });
 });
 
 describe("song tempo (bpm, beatsPerBar)", () => {

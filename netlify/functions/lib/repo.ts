@@ -632,8 +632,9 @@ export function makeRepo(kv: KV) {
       });
       if (!next) throw new NotFoundError("song not found");
       if (clean.title !== undefined && next.trackId) {
-        const t = await getTrack(next.trackId);
-        if (t) await writeJson(`tracks/${t.id}`, { ...t, title: clean.title });
+        const { title } = clean;
+        // The song is saved whether or not its recording is still there. One deleted meanwhile stays deleted.
+        await modify<Track>(`tracks/${next.trackId}`, (latest) => ({ ...latest, title }));
       }
       return next;
     },
