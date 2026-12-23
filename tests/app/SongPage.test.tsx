@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
 import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
@@ -16,7 +16,7 @@ import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, loadSong, peekSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
-import { fakeResizeObserver, key, serveGig, servedSong, slide, slideAreaIs } from "./stageHelpers";
+import { fakeResizeObserver, key, longVerse, pressed, serveGig, serveInstead, servedSong, slide, slideAreaIs } from "./stageHelpers";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -413,14 +413,13 @@ describe("SongPage", () => {
 
   // What stage does with a song that isn't there is in StageView.test.tsx; here, what the page hands it and does for it.
   describe("stage when a song in the gig can't load", () => {
-    /** The gig s1, sB (which fails), sC, opened in stage at s1, then Next until sB is showing. */
-    async function stageToSongB(setlist?: unknown[]) {
+    const failed = async () => {
+      throw new ApiError(500, "Server error");
+    };
+    /** The gig s1, sB, sC, opened in stage at s1, then Next until sB is showing. The server fails on sB, or gives `songB`. */
+    async function stageToSongB({ setlist, songB = failed }: { setlist?: unknown[]; songB?: () => Promise<unknown> } = {}) {
       serveGig(mocked, { songIds: ["s1", "sB", "sC"], setlist });
-      const fine = mocked.getSong.getMockImplementation()!;
-      mocked.getSong.mockImplementation(async (id: string) => {
-        if (id === "sB") throw new ApiError(500, "Server error");
-        return fine(id);
-      });
+      serveInstead(mocked, "sB", songB);
       renderPage("/songs/s1?gig=g1");
       fireEvent.click(await screen.findByRole("button", { name: "Stage" }));
       // The setlist has loaded once the song after this one is being fetched.
@@ -428,7 +427,7 @@ describe("SongPage", () => {
       key("ArrowRight");
       key("ArrowRight");
       expect(await screen.findByRole("heading", { name: "Song sB" })).toBeInTheDocument();
-      expect(await screen.findByRole("alert")).toHaveTextContent("Server error");
+      if (songB === failed) expect(await screen.findByRole("alert")).toHaveTextContent("Server error");
     }
 
     it("shows the setlist's title and why, and the clicker still moves on and back", async () => {
@@ -451,12 +450,14 @@ describe("SongPage", () => {
     });
 
     it("shows the breaks after a song that didn't load before moving on, and back again", async () => {
-      await stageToSongB([
-        { type: "song", songId: "s1" },
-        { type: "song", songId: "sB" },
-        { type: "break", id: "k", label: "Set 2" },
-        { type: "song", songId: "sC" },
-      ]);
+      await stageToSongB({
+        setlist: [
+          { type: "song", songId: "s1" },
+          { type: "song", songId: "sB" },
+          { type: "break", id: "k", label: "Set 2" },
+          { type: "song", songId: "sC" },
+        ],
+      });
 
       key("ArrowRight");
       expect(await screen.findByText("Set 2")).toBeInTheDocument();
@@ -469,6 +470,26 @@ describe("SongPage", () => {
       expect(await screen.findByText("Set 2")).toBeInTheDocument();
       key("ArrowLeft");
       expect(await screen.findByRole("alert")).toHaveTextContent("Server error");
+    });
+
+    it("stays in stage while the song is still loading, and the clicker moves on", async () => {
+      await stageToSongB({ songB: () => new Promise(() => {}) });
+      expect(screen.getByText("Loading...")).toBeInTheDocument();
+      key(" ");
+      expect(await screen.findByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+    });
+
+    it("tells stage when the song couldn't be fetched offline", async () => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+      onTestFinished(() => {
+        Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
+      });
+      await stageToSongB({
+        songB: async () => {
+          throw new TypeError("Failed to fetch");
+        },
+      });
+      expect(await screen.findByRole("alert")).toHaveTextContent("Not available offline");
     });
 
     it("leaves stage with Escape", async () => {
@@ -1091,7 +1112,7 @@ describe("SongPage reference videos", () => {
 });
 
 // What stage itself does is in StageView.test.tsx and StageViewSave.test.tsx, which draw it on its own. Here is what the
-// page does: which song, gig, breaks and place it hands stage, and moving between songs when stage asks.
+// page does: which song, gig, breaks and place it hands stage, and moving between songs (or not) when stage asks.
 describe("SongPage stage", () => {
   async function openStage(path = "/songs/s1") {
     renderPage(path);
@@ -1109,6 +1130,37 @@ describe("SongPage stage", () => {
     // G in the original key, A in the band key.
     expect(Array.from(slide().querySelectorAll(".stage-chord")).map((c) => c.textContent)).toEqual(["A"]);
     expect(screen.queryByText(/Key:/)).not.toBeInTheDocument();
+  });
+
+  it("opens a song with no lyrics or chords in stage too", async () => {
+    mocked.getSong.mockResolvedValue(servedSong("s1", ""));
+    await openStage();
+    expect(slide()).toHaveTextContent("No lyrics or chords yet");
+  });
+
+  it("has what is chosen in stage kept under the song's own id", async () => {
+    await openStage();
+    fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+    expect(localStorage.getItem("stereo-set:stage-mode:song:s1")).toBe('"lyrics"');
+  });
+
+  it("stays in stage when there is no song to go on or back to: from the Songs list, and on the gig's last song", async () => {
+    await openStage();
+    key("ArrowLeft");
+    expect(slide()).toHaveTextContent("[Verse 1]");
+    key("ArrowRight");
+    key("ArrowRight");
+    expect(slide()).toHaveTextContent("[Chorus]");
+    cleanup();
+
+    serveGig(mocked);
+    await openStage("/songs/sC?gig=g1");
+    // The setlist has loaded once the song before this one is being fetched.
+    await waitFor(() => expect(mocked.getSong).toHaveBeenCalledWith("s1"));
+    key("ArrowRight");
+    key("ArrowRight");
+    expect(screen.getByRole("heading", { name: "Song sC" })).toBeInTheDocument();
+    expect(slide()).toHaveTextContent("[Chorus]");
   });
 
   it("from a gig, runs on from the last slide into the next song and back to the previous song's last slide", async () => {
@@ -1210,14 +1262,13 @@ describe("SongPage stage", () => {
     // only. Slide 1 then held fewer lines, and turning to slide 2 re-cut the song and threw it back to slide 1.
     slideAreaIs(400, () => ((document.querySelector(".stage-header")?.childElementCount ?? 1) > 1 ? 200 : 300));
     const resized = fakeResizeObserver();
-    const verse = Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`).join("\n");
     serveGig(mocked, {
       setlist: [
         { type: "song", songId: "sA" },
         { type: "song", songId: "s1", note: "Klarence count-in" },
         { type: "song", songId: "sC" },
       ],
-      content: `[Verse 1]\n${verse}`,
+      content: longVerse(30),
     });
     await openStage("/songs/s1?gig=g1");
     resized();
@@ -1230,7 +1281,6 @@ describe("SongPage stage", () => {
   });
 
   it("keeps the mode chosen in a gig apart from the song on its own", async () => {
-    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
     serveGig(mocked);
     await openStage("/songs/s1?gig=g1");
     fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));

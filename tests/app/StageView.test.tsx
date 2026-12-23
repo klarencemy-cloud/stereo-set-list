@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { fakeDarkMode } from "./darkMode";
-import { fakeResizeObserver, key, renderStage, slide, slideAreaIs } from "./stageHelpers";
+import { fakeResizeObserver, key, longVerse, pressed, renderStage, slide, slideAreaIs } from "./stageHelpers";
 
 // Stage needs only its props and this device's settings: a request to the server fails the test. (The Save panel does
 // load songs; its tests are in StageViewSave.test.tsx.)
@@ -24,13 +24,10 @@ afterEach(() => {
 
 const stage = () => screen.getByTestId("stage");
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
 const tapRight = () => fireEvent.click(stage(), { clientX: window.innerWidth - 10 });
 const tapLeft = () => fireEvent.click(stage(), { clientX: 10 });
 const lyricsColour = () => stage().style.getPropertyValue("--stage-lyrics");
 const chordsColour = () => stage().style.getPropertyValue("--stage-chords");
-/** One part of `n` lines, "Line 1" to "Line n". */
-const longVerse = (n: number) => `[Verse 1]\n${Array.from({ length: n }, (_, i) => `Line ${i + 1}`).join("\n")}`;
 
 describe("StageView", () => {
   it("shows the song one part at a time, with the title", () => {
@@ -205,16 +202,16 @@ describe("StageView", () => {
     });
 
     it("hints only at the ways there are to go", () => {
-      const go = () => {};
+      const move = () => {};
       const hint = () => document.querySelector(".stage-unavailable-hint")?.textContent ?? null;
       const hintFor = (props: Parameters<typeof renderStage>[0]) => {
         cleanup();
         renderMissing(props);
         return hint();
       };
-      expect(hintFor({ onPrevSong: go, onNextSong: go })).toBe("← Previous song · Next →");
-      expect(hintFor({ onPrevSong: go })).toBe("← Previous song");
-      expect(hintFor({ onNextSong: go })).toBe("Next →");
+      expect(hintFor({ onPrevSong: move, onNextSong: move })).toBe("← Previous song · Next →");
+      expect(hintFor({ onPrevSong: move })).toBe("← Previous song");
+      expect(hintFor({ onNextSong: move })).toBe("Next →");
       // The last song, with a break after it: there is still a slide to go on to.
       expect(hintFor({ breaks: ["Encore"] })).toBe("Next →");
       expect(hintFor({})).toBeNull();
@@ -578,13 +575,14 @@ describe("StageView", () => {
       slideAreaIs(400, 300);
       renderStage({ content });
     };
-    const go = (n: number) => {
+    /** Turns from the first slide to slide `n`. */
+    const toSlide = (n: number) => {
       for (let i = 1; i < n; i++) key("ArrowRight");
     };
 
     it("stays on the part showing when Lyrics hides the chord line the slide starts with", () => {
       openSong();
-      go(5);
+      toSlide(5);
       expect(counter()).toBe("5 / 10");
       expect(slide()).toHaveTextContent("[Verse 2]");
       press("Lyrics");
@@ -594,7 +592,7 @@ describe("StageView", () => {
 
     it("stays on the part showing from the second slide of a part, Both to Lyrics", () => {
       openSong();
-      go(6);
+      toSlide(6);
       expect(slide()).toHaveTextContent("Verse 2 l6");
       press("Lyrics");
       expect(counter()).toBe("3 / 5");
@@ -603,7 +601,7 @@ describe("StageView", () => {
 
     it("stays on the part showing, Both to Chords", () => {
       openSong();
-      go(6);
+      toSlide(6);
       press("Chords");
       expect(counter()).toBe("3 / 5");
       expect(slide()).toHaveTextContent("[Verse 2]");
@@ -613,7 +611,7 @@ describe("StageView", () => {
     it("stays on the part showing, Lyrics to Both", () => {
       openSong();
       press("Lyrics");
-      go(3);
+      toSlide(3);
       expect(slide()).toHaveTextContent("Verse 2 l1");
       press("Both");
       expect(counter()).toBe("5 / 10");

@@ -32,10 +32,13 @@ export const key = (k: string) => fireEvent.keyDown(window, { key: k });
 /** The slide showing. */
 export const slide = () => screen.getByTestId("stage-slide");
 
-/**
- * Gives the slide area a size until the test ends. jsdom lays nothing out, so without this every part fits one slide.
- * Call it inside the test, not in a `beforeEach`.
- */
+/** Whether the button called `name` is pressed in: "true" or "false". */
+export const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+
+/** One part of `n` lines, "Line 1" to "Line n". */
+export const longVerse = (n: number) => `[Verse 1]\n${Array.from({ length: n }, (_, i) => `Line ${i + 1}`).join("\n")}`;
+
+/** Gives the slide area a size until the test ends. jsdom lays nothing out, so without this every part fits one slide. */
 export function slideAreaIs(width: number, height: number | (() => number)) {
   const size = (name: "clientWidth" | "clientHeight", px: () => number) =>
     vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(function (this: HTMLElement) {
@@ -58,7 +61,6 @@ export function fakeResizeObserver() {
         measures.add(measure);
       }
       observe() {}
-      unobserve() {}
       disconnect() {}
     },
   );
@@ -94,4 +96,17 @@ export function serveGig(
   server.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds, setlist });
   server.listSongs.mockResolvedValue(songIds.map((id) => ({ ...servedSong(id), content: undefined })));
   server.getSong.mockImplementation(async (id: string) => servedSong(id, content));
+}
+
+/**
+ * From here on the fake server answers for the song `id` with `answer`, which can ask for the song as it was. Call it
+ * after `serveGig`.
+ */
+export function serveInstead(
+  server: Record<string, ReturnType<typeof vi.fn>>,
+  id: string,
+  answer: (asBefore: () => Promise<ReturnType<typeof servedSong>>) => Promise<unknown>,
+) {
+  const before = server.getSong.getMockImplementation()!;
+  server.getSong.mockImplementation(async (asked: string) => (asked === id ? answer(() => before(asked)) : before(asked)));
 }

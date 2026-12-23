@@ -21,7 +21,7 @@ import { api, ApiError } from "../../src/app/api";
 import { savePdf } from "../../src/app/stagePdfFile";
 import { clearSongCache } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
-import { key, renderStage, serveGig, servedSong } from "./stageHelpers";
+import { key, renderStage, serveGig, serveInstead, servedSong } from "./stageHelpers";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -44,14 +44,8 @@ describe("StageView's Save panel", () => {
   /** Stage showing s1 in the gig sA, s1, sC. */
   const renderFromGig = () => renderStage({ gigId: "g1" });
 
-  /** From here on the server answers for the song `id` with `answer`, which can ask for the song as it was. */
-  function serveInstead(id: string, answer: (asBefore: () => Promise<ReturnType<typeof servedSong>>) => Promise<unknown>) {
-    const before = mocked.getSong.getMockImplementation()!;
-    mocked.getSong.mockImplementation(async (asked: string) => (asked === id ? answer(() => before(asked)) : before(asked)));
-  }
-
-  /** A device that can save for offline (jsdom has no service worker, so by default it can't). */
-  function canSaveOffline() {
+  /** Makes this a device that can save for offline (jsdom has no service worker, so by default it can't). */
+  function giveServiceWorker() {
     Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {} });
   }
 
@@ -60,7 +54,7 @@ describe("StageView's Save panel", () => {
   });
 
   it("offers Save for offline and Save stage PDF from a gig", () => {
-    canSaveOffline();
+    giveServiceWorker();
     serveGig(mocked);
     renderFromGig();
     pressSave();
@@ -77,7 +71,7 @@ describe("StageView's Save panel", () => {
   });
 
   it("offers only Save stage PDF for a song on its own", () => {
-    canSaveOffline();
+    giveServiceWorker();
     renderStage();
     pressSave();
     expect(within(panel()).queryByRole("button", { name: "Save for offline" })).not.toBeInTheDocument();
@@ -86,7 +80,7 @@ describe("StageView's Save panel", () => {
 
   it("leaves nothing drawn over the site when stage is left while asking about a song with no lyrics or chords", async () => {
     serveGig(mocked);
-    serveInstead("sC", async () => servedSong("sC", ""));
+    serveInstead(mocked, "sC", async () => servedSong("sC", ""));
     renderFromGig();
     pressSave();
     makePdf();
@@ -150,7 +144,7 @@ describe("StageView's Save panel", () => {
   it("makes no PDF when a song won't load, names it, and tries again", async () => {
     serveGig(mocked);
     let asked = 0;
-    serveInstead("sC", async (asBefore) => {
+    serveInstead(mocked, "sC", async (asBefore) => {
       if (++asked === 1) throw new ApiError(500, "down");
       return asBefore();
     });
@@ -168,7 +162,7 @@ describe("StageView's Save panel", () => {
 
   it("asks before a PDF with a song with no lyrics or chords, and makes nothing on Cancel", async () => {
     serveGig(mocked);
-    serveInstead("sC", async () => servedSong("sC", ""));
+    serveInstead(mocked, "sC", async () => servedSong("sC", ""));
     renderFromGig();
     pressSave();
     makePdf();
@@ -186,7 +180,7 @@ describe("StageView's Save panel", () => {
   async function startSlowPdf() {
     let release: () => void = () => {};
     serveGig(mocked);
-    serveInstead("s1", async (asBefore) => {
+    serveInstead(mocked, "s1", async (asBefore) => {
       await new Promise<void>((r) => (release = r));
       return asBefore();
     });
