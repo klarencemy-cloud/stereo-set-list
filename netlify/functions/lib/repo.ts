@@ -774,12 +774,13 @@ export function makeRepo(kv: KV) {
       const clean = checkString("title", title.trim(), LIMITS.title);
       const t = await getTrack(id);
       if (!t) throw new NotFoundError("track not found");
-      const next: Track = { ...t, title: clean };
       // Song first: it's the title people see, so a failure after this still shows the right name.
       if (t.songId) {
         await modify<Song>(`songs/${t.songId}`, (song) => ({ ...song, title: clean, updatedAt: nextStamp(song.updatedAt) }));
       }
-      await writeJson(`tracks/${id}`, next);
+      // Only the title changes, on the recording as it is now. One deleted meanwhile stays deleted.
+      const next = await modify<Track>(`tracks/${id}`, (latest) => ({ ...latest, title: clean }));
+      if (!next) throw new NotFoundError("track not found");
       return next;
     },
     /** Deletes uploads that never finished and are older than `maxAgeMs`. Returns how many were removed. */
