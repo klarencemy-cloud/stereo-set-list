@@ -359,6 +359,25 @@ describe("Tuner", () => {
     expect(lit()).toEqual(["♭ ◀"]);
   });
 
+  it("tells a screen reader the note and which way to turn, not every change of cents", async () => {
+    renderTools();
+    const play = await startListening();
+    const said = document.querySelector("#tuner-said")!;
+    expect(said).toHaveAttribute("aria-live", "polite");
+    expect(document.querySelector(".tuner-display")).not.toHaveAttribute("aria-live");
+    const heard: string[] = [];
+    const watch = new MutationObserver(() => heard.push(said.textContent!));
+    watch.observe(said, { childList: true, characterData: true, subtree: true });
+    for (const off of [-20, -24, -18, -22]) await play(sine(110 * Math.pow(2, off / 1200)), 600);
+    await play(sine(110 * Math.pow(2, 20 / 1200)), 600);
+    await play(sine(110), 2500);
+    watch.disconnect();
+    expect(heard.filter((t) => t.includes("tune up"))).toEqual(["A2, tune up"]);
+    expect(heard.filter((t) => t.includes("tune down"))).toEqual(["A2, tune down"]);
+    expect(heard[heard.length - 1]).toBe("A2, in tune");
+    expect(heard.length).toBeLessThanOrEqual(5);
+  });
+
   it("turns the microphone off on Stop and when leaving the page", async () => {
     const { unmount } = renderTools();
     fireEvent.click(screen.getByRole("button", { name: "Start tuner" }));
@@ -513,5 +532,47 @@ describe("Tools page tabs", () => {
     expect(panel(tuner)).not.toHaveClass("active");
     // Still mounted: switching never stops the tuner's microphone or the metronome.
     expect(within(panel(tuner)).getByRole("button", { name: "Start tuner" })).toBeInTheDocument();
+  });
+});
+
+describe("the tuner and the metronome together on an iPhone", () => {
+  // An iPhone page that says it only plays sound isn't given the microphone.
+  const session = { type: "auto" };
+  beforeEach(() => {
+    session.type = "auto";
+    Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
+  });
+  afterEach(() => {
+    delete (navigator as { audioSession?: unknown }).audioSession;
+  });
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("asks for the microphone as a page that also listens, even after the metronome has played", async () => {
+    let whenAsked = "";
+    getUserMedia.mockImplementation(async () => {
+      whenAsked = session.type;
+      return { getTracks: () => [track] };
+    });
+    renderTools();
+    press("Start");
+    expect(session.type).toBe("playback");
+    press("Start tuner");
+    await screen.findByRole("button", { name: "Stop tuner" });
+    expect(whenAsked).toBe("play-and-record");
+    // Starting the metronome again doesn't take the microphone away.
+    press("Stop");
+    press("Start");
+    expect(session.type).toBe("play-and-record");
+    // Without the tuner the clicks go back to playing whatever the silent switch says.
+    press("Stop tuner");
+    expect(session.type).toBe("playback");
+  });
+
+  it("lets go of the microphone's sound mode when the microphone is refused", async () => {
+    getUserMedia.mockRejectedValue(Object.assign(new Error("denied"), { name: "NotAllowedError" }));
+    renderTools();
+    press("Start tuner");
+    await screen.findByRole("alert");
+    expect(session.type).not.toBe("play-and-record");
   });
 });

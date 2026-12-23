@@ -53,17 +53,21 @@ export function linkImportEndpoint<C extends string>(
   });
 }
 
-/** Wrap a handler so repo errors become HTTP responses. */
+/** The response for an error thrown by a handler. */
+function errorResponse(e: unknown): Response {
+  if (e instanceof ValidationError) return json({ message: e.message }, 400);
+  if (e instanceof NotFoundError) return json({ message: e.message }, 404);
+  if (e instanceof ConflictError) return json({ message: e.message, current: e.current }, 409);
+  console.error(e);
+  return json({ message: "Something went wrong" }, 500);
+}
+
+/** Wrap a handler so repo errors become HTTP responses, and every response carries the headers public/_headers gives pages. */
 export function guard(fn: (req: Request) => Promise<Response>) {
   return async (req: Request): Promise<Response> => {
-    try {
-      return await fn(req);
-    } catch (e) {
-      if (e instanceof ValidationError) return json({ message: e.message }, 400);
-      if (e instanceof NotFoundError) return json({ message: e.message }, 404);
-      if (e instanceof ConflictError) return json({ message: e.message, current: e.current }, 409);
-      console.error(e);
-      return json({ message: "Something went wrong" }, 500);
-    }
+    const res = await fn(req).catch(errorResponse);
+    res.headers.set("X-Robots-Tag", "noindex");
+    res.headers.set("X-Content-Type-Options", "nosniff");
+    return res;
   };
 }

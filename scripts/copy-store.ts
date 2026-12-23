@@ -1,21 +1,26 @@
 // Copies everything the site stores from one backend to the other, then checks the copy.
-// Usage: node --env-file=.env --import tsx scripts/copy-store.ts --from blobs --to supabase --namespace dev [--dry-run]
+// Usage: node --env-file=.env --import tsx scripts/copy-store.ts --from blobs --to supabase --namespace dev [--dry-run] [--allow-delete]
 // Prints counts and key names only, never a setting's value.
 import { blobsKV, type KV } from "../netlify/functions/lib/kv";
 import { supabaseKV } from "../netlify/functions/lib/supabaseKV";
 import { mirrorStore } from "./lib/mirror";
 
 const USAGE =
-  "usage: copy-store --from blobs|supabase --to blobs|supabase --namespace <ns> [--dry-run]\n" +
-  "  --from and --to must differ; --namespace (prod, dev, …) is the Supabase side and has no default.";
+  "usage: copy-store --from blobs|supabase --to blobs|supabase --namespace <ns> [--dry-run] [--allow-delete]\n" +
+  "  --from and --to must differ; --namespace (prod, dev, …) is the Supabase side and has no default.\n" +
+  "  --allow-delete also deletes what only the target has; without it, such a copy stops before changing anything.";
 
 type Backend = "blobs" | "supabase";
 
 function parseArgs(argv: string[]) {
-  const out: { from?: string; to?: string; namespace?: string; dryRun: boolean } = { dryRun: false };
+  const out: { from?: string; to?: string; namespace?: string; dryRun: boolean; allowDelete: boolean } = {
+    dryRun: false,
+    allowDelete: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--dry-run") out.dryRun = true;
+    else if (a === "--allow-delete") out.allowDelete = true;
     else if (a === "--from" || a === "--to" || a === "--namespace") {
       const v = argv[++i];
       if (v === undefined || v.startsWith("--")) throw new Error(`${a} needs a value`);
@@ -26,7 +31,7 @@ function parseArgs(argv: string[]) {
   if (!isBackend(out.from) || !isBackend(out.to)) throw new Error("--from and --to must be blobs or supabase");
   if (out.from === out.to) throw new Error("--from and --to must differ");
   if (!out.namespace) throw new Error("--namespace is required");
-  return { from: out.from, to: out.to, namespace: out.namespace, dryRun: out.dryRun };
+  return { from: out.from, to: out.to, namespace: out.namespace, dryRun: out.dryRun, allowDelete: out.allowDelete };
 }
 
 function need(name: string): string {
@@ -52,6 +57,7 @@ async function main(): Promise<number> {
   console.log(label);
   const report = await mirrorStore(open(args.from, args.namespace), open(args.to, args.namespace), {
     dryRun: args.dryRun,
+    allowDelete: args.allowDelete,
     log: (line) => console.log(line),
   });
   console.log(JSON.stringify(report, null, 2));

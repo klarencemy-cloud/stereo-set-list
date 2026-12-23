@@ -136,6 +136,10 @@ export default function Tuner() {
   const sharp = note !== null && !inTune && !holding && cents > 0;
   const needleRef = useNeedle(note ? Math.max(-50, Math.min(50, note.exactCents)) : null);
 
+  /** What a screen reader hears: the note and which way to turn, said again only when that changes. */
+  const advice = inTune ? "in tune" : lock.phase !== "off" ? "almost in tune" : cents < 0 ? "tune up" : "tune down";
+  const said = note ? `${note.name}${note.octave}, ${advice}` : "";
+
   const tone = inTune ? " in-tune" : holding || lock.phase === "near" ? " near" : "";
 
   return (
@@ -149,7 +153,8 @@ export default function Tuner() {
           </span>
         )}
       </div>
-      <div className="tuner-display" aria-live="polite">
+      <p id="tuner-said" className="sr-only" aria-live="polite">{said}</p>
+      <div className="tuner-display">
         <div className={`tuner-note${note ? "" : " idle"}`}>
           {note ? (
             <>

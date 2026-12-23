@@ -794,6 +794,8 @@ describe("SongFormPage redesign", () => {
     expect(document.querySelector(".chords-write")).not.toHaveClass("active");
     const box = screen.getByLabelText("Chords") as HTMLTextAreaElement;
     const before = parseFloat(box.style.fontSize);
+    // Under 16px, an iPhone zooms the page in when the box is tapped.
+    expect(before).toBeGreaterThanOrEqual(16);
     fireEvent.click(screen.getByRole("button", { name: "Bigger editor text" }));
     expect(parseFloat(box.style.fontSize)).toBeGreaterThan(before);
     fireEvent.click(screen.getByRole("button", { name: "Smaller editor text" }));
@@ -816,5 +818,105 @@ describe("SongFormPage redesign", () => {
     renderEdit();
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs/s1");
+  });
+});
+
+describe("SongFormPage before the song has loaded", () => {
+  it("shows no form to type in (or save) while the song loads", async () => {
+    let arrive = (_: unknown) => {};
+    mocked.getSong.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    renderEdit();
+    expect(await screen.findByTestId("skeleton")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs/s1");
+    await act(async () => arrive(stored));
+    expect(screen.getByLabelText("Title")).toHaveValue("Stored");
+  });
+
+  it("turns Save off while another song loads, so the first song's text can't be saved over it", async () => {
+    mocked.getSong.mockResolvedValueOnce(stored).mockReturnValue(new Promise(() => {}));
+    const router = renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    await act(async () => void router.navigate("/songs/s2/edit"));
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("when the song can't load, says so and tries again, never offering a blank form over the song", async () => {
+    mocked.getSong.mockRejectedValueOnce(new ApiError(0, "Can't reach the server. Check your connection."));
+    renderEdit();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server.");
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    mocked.getSong.mockResolvedValue(stored);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(mocked.updateSong).not.toHaveBeenCalled();
+  });
+});
+
+describe("SongFormPage correcting the original key", () => {
+  async function correctTo(key: string, song: object) {
+    mocked.getSong.mockResolvedValue({ ...stored, ...song });
+    mocked.updateSong.mockResolvedValue(stored);
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    fireEvent.change(screen.getByLabelText("Original key"), { target: { value: key } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    return mocked.updateSong.mock.calls[0][1];
+  }
+
+  it("moves the band key along when nobody had transposed the song, so its chords stay as written", async () => {
+    expect(await correctTo("G", { originalKey: "C", bandKey: "C" })).toEqual({ originalKey: "G", bandKey: "G" });
+  });
+
+  it("keeps a band key the band had chosen", async () => {
+    expect(await correctTo("G", { originalKey: "C", bandKey: "D" })).toEqual({ originalKey: "G" });
+  });
+
+  it("keeps the chosen band key even when a passing choice happens to match it", async () => {
+    mocked.getSong.mockResolvedValue({ ...stored, originalKey: "C", bandKey: "D" });
+    mocked.updateSong.mockResolvedValue(stored);
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    const select = screen.getByLabelText("Original key");
+    fireEvent.change(select, { target: { value: "D" } });
+    fireEvent.change(select, { target: { value: "G" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocked.updateSong.mock.calls[0][1]).toEqual({ originalKey: "G" }));
+  });
+});
+
+describe("SongFormPage says what stops Save", () => {
+  const save = () => screen.getByRole("button", { name: "Save" });
+  const NEEDS_TITLE = "To save, give the song a title.";
+
+  it("says a title is needed, by the button and to screen readers, until there is one", () => {
+    renderForm();
+    expect(screen.getByText(NEEDS_TITLE)).toBeInTheDocument();
+    expect(save()).toHaveAccessibleDescription(NEEDS_TITLE);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New one" } });
+    expect(screen.queryByText(NEEDS_TITLE)).toBeNull();
+    expect(save()).toBeEnabled();
+    expect(save()).not.toHaveAccessibleDescription();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  " } });
+    expect(screen.getByText(NEEDS_TITLE)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Tempo (BPM)", "999", /^Tempo must be a whole number/],
+    ["Spotify link", "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", /^Paste one song's link from Spotify/],
+    ["YouTube link", "https://www.youtube.com/playlist?list=PL123", /^Paste one video's link from YouTube/],
+  ])("announces a wrong %s and ties the message to its box", async (label, value, message) => {
+    renderForm();
+    const box = screen.getByLabelText(label);
+    expect(box).not.toHaveAccessibleDescription();
+    fireEvent.change(box, { target: { value } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(box).toBeInvalid();
+    expect(box).toHaveAccessibleDescription(message);
   });
 });

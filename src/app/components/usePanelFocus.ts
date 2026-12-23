@@ -1,0 +1,40 @@
+import { useEffect, useRef } from "react";
+import type { RefObject } from "react";
+
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), iframe, [contenteditable="true"]';
+
+/**
+ * What every menu, sheet and dialog laid over the page does with the keyboard's (and screen reader's) focus while
+ * `open`: it moves onto the panel, Tab goes round inside it, Escape calls `onEscape`, and once closed it goes back to
+ * what opened it. The panel needs `tabIndex={-1}`, so it can take the focus itself.
+ */
+export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEscape?: () => void): void {
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+
+  useEffect(() => {
+    if (!open) return;
+    const el = panel.current;
+    const opener = document.activeElement as HTMLElement | null;
+    el?.focus({ preventScroll: true });
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") return escape.current?.();
+      if (e.key !== "Tab" || !el) return;
+      const stops = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const at = document.activeElement;
+      const [first, last] = [stops[0], stops[stops.length - 1]];
+      const leaving = !el.contains(at) || at === (e.shiftKey ? first : last) || (e.shiftKey && at === el);
+      if (!first || !leaving) return;
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      // Only when closing left the focus nowhere (or in the panel): something else may have taken it meanwhile.
+      const at = document.activeElement;
+      if (!at || at === document.body || el?.contains(at)) opener?.focus?.({ preventScroll: true });
+    };
+  }, [open, panel]);
+}

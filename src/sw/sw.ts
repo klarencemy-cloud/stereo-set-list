@@ -7,14 +7,15 @@ import {
   NETWORK_TIMEOUT_MS,
   SHELL_CACHE,
   SHELL_KEY,
+  afterChange,
   cacheFirst,
-  invalidationKeys,
+  dropOldestTrack,
   networkFirst,
+  readApi,
   routeFor,
-  saveShell,
   savedAudioToDrop,
   serveTrackAudio,
-  staleAfterTrackChange,
+  updateShell,
 } from "./strategy";
 
 // A narrow view of the worker globals we use; the "webworker" lib clashes with "DOM" in one tsconfig.
@@ -40,7 +41,7 @@ sw.addEventListener("install", (event) => {
       // Fetch "/" rather than "/index.html": a host may redirect the latter, and a
       // redirected response can't be used to answer a page navigation.
       const res = await fetch("/", { cache: "no-store" });
-      if (res.ok) await saveShell(res, shell, (url) => fetch(url));
+      if (res.ok) await updateShell(res, shell, (url) => fetch(url));
       await sw.skipWaiting();
     })(),
   );
@@ -58,6 +59,9 @@ sw.addEventListener("activate", (event) => {
   );
 });
 
+/** Drops the recording saved longest ago: the words to a gig matter more. */
+const makeRoom = async () => dropOldestTrack(await caches.open(AUDIO_CACHE));
+
 sw.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
@@ -68,10 +72,7 @@ sw.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req).then(async (res) => {
         if (res.ok) {
-          const cache = await caches.open(API_CACHE);
-          const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
-          const stale = [...invalidationKeys(url), ...staleAfterTrackChange(req.method, url, saved)];
-          await Promise.all(stale.map((key) => cache.delete(key)));
+          await afterChange(req.method, url, res.clone(), await caches.open(API_CACHE), makeRoom);
           const audio = await caches.open(AUDIO_CACHE);
           const savedAudio = (await audio.keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);
           await Promise.all(savedAudioToDrop(req.method, url, savedAudio).map((key) => audio.delete(key)));
@@ -94,12 +95,12 @@ sw.addEventListener("fetch", (event) => {
     caches.open(cacheName).then((cache) => {
       if (route === "asset" || route === "cover") return cacheFirst(url.pathname, cache, () => fetch(req));
       if (route === "api") {
-        const timeout = req.headers.has(FRESH_HEADER) ? Infinity : NETWORK_TIMEOUT_MS;
-        return networkFirst(url.pathname, cache, () => fetch(req), timeout);
+        return readApi(url.pathname, cache, () => fetch(req), req.headers.has(FRESH_HEADER), makeRoom);
       }
+      if (route === "logo") return networkFirst(url.pathname, cache, () => fetch(req));
       // A new app page replaces the saved one only after its scripts are saved, in the background.
       return networkFirst(SHELL_KEY, cache, () => fetch(req), NETWORK_TIMEOUT_MS, async (res) => {
-        event.waitUntil(saveShell(res, cache, (asset) => fetch(asset)).catch(() => {}));
+        event.waitUntil(updateShell(res, cache, (asset) => fetch(asset)).catch(() => {}));
       });
     }),
   );

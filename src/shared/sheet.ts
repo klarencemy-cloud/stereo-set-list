@@ -60,9 +60,8 @@ export function transposeContent(content: string, fromKey: string, toKey: string
     .join("\n");
 }
 
-function isFillerToken(token: string): boolean {
-  return /^x\d+$/i.test(token) || token === "|" || token === "-";
-}
+/** Marks that sit on a chord line between the chords: x2, (x4), |, ||, -, /, %, ( ), and N.C. for no chord. */
+const CHORD_FILLER_RE = /^(\(?x\d+\)?|\|+|-+|\/+|%|[()]+|N\.?C\.?)$/i;
 
 export function markupFromPlainText(text: string): string {
   return text
@@ -70,7 +69,7 @@ export function markupFromPlainText(text: string): string {
     .map((line) => {
       const tokens = line.split(/\s+/).filter((t) => t.length > 0);
       const isChordLine =
-        tokens.some(isChord) && tokens.every((t) => isChord(t) || isFillerToken(t));
+        tokens.some(isChord) && tokens.every((t) => isChord(t) || CHORD_FILLER_RE.test(t));
       if (!isChordLine) return line;
       return line.replace(/\S+/g, (t) => (isChord(t) ? `[ch]${t}[/ch]` : t));
     })
@@ -115,8 +114,6 @@ export function mergeEditedText(originalMarkup: string, editedPlain: string): st
 type Line = Extract<SheetLine, { kind: "line" }>;
 
 const TAB_LINE_RE = /^[a-gA-G][#b]?\|.*-/;
-/** Repeat marks, bar lines and brackets that sit on a chord line: x2, (x4), |, ||, -, /, %, ( ). */
-const CHORD_FILLER_RE = /^(\(?x\d+\)?|\|+|-+|\/+|%|[()]+)$/i;
 
 /** Parts as read aloud: their chords and words in order, the markup taken out. */
 export function plainOfParts(parts: SheetPart[]): string {

@@ -8,9 +8,13 @@ export interface SupabaseKVOptions {
   namespace: string;
   /** Rows per list request. PostgREST caps a response at 1000 rows by default. */
   pageSize?: number;
+  /** Reaches Supabase; tests pass a stand-in. */
+  fetch?: typeof fetch;
 }
 
 const BUCKET = "band";
+/** Rows per request when their text comes along: a chord sheet can be 100 KB, and a function's memory is limited. */
+const TEXT_PAGE = 250;
 
 export function isValidNamespace(ns: string): boolean {
   return /^[a-z0-9-]{1,40}$/.test(ns);
@@ -31,6 +35,7 @@ export function supabaseKV(opts: SupabaseKVOptions): KV {
   const pageSize = opts.pageSize ?? 1000;
   const db = createClient(opts.url, opts.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    ...(opts.fetch ? { global: { fetch: opts.fetch } } : {}),
   });
   const table = () => db.from("kv");
   const bucket = () => db.storage.from(BUCKET);
@@ -55,6 +60,27 @@ export function supabaseKV(opts: SupabaseKVOptions): KV {
       k,
       await table().upsert({ namespace: ns, key: k, value, is_bytes: isBytes }, { onConflict: "namespace,key" }),
     );
+  }
+
+  /** Every row whose key starts with `prefix`, in key order, `size` to a request; with their text when asked for. */
+  async function rowsUnder(prefix: string, size: number, withText = false): Promise<{ key: string; value?: string | null }[]> {
+    const rows: { key: string; value?: string | null }[] = [];
+    for (let from = 0; ; from += size) {
+      const page = check(
+        "list",
+        prefix,
+        await table()
+          .select(withText ? "key, value" : "key")
+          .eq("namespace", ns)
+          .like("key", `${escapeLike(prefix)}%`)
+          .order("key")
+          .range(from, from + size - 1),
+      ) as unknown as { key: string; value?: string | null }[];
+      rows.push(...page);
+      if (page.length < size) break;
+    }
+    // PostgREST also reads `*` in a like pattern as a wildcard, and it can't be escaped there.
+    return rows.filter((r) => r.key.startsWith(prefix));
   }
 
   return {
@@ -104,31 +130,18 @@ export function supabaseKV(opts: SupabaseKVOptions): KV {
       await upsertRow("write", k, null, true);
     },
     async delete(k) {
-      const data = check(
-        "delete",
-        k,
-        await table().delete().eq("namespace", ns).eq("key", k).select("is_bytes"),
-      ) as { is_bytes: boolean }[] | null;
-      if (data?.some((r) => r.is_bytes)) check("remove", k, await bucket().remove([path(k)]));
+      // Object first, row second (the reverse of writing): if removing the object fails, its row still lists it, so
+      // deleting again finds it. The other way round the file would stay in the bucket with nothing pointing at it.
+      const r = await row(k);
+      if (r?.is_bytes) check("remove", k, await bucket().remove([path(k)]));
+      if (r) check("delete", k, await table().delete().eq("namespace", ns).eq("key", k));
     },
     async list(prefix) {
-      const keys: string[] = [];
-      for (let from = 0; ; from += pageSize) {
-        const page = check(
-          "list",
-          prefix,
-          await table()
-            .select("key")
-            .eq("namespace", ns)
-            .like("key", `${escapeLike(prefix)}%`)
-            .order("key")
-            .range(from, from + pageSize - 1),
-        ) as { key: string }[];
-        keys.push(...page.map((r) => r.key));
-        if (page.length < pageSize) break;
-      }
-      // PostgREST also reads `*` in a like pattern as a wildcard, and it can't be escaped there.
-      return keys.filter((k) => k.startsWith(prefix));
+      return (await rowsUnder(prefix, pageSize)).map((r) => r.key);
+    },
+    async getAllText(prefix) {
+      const rows = await rowsUnder(prefix, Math.min(pageSize, TEXT_PAGE), true);
+      return rows.filter((r) => typeof r.value === "string").map((r) => r.value!);
     },
   };
 }

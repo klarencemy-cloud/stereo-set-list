@@ -159,3 +159,41 @@ describe("saveGigForOffline", () => {
     expect(NOT_READY).toBe("Offline mode is still setting up. Reload the page and try again.");
   });
 });
+
+describe("saveGigForOffline counts only what the phone really kept", () => {
+  const kept = new Set<string>();
+  beforeEach(() => {
+    Object.values(mocked).forEach((f) => f.mockReset());
+    mocked.listGigs.mockResolvedValue([]);
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a", "b"] });
+    mocked.listSongs.mockResolvedValue([{ id: "a" }, { id: "b" }]);
+    mocked.getSong.mockImplementation(async (id: string) => ({ id }));
+    mockServiceWorker({ register: vi.fn(), controller: {} });
+    kept.clear();
+    for (const k of ["/api/gigs/g1", "/api/songs", "/api/songs/a", "/api/songs/b"]) kept.add(k);
+    vi.stubGlobal("caches", { match: async (key: string) => (kept.has(key) ? new Response("{}") : undefined) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("counts every song when all are there", async () => {
+    expect(await saveGigForOffline("g1")).toEqual({ saved: 2, total: 2 });
+  });
+
+  it("doesn't count a song that loaded but couldn't be stored (storage full)", async () => {
+    kept.delete("/api/songs/b");
+    expect(await saveGigForOffline("g1")).toEqual({ saved: 1, total: 2 });
+  });
+
+  it("fails when the gig itself, or the songs list it needs, wasn't stored", async () => {
+    for (const k of ["/api/gigs/g1", "/api/songs"]) {
+      kept.delete(k);
+      await expect(saveGigForOffline("g1")).rejects.toThrow();
+      kept.add(k);
+    }
+  });
+
+  it("asks the server for each song, however slow, rather than settle for an old copy", async () => {
+    await saveGigForOffline("g1");
+    expect(mocked.getSong).toHaveBeenCalledWith("a", { fresh: true });
+  });
+});

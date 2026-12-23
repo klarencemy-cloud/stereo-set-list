@@ -316,3 +316,48 @@ describe("songCache", () => {
     expect(mocked.getGig).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("a gig with a song the saved Songs list doesn't know", () => {
+  const row = (id: string) => toSongSummary(song(id));
+  const gigWith = (...ids: string[]) => ({ id: "g1", name: "G", date: "2026-12-20", setlist: ids.map((songId) => ({ type: "song", songId })), songIds: ids });
+
+  it("asks for the list again, so stage and Next don't skip the song", async () => {
+    mocked.listSongs.mockResolvedValueOnce([row("s1")]).mockResolvedValue([row("s1"), row("s2")]);
+    mocked.getGig.mockResolvedValue(gigWith("s1", "s2"));
+    await loadList("songs");
+    expect((await loadSetlist("g1")).ids).toEqual(["s1", "s2"]);
+    expect(mocked.listSongs).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the list it has when asking again fails", async () => {
+    mocked.listSongs.mockResolvedValueOnce([row("s1")]).mockRejectedValue(new ApiError(0, "offline"));
+    mocked.getGig.mockResolvedValue(gigWith("s1", "s2"));
+    await loadList("songs");
+    expect((await loadSetlist("g1")).ids).toEqual(["s1"]);
+  });
+
+  it("doesn't ask again when every song is known", async () => {
+    mocked.listSongs.mockResolvedValue([row("s1")]);
+    mocked.getGig.mockResolvedValue(gigWith("s1"));
+    await loadSetlist("g1");
+    expect(mocked.listSongs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("prefetchSong for a song already on this phone", () => {
+  it("asks nothing, even when the copy is old: opening the song refreshes it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await loadSong("s1");
+    vi.setSystemTime(Date.now() + CACHE_TTL_MS + 1);
+    await prefetchSong("s1");
+    expect(mocked.getSong).toHaveBeenCalledTimes(1);
+    await loadSong("s1");
+    expect(mocked.getSong).toHaveBeenCalledTimes(2);
+  });
+
+  it("says when the song is here, and never fails", async () => {
+    expect(await prefetchSong("s1")).toBe(true);
+    mocked.getSong.mockRejectedValue(new ApiError(0, "offline"));
+    expect(await prefetchSong("s2")).toBe(false);
+  });
+});

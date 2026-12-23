@@ -20,11 +20,19 @@ const FLAT_MINOR = new Set(["Dm", "Gm", "Cm", "Fm", "Bbm", "Ebm"]);
 
 // Suffix is an allow-list of chord-quality parts so ordinary words are not chords.
 const CHORD_RE =
-  /^(\(?)([A-G][#b]?)((?:maj|min|dim|aug|sus|add|m|M|\+|\u00b0|\u00f8|b|#|-|\d+)*)(?:\/([A-G][#b]?))?(\)?)$/;
+  /^(\(?)([A-G][#b]?)((?:maj|min|dim|aug|sus|add|m|M|\+|\u00b0|\u00f8|b|#|-|\d|\((?:maj|min|dim|aug|sus|add|omit|no|m|M|\+|b|#|-|,|\/|\d)+\))*)(?:\/([A-G][#b]?))?(\)?)$/;
 
 function noteIndex(note: string): number {
   const i = SHARP_NAMES.indexOf(note);
   return i >= 0 ? i : FLAT_NAMES.indexOf(note);
+}
+
+/** The other names of four notes. A chord can be written with one (C#/E# in F#, Cb in Gb); no key here is. */
+const OTHER_NAMES: Record<string, number> = { Cb: 11, "B#": 0, Fb: 4, "E#": 5 };
+
+/** A chord's note, which can have a name no key has; -1 when it is no note at all. */
+function chordNoteIndex(note: string): number {
+  return OTHER_NAMES[note] ?? noteIndex(note);
 }
 
 function rootOf(key: string): string {
@@ -51,7 +59,7 @@ export function transposeKey(key: string, semitones: number): string {
 }
 
 function shiftNote(note: string, semitones: number, useFlats: boolean): string {
-  const idx = (((noteIndex(note) + semitones) % 12) + 12) % 12;
+  const idx = (((chordNoteIndex(note) + semitones) % 12) + 12) % 12;
   return (useFlats ? FLAT_NAMES : SHARP_NAMES)[idx];
 }
 
@@ -70,16 +78,18 @@ export function isValidKey(key: string): boolean {
 const LOOSE_CHORD_RE = /^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/;
 
 export function transposeChord(chord: string, semitones: number, useFlats: boolean): string {
-  // Only a leading "(" pairs with a trailing ")", so "C7(b9)" keeps its suffix intact.
-  const bracketed = chord.length > 2 && chord.startsWith("(") && chord.endsWith(")");
-  const inner = bracketed ? chord.slice(1, -1) : chord;
+  // Brackets around the chord, or just one of them ("(G" and "D)" in "(G  D)"). A ")" that closes a bracket inside the
+  // chord is part of it, so "C7(b9)" keeps its suffix intact.
+  const open = chord.startsWith("(") ? "(" : "";
+  const rest = chord.slice(open.length);
+  const close = rest.endsWith(")") && rest.split(")").length > rest.split("(").length ? ")" : "";
+  const inner = close ? rest.slice(0, -1) : rest;
   const m = LOOSE_CHORD_RE.exec(inner);
   if (!m) return chord;
   const [, root, suffix, bass] = m;
-  if (noteIndex(root) < 0 || (bass && noteIndex(bass) < 0)) return chord;
+  if (chordNoteIndex(root) < 0 || (bass && chordNoteIndex(bass) < 0)) return chord;
   const newBass = bass ? "/" + shiftNote(bass, semitones, useFlats) : "";
-  const out = shiftNote(root, semitones, useFlats) + suffix + newBass;
-  return bracketed ? `(${out})` : out;
+  return open + shiftNote(root, semitones, useFlats) + suffix + newBass + close;
 }
 
 /**

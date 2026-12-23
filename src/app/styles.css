@@ -15,12 +15,12 @@
   --chord: var(--accent-ink);
   --error: #b00020;
   /* Tuner: in tune, and the meter's track. */
-  --good: #1a9e45;
+  --good: #137a35;
   --track: #f1f1ec;
   /* Redesign tokens. raised: chips, inputs on cards, floating bars. key: the key chip. */
   --raised: #f1f1ec;
   --key-bg: rgba(0, 114, 163, 0.12);
-  --key-text: #0072a3;
+  --key-text: #005f88;
   --radius-card: 14px;
   --radius-ctl: 10px;
   --topbar-h: 56px;
@@ -302,6 +302,8 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
 }
 
 :focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+/* A panel takes the focus when it opens, but is no control: no ring round all of it. */
+[tabindex="-1"]:focus-visible { outline: none; }
 
 /* Chord view */
 :root { --chord-bg: #e9e9e9; --pill-yellow: var(--brand-yellow); --pill-yellow-text: #1c1c1e; }
@@ -647,7 +649,8 @@ body.stage { padding-bottom: 0; }
 /* A stage note: part of its line, in the chord colour, told apart by its plain italic letters. */
 .stage-note { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-style: italic; font-weight: 700; }
 .stage-writing-notes .stage-row { cursor: pointer; }
-.stage-note-panel { flex-wrap: nowrap; width: min(640px, calc(100vw - 16px)); width: min(640px, calc(100cqw - 16px)); }
+/* min-height: as tall with its hint as with its box, so opening a note doesn't move the lines. */
+.stage-note-panel { flex-wrap: nowrap; min-height: 70px; width: min(640px, calc(100vw - 16px)); width: min(640px, calc(100cqw - 16px)); }
 .stage-note-panel p { margin: 0; }
 /* Stage's Download panel: its message or question takes a line of its own above the buttons. */
 .stage-download p { margin: 0; flex: 1 1 100%; }
@@ -755,7 +758,7 @@ body.stage { padding-bottom: 0; }
 /* The - / + buttons do the stepping, so the browser's spinners are hidden to keep the box narrow. */
 .tuner-ref-input {
   width: 4ch; padding: 0; border: 0; background: transparent; color: var(--text); text-align: center;
-  font: inherit; font-size: 15px; font-weight: 700; outline: none; -moz-appearance: textfield; appearance: textfield;
+  font: inherit; font-size: 16px; font-weight: 700; outline: none; -moz-appearance: textfield; appearance: textfield;
 }
 .tuner-ref-input::-webkit-inner-spin-button, .tuner-ref-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .tuner-ref-unit { font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -978,7 +981,7 @@ body.stage { padding-bottom: 0; }
 .list-row.editing { gap: 6px; min-height: 52px; padding: 4px 0; border-bottom-color: var(--raised); }
 .list-row.editing .setlist-line { flex: 1 1 0; flex-basis: 0; min-width: 0; }
 .list-row.editing .setlist-note-edit { padding-left: 50px; padding-bottom: 6px; }
-.list-row.editing .setlist-note-edit .input { min-height: 40px; padding: 6px 10px; font-size: 14px; background: var(--raised); border-color: transparent; }
+.list-row.editing .setlist-note-edit .input { min-height: 40px; padding: 6px 10px; font-size: 16px; background: var(--raised); border-color: transparent; }
 .list-row.editing.setlist-break .input { font-weight: 700; color: var(--accent-ink); }
 .drag-handle { color: var(--muted); }
 .remove-btn { color: var(--muted); flex: none; }
@@ -1081,10 +1084,11 @@ body.stage { padding-bottom: 0; }
 }
 .bar-next { justify-content: flex-end; text-align: right; }
 .bar-next > .icon { color: var(--accent-ink); flex: none; }
-.bar-end { color: var(--muted); opacity: 0.7; }
+.bar-end { color: var(--muted); }
 .bar-next-text { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; line-height: 1.2; }
 .bar-next-cap { color: var(--muted); font-size: 11px; }
-.bar-next-title { max-width: 120px; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 100%: never wider than its side of the bar. Wider, it lay over the Speed button and took its taps. */
+.bar-next-title { max-width: min(120px, 100%); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-middle { display: flex; align-items: center; gap: 6px; }
 .bar-play {
   display: inline-flex;
@@ -1267,15 +1271,17 @@ body.stage { padding-bottom: 0; }
 }
 .audio-card-time { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .audio-card-seek {
-  flex: 1; min-width: 0; height: 4px; margin: 0; appearance: none; border-radius: 2px; cursor: pointer;
-  background: linear-gradient(to right, var(--accent) var(--filled), var(--border) var(--filled));
+  /* As tall as the buttons beside it, so a finger can grab it; only the 4px line in its middle is drawn. */
+  flex: 1; min-width: 0; height: 40px; margin: 0; appearance: none; cursor: pointer;
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--border) var(--filled)) center / 100% 4px no-repeat;
 }
 .audio-card-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
 .audio-card-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
-body.has-player main.page { padding-bottom: 140px; }
+/* Room for the card at its tallest: on Android the volume has a line of its own. */
+body.has-player main.page { padding-bottom: 168px; }
 /* On a song opened from a gig the card sits just above the song bar (64px tall), so neither covers the other. */
 .has-song-bar ~ .now-playing { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px + 74px); }
-body.has-player main.page.has-song-bar { padding-bottom: 200px; }
+body.has-player main.page.has-song-bar { padding-bottom: 242px; }
 body.stage .now-playing { display: none; }
 @media (min-width: 900px) {
   .track-more-btn { display: none; }

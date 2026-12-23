@@ -1,3 +1,5 @@
+import { flashesOn } from "../metronome/schedule";
+
 /** The beat being shown: position in the bar plus a counter that changes every beat (to restart the flash). */
 export type ShownBeat = { index: number; n: number } | null;
 
@@ -7,7 +9,7 @@ export default function BeatDisplay({ bpm, beatsPerBar, beat }: { bpm: number; b
     <>
       <div
         key={beat?.n ?? "idle"}
-        className={`metro-flash${beat ? (beat.index === 0 ? " on accent" : " on") : ""}`}
+        className={`metro-flash${beat && flashesOn(beat, bpm) ? (beat.index === 0 ? " on accent" : " on") : ""}`}
         aria-hidden="true"
       >
         <span className="metro-bpm">{bpm}</span>

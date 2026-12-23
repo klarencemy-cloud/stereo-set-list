@@ -205,3 +205,45 @@ describe("useVersionedRecord", () => {
     expect(result.current.record).toEqual(rec);
   });
 });
+
+describe("useVersionedRecord refresh (a newer copy arriving in the background)", () => {
+  it("shows a newer copy, and the next save sends its version", async () => {
+    const send = vi.fn(async () => ({ ...rec, updatedAt: "v3" }));
+    const { result } = setup(send);
+    act(() => result.current.refresh({ ...rec, key: "C", updatedAt: "v2" }));
+    expect(result.current.record?.key).toBe("C");
+    await act(async () => void (await result.current.save({ bpm: 100 }, "x")));
+    expect(send).toHaveBeenCalledWith("s1", { bpm: 100 }, "v2");
+  });
+
+  it("ignores a copy older than the one a save brought back", async () => {
+    const { result } = setup(async () => ({ ...rec, key: "Bb", updatedAt: "v2" }));
+    await act(async () => void (await result.current.save({ key: "Bb" }, "x")));
+    act(() => result.current.refresh(rec));
+    expect(result.current.record).toMatchObject({ key: "Bb", updatedAt: "v2" });
+  });
+
+  it("ignores a copy that arrives while a save is running", () => {
+    const { result } = setup(() => new Promise(() => {}));
+    act(() => void result.current.save({ key: "Bb" }, "x"));
+    act(() => result.current.refresh({ ...rec, updatedAt: "v2" }));
+    expect(result.current.record?.key).toBe("Bb");
+  });
+
+  it("leaves a conflict on show for the user to answer", async () => {
+    const theirs = { ...rec, key: "D", updatedAt: "v2" };
+    const { result } = setup(async () => {
+      throw new ApiError(409, "Someone else changed this song.", theirs);
+    });
+    await act(async () => void (await result.current.save({ key: "Bb" }, "x")));
+    act(() => result.current.refresh(theirs));
+    expect(result.current.conflict).toEqual(theirs);
+    expect(result.current.record).toEqual(rec);
+  });
+
+  it("shows another record whatever its version", () => {
+    const { result } = setup(async () => rec);
+    act(() => result.current.refresh({ ...rec, id: "s2", updatedAt: "v0" }));
+    expect(result.current.record?.id).toBe("s2");
+  });
+});

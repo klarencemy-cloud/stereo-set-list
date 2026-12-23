@@ -1,0 +1,5 @@
+# The site has no sign-in: its address is its only protection, so search engines must not list it.
+# Netlify sends these with pages and files only; the functions add their own (netlify/functions/lib/http.ts).
+/*
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff

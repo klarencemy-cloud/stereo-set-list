@@ -17,13 +17,18 @@ export const NETWORK_TIMEOUT_MS = 4000;
 export const SHELL_KEY = "/index.html";
 /** A request with this header waits for the server instead of falling back after a timeout. */
 export const FRESH_HEADER = "X-Fresh";
+/** Marks a saved copy from before a change on this phone: shown only when the server can't be reached at all. */
+export const OUTDATED_HEADER = "X-Outdated";
 
 export interface CacheLike {
   match(key: string): Promise<Response | undefined>;
   put(key: string, res: Response): Promise<void>;
 }
 
-export type Route = "asset" | "api" | "audio" | "cover" | "mutate" | "navigate" | "pass";
+export type Route = "asset" | "api" | "audio" | "cover" | "logo" | "mutate" | "navigate" | "pass";
+
+/** The band's logo in the top bar, and in place of a gig cover photo that can't load. */
+const LOGOS = ["/logo-64.png", "/logo-192.png"];
 
 const CACHED_API = /^\/api\/(songs|gigs)(\/[^/]+)?$/;
 
@@ -43,11 +48,46 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
   const cachedApi = CACHED_API.test(url.pathname);
   if (method !== "GET") return cachedApi || TRACK_CHANGE.test(url.pathname) ? "mutate" : "pass";
   if (url.pathname.startsWith("/assets/")) return "asset";
+  if (LOGOS.includes(url.pathname)) return "logo";
   if (COVER.test(url.pathname)) return "cover";
   if (TRACK_AUDIO.test(url.pathname)) return "audio";
   if (cachedApi) return "api";
   // Other /api/ paths opened in a tab (an mp3 part, say) are not the app page.
   return isNavigation && !url.pathname.startsWith("/api/") ? "navigate" : "pass";
+}
+
+/**
+ * Brings the saved copies up to date after a change the server accepted (`res` is its answer). A changed song or gig is
+ * saved as the server sent it back, and a deleted one goes. The other copies the change touches (the lists, and every
+ * song when a recording changes) are only marked outdated, never dropped: without signal at the gig, an old list still
+ * opens the gig, and no list at all doesn't. `makeRoom` is asked to drop something when storage is full.
+ */
+export async function afterChange(
+  method: string,
+  url: URL,
+  res: Response,
+  cache: AudioCacheLike,
+  makeRoom?: () => Promise<boolean>,
+): Promise<void> {
+  const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
+  const item = CACHED_API.exec(url.pathname)?.[2] ? url.pathname : null;
+  if (item && method === "PUT" && !(await store(cache, item, res, makeRoom))) {
+    // No room beside the old copy, which mustn't pass for the new one: it goes, and may leave room enough.
+    await cache.delete(item);
+    await store(cache, item, res);
+  }
+  if (item && method === "DELETE") await cache.delete(item);
+  const stale = new Set([...invalidationKeys(url), ...staleAfterTrackChange(method, url, saved)]);
+  if (item) stale.delete(item);
+  await Promise.all([...stale].map((key) => markOutdated(cache, key, makeRoom)));
+}
+
+async function markOutdated(cache: CacheLike, key: string, makeRoom?: () => Promise<boolean>): Promise<void> {
+  const copy = await cache.match(key);
+  if (!copy || copy.headers.has(OUTDATED_HEADER)) return;
+  const headers = new Headers(copy.headers);
+  headers.set(OUTDATED_HEADER, "1");
+  await store(cache, key, new Response(copy.body, { status: 200, headers }), makeRoom);
 }
 
 /** Saved copies a successful change makes out of date: the item and its list. */
@@ -130,44 +170,72 @@ export async function serveTrackAudio(
   return res;
 }
 
+/** The song an audio key belongs to. */
+const songOf = (key: string) => key.split("?")[0];
+
+/** The songs with saved audio, the one saved longest ago first: keys come back in the order they were saved. */
+async function savedTracks(cache: AudioCacheLike): Promise<{ keys: string[]; songs: string[] }> {
+  const keys = (await cache.keys()).map(keyOf);
+  return { keys, songs: [...new Set(keys.map(songOf))] };
+}
+
+async function dropTracks(cache: AudioCacheLike, keys: string[], songs: string[]): Promise<void> {
+  await Promise.all(keys.filter((k) => songs.includes(songOf(k))).map((k) => cache.delete(k)));
+}
+
+/** Makes room by dropping the audio saved longest ago (never `keep`'s, a song's path). False when there is none to drop. */
+export async function dropOldestTrack(cache: AudioCacheLike, keep?: string): Promise<boolean> {
+  const { keys, songs } = await savedTracks(cache);
+  const oldest = songs.find((s) => s !== keep);
+  if (oldest === undefined) return false;
+  await dropTracks(cache, keys, [oldest]);
+  return true;
+}
+
 /** Saves one piece, then drops the songs saved longest ago beyond `MAX_SAVED_TRACKS`. */
 async function saveAudioPiece(cache: AudioCacheLike, key: string, res: Response): Promise<void> {
-  try {
-    // The Cache API refuses partial (206) answers: save the same bytes and headers as a 200.
-    // Its Content-Range still says where the piece sits in the file.
-    await cache.put(key, new Response(res.body, { status: 200, headers: res.headers }));
-    // Keys come back in the order they were saved: the first songs listed are the oldest.
-    const keys = (await cache.keys()).map(keyOf);
-    const songOf = (k: string) => k.slice(0, k.indexOf("?"));
-    const songs = [...new Set(keys.map(songOf))];
-    const old = new Set(songs.slice(0, Math.max(0, songs.length - MAX_SAVED_TRACKS)));
-    await Promise.all(keys.filter((k) => old.has(songOf(k))).map((k) => cache.delete(k)));
-  } catch {
-    // Storage full or unavailable: the song still played; it just isn't saved.
+  // The Cache API refuses partial (206) answers: save the same bytes and headers as a 200.
+  // Its Content-Range still says where the piece sits in the file.
+  await store(cache, key, new Response(res.body, { status: 200, headers: res.headers }), () => dropOldestTrack(cache, songOf(key)));
+  const { keys, songs } = await savedTracks(cache);
+  await dropTracks(cache, keys, songs.slice(0, Math.max(0, songs.length - MAX_SAVED_TRACKS)));
+}
+
+/**
+ * Saves a good response under `key`. When storage is full, `makeRoom` drops something less needed, as often as it takes;
+ * it resolves false when nothing is left to drop. Resolves whether the response was saved.
+ */
+async function store(cache: CacheLike, key: string, res: Response, makeRoom?: () => Promise<boolean>): Promise<boolean> {
+  if (!res.ok) return false;
+  for (;;) {
+    try {
+      await cache.put(key, res.clone());
+      return true;
+    } catch (e) {
+      // Storage unavailable, or full with nothing to drop: the response is still served, it just isn't saved.
+      if ((e as Error)?.name !== "QuotaExceededError" || !makeRoom || !(await makeRoom().catch(() => false))) return false;
+    }
   }
 }
 
-async function store(cache: CacheLike, key: string, res: Response): Promise<void> {
-  if (!res.ok) return;
-  try {
-    await cache.put(key, res.clone());
-  } catch {
-    // Storage full or unavailable: still serve the response.
-  }
-}
+/**
+ * True for a web page. The site answers with its own page (and a 200) for any address it doesn't have, so a script that
+ * is gone after a deploy arrives as one: it must never be saved as the script.
+ */
+const isPage = (res: Response) => (res.headers.get("Content-Type") ?? "").includes("text/html");
 
 /** For files whose names change on every build: once saved, they never change. */
 export async function cacheFirst(key: string, cache: CacheLike, load: () => Promise<Response>): Promise<Response> {
   const saved = await cache.match(key);
-  if (saved) return saved;
+  if (saved && !isPage(saved)) return saved;
   const res = await load();
-  await store(cache, key, res);
+  if (!isPage(res)) await store(cache, key, res);
   return res;
 }
 
 /**
  * Fresh from the network when it answers in time; otherwise the saved copy.
- * With nothing saved, it keeps waiting on the network. `timeoutMs: Infinity` waits for the
+ * With nothing saved, or only a copy marked outdated, it keeps waiting on the network. `timeoutMs: Infinity` waits for the
  * network and uses the saved copy only if the network fails. `save`, if given, receives a
  * copy of each good response in place of storing it under `key`.
  */
@@ -176,7 +244,7 @@ export async function networkFirst(
   cache: CacheLike,
   load: () => Promise<Response>,
   timeoutMs: number = NETWORK_TIMEOUT_MS,
-  save?: (res: Response) => Promise<void>,
+  save?: (res: Response) => Promise<unknown>,
 ): Promise<Response> {
   const net = load().then(async (res) => {
     if (save) {
@@ -203,7 +271,31 @@ export async function networkFirst(
     clearTimeout(timer);
   }
   const saved = await cache.match(key);
-  return saved ?? net;
+  if (saved && !saved.headers.has(OUTDATED_HEADER)) return saved;
+  try {
+    return await net;
+  } catch (e) {
+    if (saved) return saved;
+    throw e;
+  }
+}
+
+/**
+ * A song, gig or list for a page: networkFirst, and the saved copy also when the server answers but is failing (its
+ * storage paused or down), which is no better than no signal. With `fresh` (Edit song), it waits for the server however
+ * long that takes, and an error is passed on: an edit mustn't start from an old copy the server didn't confirm.
+ * `makeRoom` is asked to drop something when storage is full: the words to a gig matter more than a saved recording.
+ */
+export async function readApi(
+  key: string,
+  cache: CacheLike,
+  load: () => Promise<Response>,
+  fresh: boolean,
+  makeRoom?: () => Promise<boolean>,
+): Promise<Response> {
+  const res = await networkFirst(key, cache, load, fresh ? Infinity : NETWORK_TIMEOUT_MS, (r) => store(cache, key, r, makeRoom));
+  if (res.status < 500 || fresh) return res;
+  return (await cache.match(key)) ?? res;
 }
 
 /**
@@ -216,16 +308,42 @@ export async function saveShell(
   cache: CacheLike,
   loadAsset: (url: string) => Promise<Response>,
 ): Promise<void> {
-  if (!(res.headers.get("Content-Type") ?? "").includes("text/html")) return;
+  if (!isPage(res)) return;
   const html = await res.clone().text();
   for (const url of assetUrlsFromHtml(html)) {
-    if (await cache.match(url)) continue;
+    const saved = await cache.match(url);
+    if (saved && !isPage(saved)) continue;
     const asset = await loadAsset(url);
-    if (!asset.ok) throw new Error(`Could not save ${url} (${asset.status})`);
+    if (!asset.ok || isPage(asset)) throw new Error(`Could not save ${url} (${asset.status})`);
     await cache.put(url, asset);
   }
   await cache.put(SHELL_KEY, res);
 }
+
+/**
+ * Saves a new version of the app (saveShell) with the logos, then drops the scripts and styles it replaces, or each
+ * deploy would leave its own on the phone for good. The version just before stays: a tab may still be showing it. So
+ * does any file the page doesn't name (the stage PDF's libraries, loaded when needed), as nothing tells if it is in use.
+ */
+export async function updateShell(res: Response, cache: AudioCacheLike, load: (url: string) => Promise<Response>): Promise<void> {
+  if (!isPage(res)) return;
+  const inUse = assetUrlsFromHtml(await res.clone().text());
+  const before = await cache.match(SHELL_KEY);
+  const had = before ? assetUrlsFromHtml(await before.text()) : [];
+  await saveShell(res, cache, load);
+  for (const logo of LOGOS) {
+    if (!(await cache.match(logo))) await load(logo).then((r) => store(cache, logo, r), () => {});
+  }
+  // The same page again: the version before it was sorted out when it was new.
+  if (inUse.join() === had.join()) return;
+  const keep = new Set([...inUse, ...had]);
+  const replaced = new Set(inUse.map(unhashed));
+  const saved = (await cache.keys()).map(keyOf);
+  await Promise.all(saved.filter((k) => k.startsWith("/assets/") && !keep.has(k) && replaced.has(unhashed(k))).map((k) => cache.delete(k)));
+}
+
+/** An asset's name without the part that changes with every build: "/assets/main-CkIgArnx.js" -> "/assets/main.js". */
+const unhashed = (asset: string) => asset.replace(/-[\w-]{8}(\.\w+)$/, "$1");
 
 /** The built /assets/ files a page references, so they can be saved on install. */
 export function assetUrlsFromHtml(html: string): string[] {

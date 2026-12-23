@@ -12,11 +12,16 @@ import {
   SHELL_CACHE,
   SHELL_KEY,
   FRESH_HEADER,
+  OUTDATED_HEADER,
+  afterChange,
   assetUrlsFromHtml,
   cacheFirst,
+  dropOldestTrack,
   invalidationKeys,
   saveShell,
   networkFirst,
+  readApi,
+  updateShell,
   routeFor,
   staleAfterTrackChange,
   type CacheLike,
@@ -85,6 +90,8 @@ describe("routeFor", () => {
     ["GET", "/songs/s1", true, "navigate"],
     ["GET", "/", true, "navigate"],
     ["GET", "/manifest.webmanifest", false, "pass"],
+    ["GET", "/logo-192.png", false, "logo"],
+    ["GET", "/logo-64.png", false, "logo"],
   ] as const)("%s %s (navigation: %s) → %s", (method, path, nav, expected) => {
     expect(routeFor(method, u(path), nav, ORIGIN)).toBe(expected);
   });
@@ -399,5 +406,297 @@ describe("savedAudioToDrop", () => {
   it("keeps them for any other change (a rename doesn't change the sound)", () => {
     expect(savedAudioToDrop("PUT", u("/api/tracks/t1"), saved)).toEqual([]);
     expect(savedAudioToDrop("DELETE", u("/api/songs/t1"), saved)).toEqual([]);
+  });
+});
+
+describe("afterChange: what a save does to the copies kept for offline", () => {
+  const offline = async (): Promise<Response> => {
+    throw new TypeError("Failed to fetch");
+  };
+
+  function setup(saved: Record<string, string>) {
+    const { cache, store } = fakeCache(saved);
+    const full: AudioCacheLike = {
+      ...cache,
+      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
+      delete: async (key) => store.delete(key),
+    };
+    const change = (method: string, path: string, answer = "{}") => afterChange(method, u(path), new Response(answer), full);
+    return { cache: full, store, change };
+  }
+
+  const GIG = { "/api/songs": "list", "/api/songs/s1": "one", "/api/songs/s2": "two", "/api/gigs": "gigs", "/api/gigs/g1": "gig" };
+
+  it("a changed song still opens offline, as it was saved", async () => {
+    const { cache, change } = setup(GIG);
+    await change("PUT", "/api/songs/s1", "one, in the new key");
+    expect(await (await networkFirst("/api/songs/s1", cache, offline)).text()).toBe("one, in the new key");
+  });
+
+  it("a gig saved for offline still opens whole after a song, the setlist or a recording changes", async () => {
+    const { cache, change } = setup(GIG);
+    await change("PUT", "/api/songs/s1");
+    await change("PUT", "/api/gigs/g1");
+    await change("PUT", "/api/tracks/t1/parts/0");
+    await change("PUT", "/api/tracks/t1");
+    await change("POST", "/api/songs");
+    for (const path of Object.keys(GIG)) expect((await networkFirst(path, cache, offline)).ok).toBe(true);
+  });
+
+  it("never stores a list of imported songs as if it were one song", async () => {
+    const { store, change } = setup(GIG);
+    await change("POST", "/api/songs/batch", "[]");
+    expect(store.has("/api/songs/batch")).toBe(false);
+  });
+
+  it("drops a deleted song or gig", async () => {
+    const { store, change } = setup(GIG);
+    await change("DELETE", "/api/songs/s1");
+    await change("DELETE", "/api/gigs/g1");
+    expect([...store.keys()]).toEqual(["/api/songs", "/api/songs/s2", "/api/gigs"]);
+  });
+
+  it("a list from before the change waits for a slow server instead of showing after 4 seconds", async () => {
+    vi.useFakeTimers();
+    const { cache, store, change } = setup(GIG);
+    await change("PUT", "/api/songs/s1");
+    const slow = () => new Promise<Response>((r) => setTimeout(() => r(new Response("new list")), 9_000));
+    const pending = networkFirst("/api/songs", cache, slow);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(await (await pending).text()).toBe("new list");
+    // The new answer is an ordinary copy again.
+    expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(false);
+  });
+
+  it("uses that list after all when the slow connection fails", async () => {
+    vi.useFakeTimers();
+    const { cache, change } = setup(GIG);
+    await change("PUT", "/api/songs/s1");
+    const drops = () => new Promise<Response>((_, reject) => setTimeout(() => reject(new TypeError("Failed to fetch")), 9_000));
+    const pending = networkFirst("/api/songs", cache, drops);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(await (await pending).text()).toBe("list");
+  });
+
+  it("keeps a saved copy's own headers when marking it", async () => {
+    const { store, change } = setup({});
+    store.set("/api/songs", new Response("[]", { headers: { "Content-Type": "application/json" } }));
+    await change("POST", "/api/songs");
+    expect(store.get("/api/songs")!.headers.get("Content-Type")).toBe("application/json");
+    expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+  });
+});
+
+describe("readApi: a song, gig or list for a page", () => {
+  const broken = async () => new Response("Something went wrong", { status: 500 });
+  const read = (cache: CacheLike, load: () => Promise<Response>, fresh = false) => readApi("/api/gigs/g1", cache, load, fresh);
+
+  it("shows the saved copy when the server is failing, as it does with no signal", async () => {
+    const { cache, store } = fakeCache({ "/api/gigs/g1": "saved gig" });
+    expect(await (await read(cache, broken)).text()).toBe("saved gig");
+    expect(await store.get("/api/gigs/g1")!.clone().text()).toBe("saved gig");
+  });
+
+  it("passes the error on when nothing is saved", async () => {
+    expect((await read(fakeCache().cache, broken)).status).toBe(500);
+  });
+
+  it("passes on what the server says about the gig itself (deleted, say)", async () => {
+    const { cache } = fakeCache({ "/api/gigs/g1": "saved gig" });
+    expect((await read(cache, async () => new Response("{}", { status: 404 }))).status).toBe(404);
+  });
+
+  it("never answers a request for a fresh copy (Edit song) with a saved one because of a server error", async () => {
+    const { cache } = fakeCache({ "/api/gigs/g1": "saved gig" });
+    expect((await read(cache, broken, true)).status).toBe(500);
+  });
+});
+
+describe("a script that is gone after a deploy (the site answers with its web page instead)", () => {
+  const page = () => new Response("<!doctype html>", { status: 200, headers: { "Content-Type": "text/html; charset=UTF-8" } });
+
+  it("isn't saved under the script's name", async () => {
+    const { cache, store } = fakeCache();
+    await cacheFirst("/assets/jspdf-old.js", cache, async () => page());
+    expect(store.size).toBe(0);
+  });
+
+  it("is asked for again when a phone already saved the page as the script", async () => {
+    const { cache, store } = fakeCache();
+    store.set("/assets/jspdf.js", page());
+    const res = await cacheFirst("/assets/jspdf.js", cache, async () => new Response("script"));
+    expect(await res.text()).toBe("script");
+    expect(await store.get("/assets/jspdf.js")!.clone().text()).toBe("script");
+  });
+
+  it("never becomes part of the offline app: the page before it stays", async () => {
+    const { cache, store } = fakeCache({ "/index.html": "old page" });
+    const res = new Response('<script type="module" src="/assets/main-new.js"></script>', { headers: { "Content-Type": "text/html" } });
+    await expect(saveShell(res, cache, async () => page())).rejects.toThrow();
+    expect(await store.get("/index.html")!.text()).toBe("old page");
+    expect(store.has("/assets/main-new.js")).toBe(false);
+  });
+});
+
+describe("when the phone's storage is full", () => {
+  const full = () => Object.assign(new Error("full"), { name: "QuotaExceededError" });
+
+  /** A cache of audio pieces, and a room that holds `limit` things counting them. */
+  function setup(limit: number, tracks: string[]) {
+    const audio = new Map(tracks.map((t) => [`/api/tracks/${t}/audio?part=0`, new Response("mp3")]));
+    const api = new Map<string, Response>();
+    const cacheOf = (store: Map<string, Response>): AudioCacheLike => ({
+      match: async (key) => store.get(key)?.clone(),
+      put: async (key, res) => {
+        if (!store.has(key) && audio.size + api.size >= limit) throw full();
+        store.set(key, res);
+      },
+      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
+      delete: async (key) => store.delete(key),
+    });
+    return { audio, api, audioCache: cacheOf(audio), apiCache: cacheOf(api) };
+  }
+
+  it("saving a gig's song drops the recording saved longest ago to make room", async () => {
+    const { audio, api, audioCache, apiCache } = setup(2, ["t1", "t2"]);
+    const res = await readApi("/api/songs/s1", apiCache, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
+    expect(await res.text()).toBe("song");
+    expect(await api.get("/api/songs/s1")!.clone().text()).toBe("song");
+    expect([...audio.keys()]).toEqual(["/api/tracks/t2/audio?part=0"]);
+  });
+
+  it("still shows the song when there is nothing left to drop", async () => {
+    const { api, audioCache, apiCache } = setup(0, []);
+    const res = await readApi("/api/songs/s1", apiCache, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
+    expect(await res.text()).toBe("song");
+    expect(api.size).toBe(0);
+  });
+
+  it("saving a recording drops an older one, never a piece of the same one", async () => {
+    const { audio, audioCache } = setup(2, ["t1", "t2"]);
+    const pending: Promise<unknown>[] = [];
+    const piece = () =>
+      new Response(new Uint8Array(10), { status: 206, headers: { "Content-Range": `bytes ${AUDIO_PART_SIZE}-${AUDIO_PART_SIZE + 9}/${AUDIO_PART_SIZE + 10}` } });
+    await serveTrackAudio("/api/tracks/t1/audio", `bytes=${AUDIO_PART_SIZE}-`, audioCache, async () => piece(), (p) => pending.push(p));
+    await Promise.all(pending);
+    expect([...audio.keys()]).toEqual(["/api/tracks/t1/audio?part=0", "/api/tracks/t1/audio?part=1"]);
+  });
+
+  it("drops nothing for any other failure", async () => {
+    const { audio, audioCache, apiCache } = setup(9, ["t1"]);
+    const broken: CacheLike = { ...apiCache, put: async () => Promise.reject(new TypeError("no")) };
+    await readApi("/api/songs/s1", broken, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
+    expect(audio.size).toBe(1);
+  });
+});
+
+describe("updateShell: a new version of the app after a deploy", () => {
+  const page = (...assets: string[]) =>
+    new Response(assets.map((a) => `<script src="/assets/${a}"></script>`).join(""), { headers: { "Content-Type": "text/html" } });
+
+  function setup() {
+    const { cache, store } = fakeCache();
+    const full: AudioCacheLike = {
+      ...cache,
+      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
+      delete: async (key) => store.delete(key),
+    };
+    const load = vi.fn(async (url: string) => new Response(`file ${url}`));
+    const assets = () => [...store.keys()].filter((k) => k.startsWith("/assets/")).sort();
+    return { store, load, assets, deploy: (...files: string[]) => updateShell(page(...files), full, load) };
+  }
+
+  it("drops the scripts of versions before the last, so they don't pile up", async () => {
+    const { assets, deploy } = setup();
+    await deploy("main-AAAAAAA1.js", "main-AAAAAAA1.css", "helpers-HHHHHHH1.js");
+    await deploy("main-BBBBBBB2.js", "main-AAAAAAA1.css", "helpers-HHHHHHH1.js");
+    // The version before stays for now: a tab may still be showing it.
+    expect(assets()).toContain("/assets/main-AAAAAAA1.js");
+    await deploy("main-CCCCCC-3.js", "main-DDDDDDD4.css", "helpers-HHHHHHH1.js");
+    expect(assets()).toEqual([
+      "/assets/helpers-HHHHHHH1.js",
+      "/assets/main-AAAAAAA1.css",
+      "/assets/main-BBBBBBB2.js",
+      "/assets/main-CCCCCC-3.js",
+      "/assets/main-DDDDDDD4.css",
+    ]);
+  });
+
+  it("keeps files the page doesn't name, such as the stage PDF's libraries", async () => {
+    const { store, assets, deploy } = setup();
+    store.set("/assets/jspdf.es.min-PPPPPPP1.js", new Response("pdf"));
+    for (const v of ["AAAAAAA1", "BBBBBBB2", "CCCCCCC3"]) await deploy(`main-${v}.js`);
+    expect(assets()).toContain("/assets/jspdf.es.min-PPPPPPP1.js");
+  });
+
+  it("the same version again changes nothing", async () => {
+    const { assets, deploy } = setup();
+    await deploy("main-AAAAAAA1.js");
+    await deploy("main-BBBBBBB2.js");
+    await deploy("main-BBBBBBB2.js");
+    expect(assets()).toEqual(["/assets/main-AAAAAAA1.js", "/assets/main-BBBBBBB2.js"]);
+  });
+
+  it("drops nothing when the new version couldn't be saved whole", async () => {
+    const { load, store, assets, deploy } = setup();
+    await deploy("main-AAAAAAA1.js");
+    load.mockResolvedValue(new Response("", { status: 404 }));
+    await expect(deploy("main-BBBBBBB2.js")).rejects.toThrow();
+    expect(assets()).toEqual(["/assets/main-AAAAAAA1.js"]);
+    expect(await store.get("/index.html")!.clone().text()).toContain("AAAAAAA1");
+  });
+
+  it("saves the band logo too, which stands in for a cover that can't load offline", async () => {
+    const { store, load, deploy } = setup();
+    await deploy("main-AAAAAAA1.js");
+    expect(await store.get("/logo-192.png")!.clone().text()).toBe("file /logo-192.png");
+    expect(store.has("/logo-64.png")).toBe(true);
+    load.mockClear();
+    await deploy("main-AAAAAAA1.js");
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("still saves the app when a logo can't load", async () => {
+    const { store, load, deploy } = setup();
+    load.mockImplementation(async (url: string) => (url.includes("logo") ? Promise.reject(new TypeError("no")) : new Response("js")));
+    await deploy("main-AAAAAAA1.js");
+    expect(store.has("/index.html")).toBe(true);
+  });
+});
+
+describe("a change saved while the phone's storage is full", () => {
+  /** Room for `limit` saved answers; `recordings` can be dropped, each making room for one more. */
+  function setup(limit: number, recordings: number) {
+    const { cache, store } = fakeCache({ "/api/songs": "list", "/api/songs/s1": "old key" });
+    // As a full phone does it: replacing a copy needs room for the new one beside the old.
+    const full: AudioCacheLike = {
+      ...cache,
+      put: async (key, res) => {
+        if (store.size >= limit) throw Object.assign(new Error("full"), { name: "QuotaExceededError" });
+        store.set(key, res);
+      },
+      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
+      delete: async (key) => store.delete(key),
+    };
+    const makeRoom = async () => {
+      if (recordings === 0) return false;
+      recordings--;
+      limit++;
+      return true;
+    };
+    return { store, save: () => afterChange("PUT", u("/api/songs/s1"), new Response("new key"), full, makeRoom) };
+  }
+
+  it("drops a recording to keep the song as it was saved, and to mark the list outdated", async () => {
+    const { store, save } = setup(2, 1);
+    await save();
+    expect(await store.get("/api/songs/s1")!.clone().text()).toBe("new key");
+    expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+  });
+
+  it("with nothing to drop, never leaves the old song passing for the new one", async () => {
+    const { store, save } = setup(2, 0);
+    await save();
+    expect(await store.get("/api/songs/s1")!.clone().text()).toBe("new key");
   });
 });

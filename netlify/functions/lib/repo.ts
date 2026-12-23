@@ -371,6 +371,9 @@ function blankSong({ id, title, artist, trackId, spotifyTrackId = "" }: {
   };
 }
 
+/** How many songs a playlist import saves at the same time. */
+const IMPORT_AT_ONCE = 10;
+
 /** How many times a conditional write is re-applied to a record that changed under it before giving up. */
 export const WRITE_ATTEMPTS = 5;
 
@@ -428,9 +431,7 @@ export function makeRepo(kv: KV) {
     await kv.setText(key, JSON.stringify(v));
   }
   async function readAll<T>(prefix: string): Promise<T[]> {
-    const keys = await kv.list(prefix);
-    const all: (T | null)[] = await Promise.all(keys.map((k) => readJson<T>(k)));
-    return all.filter((x) => x !== null) as T[];
+    return (await kv.getAllText(prefix)).map((t) => JSON.parse(t) as T);
   }
 
   /**
@@ -514,7 +515,9 @@ export function makeRepo(kv: KV) {
         const items = setlistOf(g);
         if (!songIdsOf(items).includes(id)) return null;
         const setlist = items.filter((item) => item.type === "break" || item.songId !== id);
-        return { id: g.id, name: g.name, date: g.date, setlist, updatedAt: nextStamp(g.updatedAt) };
+        // Everything else about the gig (its cover photo, say) stays; only a legacy song list goes, now in `setlist`.
+        const { songIds: _legacy, ...rest } = g;
+        return { ...rest, setlist, updatedAt: nextStamp(g.updatedAt) };
       });
     }
   }
@@ -554,9 +557,11 @@ export function makeRepo(kv: KV) {
     }
     const song = blankSong({ id: t.songId ? crypto.randomUUID() : t.id, title: t.title, artist: "", trackId: t.id });
     await writeJson(`songs/${song.id}`, song);
-    // Re-read so a concurrent part upload's newer fields aren't overwritten with our stale copy.
-    const latest = (await getTrack(t.id)) ?? t;
-    await writeJson(`tracks/${t.id}`, { ...latest, songId: song.id });
+    // Only the link changes, on the recording as it is now. One deleted meanwhile stays deleted, and needs no song.
+    if (!(await modify<Track>(`tracks/${t.id}`, (latest) => ({ ...latest, songId: song.id })))) {
+      await kv.delete(`songs/${song.id}`);
+      throw new NotFoundError("track not found");
+    }
     return song;
   }
 
@@ -567,14 +572,14 @@ export function makeRepo(kv: KV) {
   }
 
   async function getGig(id: string): Promise<Gig | null> {
-    const stored = await readJson<StoredGig>(`gigs/${id}`);
-    if (!stored) return null;
-    const gig = toGig(stored);
-    const exists = new Map<string, boolean>();
-    await Promise.all(
-      songIdsOf(gig.setlist).map(async (sid) => exists.set(sid, (await kv.getText(`songs/${sid}`)) !== null)),
-    );
-    return withoutMissingSongs(gig, (sid) => exists.get(sid) === true);
+    const [stored, exists] = await Promise.all([readJson<StoredGig>(`gigs/${id}`), songExists()]);
+    return stored && withoutMissingSongs(toGig(stored), exists);
+  }
+
+  /** Tells which songs exist, from one listing of their keys rather than a read of each song. */
+  async function songExists(): Promise<(songId: string) => boolean> {
+    const keys = new Set(await kv.list("songs/"));
+    return (sid) => keys.has(`songs/${sid}`);
   }
 
   return {
@@ -602,16 +607,17 @@ export function makeRepo(kv: KV) {
     async importSongs(input: unknown): Promise<Song[]> {
       const tracks = uniqueTracks(checkTracks(input));
       const byKey = songsByMatchKey(await readSongs());
-      const out: Song[] = [];
-      for (const t of tracks) {
+      const songFor = async (t: PlaylistTrack): Promise<Song> => {
         const found = byKey.get(songMatchKey(t.title, t.artist));
-        if (found) {
-          out.push(t.spotifyTrackId && !found.spotifyTrackId ? await fillSpotifyTrack(found, t.spotifyTrackId) : found);
-          continue;
-        }
+        if (found) return t.spotifyTrackId && !found.spotifyTrackId ? fillSpotifyTrack(found, t.spotifyTrackId) : found;
         const song = blankSong({ id: crypto.randomUUID(), title: t.title, artist: t.artist, spotifyTrackId: t.spotifyTrackId });
         await writeJson(`songs/${song.id}`, song);
-        out.push(song);
+        return song;
+      };
+      // Each track is a different song, so several can be saved together: one by one, 100 songs could outlast the function.
+      const out: Song[] = [];
+      for (let i = 0; i < tracks.length; i += IMPORT_AT_ONCE) {
+        out.push(...(await Promise.all(tracks.slice(i, i + IMPORT_AT_ONCE).map(songFor))));
       }
       return out;
     },
@@ -639,11 +645,9 @@ export function makeRepo(kv: KV) {
     },
 
     async listGigs(): Promise<Gig[]> {
-      const [stored, songKeys] = await Promise.all([readAll<StoredGig>("gigs/"), kv.list("songs/")]);
-      // One listing of song keys covers every gig, instead of a lookup per song per gig.
-      const songs = new Set(songKeys);
+      const [stored, exists] = await Promise.all([readAll<StoredGig>("gigs/"), songExists()]);
       return stored
-        .map((g) => withoutMissingSongs(toGig(g), (sid) => songs.has(`songs/${sid}`)))
+        .map((g) => withoutMissingSongs(toGig(g), exists))
         .sort((a, b) => b.date.localeCompare(a.date));
     },
     getGig,
@@ -796,12 +800,17 @@ export function makeRepo(kv: KV) {
       if (!Number.isInteger(n) || n < 0 || n >= t.parts) throw new ValidationError("part number out of range");
       if (bytes.byteLength > CHUNK_SIZE) throw new ValidationError("part is too large");
       await kv.setBytes(partKey(id, n), bytes);
-      const uploadedParts = (await kv.list(`audio/${id}/`)).length;
-      // Re-read so a songId written by a concurrent call isn't dropped.
-      const latest = (await readJson<Track>(`tracks/${id}`)) ?? t;
-      await writeJson(`tracks/${id}`, { ...latest, uploadedParts });
+      const counted = (await kv.list(`audio/${id}/`)).length;
+      // On the recording as it is now, so a rename or link made meanwhile stays. The highest count wins: another part
+      // landing at the same moment may have counted this one too.
+      const now = await modify<Track>(`tracks/${id}`, (latest) => ({ ...latest, uploadedParts: Math.max(latest.uploadedParts, counted) }));
+      if (!now) {
+        // Deleted while this part was on its way (the phone gave up on the upload): it must not come back.
+        await kv.delete(partKey(id, n));
+        throw new NotFoundError("track not found");
+      }
       // The last part just landed: the recording becomes a song (also appears in the Songs list).
-      if (uploadedParts === t.parts) await linkTrackSong(id);
+      if (isFinished(now)) await linkTrackSong(id);
     },
     async getTrackPart(id: string, n: number): Promise<ArrayBuffer | null> {
       return kv.getBytes(partKey(id, n));

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useList } from "../listCache";
+import { usePageTitle } from "../components/usePageTitle";
 import { shownBandKey } from "../components/useSpelling";
 import { ChevronRightIcon, PlusIcon, SearchIcon } from "../components/Icons";
 import { SongsSkeleton } from "../components/Skeleton";
@@ -17,6 +18,7 @@ const FILTERS = [
 type FilterKey = (typeof FILTERS)[number]["key"];
 
 export default function SongsPage() {
+  usePageTitle("Songs");
   const { list: songs, error } = useList("songs");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");

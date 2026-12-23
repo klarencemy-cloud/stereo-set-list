@@ -6,6 +6,7 @@ import type { PrintableSong, PrintFile, PrintRow } from "../../shared/print";
 import type { SheetPart } from "../../shared/sheet";
 import { applyStyle, selectAll, sizeAt, useKeptSelection } from "./richText";
 import type { Align, TextStyle } from "./richText";
+import { usePanelFocus } from "./usePanelFocus";
 
 /** What the print editor opens with: a gig's floor sheet, or lyric sheets for one song or a whole setlist. */
 export type PrintJob =
@@ -62,6 +63,8 @@ export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: 
   const [confirming, setConfirming] = useState(false);
   const [pdfNote, setPdfNote] = useState(false);
   const pageTitle = useRef<string | null>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  usePanelFocus(dialog, true);
 
   const restoreTitle = () => {
     if (pageTitle.current === null) return;
@@ -102,7 +105,7 @@ export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: 
   });
 
   return createPortal(
-    <div className="print-editor" role="dialog" aria-modal="true" aria-label="Print editor">
+    <div ref={dialog} tabIndex={-1} className="print-editor" role="dialog" aria-modal="true" aria-label="Print editor">
       <div className="pe-bar">
         <button type="button" className="btn" onClick={close}>
           Close
@@ -123,7 +126,15 @@ export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: 
       {confirming && (
         <div className="pe-confirm" role="alertdialog" aria-label="Throw away your changes?">
           <p>Throw away your changes? Nothing here is saved.</p>
-          <button type="button" className="btn" onClick={() => setConfirming(false)}>
+          <button
+            type="button"
+            className="btn"
+            autoFocus
+            onClick={() => {
+              setConfirming(false);
+              dialog.current?.focus({ preventScroll: true });
+            }}
+          >
             Keep editing
           </button>
           <button type="button" className="btn danger" onClick={onClose}>

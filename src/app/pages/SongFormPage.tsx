@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf } from "../api";
+import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
 import { markupFromPlainText, mergeEditedText, plainTextFromMarkup } from "../../shared/sheet";
 import ChordSheet from "../components/ChordSheet";
 import ConflictNotice from "../components/ConflictNotice";
+import FieldError from "../components/FieldError";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
 import { SongFormSkeleton } from "../components/Skeleton";
 import type { ReferenceVideo, Song, SongInput } from "../../shared/types";
@@ -82,6 +84,7 @@ export default function SongFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const editing = Boolean(id);
+  usePageTitle(editing ? "Edit song" : "Add song");
   // Opened from a song in a gig's setlist: go back there with the gig kept, so Previous/Next still show.
   const [searchParams] = useSearchParams();
   const gigId = searchParams.get("gig");
@@ -111,8 +114,8 @@ export default function SongFormPage() {
   // Phones show one tab of the form at a time (all stay mounted); wide screens show all three columns.
   const [tab, setTab] = useState<"details" | "chords" | "links">("details");
   const [chordsView, setChordsView] = useState<"write" | "preview">("write");
-  // The chords box's text size, for this visit only.
-  const [editorSize, setEditorSize] = useState(15);
+  // The chords box's text size, for this visit only. It starts at 16: under that, an iPhone zooms in on the box.
+  const [editorSize, setEditorSize] = useState(16);
   // The song as it was loaded: what Save compares against, and the version it sends.
   const [loaded, setLoaded] = useState<Song | null>(null);
   // A bandmate saved the song first: what is stored now, loaded into the form on Reload.
@@ -120,15 +123,27 @@ export default function SongFormPage() {
   // What the form looked like when it was loaded (edit) or empty (new); null until an edit has loaded.
   const [baseline, setBaseline] = useState<string | null>(() => (id ? null : snapshotOf(BLANK)));
 
+  // Raised by Try again, to load the song once more.
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     if (!id) {
       setBaseline(snapshotOf(BLANK));
       return;
     }
     setBaseline(null);
+    setLoaded(null);
+    setMessage("");
+    let alive = true;
     // Fresh, not a saved offline copy: Save compares against it and sends its version.
-    api.getSong(id, { fresh: true }).then(fill, (e: Error) => setMessage(e.message));
-  }, [id]);
+    api.getSong(id, { fresh: true }).then(
+      (s) => alive && fill(s),
+      (e: Error) => alive && setMessage(e.message),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, attempt]);
 
   function fill(s: Song) {
     setLoaded(s);
@@ -223,9 +238,12 @@ export default function SongFormPage() {
   // A song may have no key yet (an original nobody has worked out, or a song imported from a playlist).
   const bpmValue = parseBpm(bpm);
   const spotifyTrackId = parseSpotifyLink(spotify);
+  const needsTitle = title.trim() === "";
+  // The song to edit isn't here yet, or couldn't be loaded.
+  const waiting = editing && !loaded;
   // A YouTube link still in its box isn't in the list yet (being checked, or not a video): saving would drop it.
   const canSave =
-    title.trim() !== "" && bpmValue !== undefined && spotifyTrackId !== null && videoLink.trim() === "" && !saving;
+    !waiting && !needsTitle && bpmValue !== undefined && spotifyTrackId !== null && videoLink.trim() === "" && !saving;
 
   async function save() {
     setSaving(true);
@@ -300,18 +318,33 @@ export default function SongFormPage() {
         Cancel
       </Link>
       <h1>{editing ? "Edit song" : "Add song"}</h1>
-      <button type="button" className="btn primary small" disabled={!canSave} onClick={save}>
+      <button
+        type="button"
+        className="btn primary small"
+        disabled={!canSave}
+        aria-describedby={needsTitle && !waiting ? "song-needs-title" : undefined}
+        onClick={save}
+      >
         Save
       </button>
     </div>
   );
 
-  // The song to edit isn't here yet, or couldn't be loaded: no fields, because the song would replace anything typed.
-  if (baseline === null) {
+  // No fields until the song is here: it would replace anything typed, and saving blanks would write them over the song.
+  if (waiting) {
     return (
       <main className="page song-form">
         {formBar}
-        {message ? <p className="error" role="alert">{message}</p> : <SongFormSkeleton />}
+        {message ? (
+          <>
+            <p className="error" role="alert">{message}</p>
+            <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <SongFormSkeleton />
+        )}
       </main>
     );
   }
@@ -320,6 +353,7 @@ export default function SongFormPage() {
     <main className="page song-form">
       {formBar}
       {dirty && <p className="unsaved-note">Not saved yet</p>}
+      {needsTitle && <p id="song-needs-title" className="muted">To save, give the song a title.</p>}
 
       {message && conflict ? (
         <ConflictNotice
@@ -374,7 +408,8 @@ export default function SongFormPage() {
                 value={originalKey}
                 onChange={(e) => {
                   setOriginalKey(e.target.value);
-                  if (!editing) setBandKey(e.target.value);
+                  // A song nobody transposed is played as written: correcting its key mustn't move its chords.
+                  if (!editing || loaded?.bandKey === loaded?.originalKey) setBandKey(e.target.value);
                 }}
               >
                 <option value="">Choose...</option>
@@ -409,6 +444,7 @@ export default function SongFormPage() {
                 value={bpm}
                 placeholder="Not set"
                 aria-invalid={bpmValue === undefined}
+                aria-describedby={bpmValue === undefined ? "song-tempo-error" : undefined}
                 onChange={(e) => setBpm(e.target.value)}
               />
             </label>
@@ -423,7 +459,7 @@ export default function SongFormPage() {
             </label>
           </div>
           {bpmValue === undefined && (
-            <p className="error">{`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM}.`}</p>
+            <FieldError id="song-tempo-error">{`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM}.`}</FieldError>
           )}
           {editing && (
             <p className="danger-zone">
@@ -443,11 +479,14 @@ export default function SongFormPage() {
               value={spotify}
               placeholder="https://open.spotify.com/track/..."
               aria-invalid={spotifyTrackId === null}
+              aria-describedby={spotifyTrackId === null ? "song-spotify-error" : undefined}
               onChange={(e) => setSpotify(e.target.value)}
             />
           </label>
           {spotifyTrackId === null && (
-            <p className="error">{isSpotifyShortLink(spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}</p>
+            <FieldError id="song-spotify-error">
+              {isSpotifyShortLink(spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}
+            </FieldError>
           )}
           <ReferenceVideosEditor videos={videos} onVideosChange={setVideos} draft={videoLink} onDraftChange={setVideoLink} />
         </section>
@@ -495,16 +534,16 @@ export default function SongFormPage() {
                   <button
                     type="button"
                     aria-label="Smaller editor text"
-                    disabled={editorSize <= 11}
-                    onClick={() => setEditorSize((n) => Math.max(11, n - 2))}
+                    disabled={editorSize <= 10}
+                    onClick={() => setEditorSize((n) => Math.max(10, n - 2))}
                   >
                     {"A−"}
                   </button>
                   <button
                     type="button"
                     aria-label="Bigger editor text"
-                    disabled={editorSize >= 25}
-                    onClick={() => setEditorSize((n) => Math.min(25, n + 2))}
+                    disabled={editorSize >= 26}
+                    onClick={() => setEditorSize((n) => Math.min(26, n + 2))}
                   >
                     A+
                   </button>

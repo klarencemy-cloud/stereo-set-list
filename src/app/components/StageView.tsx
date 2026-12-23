@@ -33,6 +33,9 @@ const BACKGROUND_NAMES: Record<StageBackground, string> = { auto: "Auto", white:
 /** The controls and the pointer hide after this long without a mouse move or a tap. */
 export const STAGE_IDLE_MS = 3000;
 
+/** Everything on stage a tap belongs to, rather than to the slide. */
+const CONTROLS = "button, textarea, input, .stage-toolbar, .stage-panel";
+
 /** A click this soon after the press that closed a panel belongs to that press, so it doesn't turn the slide. */
 const TAP_MS = 1000;
 
@@ -84,6 +87,36 @@ function useBox(ref: React.RefObject<HTMLElement>): StageBox {
   return box;
 }
 
+/** The controls never take more than this much of the screen from the lines. */
+const MOST_ROOM = 0.6;
+
+/**
+ * How much of the bottom of the screen the controls cover while `on`, in px (0 when off), measured again when they or
+ * the screen change size.
+ */
+function useControlsRoom(root: React.RefObject<HTMLElement>, on: boolean): number {
+  const [room, setRoom] = useState(0);
+  useLayoutEffect(() => {
+    const screen = root.current;
+    const controls = screen?.querySelector<HTMLElement>(".stage-controls");
+    if (!on || !screen || !controls) {
+      setRoom(0);
+      return;
+    }
+    const measure = () => {
+      const { bottom, height } = screen.getBoundingClientRect();
+      setRoom(Math.round(Math.min(bottom - controls.getBoundingClientRect().top, height * MOST_ROOM)));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(screen);
+    ro.observe(controls);
+    return () => ro.disconnect();
+  }, [root, on]);
+  return room;
+}
+
 /** Stage: the song full screen as slides, to read from while playing live. */
 export default function StageView(props: StageViewProps) {
   const { songId, title, gigId, content, breaks, onNextSong, onPrevSong, onExit, unavailable = null } = props;
@@ -110,6 +143,9 @@ export default function StageView(props: StageViewProps) {
   const [notes, setNotes] = useStageNotes(songId);
   /** Notes on: a tap on a line writes or opens its note instead of turning the slide. */
   const [writingNotes, setWritingNotes] = useState(false);
+  // The lines move clear of the controls meanwhile: every line has to be there to tap. (Otherwise the controls lie over
+  // the slide and hide by themselves.)
+  const roomBelow = useControlsRoom(rootRef, writingNotes);
   /** The note open in the panel. */
   const [editingId, setEditingId] = useState<string | null>(null);
   const shownNotes = useMemo(() => shownStageNotes(notes, editingId), [notes, editingId]);
@@ -125,17 +161,28 @@ export default function StageView(props: StageViewProps) {
 
   // When the slides are cut again (a new text size, columns or mode), stay on the lines that were showing, not on
   // the same slide number, which may now hold another part of the song.
+  // The line stays the same one through every new cut, until the reader turns the slide: taken again from each cut, it
+  // would creep back up the song (Notes cuts the song twice, on the way in and out).
   const showing = useRef<LineRef | null>(null);
+  const cut = useRef(views);
+  /** The new cut has the line on another slide, which shows next: not a slide the reader turned to. */
+  const following = useRef(false);
   useLayoutEffect(() => {
+    const newCut = cut.current !== views;
+    cut.current = views;
     const was = showing.current;
     // Opened on the last slide (back from the next song): it stays on the last slide, whatever comes in.
-    if (!was || pos === "end") return;
-    // Song slides come first in views, so a slide's place among them is its place in views.
-    const i = slideShowing(was, views.flatMap((v) => (v.kind === "song" ? [v.slide] : [])));
-    if (i >= 0 && i !== index) setPos(i);
-    // Only a new cut moves the slide; turning a slide is the reader's own doing.
-  }, [views]);
-  useLayoutEffect(() => {
+    if (newCut && was && pos !== "end") {
+      // Song slides come first in views, so a slide's place among them is its place in views.
+      const i = slideShowing(was, views.flatMap((v) => (v.kind === "song" ? [v.slide] : [])));
+      following.current = i >= 0 && i !== index;
+      if (following.current) setPos(i);
+      if (i >= 0) return;
+    }
+    if (following.current) {
+      following.current = false;
+      return;
+    }
     if (view.kind !== "song") {
       showing.current = null;
       return;
@@ -143,7 +190,7 @@ export default function StageView(props: StageViewProps) {
     const rows = view.slide.columns.flat();
     const first = rows.find((r) => r.sourceIndex >= 0) ?? rows[0];
     showing.current = first ? { part: first.part, sourceIndex: first.sourceIndex } : null;
-  }, [view]);
+  }, [views, index]);
 
   // Made afresh each render, so the clicker, swipes and taps always see the slide showing now.
   const nav = {
@@ -173,9 +220,17 @@ export default function StageView(props: StageViewProps) {
       if (idleTimer.current) clearTimeout(idleTimer.current);
     };
   }, []);
+  // A closed panel leaves the controls up for as long again: they may have gone idle behind it.
+  useEffect(() => {
+    if (!keepControls) wake();
+  }, [keepControls]);
 
   function onTap(e: ReactMouseEvent) {
-    if ((e.target as HTMLElement).closest("button, textarea, input, .stage-toolbar, .stage-panel")) return;
+    // A tap on the controls keeps them up. Hidden mid-use, they would let the next tap through to turn the slide.
+    if ((e.target as HTMLElement).closest(CONTROLS)) {
+      wake();
+      return;
+    }
     if (writingNotes) {
       tapForNote(e.target as HTMLElement);
       return;
@@ -275,6 +330,9 @@ export default function StageView(props: StageViewProps) {
       data-testid="stage"
       ref={rootRef}
       onClick={onTap}
+      onFocus={(e) => {
+        if ((e.target as HTMLElement).closest(CONTROLS)) wake();
+      }}
       onPointerMove={(e) => {
         // A touch screen reports a move with every tap: only a mouse moving brings the controls back.
         if (e.pointerType !== "touch") wake();
@@ -282,6 +340,7 @@ export default function StageView(props: StageViewProps) {
       style={style}
       title={title}
       bodyRef={bodyRef}
+      roomBelow={roomBelow}
       toolbar={
         <>
           <StageCount at={index + 1} of={views.length} />

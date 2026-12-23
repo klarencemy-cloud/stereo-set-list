@@ -36,6 +36,15 @@ export function canSaveOffline(): boolean {
 }
 
 /**
+ * Whether the service worker really kept a copy of `path`: an answer that couldn't be stored (storage full) still
+ * reaches the page, so loading it proves nothing.
+ */
+async function isKept(path: string): Promise<boolean> {
+  if (typeof caches === "undefined") return true;
+  return (await caches.match(path)) !== undefined;
+}
+
+/**
  * Loads everything about a gig but its songs, so the service worker keeps a copy: the gig list, the gig, its cover
  * photo and the song list. Returns the ids of the gig's songs that still exist, in setlist order.
  */
@@ -46,6 +55,8 @@ async function saveGigShell(gigId: string): Promise<string[]> {
   const [, gig, all] = await Promise.all([api.listGigs(), api.getGig(gigId), api.listSongs()]);
   // Without it the gig shows the band logo offline, so a failure doesn't count against the save.
   if (gig.cover) await api.getCover(gig.cover).catch(() => {});
+  // Without either of these the gig can't open offline, whatever songs are saved.
+  for (const path of [`/api/gigs/${gigId}`, "/api/songs"]) if (!(await isKept(path))) throw new Error("Not enough storage.");
   const exists = new Set(all.map((s) => s.id));
   return gig.songIds.filter((sid) => exists.has(sid));
 }
@@ -73,8 +84,8 @@ export async function saveGigForOffline(gigId: string): Promise<{ saved: number;
   let saved = 0;
   for (const id of ids) {
     try {
-      await api.getSong(id);
-      saved++;
+      await api.getSong(id, { fresh: true });
+      if (await isKept(`/api/songs/${id}`)) saved++;
     } catch {
       // Counted as not saved; the user can try again.
     }

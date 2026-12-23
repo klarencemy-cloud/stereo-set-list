@@ -11,6 +11,15 @@ export interface KV {
   setBytes(k: string, v: ArrayBuffer): Promise<void>;
   delete(k: string): Promise<void>;
   list(prefix: string): Promise<string[]>;
+  /** The value of every text key under `prefix`, in key order: one read for a whole list where the store can. */
+  getAllText(prefix: string): Promise<string[]>;
+}
+
+/** getAllText for a store with no way to read many values at once: each key on its own, together. */
+async function readEach(kv: Pick<KV, "list" | "getText">, prefix: string): Promise<string[]> {
+  const keys = (await kv.list(prefix)).sort();
+  const values = await Promise.all(keys.map((k) => kv.getText(k)));
+  return values.filter((v) => v !== null);
 }
 
 export function memoryKV(): KV {
@@ -51,6 +60,9 @@ export function memoryKV(): KV {
     },
     async list(prefix) {
       return [...m.keys()].filter((k) => k.startsWith(prefix)).sort();
+    },
+    getAllText(prefix) {
+      return readEach(this, prefix);
     },
   };
 }
@@ -101,6 +113,9 @@ export function blobsKV(opts?: { siteID: string; token: string }): KV {
     async list(prefix) {
       const { blobs } = await store.list({ prefix });
       return blobs.map((b) => b.key);
+    },
+    getAllText(prefix) {
+      return readEach(this, prefix);
     },
   };
 }

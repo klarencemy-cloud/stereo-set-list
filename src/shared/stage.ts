@@ -71,17 +71,21 @@ interface StagePart {
   lines: SheetLine[];
 }
 
-/** The sheet's parts, each with its key. Blank lines before the first label are no part at all. */
+/**
+ * The sheet's parts, each with its key. Blank lines before the first label are no part at all. A repeated label counts
+ * up ("Chorus 2"), past any number the sheet itself writes on another part, so no two parts share notes or columns.
+ */
 function partsOf(lines: SheetLine[]): StagePart[] {
-  const seen = new Map<string, number>();
-  return songParts(lines)
-    .filter((p) => p.label !== null || p.lines.some((l) => !isBlankLine(l)))
-    .map((p) => {
-      if (p.label === null) return { ...p, key: "" };
-      const n = (seen.get(p.label) ?? 0) + 1;
-      seen.set(p.label, n);
-      return { ...p, key: n === 1 ? p.label : `${p.label} ${n}` };
-    });
+  const parts = songParts(lines).filter((p) => p.label !== null || p.lines.some((l) => !isBlankLine(l)));
+  const written = new Set(parts.map((p) => p.label));
+  const used = new Set<string>();
+  return parts.map((p) => {
+    if (p.label === null) return { ...p, key: "" };
+    let key = p.label;
+    for (let n = 2; used.has(key) || (key !== p.label && written.has(key)); n++) key = `${p.label} ${n}`;
+    used.add(key);
+    return { ...p, key };
+  });
 }
 
 /** A lyric line with the space at its ends taken off: indents only lined words up under chords that are gone. */

@@ -38,6 +38,29 @@ describe("mirrorStore", () => {
     expect(report.deleted).toBe(1);
   });
 
+  it("refuses to empty the target from a source with nothing in it (a mistyped namespace)", async () => {
+    await target.setText("songs/a", "x");
+    for (const dryRun of [true, false]) {
+      await expect(mirrorStore(source, target, { dryRun })).rejects.toThrow(/source is empty/);
+    }
+    expect(await target.list("")).toEqual(["songs/a"]);
+  });
+
+  it("an empty source and an empty target are simply in step", async () => {
+    expect(await mirrorStore(source, target, { dryRun: false })).toMatchObject({ copied: 0, deleted: 0, mismatches: [] });
+  });
+
+  it("with deleting not allowed, stops before writing anything and names what it would delete", async () => {
+    await source.setText("songs/a", "new");
+    await target.setText("songs/a", "old");
+    await target.setText("songs/added-since", "y");
+    await expect(mirrorStore(source, target, { dryRun: false, allowDelete: false })).rejects.toThrow(/songs\/added-since/);
+    expect(await target.getText("songs/a")).toBe("old");
+    expect(await target.list("")).toEqual(["songs/a", "songs/added-since"]);
+    // A dry run only reports, so it may say what it would delete.
+    expect((await mirrorStore(source, target, { dryRun: true, allowDelete: false })).deleted).toBe(1);
+  });
+
   it("skips byte keys the target already has, but always rewrites text", async () => {
     await source.setText("songs/a", "new");
     await source.setBytes("audio/t/0", bytes(1));

@@ -477,3 +477,26 @@ describe("slideShowing", () => {
     expect(slideShowing({ part: "Chorus", sourceIndex: 0 }, [])).toBe(-1);
   });
 });
+
+describe("parts told apart when a repeated label meets a numbered one", () => {
+  // Counting alone would call the second [Chorus] "Chorus 2", which is what the third part is really called.
+  const content = "[Chorus]\none\n[Chorus]\ntwo\n[Chorus 2]\nthree";
+  const parts = () => slides(content).map((s) => s.part);
+
+  it("gives every part a name of its own, and a written name to the part that wears it", () => {
+    expect(new Set(parts()).size).toBe(3);
+    expect(parts()[0]).toBe("Chorus");
+    expect(parts()[2]).toBe("Chorus 2");
+  });
+
+  it("shows a note on one part only", () => {
+    const [, second] = slides(content);
+    const note = { ...newNote(content, { part: second.part, sourceIndex: 0 }, "n1"), text: "softer" };
+    const noted = slides(content, { notes: [note] }).map((s) => s.columns.flat().some((r) => r.notes?.length));
+    expect(noted).toEqual([false, true, false]);
+  });
+
+  it("still calls a plain repeat 'Chorus 2', so notes already on phones stay put", () => {
+    expect(slides("[Chorus]\none\n[Chorus]\ntwo").map((s) => s.part)).toEqual(["Chorus", "Chorus 2"]);
+  });
+});

@@ -4,11 +4,13 @@ import { api } from "../api";
 import { useList } from "../listCache";
 import { downloadFileName, loadTrackUrl, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
+import { usePageTitle } from "../components/usePageTitle";
 import { useNowPlaying } from "../components/NowPlaying";
 import { TracksSkeleton } from "../components/Skeleton";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
 
 export default function TracksPage() {
+  usePageTitle("Original Songs");
   const { list: tracks, setList: setTracks, error: loadError, reload } = useList("tracks");
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
