@@ -44,11 +44,11 @@ _Avoid_: Gig photo, playlist photo, thumbnail, artwork
 ### Editing
 
 **Conflict**:
-A bandmate saved this song or gig after you opened it, so your change was not saved. Nothing is merged: you keep what you had until you choose to reload.
+A bandmate saved this song or gig after you opened it, so your change was not saved. Nothing is merged: you keep what you had until you reload or cancel your change.
 _Avoid_: Clash, merge error, stale write
 
 **Reload**:
-The choice, offered after a conflict, to see the bandmate's saved version in place of your unsaved change. Never made for you.
+The choice, offered after a conflict, to see the bandmate's saved version in place of your unsaved change. Never made for you while you still have a change to lose; cancelling that change shows their version too.
 _Avoid_: Refresh, sync, merge
 
 ### Stage
