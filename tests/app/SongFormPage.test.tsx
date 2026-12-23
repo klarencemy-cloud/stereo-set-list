@@ -937,3 +937,105 @@ describe("SongFormPage says what stops Save", () => {
     expect(box).toHaveAccessibleDescription(message);
   });
 });
+
+describe("SongFormPage chords from an import", () => {
+  const UG = "https://tabs.ultimate-guitar.com/tab/coldplay/yellow-chords-1";
+  // Text and back again would lose this chord: "Am intro riff" on its own reads as words.
+  const ODD = "[ch]Am[/ch] intro riff";
+  const page = { title: "Yellow", artist: "Coldplay", originalKey: "B", capo: 2, content: ODD, sourceUrl: UG };
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  async function addFromLink() {
+    mocked.importSong.mockResolvedValue(page);
+    mocked.createSong.mockResolvedValue({ id: "s2" });
+    renderForm();
+    type("Link", ` ${UG} `);
+    press("Import");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Yellow"));
+  }
+  async function created() {
+    press("Save");
+    await waitFor(() => expect(mocked.createSong).toHaveBeenCalledTimes(1));
+    return mocked.createSong.mock.calls[0][0];
+  }
+  async function edit(song: object) {
+    mocked.getSong.mockResolvedValue({ ...stored, ...song });
+    mocked.updateSong.mockResolvedValue(stored);
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+  }
+  async function patched() {
+    press("Save");
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    return mocked.updateSong.mock.calls[0][1];
+  }
+
+  it("saves an imported new song exactly as it came, in its original key", async () => {
+    await addFromLink();
+    expect(await created()).toEqual({
+      title: "Yellow", artist: "Coldplay", sourceUrl: UG, originalKey: "B", bandKey: "B", capo: 2, content: ODD,
+      bpm: null, beatsPerBar: null, spotifyTrackId: "", referenceVideos: [],
+    });
+  });
+
+  it("on a new song, chords pasted after an import replace it, and emptying the box brings it back", async () => {
+    await addFromLink();
+    press("Paste chords");
+    expect(screen.getByLabelText("Chords")).toHaveValue("");
+    type("Chords", "G\nHello");
+    expect(screen.getByTestId("preview")).toHaveTextContent("Hello");
+    type("Chords", " ");
+    expect(screen.getByTestId("preview")).toHaveTextContent("intro riff");
+    type("Chords", "G\nHello");
+    expect((await created()).content).toBe(markupFromPlainText("G\nHello"));
+  });
+
+  it("while editing, emptying the box after an import still sends the imported chords", async () => {
+    await edit({});
+    mocked.importSong.mockResolvedValue(page);
+    type("Link", UG);
+    press("Import");
+    await waitFor(() => expect(screen.getByLabelText("Capo")).toHaveValue(2));
+    type("Chords", "");
+    expect((await patched()).content).toBe(ODD);
+  });
+
+  it("keeps what is typed while the import is still loading, and doesn't take a key picked then as the band's own", async () => {
+    let arrive = (_: unknown) => {};
+    await edit({ originalKey: "", bandKey: "" });
+    mocked.importSong.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    type("Link", UG);
+    press("Import");
+    type("Title", "Typed meanwhile");
+    type("Original key", "G");
+    await act(async () => arrive(page));
+    expect(await patched()).toEqual({
+      title: "Typed meanwhile", sourceUrl: UG, originalKey: "B", bandKey: "B", capo: 2, content: ODD,
+    });
+  });
+
+  it("sends an import that reads the same but is stored differently, though it isn't shown as unsaved", async () => {
+    await edit({ content: "Am intro riff", sourceUrl: UG, originalKey: "B", bandKey: "B", capo: 2 });
+    mocked.importSong.mockResolvedValue(page);
+    press("Import");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import" })).toBeEnabled());
+    expect(screen.getByTestId("preview").querySelector(".chord")).toHaveTextContent("Am");
+    expect(screen.queryByText("Not saved yet")).not.toBeInTheDocument();
+    expect(await patched()).toEqual({ content: ODD });
+  });
+
+  it("shows spaces added to a title as unsaved, but has nothing to send", async () => {
+    await edit({});
+    type("Title", "Stored ");
+    expect(screen.getByText("Not saved yet")).toBeInTheDocument();
+    press("Save");
+    expect(await screen.findByText("song page")).toBeInTheDocument();
+    expect(mocked.updateSong).not.toHaveBeenCalled();
+  });
+
+  it("offers a stored key that isn't in the usual list", async () => {
+    await edit({ originalKey: "Cb", bandKey: "Cb" });
+    expect(screen.getByLabelText("Original key")).toHaveValue("Cb");
+  });
+});
