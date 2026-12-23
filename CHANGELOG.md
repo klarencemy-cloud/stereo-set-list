@@ -2,6 +2,14 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: Setlist changes and bandmates' versions stay
+
+### Fixed
+
+- **Setlist changes are no longer lost while a playlist is being added.** On a slow connection you could edit the setlist while Import Playlist was still adding its songs, and what you had changed could be lost. Now **Edit setlist** waits until the songs are in.
+- **A bandmate's newer version shows after a save that failed.** If a save couldn't reach the server and a bandmate had changed the song or gig in the meantime, the old version stayed on screen. Now theirs shows as soon as nothing is being edited, with any song they added, and the message about your save stays.
+- **Transposing a song up and back leaves it as it was.** In keys with two names, such as G♭ and F♯, the song kept a band key of its own, so changing the original key afterwards could change the chords you had typed. Songs already saved that way aren't changed: check their band key if the chords look wrong.
+
 ## Unreleased: No old songs or gigs on a slow signal
 
 ### Fixed

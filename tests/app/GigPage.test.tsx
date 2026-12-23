@@ -1232,6 +1232,44 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     expect(mocked.updateGig).toHaveBeenCalledTimes(1);
   });
 
+  /** Adds Gamma from a playlist into a conflict with theirGig, then tries again with no signal: their gig shows by itself. */
+  async function theirsShowsAfterImport() {
+    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
+    mocked.importSongs.mockResolvedValue([songs[2]]);
+    mocked.updateGig.mockRejectedValue(conflict(theirGig));
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
+    await screen.findByRole("button", { name: "Reload" });
+    mocked.updateGig.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.getByText(/Can't reach the server/)).toBeInTheDocument();
+  }
+  const withTheirSong = [...songs, mk("s9", "Brand New", "D")];
+
+  it("shows a song this phone doesn't know yet when their version shows by itself", async () => {
+    mocked.listSongs.mockResolvedValueOnce(songs.map((s) => ({ ...s })));
+    mocked.listSongs.mockResolvedValue(withTheirSong);
+    await theirsShowsAfterImport();
+    expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
+  });
+
+  it("asks for that song once, and again on Cancel, when the songs couldn't be reached", async () => {
+    mocked.listSongs.mockResolvedValueOnce(songs.map((s) => ({ ...s })));
+    mocked.listSongs.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
+    await theirsShowsAfterImport();
+    await act(async () => {});
+    expect(mocked.listSongs).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(setlistRow("2. Brand New — Key: D"))).toBeNull();
+
+    mocked.listSongs.mockResolvedValue(withTheirSong);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
+  });
+
   it("Reload waits for an import that is still running, so its songs can't be saved over the bandmate's setlist", async () => {
     await conflictFromDetails(theirGig);
     mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
