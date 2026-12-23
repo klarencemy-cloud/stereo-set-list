@@ -979,9 +979,8 @@ describe("versions (lost-update protection)", () => {
   it("renaming a track doesn't undo a song edit made at the same moment", async () => {
     const base = memoryKV();
     const setup = makeRepo(base);
-    const t = await setup.createTrack({ title: "Demo", size: 5 });
-    await setup.putTrackPart(t.id, 0, bytes(5));
-    const songId = (await setup.getTrack(t.id))!.songId!;
+    const t = await upload(setup);
+    const songId = t.songId!;
     const kv = interleave(base, `songs/${songId}`, () => setup.updateSong(songId, { content: "[C]la" }));
     await makeRepo(kv).renameTrack(t.id, "New");
     expect(await setup.getSong(songId)).toMatchObject({ title: "New", content: "[C]la" });

@@ -17,13 +17,13 @@ Card 4 of the architecture review of 2026-12-23 (at `8ef2ee3`). Agreed with the 
 3. **Link to a song that already exists, recording deleted meanwhile:** answers "track not found". The song is left alone: it may hold chords someone added. It can be deleted by hand.
 4. **Out of scope, listed in the PR as known:** titles that end up different. `modify` alone doesn't cure either case, and the next rename does.
    - A song title save and a rename at the same moment can leave the song with one title and the recording with the other.
-   - Renaming an old, unlinked recording while someone opens it can leave its new song with the old title.
+   - Renaming a recording not yet linked to its song while someone opens it can leave the song, new or already there, with the old title.
 
 ## Changes, only in `repo.ts`
 
 - `linkTrackSong`, song exists: `modify` sets only `songId`.
 - `updateSong`: `modify` sets only `title`.
-- `renameTrack`: still writes the song first, then `modify` sets only `title`.
+- `renameTrack`: still writes the song first, then `modify` sets only `title`. Both go through one helper, `setTrackTitle`.
 
 `createTrack` keeps its plain write: it makes a new record.
 

@@ -501,6 +501,8 @@ export function makeRepo(kv: KV) {
 
   const readSongs = async () => (await readAll<StoredSong>("songs/")).map(toSong);
   const getTrack = (id: string) => readJson<Track>(`tracks/${id}`);
+  /** Changes only the title, on the recording as it is now. One deleted meanwhile stays deleted: resolves null. */
+  const setTrackTitle = (id: string, title: string) => modify<Track>(`tracks/${id}`, (latest) => ({ ...latest, title }));
   /** Every part has arrived: only then is a track listed, linked to a song, or played. */
   const isFinished = (t: Track) => t.uploadedParts === t.parts;
   /** Where part `n` of a track's mp3 is stored. */
@@ -635,9 +637,8 @@ export function makeRepo(kv: KV) {
       });
       if (!next) throw new NotFoundError("song not found");
       if (clean.title !== undefined && next.trackId) {
-        const { title } = clean;
-        // The song is saved whether or not its recording is still there. One deleted meanwhile stays deleted.
-        await modify<Track>(`tracks/${next.trackId}`, (latest) => ({ ...latest, title }));
+        // The song is saved whether or not its recording is still there.
+        await setTrackTitle(next.trackId, clean.title);
       }
       return next;
     },
@@ -782,8 +783,7 @@ export function makeRepo(kv: KV) {
       if (t.songId) {
         await modify<Song>(`songs/${t.songId}`, (song) => ({ ...song, title: clean, updatedAt: nextStamp(song.updatedAt) }));
       }
-      // Only the title changes, on the recording as it is now. One deleted meanwhile stays deleted.
-      const next = await modify<Track>(`tracks/${id}`, (latest) => ({ ...latest, title: clean }));
+      const next = await setTrackTitle(id, clean);
       if (!next) throw new NotFoundError("track not found");
       return next;
     },
