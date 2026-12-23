@@ -99,7 +99,8 @@ sw.addEventListener("fetch", (event) => {
     caches.open(cacheName).then((cache) => {
       if (route === "asset" || route === "cover") return cacheFirst(url.pathname, cache, () => fetch(req));
       if (route === "api") {
-        return readApi(url.pathname, cache, () => fetch(req), req.headers.has(FRESH_HEADER), makeRoom);
+        const fresh = req.headers.has(FRESH_HEADER);
+        return readApi(url.pathname, cache, () => fetch(req), fresh, makeRoom, (work) => event.waitUntil(work));
       }
       if (route === "logo") return networkFirst(url.pathname, cache, () => fetch(req));
       // A new app page replaces the saved one only after its scripts are saved, in the background.
