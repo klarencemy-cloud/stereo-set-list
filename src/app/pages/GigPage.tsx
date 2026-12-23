@@ -357,7 +357,8 @@ export default function GigPage() {
             Save
           </button>
         ) : (
-          <button type="button" className="btn small" onClick={startEditing}>
+          // Off during an import: its save would put the songs taken out here back, or be refused for being older.
+          <button type="button" className="btn small" disabled={importBusy} onClick={startEditing}>
             Edit setlist
           </button>
         )}
