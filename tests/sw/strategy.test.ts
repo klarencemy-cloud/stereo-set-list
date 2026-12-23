@@ -24,19 +24,14 @@ import {
   routeFor,
   type CacheLike,
 } from "../../src/sw/strategy";
+import { mapCache } from "./mapCache";
 
 const ORIGIN = "https://stereo-set.netlify.app";
 const u = (path: string) => new URL(path, ORIGIN);
 
 function fakeCache(initial: Record<string, string> = {}) {
   const store = new Map<string, Response>(Object.entries(initial).map(([k, v]) => [k, new Response(v)]));
-  const cache: CacheLike = {
-    match: async (key) => store.get(key)?.clone(),
-    put: async (key, res) => {
-      store.set(key, res);
-    },
-  };
-  return { cache, store };
+  return { cache: mapCache(store), store };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -291,14 +286,12 @@ describe("serveTrackAudio", () => {
   function setup() {
     const store = new Map<string, Response>();
     const cache: AudioCacheLike = {
-      match: async (key) => store.get(key)?.clone(),
+      ...mapCache(store),
       put: async (key, res) => {
         // As browsers do: the Cache API refuses partial answers.
         if (res.status === 206) throw new TypeError("Partial response (status code 206) is unsupported");
         store.set(key, new Response(await res.arrayBuffer(), res));
       },
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
     };
     const pending: Promise<unknown>[] = [];
     const load = vi.fn(async (range: string | null) => (range && /^bytes=\d/.test(range) ? serverAnswer(range) : new Response("whole")));
@@ -398,13 +391,8 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
 
   function setup(saved: Record<string, string>) {
     const { cache, store } = fakeCache(saved);
-    const full: AudioCacheLike = {
-      ...cache,
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
-    };
-    const change = (method: string, path: string, answer = "{}") => afterChange(method, u(path), new Response(answer), full);
-    return { cache: full, store, change };
+    const change = (method: string, path: string, answer = "{}") => afterChange(method, u(path), new Response(answer), cache);
+    return { cache, store, change };
   }
 
   const GIG = { "/api/songs": "list", "/api/songs/s1": "one", "/api/songs/s2": "two", "/api/gigs": "gigs", "/api/gigs/g1": "gig" };
@@ -565,13 +553,11 @@ describe("when the phone's storage is full", () => {
     const audio = new Map(tracks.map((t) => [`/api/tracks/${t}/audio?part=0`, new Response("mp3")]));
     const api = new Map<string, Response>();
     const cacheOf = (store: Map<string, Response>): AudioCacheLike => ({
-      match: async (key) => store.get(key)?.clone(),
+      ...mapCache(store),
       put: async (key, res) => {
         if (!store.has(key) && audio.size + api.size >= limit) throw full();
         store.set(key, res);
       },
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
     });
     return { audio, api, audioCache: cacheOf(audio), apiCache: cacheOf(api) };
   }
@@ -615,14 +601,9 @@ describe("updateShell: a new version of the app after a deploy", () => {
 
   function setup() {
     const { cache, store } = fakeCache();
-    const full: AudioCacheLike = {
-      ...cache,
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
-    };
     const load = vi.fn(async (url: string) => new Response(`file ${url}`));
     const assets = () => [...store.keys()].filter((k) => k.startsWith("/assets/")).sort();
-    return { store, load, assets, deploy: (...files: string[]) => updateShell(page(...files), full, load) };
+    return { store, load, assets, deploy: (...files: string[]) => updateShell(page(...files), cache, load) };
   }
 
   it("drops the scripts of versions before the last, so they don't pile up", async () => {
@@ -694,8 +675,6 @@ describe("a change saved while the phone's storage is full", () => {
         if (store.size >= limit) throw Object.assign(new Error("full"), { name: "QuotaExceededError" });
         store.set(key, res);
       },
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
     };
     const makeRoom = async () => {
       if (recordings === 0) return false;
@@ -717,5 +696,16 @@ describe("a change saved while the phone's storage is full", () => {
     const { store, save } = setup(2, 0);
     await save();
     expect(await store.get("/api/songs/s1")!.clone().text()).toBe("new key");
+  });
+
+  it("keeps the old song, marked outdated, when the new one doesn't fit even in its place", async () => {
+    const { cache, store } = fakeCache({ "/api/songs/s1": "old key" });
+    const put: CacheLike["put"] = async (key, res) => {
+      if ((await res.clone().text()) === "new key") throw Object.assign(new Error("full"), { name: "QuotaExceededError" });
+      store.set(key, res);
+    };
+    await afterChange("PUT", u("/api/songs/s1"), new Response("new key"), { ...cache, put });
+    expect(await store.get("/api/songs/s1")!.clone().text()).toBe("old key");
+    expect(store.get("/api/songs/s1")!.headers.has(OUTDATED_HEADER)).toBe(true);
   });
 });

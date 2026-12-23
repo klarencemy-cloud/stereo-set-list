@@ -9,6 +9,7 @@ import { clearLists, loadList } from "../../src/app/listCache";
 import { clearSongCache, loadGig, loadSong } from "../../src/app/songCache";
 import type { SongInput } from "../../src/shared/types";
 import { API_CACHE, OUTDATED_HEADER } from "../../src/sw/strategy";
+import { mapCache } from "./mapCache";
 
 /**
  * What a change makes out of date is stated twice: src/app/api.ts tells the app's caches, src/sw/strategy.ts marks the
@@ -31,16 +32,10 @@ const phone = new Map<string, Map<string, Response>>();
 function openCache(name: string) {
   const saved = phone.get(name) ?? new Map<string, Response>();
   phone.set(name, saved);
-  return {
-    match: async (key: string) => saved.get(key)?.clone(),
-    put: async (key: string, res: Response) => void saved.set(key, res),
-    delete: async (key: string) => saved.delete(key),
-    keys: async () => [...saved.keys()].map((key) => ({ url: ORIGIN + key })),
-  };
+  return mapCache(saved);
 }
 
 beforeAll(async () => {
-  vi.stubGlobal("caches", { open: async (name: string) => openCache(name) });
   vi.stubGlobal("self", {
     location: { origin: ORIGIN },
     addEventListener: (type: string, listener: typeof onFetch) => {
@@ -59,6 +54,7 @@ const bytes = () => new ArrayBuffer(3);
 /** A band with two songs, a recording and its song, an upload not yet finished, and two gigs: all of it open and saved on this phone. */
 async function setup() {
   phone.clear();
+  vi.stubGlobal("caches", { open: async (name: string) => openCache(name) });
   clearSongCache();
   clearLists();
   const repo = makeRepo(memoryKV());
@@ -214,4 +210,12 @@ describe("the app and the service worker treat the same copies as out of date af
     const listed = [...new Set(CHANGES.map((row) => row.change)), ...NOT_CHANGES];
     expect(listed.sort()).toEqual(Object.keys(api).sort());
   });
+});
+
+it("the page still gets the server's answer when this phone's saved copies can't be reached", async () => {
+  const { repo, song } = await setup();
+  vi.stubGlobal("caches", { open: async () => Promise.reject(new Error("storage is broken")) });
+  await expect(api.updateSong(song.id, { capo: 2 }, song.updatedAt)).resolves.toMatchObject({ capo: 2 });
+  await repo.updateSong(song.id, { capo: 3 });
+  await expect(api.updateSong(song.id, { capo: 4 }, song.updatedAt)).rejects.toMatchObject({ status: 409, current: { capo: 3 } });
 });

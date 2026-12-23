@@ -58,9 +58,10 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
 
 /**
  * Brings the saved copies up to date after a change the server accepted, or refused because a bandmate saved first (409);
- * `res` is its answer. A changed song or gig is saved as the server has it now, and a deleted one goes. The other copies
- * the change touches (see `staleAfter`) are only marked outdated, never dropped: without signal at the gig, an old list
- * still opens the gig, and no list at all doesn't. `makeRoom` is asked to drop something when storage is full.
+ * `res` is its answer. A changed song or gig is saved as the server has it now, and a deleted one goes. When its new
+ * version isn't known or doesn't fit, the old copy is only marked outdated, as are the other copies the change touches
+ * (`othersStaleAfter`). Marked, never dropped: without signal at the gig, an old list still opens the gig, and no list at
+ * all doesn't. `makeRoom` is asked to drop something when storage is full.
  */
 export async function afterChange(
   method: string,
@@ -74,12 +75,13 @@ export async function afterChange(
   const current = item && method === "PUT" ? await versionIn(res) : null;
   if (item && current && !(await store(cache, item, current, makeRoom))) {
     // No room beside the old copy, which mustn't pass for the new one: it goes, and may leave room enough.
+    const old = await cache.match(item);
     await cache.delete(item);
-    await store(cache, item, current);
+    if (!(await store(cache, item, current)) && old) await store(cache, item, outdated(old));
   }
   if (item && method === "DELETE") await cache.delete(item);
-  const stale = new Set(await staleAfter(method, url.pathname, res, saved));
-  if (item && current) stale.delete(item);
+  const stale = new Set(await othersStaleAfter(method, url.pathname, res, saved));
+  if (item && !current) stale.add(item);
   await Promise.all([...stale].map((key) => markOutdated(cache, key, makeRoom)));
 }
 
@@ -93,28 +95,33 @@ async function versionIn(res: Response): Promise<Response | null> {
   return current ? new Response(JSON.stringify(current), { headers: { "Content-Type": "application/json" } }) : null;
 }
 
+/** The same copy, marked as from before a change. */
+function outdated(copy: Response): Response {
+  const headers = new Headers(copy.headers);
+  headers.set(OUTDATED_HEADER, "1");
+  return new Response(copy.body, { status: 200, headers });
+}
+
 async function markOutdated(cache: CacheLike, key: string, makeRoom?: () => Promise<boolean>): Promise<void> {
   const copy = await cache.match(key);
   if (!copy || copy.headers.has(OUTDATED_HEADER)) return;
-  const headers = new Headers(copy.headers);
-  headers.set(OUTDATED_HEADER, "1");
-  await store(cache, key, new Response(copy.body, { status: 200, headers }), makeRoom);
+  await store(cache, key, outdated(copy), makeRoom);
 }
 
 /**
- * The paths a change makes out of date: `answer` is the server's to it, `saved` the paths this phone has copies of.
+ * What a change makes out of date besides the song or gig it names: the paths of lists, songs and gigs. `answer` is the
+ * server's to the change, `saved` the paths this phone has copies of.
  * The app has the same rule for its own copies (the `Change` each method of src/app/api.ts gives), which this file can't
  * import (sw.js must stay one file): tests/sw/changes.test.ts fails when the two disagree.
  */
-async function staleAfter(method: string, path: string, answer: Response, saved: string[]): Promise<string[]> {
-  if (path.startsWith("/api/gigs")) return [path, "/api/gigs"];
-  const songs = [path, "/api/songs"];
+async function othersStaleAfter(method: string, path: string, answer: Response, saved: string[]): Promise<string[]> {
+  if (path.startsWith("/api/gigs")) return ["/api/gigs"];
   if (method === "DELETE") {
     // A deleted song leaves every setlist. A deleted recording takes its song along, and nothing here says which one.
     const anySong = TRACK_CHANGE.test(path);
-    return [...songs, ...saved.filter((p) => p.startsWith("/api/gigs") || (anySong && p.startsWith("/api/songs")))];
+    return ["/api/songs", ...saved.filter((p) => p.startsWith("/api/gigs") || (anySong && p.startsWith("/api/songs")))];
   }
-  return [...songs, ...(await songsIn(path, answer)).map((id) => `/api/songs/${id}`)];
+  return ["/api/songs", ...(await songsIn(path, answer)).map((id) => `/api/songs/${id}`)];
 }
 
 /** The ids of the songs a change reached that its address doesn't name: an import's, or a recording's own. */
