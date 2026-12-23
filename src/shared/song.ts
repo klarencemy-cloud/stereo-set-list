@@ -19,14 +19,14 @@ const IS_SONG_FIELD: Record<keyof SongInput, true> = {
 /** Every field the band can fill in: what the form compares and sends, and what the server checks and stores. */
 export const SONG_FIELDS = Object.keys(IS_SONG_FIELD) as readonly (keyof SongInput)[];
 
-/** Fields added after the first songs were saved. */
-type LaterFields = Required<Pick<Song, "bpm" | "beatsPerBar" | "spotifyTrackId" | "referenceVideos">>;
+/** Fields added after the first songs were saved: a stored song may lack them. */
+export type LaterFields = Required<Pick<Song, "bpm" | "beatsPerBar" | "spotifyTrackId" | "referenceVideos">>;
 
 /**
  * A song with every field there. One saved before a field existed (or an offline copy, or one sent by an older
  * client) lacks it: that means nobody has filled it in, never a made-up value.
  */
-export function withMissingFields<T extends Partial<LaterFields>>(song: T): T & LaterFields {
+export function fillMissingFields<T extends Partial<LaterFields>>(song: T): T & LaterFields {
   return {
     ...song,
     bpm: song.bpm ?? null,
@@ -53,7 +53,7 @@ export function toSongSummary({ content, ...rest }: Song): SongSummary {
 
 /** The song's tempo, unknown (or missing, on an older copy) as null. */
 export function songTempo(song: Pick<Song, "bpm" | "beatsPerBar">): { bpm: number | null; beatsPerBar: number | null } {
-  const { bpm, beatsPerBar } = withMissingFields(song);
+  const { bpm, beatsPerBar } = fillMissingFields(song);
   return { bpm, beatsPerBar };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SONG_FIELDS, shownSheet, songTempo, toSongSummary, withKeys, withMissingFields } from "../../src/shared/song";
+import { SONG_FIELDS, shownSheet, songTempo, toSongSummary, withKeys, fillMissingFields } from "../../src/shared/song";
 import type { Song } from "../../src/shared/types";
 
 const song: Song = {
@@ -35,17 +35,17 @@ describe("SONG_FIELDS", () => {
   });
 });
 
-describe("withMissingFields", () => {
+describe("fillMissingFields", () => {
   const empty = { bpm: null, beatsPerBar: null, spotifyTrackId: "", referenceVideos: [] };
   it("reads fields an older song was saved without as empty, and keeps the rest", () => {
-    expect(withMissingFields({ title: "T", bpm: 96 })).toEqual({ title: "T", ...empty, bpm: 96 });
+    expect(fillMissingFields({ title: "T", bpm: 96 })).toEqual({ title: "T", ...empty, bpm: 96 });
   });
   it("reads a stored null the same way", () => {
-    expect(withMissingFields({ spotifyTrackId: null, referenceVideos: null } as never)).toEqual(empty);
+    expect(fillMissingFields({ spotifyTrackId: null, referenceVideos: null } as never)).toEqual(empty);
   });
   it("keeps the fields a song has", () => {
     const full = { bpm: 96, beatsPerBar: 3, spotifyTrackId: "4uLU6hMCjMI75M1A2tKUQC", referenceVideos: [{ videoId: "dQw4w9WgXcQ", start: 5, title: "Live" }] };
-    expect(withMissingFields(full)).toEqual(full);
+    expect(fillMissingFields(full)).toEqual(full);
   });
 });
 

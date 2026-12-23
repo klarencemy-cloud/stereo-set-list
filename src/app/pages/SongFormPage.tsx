@@ -14,7 +14,7 @@ import ConflictNotice from "../components/ConflictNotice";
 import FieldError from "../components/FieldError";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
 import { SongFormSkeleton } from "../components/Skeleton";
-import type { Song } from "../../shared/types";
+import { MAX_CAPO, type Song } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
 import { isSpotifyShortLink } from "../../shared/spotify";
 
@@ -66,7 +66,8 @@ export default function SongFormPage() {
     };
   }, [id, attempt]);
 
-  /** Puts what was typed or chosen in the form as it is by then: a video's title can arrive after more typing. */
+  // Every change starts from the form as it is by then, not as last drawn: an import or a video's title can arrive
+  // between the two, and would be lost.
   const change = (boxes: Partial<SongFormBoxes>) => setForm((now) => now && { ...now, ...boxes });
 
   async function doImport() {
@@ -242,7 +243,10 @@ export default function SongFormPage() {
               <select
                 className="input"
                 value={form.originalKey}
-                onChange={(e) => setForm(withOriginalKey(form, e.target.value))}
+                onChange={(e) => {
+                  const key = e.target.value;
+                  setForm((now) => now && withOriginalKey(now, key));
+                }}
               >
                 <option value="">Choose...</option>
                 {ALL_KEYS.map((k) => (
@@ -259,9 +263,9 @@ export default function SongFormPage() {
                 className="input"
                 type="number"
                 min={0}
-                max={12}
+                max={MAX_CAPO}
                 value={form.capo}
-                onChange={(e) => change({ capo: Math.max(0, Math.min(12, Number(e.target.value) || 0)) })}
+                onChange={(e) => change({ capo: Math.max(0, Math.min(MAX_CAPO, Number(e.target.value) || 0)) })}
               />
             </label>
           </div>

@@ -841,6 +841,35 @@ describe("SongFormPage chords from an import", () => {
     });
   });
 
+  it("keeps an import that arrives just before a key is picked, even if it isn't on screen yet", async () => {
+    let arrive = (_: unknown) => {};
+    await edit({});
+    mocked.importSong.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    type("Link", UG);
+    press("Import");
+    await act(async () => {
+      arrive(page);
+      await new Promise((resolve) => setTimeout(resolve));
+      // Nothing is drawn until act ends, so the page still shows the form from before the import.
+      expect(screen.getByLabelText("Capo")).toHaveValue(0);
+      type("Original key", "D");
+    });
+    expect(screen.getByLabelText("Original key")).toHaveValue("D");
+    expect(screen.getByLabelText("Capo")).toHaveValue(2);
+    expect(await patched()).toMatchObject({ originalKey: "D", capo: 2, content: ODD });
+  });
+
+  it("leaves without asking when only spaces were added, which count as unsaved but aren't sent", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await edit({});
+    type("Title", "Stored ");
+    expect(screen.getByText("Not saved yet")).toBeInTheDocument();
+    press("Save");
+    expect(await screen.findByText("song page")).toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(mocked.updateSong).not.toHaveBeenCalled();
+  });
+
   it("offers a stored key that isn't in the usual list", async () => {
     await edit({ originalKey: "Cb", bandKey: "Cb" });
     expect(screen.getByLabelText("Original key")).toHaveValue("Cb");

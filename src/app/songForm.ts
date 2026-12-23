@@ -1,6 +1,6 @@
-import { MAX_BPM, MIN_BPM } from "../shared/metronome";
+import { isTempo } from "../shared/metronome";
 import { markupFromPlainText, mergeEditedText, plainTextFromMarkup } from "../shared/sheet";
-import { SONG_FIELDS, withKeys, withMissingFields } from "../shared/song";
+import { fillMissingFields, SONG_FIELDS, withKeys } from "../shared/song";
 import { spotifyTrackIdFrom, spotifyTrackUrl } from "../shared/spotify";
 import type { ImportedSong, ReferenceVideo, Song, SongInput } from "../shared/types";
 
@@ -42,7 +42,7 @@ const numberText = (n: number | null) => (n === null ? "" : String(n));
 
 /** The form for a stored song. */
 export function formOf(song: Song): SongForm {
-  const { bpm, beatsPerBar, spotifyTrackId, referenceVideos } = withMissingFields(song);
+  const { bpm, beatsPerBar, spotifyTrackId, referenceVideos } = fillMissingFields(song);
   const text = plainTextFromMarkup(song.content);
   return {
     title: song.title,
@@ -74,7 +74,7 @@ export function withOriginalKey(form: SongForm, originalKey: string): SongForm {
  * (often from a playlist), a band key the band already chose, and both keys when the page has none.
  * `asked` is the form as it was when the import began: a key picked while it was loading isn't one the band chose.
  */
-export function withImport(form: SongForm, imported: ImportedSong, asked: SongForm = form): SongForm {
+export function withImport(form: SongForm, imported: ImportedSong, asked: SongForm): SongForm {
   const { title, artist, originalKey, capo, content } = imported;
   if (!form.loaded) {
     return {
@@ -99,12 +99,12 @@ export function contentOf({ chords, sheet, loaded }: SongForm): string {
 function parseBpm(text: string): number | null | undefined {
   if (!text.trim()) return null;
   const n = Number(text);
-  return Number.isInteger(n) && n >= MIN_BPM && n <= MAX_BPM ? n : undefined;
+  return isTempo(n) ? n : undefined;
 }
 
-/** The typed Spotify link as a track id: "" when empty, null when it isn't a link to one song. */
-function parseSpotifyLink(text: string): string | null {
-  return text.trim() ? spotifyTrackIdFrom(text) : "";
+/** The typed Spotify link as a track id: "" when empty, undefined when it isn't a link to one song. */
+function parseSpotifyLink(text: string): string | undefined {
+  return text.trim() ? spotifyTrackIdFrom(text) ?? undefined : "";
 }
 
 /** Whether the boxes hold anything that isn't saved. */
@@ -124,7 +124,7 @@ export function problemsOf(form: SongForm): SongFormProblem[] {
   const problems: SongFormProblem[] = [];
   if (form.title.trim() === "") problems.push("title");
   if (parseBpm(form.bpm) === undefined) problems.push("tempo");
-  if (parseSpotifyLink(form.spotify) === null) problems.push("spotify");
+  if (parseSpotifyLink(form.spotify) === undefined) problems.push("spotify");
   // Being checked, or not a video: it isn't in the list yet, so saving would drop it.
   if (form.videoLink.trim() !== "") problems.push("videoLink");
   return problems;
@@ -156,7 +156,7 @@ export function inputOf(form: SongForm): SongInput {
 export function changesOf(form: SongForm): Partial<SongInput> {
   const input = inputOf(form);
   if (!form.loaded) return input;
-  const was = withMissingFields(form.loaded);
+  const was = fillMissingFields(form.loaded);
   // Compared as JSON: the video list is always a new array, even unchanged.
   const changed = SONG_FIELDS.filter((f) => JSON.stringify(input[f]) !== JSON.stringify(was[f]));
   return Object.fromEntries(changed.map((f) => [f, input[f]]));

@@ -98,6 +98,9 @@ export interface Track {
 /** What the Ultimate Guitar import finds: no band key, and no tempo (the page doesn't give one). */
 export type ImportedSong = Omit<SongInput, "bandKey" | "bpm" | "beatsPerBar">;
 
+/** The highest fret a capo can be set to; 0 is no capo. */
+export const MAX_CAPO = 12;
+
 /** The most the server takes: characters in a text, or songs and items in a setlist. A text box can use the same number for its maxLength. */
 export const LIMITS = {
   title: 200,

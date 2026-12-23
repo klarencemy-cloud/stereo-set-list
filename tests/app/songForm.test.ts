@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { changesOf, contentOf, formOf, isUnsaved, newForm, problemsOf, withImport, withOriginalKey, type SongForm } from "../../src/app/songForm";
+import {
+  changesOf, contentOf, formOf, inputOf, isUnsaved, newForm, problemsOf, withImport, withOriginalKey, type SongForm,
+} from "../../src/app/songForm";
 import { markupFromPlainText } from "../../src/shared/sheet";
 import type { ImportedSong, Song } from "../../src/shared/types";
 
@@ -15,6 +17,9 @@ const older = {
   id: "s1", title: "Stored", artist: "Band", sourceUrl: null, originalKey: "G", bandKey: "G", capo: 0,
   content: "[ch]G[/ch]", updatedAt: "x",
 } as Song;
+
+/** An import that answers before anything else is typed or picked. */
+const importInto = (form: SongForm, imported: ImportedSong) => withImport(form, imported, form);
 
 describe("a song in the form", () => {
   it("shows every field as it is typed", () => {
@@ -35,6 +40,12 @@ describe("what Save sends", () => {
       title: "Hello", artist: "Me", sourceUrl: null, originalKey: "", bandKey: "", capo: 0, content: "",
       bpm: null, beatsPerBar: null, spotifyTrackId: "", referenceVideos: [],
     });
+  });
+
+  it("can also give the whole song, changed or not", () => {
+    const { id, updatedAt, ...input } = song;
+    expect(inputOf(formOf(song))).toEqual(input);
+    expect(() => inputOf({ ...formOf(song), spotify: "x" })).toThrow(/spotify/);
   });
 
   it("sends nothing for a song nobody changed", () => {
@@ -128,43 +139,43 @@ describe("importing into the form", () => {
   const keyless = { ...song, originalKey: "", bandKey: "", content: "" };
 
   it("fills in a new song, in its original key, and keeps the link that was typed", () => {
-    expect(changesOf(withImport({ ...newForm(), link, title: "Typed" }, imported))).toMatchObject({
+    expect(changesOf(importInto({ ...newForm(), link, title: "Typed" }, imported))).toMatchObject({
       title: "Yellow (Acoustic)", artist: "Cold Play", sourceUrl: link, originalKey: "B", bandKey: "B", capo: 2,
       content: imported.content,
     });
   });
 
   it("replaces chords pasted before it on a new song; chords pasted after it replace the import", () => {
-    const form = withImport({ ...newForm(), chords: "G\nHello" }, imported);
+    const form = importInto({ ...newForm(), chords: "G\nHello" }, imported);
     expect(form.chords).toBe("");
     expect(contentOf(form)).toBe(imported.content);
     expect(contentOf({ ...form, chords: "G\nHello" })).toBe(markupFromPlainText("G\nHello"));
   });
 
   it("while editing, brings the key, capo and chords but keeps the title, artist and link", () => {
-    const form = withImport({ ...formOf(keyless), link }, imported);
+    const form = importInto({ ...formOf(keyless), link }, imported);
     expect(form).toMatchObject({ title: "Stored", artist: "Band", link, chords: "Am intro riff" });
     expect(changesOf(form)).toEqual({ sourceUrl: link, originalKey: "B", bandKey: "B", capo: 2, content: imported.content });
   });
 
   it("while editing, an emptied box means the imported chords, not the ones before", () => {
-    expect(contentOf({ ...withImport(formOf(song), imported), chords: "" })).toBe(imported.content);
+    expect(contentOf({ ...importInto(formOf(song), imported), chords: "" })).toBe(imported.content);
   });
 
   it("sends chords that read the same but are stored differently, though it doesn't count them as unsaved", () => {
-    const form = withImport(formOf({ ...song, content: "Am intro riff", originalKey: "B", bandKey: "B", capo: 2 }), imported);
+    const form = importInto(formOf({ ...song, content: "Am intro riff", originalKey: "B", bandKey: "B", capo: 2 }), imported);
     expect(changesOf(form)).toEqual({ content: imported.content });
     expect(isUnsaved(form)).toBe(false);
   });
 
   it("while editing, keeps a band key the band already chose", () => {
-    expect(changesOf(withImport(formOf({ ...song, bandKey: "A" }), imported))).toEqual({
+    expect(changesOf(importInto(formOf({ ...song, bandKey: "A" }), imported))).toEqual({
       originalKey: "B", capo: 2, content: imported.content,
     });
   });
 
   it("while editing, keeps both keys when the page has none", () => {
-    expect(changesOf(withImport(formOf({ ...song, bandKey: "A" }), { ...imported, originalKey: "" }))).toEqual({
+    expect(changesOf(importInto(formOf({ ...song, bandKey: "A" }), { ...imported, originalKey: "" }))).toEqual({
       capo: 2, content: imported.content,
     });
   });
@@ -173,7 +184,7 @@ describe("importing into the form", () => {
     const asked = formOf(keyless);
     const now = { ...withOriginalKey(asked, "G"), title: "Typed meanwhile" };
     expect(withImport(now, imported, asked)).toMatchObject({ title: "Typed meanwhile", originalKey: "B", bandKey: "B" });
-    expect(withImport(now, imported)).toMatchObject({ originalKey: "B", bandKey: "G" });
+    expect(withImport(now, imported, now)).toMatchObject({ originalKey: "B", bandKey: "G" });
   });
 });
 
@@ -205,8 +216,8 @@ describe("whether anything is unsaved", () => {
 
   it("is true after an import", () => {
     const imported = { title: "T", artist: "A", originalKey: "", capo: 0, sourceUrl: null, content: "[ch]A[/ch]" };
-    expect(isUnsaved(withImport(newForm(), imported))).toBe(true);
-    expect(isUnsaved(withImport(formOf(song), imported))).toBe(true);
+    expect(isUnsaved(importInto(newForm(), imported))).toBe(true);
+    expect(isUnsaved(importInto(formOf(song), imported))).toBe(true);
   });
 });
 

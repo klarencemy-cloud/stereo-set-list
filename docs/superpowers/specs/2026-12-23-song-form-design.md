@@ -19,16 +19,17 @@ Card 2 of the architecture review of 2026-12-23, at `26cbf89`. Agreed with the u
    newForm()                      // Add song
    formOf(song)                   // Edit song, and Reload after a conflict
    withOriginalKey(form, key)     // moves the band key too, when it should
-   withImport(form, imported)     // adding and editing each keep their own rules
+   withImport(form, imported, asked) // adding and editing each keep their own rules; `asked` is the form when Import was pressed
    contentOf(form)                // the sheet the preview shows and Save sends
    isUnsaved(form)
    problemsOf(form)               // any of: "title" | "tempo" | "spotify" | "videoLink"
+   inputOf(form)                  // the whole song, which creating one needs
    changesOf(form)                // what Save sends
    ```
 
 4. **The module says what is wrong, the page says it in words.** Save is on when there are no problems and nothing is being saved. The page keeps the messages, which tab gets a dot, and the choice between the two Spotify help texts.
 5. **`changesOf` refuses a form that still has problems**, rather than send a wrong tempo or link as empty. Save is off then, so nobody sees this.
-6. **Three rules move to `src/shared/song.ts`, and the server and the form both call them:** the song field list (tied to the `SongInput` type, so forgetting a field fails the build), no original key means no band key, and a field missing on an older song counts as empty. `songTempo` stays for its other callers and reads the same defaults.
+6. **Three rules move to `src/shared/song.ts`, and the server and the form both call them:** the song field list (tied to the `SongInput` type, so forgetting a field fails the build), no original key means no band key, and a field missing on an older song counts as empty. `songTempo` stays for its other callers and reads the same defaults. Added in review, for the same reason: what counts as a tempo (`isTempo` in `src/shared/metronome.ts`) and the highest capo (`MAX_CAPO` in `src/shared/types.ts`).
 7. **The page keeps** the inputs, tabs, link or paste, Write or Preview, text size, messages, loading, importing, saving, deleting and conflicts.
 
 ## Must stay true
