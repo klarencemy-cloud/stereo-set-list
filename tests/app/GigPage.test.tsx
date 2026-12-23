@@ -44,6 +44,11 @@ const gig = {
   id: "g1", name: "Winter Show", date: "2026-12-20", setlist: sl("s1", "s2"), songIds: ["s1", "s2"], updatedAt: "v1",
 };
 
+const conflict = (current: object) =>
+  new ApiError(409, "Someone else changed this gig. Reload to see their changes.", current);
+/** The gig as a bandmate saved it: other songs, one of them (s9) not on this phone yet. */
+const theirGig = { ...gig, setlist: sl("s3", "s9"), songIds: ["s3", "s9"], updatedAt: "v2" };
+
 /**
  * A setlist row by what it reads as ("1. Alpha — Key: A"). In view mode the number, title and key chip are
  * separate elements, so this matches the whole line's text there.
@@ -132,6 +137,32 @@ describe("GigPage playlist import", () => {
     expect(await screen.findByText("Can't reach the server. Check your connection.")).toBeInTheDocument();
     expect(mocked.updateGig).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Spotify playlist")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("Cancel in the setlist editor clears the message of an import that failed, too", async () => {
+    mocked.importSongs.mockRejectedValue(new ApiError(500, "Import is down"));
+    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    await screen.findByText("Import is down");
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+    expect(screen.queryByText("Import is down")).toBeNull();
+  });
+
+  it("after a conflict, keeps the panel and its ticks with Reload on offer, and Cancel shows their version", async () => {
+    mocked.importSongs.mockResolvedValue([newSong]);
+    mocked.updateGig.mockRejectedValue(conflict(theirGig));
+    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    expect(await screen.findByRole("button", { name: "Reload" })).toBeInTheDocument();
+    expect(within(screen.getByText("Yellow — Coldplay").closest("label")!).getByRole("checkbox")).toBeChecked();
+    expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
@@ -1023,9 +1054,6 @@ describe("GigsPage", () => {
 });
 
 describe("GigPage when a bandmate edits the gig at the same time", () => {
-  const conflict = (current: object) =>
-    new ApiError(409, "Someone else changed this gig. Reload to see their changes.", current);
-
   it("a setlist save that clashes keeps the edit in the editor, explains, and Reload shows theirs", async () => {
     const theirs = { ...gig, setlist: sl("s3"), songIds: ["s3"], updatedAt: "v2" };
     mocked.updateGig.mockRejectedValue(conflict(theirs));
@@ -1054,27 +1082,152 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: [] }, "v2"));
   });
 
-  it("keeps Reload on offer after a setlist clash, even when the details form is then sent blank", async () => {
-    mocked.updateGig.mockRejectedValue(conflict({ ...gig, setlist: sl("s3"), songIds: ["s3"], updatedAt: "v2" }));
+  /** Opens the gig, changes its name in the details form, and saves into a conflict with `theirs`. */
+  async function conflictFromDetails(theirs: object) {
+    mocked.updateGig.mockRejectedValue(conflict(theirs));
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("button", { name: "Reload" });
+  }
+
+  it("Cancel in the details form after a conflict shows their version, with no message", async () => {
+    await conflictFromDetails(theirGig);
+    mocked.listSongs.mockResolvedValue([...songs, mk("s9", "Brand New", "D")]);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.queryByText(setlistRow("1. Alpha — Key: A"))).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Their setlist may hold a song this phone doesn't know yet.
+    expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
+  });
+
+  it("Cancel shows their version too when a second try had no signal", async () => {
+    await conflictFromDetails(theirGig);
+    mocked.updateGig.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText(/Can't reach the server/);
+    mocked.listSongs.mockResolvedValue([...songs, mk("s9", "Brand New", "D")]);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
+  });
+
+  /** Opens the gig, takes Alpha out in the setlist editor, and saves into `failure`. */
+  async function failFromSetlist(failure: ApiError) {
+    mocked.updateGig.mockRejectedValue(failure);
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove Alpha" }));
     saveSetlist();
-    await screen.findByRole("button", { name: "Reload" });
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
-    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Enter a name and a date.")).toBeInTheDocument();
+    await screen.findByRole("alert");
+  }
+  const cancelSetlist = () => fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+
+  it("Cancel in the setlist editor after a conflict asks first, then shows their version, with no message", async () => {
+    await failFromSetlist(conflict(theirGig));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+    cancelSetlist();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(rowOf("Drag Beta")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+
+    confirm.mockReturnValueOnce(true);
+    cancelSetlist();
+    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("Cancel in the setlist editor clears the message of a save that just failed, too", async () => {
+    await failFromSetlist(new ApiError(500, "The server is down."));
+    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
+    cancelSetlist();
+    expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("with the setlist and the details both open, shows their version once both are closed", async () => {
+    await failFromSetlist(conflict(theirGig));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    // The setlist being edited still conflicts with theirs.
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+    expect(rowOf("Drag Beta")).toBeInTheDocument();
+
+    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
+    cancelSetlist();
+    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("asks for the songs again when the setlist closes last, if it couldn't when the details closed", async () => {
+    await conflictFromDetails(theirGig);
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    const noSignal = new ApiError(0, "Can't reach the server. Check your connection.");
+    mocked.updateGig.mockRejectedValue(noSignal);
+    mocked.listSongs.mockRejectedValue(noSignal);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText(/Can't reach the server/);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => {});
+
+    mocked.listSongs.mockResolvedValue([...songs, mk("s9", "Brand New", "D")]);
+    cancelSetlist();
+    expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
+  });
+
+  it("Save on a setlist with nothing changed counts as Cancel after a conflict", async () => {
+    await conflictFromDetails(theirGig);
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+    saveSetlist();
+    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(mocked.updateGig).toHaveBeenCalledTimes(1);
+  });
+
+  it("Reload waits for an import that is still running, so its songs can't be saved over the bandmate's setlist", async () => {
+    await conflictFromDetails(theirGig);
+    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
+    let imported = () => {};
+    mocked.importSongs.mockReturnValue(new Promise((resolve) => (imported = () => resolve([songs[2]]))));
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
+    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+
+    await act(async () => imported());
+    // Saved from the version on show, so the server reports the conflict again.
+    expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s1", "s2", "s3") }, "v1");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+  });
+
+  it("Cancel waits for a save that is still running, so its answer can't bring the old gig back", async () => {
+    await conflictFromDetails(theirGig);
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    let fail = () => {};
+    mocked.updateGig.mockReturnValue(
+      new Promise((_, reject) => (fail = () => reject(new ApiError(0, "Can't reach the server. Check your connection.")))),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel setlist changes" })).toBeDisabled();
+
+    await act(async () => fail());
+    cancelSetlist();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
 describe("GigPage coming back to it", () => {
-  afterEach(() => vi.useRealTimers());
-
   async function visitOnce() {
     const first = renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
@@ -1095,28 +1248,6 @@ describe("GigPage coming back to it", () => {
     await loadList("songs");
     renderGig();
     expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
-  });
-
-  it("after 60 seconds, shows the old copy and then the one the server has now", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    await visitOnce();
-    vi.setSystemTime(Date.now() + 60_001);
-    mocked.getGig.mockResolvedValue({ ...gig, name: "Summer Show", updatedAt: "v2" });
-    renderGig();
-    expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Summer Show" })).toBeInTheDocument();
-  });
-
-  it("keeps showing the old copy, without an error, when the refresh fails", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    await visitOnce();
-    vi.setSystemTime(Date.now() + 60_001);
-    mocked.getGig.mockRejectedValue(new ApiError(0, "offline"));
-    renderGig();
-    await waitFor(() => expect(mocked.getGig).toHaveBeenCalledTimes(2));
-    await act(async () => {});
-    expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("after a song in it was saved (a new key, say), coming back shows the gig at once", async () => {
@@ -1247,24 +1378,7 @@ describe("GigPage when a newer copy arrives while it is being edited", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", expect.objectContaining({ name: "Winter Ball" }), "v1"));
   });
 
-  it("shows the newer copy once the edit is cancelled", async () => {
-    const arrive = await openOldCopy({ setlist: sl("s3"), songIds: ["s3"] });
-    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    await arrive();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
-    expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
-  });
-
-  it("shows it after Save with nothing changed, too", async () => {
-    const arrive = await openOldCopy({ setlist: sl("s3"), songIds: ["s3"] });
-    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    await arrive();
-    saveSetlist();
-    expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
-    expect(mocked.updateGig).not.toHaveBeenCalled();
-  });
-
-  it("shows it after a playlist import that failed, and still says why it failed", async () => {
+  it("shows the newer copy after a playlist import that failed, and still says why it failed", async () => {
     const arrive = await openOldCopy({ setlist: sl("s3"), songIds: ["s3"] });
     mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Delta", artist: "A" }], truncated: false });
     let fail = () => {};

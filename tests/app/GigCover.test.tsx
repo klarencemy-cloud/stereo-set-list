@@ -217,6 +217,21 @@ describe("Gig page cover photo", () => {
     expect(coverShown()).toBe(LOGO);
   });
 
+  it("keeps Reload on offer after a conflict, even when the details form is then sent blank", async () => {
+    mocked.updateGig.mockRejectedValue(
+      new ApiError(409, "Someone else changed this gig. Reload to see their changes.", { ...gig, name: "Their name", updatedAt: "v2" }),
+    );
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Add photo");
+    await screen.findByRole("button", { name: "Reload" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter a name and a date.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+
   async function importPlaylist() {
     fireEvent.click(await screen.findByRole("button", { name: "Import Playlist" }));
     fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });

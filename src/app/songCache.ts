@@ -88,7 +88,8 @@ const notInList = new Set<string>();
 /**
  * The gig and the songs list to show it with. The two are saved apart, so the gig can hold a song a bandmate added
  * after this phone last loaded the list (the server has already taken deleted songs out): then the list is asked for
- * again (once), or the song would be missing from the setlist and from stage.
+ * again (once), or the song would be missing from the setlist and from stage. The list is the newest on this phone by
+ * the time both are here: another may have arrived while the gig was loading.
  */
 export async function loadGigAndSongs(gigId: string): Promise<[Gig, SongSummary[]]> {
   const before = peekList("songs");
@@ -103,11 +104,11 @@ export async function loadGigAndSongs(gigId: string): Promise<[Gig, SongSummary[
     try {
       list = await refreshList("songs");
     } catch {
-      return [gig, all];
+      return [gig, peekList("songs") ?? all];
     }
   }
   for (const id of unknownIn(list)) notInList.add(id);
-  return [gig, list];
+  return [gig, peekList("songs") ?? list];
 }
 
 /** The gig's songs in order (and their notes), skipping songs deleted after they were added. */
@@ -115,14 +116,20 @@ export async function loadSetlist(gigId: string): Promise<LoadedSetlist> {
   return setlistFrom(...(await loadGigAndSongs(gigId)));
 }
 
+/** What loadGigAndSongs last brought, however old; undefined if either is missing: the setlist would look empty. */
+export function peekGigAndSongs(gigId: string): [Gig, SongSummary[]] | undefined {
+  const gig = peekGig(gigId);
+  const all = peekList("songs");
+  return gig && all ? [gig, all] : undefined;
+}
+
 /**
  * The setlist from the gig and songs list already on this phone, however old; undefined if either is missing.
  * Moving between a gig's songs shows this at once, so the bar never empties while loadSetlist asks again.
  */
 export function peekSetlist(gigId: string): LoadedSetlist | undefined {
-  const gig = peekGig(gigId);
-  const all = peekList("songs");
-  return gig && all ? setlistFrom(gig, all) : undefined;
+  const seen = peekGigAndSongs(gigId);
+  return seen && setlistFrom(...seen);
 }
 
 function setlistFrom(gig: Gig, all: SongSummary[]): LoadedSetlist {

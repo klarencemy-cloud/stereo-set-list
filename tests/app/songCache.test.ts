@@ -10,11 +10,12 @@ vi.mock("../../src/app/api", async () => {
 
 import { api, ApiError } from "../../src/app/api";
 import { CACHE_TTL_MS } from "../../src/app/cache";
-import { clearLists, loadList, peekList } from "../../src/app/listCache";
+import { clearLists, loadList, peekList, refreshList } from "../../src/app/listCache";
 import { toSongSummary } from "../../src/shared/song";
 import {
   clearSongCache,
   loadGig,
+  loadGigAndSongs,
   loadSetlist,
   loadSong,
   peekGig,
@@ -334,6 +335,17 @@ describe("a gig with a song the saved Songs list doesn't know", () => {
     mocked.getGig.mockResolvedValue(gigWith("s1", "s2"));
     await loadList("songs");
     expect((await loadSetlist("g1")).ids).toEqual(["s1"]);
+  });
+
+  it("brings the newest list, when a newer one arrived while the gig was still loading", async () => {
+    let answer!: (gig: object) => void;
+    mocked.getGig.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mocked.listSongs.mockResolvedValueOnce([row("s1")]).mockResolvedValue([row("s1"), row("s2")]);
+    const loading = loadGigAndSongs("g1");
+    await loadList("songs");
+    await refreshList("songs");
+    answer(gigWith("s1"));
+    expect((await loading)[1].map((s) => s.id)).toEqual(["s1", "s2"]);
   });
 
   it("doesn't ask again when every song is known", async () => {

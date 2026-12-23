@@ -1,12 +1,12 @@
 /**
  * Shown when a save was refused because a bandmate saved first. Nothing is merged on its own:
- * the user decides when to load the other version.
+ * the user decides when to load the other version, though not while something started from this one still runs (`busy`).
  */
-export default function ConflictNotice({ message, onReload }: { message: string; onReload: () => void }) {
+export default function ConflictNotice({ message, onReload, busy = false }: { message: string; onReload: () => void; busy?: boolean }) {
   return (
     <p role="alert" className="error">
       {message}{" "}
-      <button type="button" className="btn" onClick={onReload}>
+      <button type="button" className="btn" disabled={busy} onClick={onReload}>
         Reload
       </button>
     </p>

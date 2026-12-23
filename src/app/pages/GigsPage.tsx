@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, ApiError } from "../api";
+import { api, messageOf } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
@@ -73,7 +73,7 @@ export default function GigsPage() {
       const gig = await api.createGig(input);
       navigate(`/gigs/${gig.id}`);
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Could not create the gig.");
+      setFormError(messageOf(err, "Could not create the gig."));
       setSaving(false);
     }
   }

@@ -1,0 +1,152 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { conflictOf, messageOf } from "../api";
+import { isOlder, showThenRefresh } from "../cache";
+
+interface Versioned {
+  id: string;
+  /** Missing on records saved before versions existed. */
+  updatedAt?: string;
+}
+
+export interface ShownRecordOptions<T, P> {
+  /** This phone's copy, however old. Read on the very first render: a page that starts empty can't go back to its scroll. */
+  peek: (id: string) => T | undefined;
+  /** This phone's copy while it is fresh, else the server's (which peek then answers with). */
+  load: (id: string) => Promise<T>;
+  /** Saves `patch`, sending the version the change was made from; resolves to the record as stored. */
+  save: (id: string, patch: P, baseVersion: string | undefined) => Promise<T>;
+  /** Keeps a copy the server has stored on this phone, for peek: after a save, and a bandmate's after a conflict. */
+  remember: (record: T) => void;
+  /** Whether something made from the copy on show is still open (a form, an editor): that copy then stays put. */
+  held?: boolean;
+  /** Said when the record can't load and the server gives no reason. */
+  loadFailed: string;
+}
+
+/**
+ * The song or gig a page shows, and saves pieces of. This phone's copy shows at once, then newer ones as they arrive.
+ *
+ * The one rule for what shows: once nothing is held, no save is running and no conflict is waiting for an answer,
+ * a newer copy shows as it arrives. Until then the copy on show stays, with its version: a newer one arriving
+ * underneath would let a save pass for up to date and undo a bandmate's change instead of reporting a conflict.
+ * The message of a save that failed for another reason holds nothing up, and stays when a newer copy shows.
+ *
+ * A save shows its change at once, and puts the copy back if it fails. After a conflict the bandmate's version waits
+ * until the user chooses Reload, or cancels the change that conflicted with it.
+ */
+export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: string, options: ShownRecordOptions<T, P>) {
+  const { peek, load, save: send, remember, held = false, loadFailed } = options;
+  const [record, setRecord] = useState<T | null>(() => peek(id) ?? null);
+  // Null while the record loads, and whenever there is one to show.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // The ids of records with a save running. Checked before React re-renders, so two quick taps can't both start one.
+  const busy = useRef(new Set<string>());
+  const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set());
+  // Why the last save failed, until the user answers it: another try, Cancel or Reload.
+  const [error, setError] = useState("");
+  // A bandmate saved first: the record as it is stored now, shown on Reload.
+  const [conflict, setConflict] = useState<T | null>(null);
+  // Cancel was pressed. Settled after the render, when it is known whether anything else is still held.
+  const [cancelled, setCancelled] = useState(false);
+  const latest = useRef<T | null>(record);
+  // What holds the copy on show now, for a load that answers long after the effect that started it ran.
+  const holding = useRef(false);
+  holding.current = held || conflict !== null;
+
+  // Only the record on screen counts: a save left running on another one doesn't hold this one up.
+  const saving = record !== null && savingIds.has(record.id);
+
+  function show(r: T | null) {
+    latest.current = r;
+    setRecord(r);
+  }
+
+  function clearFailure() {
+    setError("");
+    setConflict(null);
+  }
+
+  /** Shows a copy that has arrived, unless the one on show has to stay or is newer. */
+  function arrive(r: T) {
+    const now = latest.current;
+    if (now?.id === r.id && (holding.current || busy.current.has(r.id) || isOlder(r, now))) return;
+    show(r);
+    // The message of a failed save is about the record, not the copy: it goes only when another record shows.
+    if (now?.id !== r.id) clearFailure();
+  }
+
+  // Before the screen is drawn, so moving to another record never shows the one before under the new address.
+  useLayoutEffect(() => {
+    setLoadError(null);
+    const seen = peek(id);
+    if (!seen) {
+      show(null);
+      clearFailure();
+    }
+    return showThenRefresh(seen, () => load(id), arrive, (e) => setLoadError(messageOf(e, loadFailed)));
+  }, [id]);
+
+  // Catches up when whatever kept the copy on show is over. Before the screen is drawn, so the old copy never flashes.
+  useLayoutEffect(() => {
+    if (cancelled) {
+      setCancelled(false);
+      // With another change still open, the conflict is that one's too: it waits until that is closed as well.
+      if (!(held && conflict)) clearFailure();
+      return;
+    }
+    if (held || saving || error) return;
+    const newest = peek(id);
+    if (newest) arrive(newest);
+  }, [id, held, saving, error, cancelled]);
+
+  /** Resolves true when the server stored the change. */
+  async function save(patch: P, failMessage: string): Promise<boolean> {
+    const r = latest.current;
+    if (!r || busy.current.has(r.id)) return false;
+    busy.current.add(r.id);
+    setSavingIds(new Set(busy.current));
+    clearFailure();
+    // Shown at once; the server's answer replaces it.
+    show({ ...r, ...patch });
+    // The user may have moved to another record (a swipe) while this saved: leave that one alone.
+    const stillHere = () => latest.current?.id === r.id;
+    try {
+      const saved = await send(r.id, patch, r.updatedAt);
+      remember(saved);
+      if (stillHere()) show(saved);
+      return true;
+    } catch (e) {
+      const theirs = conflictOf<T>(e);
+      // Kept now, not on Reload: a second try without a signal, say, forgets the conflict but not their version.
+      if (theirs) remember(theirs);
+      if (stillHere()) {
+        show(r);
+        // At once, not with the next render: a load may answer before it.
+        if (theirs) holding.current = true;
+        setConflict(theirs);
+        setError(messageOf(e, failMessage));
+      }
+      return false;
+    } finally {
+      busy.current.delete(r.id);
+      setSavingIds(new Set(busy.current));
+    }
+  }
+
+  /** Shows the record as a bandmate saved it, also while a change is open. */
+  function reload() {
+    if (!conflict) return;
+    show(conflict);
+    clearFailure();
+  }
+
+  /**
+   * For Cancel: the user has given up the change that failed to save. Call it as the change closes (as `held` ends),
+   * and not while a save runs: that one's failure would still be shown.
+   */
+  function dismiss() {
+    setCancelled(true);
+  }
+
+  return { record, loadError, saving, error, conflict, save, reload, dismiss };
+}
