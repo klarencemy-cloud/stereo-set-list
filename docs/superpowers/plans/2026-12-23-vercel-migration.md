@@ -379,7 +379,7 @@ Both sites read and write the same `prod` data, and a save only lands if nobody 
 - [ ] **Step 7.4 (user):** In Netlify's environment variables, set `VITE_NEW_ADDRESS` to the new address for **Production**, available to **Builds**. Trigger one deploy. When it's live, turn off automatic builds (Build settings → Stop builds), so later merges don't use up Netlify credits.
 - [ ] **Step 7.5 (user):** Tell the band. Suggested message:
 
-  > Stereo Set has a new address: <address>. Open the old one first and tap "Go to the new address", so your stage notes and settings come along. Then save your gigs for offline again, add the new one to your home screen and delete the old icon.
+  > Stereo Set has a new address: <address>. Open the old one first and tap "Go to the new address", so your stage notes and settings come along. Then save your gigs for offline again and add the new one to your home screen. Don't delete the old icon yet: first open a song with stage notes from the new icon and check they're there. If they aren't, keep the old icon and tell me.
 
 - [ ] **Step 7.6 (agent):** Update `CLAUDE.md` with the live date and address, then Checkpoint.
 
