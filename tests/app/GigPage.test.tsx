@@ -866,6 +866,30 @@ describe("GigPage setlist items", () => {
     expect(screen.getByLabelText("Label for Second half")).toHaveValue("Second half");
   });
 
+  it("puts the old break label back when the box is left empty", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, setlist: withBreak });
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    const label = screen.getByLabelText("Label for Set 2");
+    fireEvent.change(label, { target: { value: "   " } });
+    fireEvent.blur(label);
+    expect(screen.getByLabelText("Label for Set 2")).toHaveValue("Set 2");
+    saveSetlist();
+    // Nothing changed, so Save setlist just closes the editor.
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+  });
+
+  it("stops a break label at 100 characters and a note at 200, the most the server takes", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, setlist: withBreak });
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    expect(screen.getByLabelText("Label for Set 2")).toHaveAttribute("maxlength", "100");
+    expect(screen.getByLabelText("Note for Alpha")).toHaveAttribute("maxlength", "200");
+  });
+
   it("does not save when a note is blurred unchanged", async () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));

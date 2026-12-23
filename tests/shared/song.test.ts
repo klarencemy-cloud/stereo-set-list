@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { songTempo, toSongSummary } from "../../src/shared/song";
+import { shownSheet, songTempo, toSongSummary } from "../../src/shared/song";
 import type { Song } from "../../src/shared/types";
 
 const song: Song = {
@@ -23,5 +23,18 @@ describe("songTempo", () => {
   });
   it("passes a known tempo through", () => {
     expect(songTempo({ bpm: 100, beatsPerBar: 6 })).toEqual({ bpm: 100, beatsPerBar: 6 });
+  });
+});
+
+describe("shownSheet", () => {
+  const content = "[ch]G[/ch] la [ch]C[/ch]";
+  it("gives the sheet in the band key", () => {
+    expect(shownSheet({ content, originalKey: "G", bandKey: "A" }, "sharps")).toEqual({
+      content: "[ch]A[/ch] la [ch]D[/ch]",
+      keyUnknown: false,
+    });
+  });
+  it("gives the sheet as written, and says so, when a key can't be read", () => {
+    expect(shownSheet({ content, originalKey: "H", bandKey: "A" }, "sharps")).toEqual({ content, keyUnknown: true });
   });
 });

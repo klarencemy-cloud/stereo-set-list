@@ -646,6 +646,11 @@ describe("SongFormPage reference videos", () => {
     ]);
   });
 
+  it("stops a video title at 200 characters, the most the server takes", async () => {
+    await edit({ referenceVideos: [{ videoId: A, start: 0, title: "Live" }] });
+    expect(screen.getByLabelText("Video title 1")).toHaveAttribute("maxlength", "200");
+  });
+
   it("says a video is already added, keeps the link in the box, and won't save until it's cleared", async () => {
     await edit({ referenceVideos: [{ videoId: A, start: 0, title: "Live" }] });
     paste(`https://www.youtube.com/watch?v=${A}&t=30s`);
