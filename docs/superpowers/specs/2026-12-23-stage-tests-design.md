@@ -28,14 +28,15 @@ Card 6 of the architecture review of 2026-12-23 (at `26cbf89`). Agreed with the 
 
 ## Where each old test went, and the proof
 
-Checked on 2026-12-23 with 137 deliberate breaks, one at a time, each run against the old tests (`SongPage.test.tsx` at `26cbf89`) and the new ones. With no break, both pass.
+Checked on 2026-12-23 with 139 deliberate breaks, one at a time, each run against the old tests (`SongPage.test.tsx` at `26cbf89`) and the new ones. With no break, both pass.
 
 - Every old test fails for the break in its row, and so does each test that replaces it. A split test has two lines: one for each half.
 - Each of these breaks that an old test caught is caught by at least one new test.
 - Some moved tests no longer fail for a break their old version did, and another test catches it. The break was in what the page passes to stage (the page's own tests catch it), in a step the old test only used to get where it started, or in the test before it, which left a slide on the screen.
 - The proof and the review found checks that had been lost, now back:
   - The moved tests didn't notice stage leaving by mistake at the end of a song. `renderStage` now takes stage off the page when it asks to leave, as the song page does.
-  - Eight tests planned to move whole had also checked something the page does: staying in stage while a song loads, when it can't be fetched offline, when it has no sheet, and when there is no song to go to, and giving stage the song's own id. They are now split, and five page tests check it.
+  - Eight tests planned to move whole had also checked something the page does: staying in stage while a song loads, when it can't be fetched offline, when it has no sheet, and when there is no song to go to, and giving stage the song's own id. They are now split, and six page tests check it.
+  - The Save tests no longer noticed a PDF made from this phone's own, perhaps older, copies of the songs. The old ones did only because the song page had loaded those songs first. Two Save tests now load one first.
 
 "Page" is `SongPage.test.tsx`. A new name is given where it changed.
 
@@ -48,18 +49,18 @@ Checked on 2026-12-23 with 137 deliberate breaks, one at a time, each run agains
 | 5 | moves on with the clicker while the song is still loading | `StageView`<br>page: "stays in stage while the song is still loading, and the clicker moves on" | Next does nothing on a song that didn't load<br>the page leaves stage while a song is loading |
 | 6 | a tap on the right third moves on, on the left third goes back, and Escape leaves stage | `StageView`: "a tap on the right third moves on, on the left third goes back, and Escape asks to leave stage"<br>page: "leaves stage with Escape" | Back does nothing on a song that didn't load<br>the page ignores stage's Exit on one that didn't load |
 | 7 | shows the song one part at a time, with the title, in the band key | `StageView`: "shows the song one part at a time, with the title"<br>page: "hands stage the song in the band key, and never shows the key itself" | the whole song is on one slide<br>the page passes the sheet in the original key |
-| 8 | moves between slides with the arrow keys, Space and Page Down/Up, staying put at either end | `StageView`<br>page: "stays in stage when there is no song to go on or back to: from the Songs list, and on the gig's last song" | Next on the last slide goes round to the first<br>the page leaves stage before the first song |
+| 8 | moves between slides with the arrow keys, Space and Page Down/Up, staying put at either end | `StageView`<br>page: "stays in stage at either end of a song opened from the Songs list, and asks for no gig" | Next on the last slide goes round to the first<br>the page leaves stage before the first song |
 | 9 | goes forward with a tap on the right third and back on the left third | `StageView` | a tap on the left third does nothing |
 | 10 | goes forward with a swipe left and back with a swipe right | `StageView` | a swipe left does nothing |
 | 11 | leaves stage with Escape | `StageView`: "asks to leave stage with Escape" | Escape does nothing |
 | 12 | from a gig, runs on from the last slide into the next song and back to the previous song's last slide | page | the page never asks for the last slide |
 | 13 | still runs on into the next song while the setlist is fetched again | page | an old setlist doesn't count while a new one is fetched |
 | 14 | starts on the first slide again when stage is reopened after coming back from the next song | page | the page never forgets it came back from the next song |
-| 15 | stays on the last slide of the gig's last song | `StageView`<br>page: "stays in stage when there is no song to go on or back to: from the Songs list, and on the gig's last song" | Next on the last slide of the last song leaves stage<br>the page leaves stage past the last song |
+| 15 | stays on the last slide of the gig's last song | `StageView`<br>page: "stays in stage at the end of the gig's last song" | Next on the last slide of the last song leaves stage<br>the page leaves stage past the last song |
 | 16 | shows a break in the setlist as a slide of its own between the songs | `StageView`: "shows a break as a slide of its own after the song, before asking for the next song"<br>page: "goes through a break in the setlist on the way to the next song, and back onto it" | breaks get no slide<br>the page passes no breaks |
 | 17 | leaves the setlist note off stage | page | the page passes the setlist note along with the title |
 | 18 | from a gig with a setlist note, Next reaches slide 2 of a long verse | page | every Next also asks for the next song |
-| 19 | opened from the Songs list, stops at the end of the song | `StageView`<br>page: "stays in stage when there is no song to go on or back to: from the Songs list, and on the gig's last song" | Next on the last slide goes round to the first<br>the page leaves stage past the last song |
+| 19 | opened from the Songs list, stops at the end of the song | `StageView`<br>page: "stays in stage at either end of a song opened from the Songs list, and asks for no gig" | Next on the last slide goes round to the first<br>the page leaves stage past the last song |
 | 20 | with Notes on, a tap on a line writes a note at its end, kept for the song on this device | `StageView` | notes aren't remembered |
 | 21 | turns Notes off once a note is done, so the next tap turns the slide | `StageView` | Notes stays on after a note is done |
 | 22 | finishes a note with Enter the same way | `StageView` | Enter doesn't finish a note |

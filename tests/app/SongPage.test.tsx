@@ -1144,15 +1144,17 @@ describe("SongPage stage", () => {
     expect(localStorage.getItem("stereo-set:stage-mode:song:s1")).toBe('"lyrics"');
   });
 
-  it("stays in stage when there is no song to go on or back to: from the Songs list, and on the gig's last song", async () => {
+  it("stays in stage at either end of a song opened from the Songs list, and asks for no gig", async () => {
     await openStage();
     key("ArrowLeft");
     expect(slide()).toHaveTextContent("[Verse 1]");
     key("ArrowRight");
     key("ArrowRight");
     expect(slide()).toHaveTextContent("[Chorus]");
-    cleanup();
+    expect(mocked.getGig).not.toHaveBeenCalled();
+  });
 
+  it("stays in stage at the end of the gig's last song", async () => {
     serveGig(mocked);
     await openStage("/songs/sC?gig=g1");
     // The setlist has loaded once the song before this one is being fetched.

@@ -19,7 +19,7 @@ vi.mock("../../src/app/stagePdfFile", () => ({
 
 import { api, ApiError } from "../../src/app/api";
 import { savePdf } from "../../src/app/stagePdfFile";
-import { clearSongCache } from "../../src/app/songCache";
+import { clearSongCache, loadSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { key, renderStage, serveGig, serveInstead, servedSong } from "./stageHelpers";
 
@@ -143,6 +143,8 @@ describe("StageView's Save panel", () => {
 
   it("makes no PDF when a song won't load, names it, and tries again", async () => {
     serveGig(mocked);
+    // This phone has the song already, but the PDF asks the server again: its copy may be older.
+    await loadSong("sC");
     let asked = 0;
     serveInstead(mocked, "sC", async (asBefore) => {
       if (++asked === 1) throw new ApiError(500, "down");
@@ -180,6 +182,8 @@ describe("StageView's Save panel", () => {
   async function startSlowPdf() {
     let release: () => void = () => {};
     serveGig(mocked);
+    // As on the song page, this phone has the song stage was opened on. The PDF asks the server for it again.
+    await loadSong("s1");
     serveInstead(mocked, "s1", async (asBefore) => {
       await new Promise<void>((r) => (release = r));
       return asBefore();
