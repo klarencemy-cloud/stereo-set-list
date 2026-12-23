@@ -2,6 +2,13 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: Deleted recordings stay deleted
+
+### Fixed
+
+- **A deleted recording no longer comes back.** If one bandmate deleted a recording at the very moment another renamed it, changed its song's title or opened its song for the first time, it could reappear in Original Songs with nothing to play. Now it stays deleted, and a rename or first opening says it wasn't found.
+- **Opening a recording's song no longer undoes a rename made at the same moment.**
+
 ## Unreleased: Cancel shows a bandmate's changes
 
 ### Fixed
