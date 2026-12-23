@@ -76,6 +76,11 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
 .topbar-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; }
 .topbar-logo { width: 32px; height: 32px; border-radius: 8px; flex: none; display: block; }
 
+/* The old web address saying where the site is now (NewAddressNotice). In the page's flow, never floating. */
+.new-address { padding: 12px 16px 4px; border-bottom: 1px solid var(--border); background: var(--raised); }
+.new-address p { margin: 0; }
+@media print { .new-address { display: none; } }
+
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -206,6 +211,7 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
   :root { --topbar-h: 60px; }
   body { padding-bottom: 0; }
   .topbar { padding: 0 32px; background: var(--surface); }
+  .new-address { padding-left: 32px; padding-right: 32px; }
   .bottom-nav {
     position: static;
     display: flex;
@@ -518,7 +524,7 @@ li.setlist-break {
 .drag-handle:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* Stage mode: nothing but the song */
-body.stage .topbar, body.stage .bottom-nav { display: none; }
+body.stage .topbar, body.stage .bottom-nav, body.stage .new-address { display: none; }
 body.stage { padding-bottom: 0; }
 .stage-exit {
   position: fixed;

@@ -9,11 +9,11 @@ import {
   plainOfLine,
   plainOfParts,
   songParts,
-} from "./sheet";
-import type { KeptLine, SheetLine, SheetPart } from "./sheet";
-import { isLyricLine } from "./chordPairs";
-import { cutTabBlock } from "./tabLayout";
-import { NOTE_GAP, heightOf, rowLength, shownLength, wrapLine, wrapPair } from "./stageWrap";
+} from "./sheet.js";
+import type { KeptLine, SheetLine, SheetPart } from "./sheet.js";
+import { isLyricLine } from "./chordPairs.js";
+import { cutTabBlock } from "./tabLayout.js";
+import { NOTE_GAP, heightOf, rowLength, shownLength, wrapLine, wrapPair } from "./stageWrap.js";
 
 /** What a stage slide shows of the sheet: the lyrics only, both, or the chords only. */
 export const STAGE_MODES = ["lyrics", "both", "chords"] as const;

@@ -1,10 +1,10 @@
-import { hasChord, lyricsOnly, parseSheet, plainOfParts, songParts, transposeContent } from "./sheet";
-import type { SheetLine, SheetPart } from "./sheet";
-import { isLyricLine, pairSegments } from "./chordPairs";
-import type { PairSegment } from "./chordPairs";
-import { spellKey } from "./transpose";
-import type { Spelling } from "./transpose";
-import type { Song } from "./types";
+import { hasChord, lyricsOnly, parseSheet, plainOfParts, songParts, transposeContent } from "./sheet.js";
+import type { SheetLine, SheetPart } from "./sheet.js";
+import { isLyricLine, pairSegments } from "./chordPairs.js";
+import type { PairSegment } from "./chordPairs.js";
+import { spellKey } from "./transpose.js";
+import type { Spelling } from "./transpose.js";
+import type { Song } from "./types.js";
 
 type Line = Extract<SheetLine, { kind: "line" }>;
 

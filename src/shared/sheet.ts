@@ -1,5 +1,5 @@
-import { isChord, semitonesBetween, showsAsWritten, transposeChord, usesFlats } from "./transpose";
-import type { Spelling } from "./transpose";
+import { isChord, semitonesBetween, showsAsWritten, transposeChord, usesFlats } from "./transpose.js";
+import type { Spelling } from "./transpose.js";
 
 export type SheetPart = { type: "text"; text: string } | { type: "chord"; chord: string };
 export type SheetLine =

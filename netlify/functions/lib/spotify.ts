@@ -1,5 +1,5 @@
-import { SPOTIFY_PAGE_TRACKS, type PlaylistResult, type PlaylistTrack } from "../../../src/shared/playlist";
-import { isSpotifyTrackId, spotifyIdFrom } from "../../../src/shared/spotify";
+import { SPOTIFY_PAGE_TRACKS, type PlaylistResult, type PlaylistTrack } from "../../../src/shared/playlist.js";
+import { isSpotifyTrackId, spotifyIdFrom } from "../../../src/shared/spotify.js";
 
 /**
  * Reads a public Spotify playlist from its embed page, which needs no Spotify account or API key.

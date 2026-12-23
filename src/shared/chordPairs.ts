@@ -1,5 +1,5 @@
-import { hasChord, isTabLine, plainOfParts } from "./sheet";
-import type { SheetLine, SheetPart } from "./sheet";
+import { hasChord, isTabLine, plainOfParts } from "./sheet.js";
+import type { SheetLine, SheetPart } from "./sheet.js";
 
 /*
  * A chord line and the lyric line under it, cut into pieces that can wrap: the printed sheet and stage both break a

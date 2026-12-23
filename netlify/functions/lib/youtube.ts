@@ -1,4 +1,4 @@
-import { isYoutubeVideoId, youtubeWatchUrl, type VideoLookup } from "../../../src/shared/youtube";
+import { isYoutubeVideoId, youtubeWatchUrl, type VideoLookup } from "../../../src/shared/youtube.js";
 
 /**
  * Asks YouTube's oEmbed endpoint about a video. It needs no API key or quota, but browsers can't call

@@ -1,6 +1,6 @@
-import { hasChord, hasChordPart, isTabLine, plainOfLine } from "./sheet";
-import type { SheetLine } from "./sheet";
-import { sliceParts } from "./chordPairs";
+import { hasChord, hasChordPart, isTabLine, plainOfLine } from "./sheet.js";
+import type { SheetLine } from "./sheet.js";
+import { sliceParts } from "./chordPairs.js";
 
 type Line = Extract<SheetLine, { kind: "line" }>;
 

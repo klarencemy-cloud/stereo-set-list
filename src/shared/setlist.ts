@@ -1,4 +1,4 @@
-import type { SetlistItem } from "./types";
+import type { SetlistItem } from "./types.js";
 
 /** The setlist of a gig, reading legacy gigs that only have `songIds`. */
 export function setlistOf(gig: { songIds?: string[]; setlist?: SetlistItem[] }): SetlistItem[] {
