@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run dev` — `netlify dev` (serves the Vite app plus functions at http://localhost:8888; Vite runs on 5173 behind it). Local data is kept in a local Blobs store, unless `.env` (gitignored; names in `.env.example`) sets `STORAGE_BACKEND=supabase`, which then uses namespace `dev`, never `prod`.
 - `npm run build` — `tsc --noEmit && vite build` (type-check is part of the build; there is no separate lint step).
 - `npm test` — `vitest run`, then `npm run check:copies` (jscpd, settings in `.jscpd.json`), which fails on any block of code copied between files: give it one home instead. Single file: `npx vitest run tests/shared/transpose.test.ts`; by name: `npx vitest run -t "name"`.
+- `npm run check:covered` — builds the app and opens it in this computer's Chrome over made-up data (`tests/browser/`), at four screen sizes; fails when anything lies over a button or text ("Speed: 1" is covered by ...). Not part of `npm test`, since it needs Chrome; CI runs it on every PR. Run it after changing `styles.css`, or anything that floats (the song bar, Now playing, the stage controls). A new floating thing gets a test there.
 - Supabase integration test (real project, throwaway `test-*` namespaces), PowerShell: `$env:RUN_SUPABASE_TESTS='1'; node --env-file=.env node_modules/vitest/vitest.mjs run tests/server/supabaseKV.integration.test.ts; Remove-Item Env:RUN_SUPABASE_TESTS`
 - Copy all stored data between backends and verify it: `node --env-file=.env --import tsx scripts/copy-store.ts --from blobs --to supabase --namespace dev --dry-run` (drop `--dry-run` to write; `--from supabase --to blobs` is the way back). Blobs needs `NETLIFY_SITE_ID`/`NETLIFY_AUTH_TOKEN`. Logic in `scripts/lib/mirror.ts`; it refuses key prefixes missing from `STORED_KEY_KINDS` in `repo.ts`, an empty source, and (without `--allow-delete`) any copy that would delete what only the target has: do a dry run first.
 - Node 22+ required.
@@ -35,7 +36,7 @@ The live site runs on **Supabase** since 2026-12-19: project `stereo-set-list` (
 
 ## Testing
 
-Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app/setup.ts`); everything else runs in node. Server tests use `memoryKV()` rather than mocking Blobs. `RUN_SUPABASE_TESTS=1` runs the KV contract against the real Supabase project (see Commands); otherwise that test is skipped.
+Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app/setup.ts`); everything else runs in node, except `tests/browser/` (`npm run check:covered`), which drives a real Chrome because jsdom lays nothing out. Server tests use `memoryKV()` rather than mocking Blobs. `RUN_SUPABASE_TESTS=1` runs the KV contract against the real Supabase project (see Commands); otherwise that test is skipped.
 
 ## Conventions (learned from past bugs)
 
