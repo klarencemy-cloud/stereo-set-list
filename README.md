@@ -43,6 +43,8 @@ npm test
 npm run build
 ```
 
+With Chrome installed, `npm run check:covered` also checks that nothing on the screen covers a button or a line of a song.
+
 ## Deploy on Netlify (free plan)
 
 1. Push this repository to GitHub.
