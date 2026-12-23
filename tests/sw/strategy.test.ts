@@ -17,13 +17,11 @@ import {
   assetUrlsFromHtml,
   cacheFirst,
   dropOldestTrack,
-  invalidationKeys,
   saveShell,
   networkFirst,
   readApi,
   updateShell,
   routeFor,
-  staleAfterTrackChange,
   type CacheLike,
 } from "../../src/sw/strategy";
 
@@ -187,22 +185,6 @@ describe("assetUrlsFromHtml", () => {
       '<link rel="manifest" href="/manifest.webmanifest">' +
       '<link rel="modulepreload" href="/assets/index-a1.js">';
     expect(assetUrlsFromHtml(html)).toEqual(["/assets/index-a1.js", "/assets/index-b2.css"]);
-  });
-});
-
-describe("invalidationKeys", () => {
-  it("drops the item and its list after a change", () => {
-    expect(invalidationKeys(u("/api/songs/s1"))).toEqual(["/api/songs/s1", "/api/songs"]);
-    expect(invalidationKeys(u("/api/gigs/g1"))).toEqual(["/api/gigs/g1", "/api/gigs"]);
-    expect(invalidationKeys(u("/api/gigs"))).toEqual(["/api/gigs"]);
-    expect(invalidationKeys(u("/api/tracks/t1"))).toEqual([]);
-  });
-
-  it("drops saved songs when a track is renamed, and gigs too when one is deleted", () => {
-    const saved = ["/api/songs", "/api/songs/s1", "/api/gigs", "/api/gigs/g1"];
-    expect(staleAfterTrackChange("PUT", u("/api/tracks/t1"), saved)).toEqual(["/api/songs", "/api/songs/s1"]);
-    expect(staleAfterTrackChange("DELETE", u("/api/tracks/t1"), saved)).toEqual(saved);
-    expect(staleAfterTrackChange("PUT", u("/api/songs/s1"), saved)).toEqual([]);
   });
 });
 
@@ -476,6 +458,17 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
     const pending = networkFirst("/api/songs", cache, drops);
     await vi.advanceTimersByTimeAsync(9_000);
     expect(await (await pending).text()).toBe("list");
+  });
+
+  it("a gig waits for a slow server after one of the songs is deleted, and still opens with no signal", async () => {
+    vi.useFakeTimers();
+    const { cache, change } = setup(GIG);
+    await change("DELETE", "/api/songs/s1");
+    expect(await (await networkFirst("/api/gigs/g1", cache, offline)).text()).toBe("gig");
+    const slow = () => new Promise<Response>((r) => setTimeout(() => r(new Response("gig without the song")), 9_000));
+    const pending = networkFirst("/api/gigs/g1", cache, slow);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(await (await pending).text()).toBe("gig without the song");
   });
 
   it("keeps a saved copy's own headers when marking it", async () => {

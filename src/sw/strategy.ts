@@ -44,7 +44,7 @@ const TRACK_CHANGE = /^\/api\/tracks\/[^/]+(\/(song|parts\/\d+))?$/;
 export function routeFor(method: string, url: URL, isNavigation: boolean, origin: string): Route {
   if (url.origin !== origin) return "pass";
   // Songs and gigs are cached: tracks are large mp3s, and import goes to another site.
-  // Changing a track still counts as a mutation, so the saved songs it touches get dropped.
+  // Changing a track still counts as a mutation, so the saved songs it touches are marked outdated.
   const cachedApi = CACHED_API.test(url.pathname);
   if (method !== "GET") return cachedApi || TRACK_CHANGE.test(url.pathname) ? "mutate" : "pass";
   if (url.pathname.startsWith("/assets/")) return "asset";
@@ -58,9 +58,9 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
 
 /**
  * Brings the saved copies up to date after a change the server accepted (`res` is its answer). A changed song or gig is
- * saved as the server sent it back, and a deleted one goes. The other copies the change touches (the lists, and every
- * song when a recording changes) are only marked outdated, never dropped: without signal at the gig, an old list still
- * opens the gig, and no list at all doesn't. `makeRoom` is asked to drop something when storage is full.
+ * saved as the server sent it back, and a deleted one goes. The other copies the change touches (see `staleAfter`) are
+ * only marked outdated, never dropped: without signal at the gig, an old list still opens the gig, and no list at all
+ * doesn't. `makeRoom` is asked to drop something when storage is full.
  */
 export async function afterChange(
   method: string,
@@ -77,7 +77,7 @@ export async function afterChange(
     await store(cache, item, res);
   }
   if (item && method === "DELETE") await cache.delete(item);
-  const stale = new Set([...invalidationKeys(url), ...staleAfterTrackChange(method, url, saved)]);
+  const stale = new Set(await staleAfter(method, url.pathname, res, saved));
   if (item) stale.delete(item);
   await Promise.all([...stale].map((key) => markOutdated(cache, key, makeRoom)));
 }
@@ -90,20 +90,31 @@ async function markOutdated(cache: CacheLike, key: string, makeRoom?: () => Prom
   await store(cache, key, new Response(copy.body, { status: 200, headers }), makeRoom);
 }
 
-/** Saved copies a successful change makes out of date: the item and its list. */
-export function invalidationKeys(url: URL): string[] {
-  const list = url.pathname.match(/^\/api\/(songs|gigs)/)?.[0];
-  return list ? (url.pathname === list ? [list] : [url.pathname, list]) : [];
+/**
+ * The paths a change makes out of date: `answer` is the server's to it, `saved` the paths this phone has copies of.
+ * The app has the same rule for its own copies (the `Change` each method of src/app/api.ts gives), which this file can't
+ * import (sw.js must stay one file): tests/sw/changes.test.ts fails when the two disagree.
+ */
+async function staleAfter(method: string, path: string, answer: Response, saved: string[]): Promise<string[]> {
+  if (path.startsWith("/api/gigs")) return [path, "/api/gigs"];
+  const songs = [path, "/api/songs"];
+  if (method === "DELETE") {
+    // A deleted song leaves every setlist. A deleted recording takes its song along, and nothing here says which one.
+    const anySong = TRACK_CHANGE.test(path);
+    return [...songs, ...saved.filter((p) => p.startsWith("/api/gigs") || (anySong && p.startsWith("/api/songs")))];
+  }
+  return [...songs, ...(await songsIn(path, answer)).map((id) => `/api/songs/${id}`)];
 }
 
-/**
- * Of the saved paths, the ones a change to a track makes out of date. A track and its song share
- * a title, so every saved song goes; deleting a track also removes its song from gigs.
- */
-export function staleAfterTrackChange(method: string, url: URL, savedPaths: string[]): string[] {
-  if (!TRACK_CHANGE.test(url.pathname)) return [];
-  const gigsToo = method === "DELETE";
-  return savedPaths.filter((p) => /^\/api\/songs(\/|$)/.test(p) || (gigsToo && /^\/api\/gigs(\/|$)/.test(p)));
+/** The ids of the songs a change reached that its address doesn't name: an import's, or a recording's own. */
+async function songsIn(path: string, answer: Response): Promise<string[]> {
+  const isImport = path === "/api/songs/batch";
+  if (!isImport && !TRACK_CHANGE.test(path)) return [];
+  // An uploaded part is answered with nothing at all.
+  const body = await answer.clone().json().catch(() => null);
+  if (isImport) return Array.isArray(body) ? body.map((song) => song.id) : [];
+  const id = path.endsWith("/song") ? body?.id : body?.songId;
+  return id ? [id] : [];
 }
 
 /** A cache that can also list and drop what it holds, as the browser's does. */
