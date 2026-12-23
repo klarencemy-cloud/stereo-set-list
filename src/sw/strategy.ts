@@ -56,12 +56,49 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
   return isNavigation && !url.pathname.startsWith("/api/") ? "navigate" : "pass";
 }
 
+/** A song, gig or list on its way from the server, and what a change has done to it since it was asked for. */
+interface Read {
+  key: string;
+  overtaken?: "changed" | "deleted";
+}
+
+/**
+ * The reads on their way, so a change can tell them their answer is from before it. Kept in memory only: a worker that is
+ * stopped takes its reads with it, and a new version takes over only once this one has none left (`background` in readApi).
+ */
+const reads = new Set<Read>();
+
+let lastTurn: Promise<unknown> = Promise.resolve();
+
+/** Runs `work` once the work before it is done, so a read being saved and a change never write over each other halfway. */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const turn = lastTurn.then(work);
+  lastTurn = turn.catch(() => {});
+  return turn;
+}
+
+/** Waits until all of an answer is here (`res` can still be read), so that a slow one doesn't hold up the others' turns. */
+const arrived = (res: Response) => res.clone().arrayBuffer().catch(() => {});
+
+/**
+ * Saves the answer to a read. One overtaken by a change is older than what the change left, so it never replaces a saved
+ * copy. With none saved it is kept, marked outdated: it still opens the gig without signal. Unless the change deleted it.
+ */
+async function saveRead(read: Read, res: Response, cache: CacheLike, makeRoom?: () => Promise<boolean>): Promise<void> {
+  await arrived(res);
+  await inTurn(async () => {
+    if (!read.overtaken) await store(cache, read.key, res, makeRoom);
+    else if (read.overtaken === "changed" && !(await cache.match(read.key))) await store(cache, read.key, outdated(res), makeRoom);
+  });
+}
+
 /**
  * Brings the saved copies up to date after a change the server accepted, or refused because a bandmate saved first (409);
  * `res` is its answer. A changed song or gig is saved as the server has it now, and a deleted one goes. When its new
  * version isn't known or doesn't fit, the old copy is only marked outdated, as are the other copies the change touches
  * (`othersStaleAfter`). Marked, never dropped: without signal at the gig, an old list still opens the gig, and no list at
- * all doesn't. `makeRoom` is asked to drop something when storage is full.
+ * all doesn't. Reads still on their way that the change touches are told so (`saveRead`). `makeRoom` is asked to drop
+ * something when storage is full.
  */
 export async function afterChange(
   method: string,
@@ -70,19 +107,26 @@ export async function afterChange(
   cache: AudioCacheLike,
   makeRoom?: () => Promise<boolean>,
 ): Promise<void> {
-  const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
-  const item = CACHED_API.exec(url.pathname)?.[2] ? url.pathname : null;
-  const current = item && method === "PUT" ? await versionIn(res) : null;
-  if (item && current && !(await store(cache, item, current, makeRoom))) {
-    // No room beside the old copy, which mustn't pass for the new one: it goes, and may leave room enough.
-    const old = await cache.match(item);
-    await cache.delete(item);
-    if (!(await store(cache, item, current)) && old) await store(cache, item, outdated(old));
-  }
-  if (item && method === "DELETE") await cache.delete(item);
-  const stale = new Set(await othersStaleAfter(method, url.pathname, res, saved));
-  if (item && !current) stale.add(item);
-  await Promise.all([...stale].map((key) => markOutdated(cache, key, makeRoom)));
+  await arrived(res);
+  await inTurn(async () => {
+    const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
+    const item = CACHED_API.exec(url.pathname)?.[2] ? url.pathname : null;
+    const current = item && method === "PUT" ? await versionIn(res) : null;
+    if (item && current && !(await store(cache, item, current, makeRoom))) {
+      // No room beside the old copy, which mustn't pass for the new one: it goes, and may leave room enough.
+      const old = await cache.match(item);
+      await cache.delete(item);
+      if (!(await store(cache, item, current)) && old) await store(cache, item, outdated(old));
+    }
+    if (item && method === "DELETE") await cache.delete(item);
+    const stale = new Set(await othersStaleAfter(method, url.pathname, res, [...saved, ...[...reads].map((read) => read.key)]));
+    if (item && !current) stale.add(item);
+    for (const read of reads) {
+      if (read.key === item && method === "DELETE") read.overtaken = "deleted";
+      else if (read.key === item || stale.has(read.key)) read.overtaken ??= "changed";
+    }
+    await Promise.all([...stale].map((key) => markOutdated(cache, key, makeRoom)));
+  });
 }
 
 /**
@@ -110,16 +154,16 @@ async function markOutdated(cache: CacheLike, key: string, makeRoom?: () => Prom
 
 /**
  * What a change makes out of date besides the song or gig it names: the paths of lists, songs and gigs. `answer` is the
- * server's to the change, `saved` the paths this phone has copies of.
+ * server's to the change, `known` the paths this phone has copies of, or is reading now.
  * The app has the same rule for its own copies (the `Change` each method of src/app/api.ts gives), which this file can't
  * import (sw.js must stay one file): tests/sw/changes.test.ts fails when the two disagree.
  */
-async function othersStaleAfter(method: string, path: string, answer: Response, saved: string[]): Promise<string[]> {
+async function othersStaleAfter(method: string, path: string, answer: Response, known: string[]): Promise<string[]> {
   if (path.startsWith("/api/gigs")) return ["/api/gigs"];
   if (method === "DELETE") {
     // A deleted song leaves every setlist. A deleted recording takes its song along, and nothing here says which one.
     const anySong = TRACK_CHANGE.test(path);
-    return ["/api/songs", ...saved.filter((p) => p.startsWith("/api/gigs") || (anySong && p.startsWith("/api/songs")))];
+    return ["/api/songs", ...known.filter((p) => p.startsWith("/api/gigs") || (anySong && p.startsWith("/api/songs")))];
   }
   return ["/api/songs", ...(await songsIn(path, answer)).map((id) => `/api/songs/${id}`)];
 }
@@ -266,7 +310,8 @@ export async function cacheFirst(key: string, cache: CacheLike, load: () => Prom
  * Fresh from the network when it answers in time; otherwise the saved copy.
  * With nothing saved, or only a copy marked outdated, it keeps waiting on the network. `timeoutMs: Infinity` waits for the
  * network and uses the saved copy only if the network fails. `save`, if given, receives a
- * copy of each good response in place of storing it under `key`.
+ * copy of each good response in place of storing it under `key`. `background`, if given, receives the wait for the
+ * network, which can go on after the saved copy was used; it never fails.
  */
 export async function networkFirst(
   key: string,
@@ -274,6 +319,7 @@ export async function networkFirst(
   load: () => Promise<Response>,
   timeoutMs: number = NETWORK_TIMEOUT_MS,
   save?: (res: Response) => Promise<unknown>,
+  background?: (work: Promise<unknown>) => void,
 ): Promise<Response> {
   const net = load().then(async (res) => {
     if (save) {
@@ -283,7 +329,9 @@ export async function networkFirst(
     }
     return res;
   });
-  net.catch(() => {}); // Handled below; avoid an unhandled rejection if we answer from the cache.
+  // A failure is handled below; avoid an unhandled rejection if we answer from the cache.
+  const settled = net.catch(() => {});
+  background?.(settled);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<"timeout">((resolve) => {
@@ -314,6 +362,8 @@ export async function networkFirst(
  * storage paused or down), which is no better than no signal. With `fresh` (Edit song), it waits for the server however
  * long that takes, and an error is passed on: an edit mustn't start from an old copy the server didn't confirm.
  * `makeRoom` is asked to drop something when storage is full: the words to a gig matter more than a saved recording.
+ * `background` must keep the worker on until the answer is saved, or a new version of it could take over that doesn't know
+ * of this read, and save a change the read is then stored over.
  */
 export async function readApi(
   key: string,
@@ -321,8 +371,21 @@ export async function readApi(
   load: () => Promise<Response>,
   fresh: boolean,
   makeRoom?: () => Promise<boolean>,
+  background?: (work: Promise<unknown>) => void,
 ): Promise<Response> {
-  const res = await networkFirst(key, cache, load, fresh ? Infinity : NETWORK_TIMEOUT_MS, (r) => store(cache, key, r, makeRoom));
+  const read: Read = { key };
+  reads.add(read);
+  const res = await networkFirst(
+    key,
+    cache,
+    load,
+    fresh ? Infinity : NETWORK_TIMEOUT_MS,
+    (r) => saveRead(read, r, cache, makeRoom),
+    (work) => {
+      void work.then(() => reads.delete(read));
+      background?.(work);
+    },
+  );
   if (res.status < 500 || fresh) return res;
   return (await cache.match(key)) ?? res;
 }
