@@ -850,6 +850,14 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
     expect(pill()).toHaveTextContent("Metronome · 88");
     expect(peekSong("s1")).toEqual(theirs);
+
+    // Their tempo is the one on the page now: replacing it is asked about first.
+    mocked.updateSong.mockClear();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(mocked.updateSong).not.toHaveBeenCalled();
+    confirm.mockRestore();
   });
 
   it("shows a tempo saved from the panel at once", async () => {

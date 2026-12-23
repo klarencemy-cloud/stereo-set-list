@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
+import { confirmReplace } from "../confirmReplace";
 import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -44,6 +45,7 @@ export default function GigPage() {
   const [date, setDate] = useState("");
   const [importing, setImporting] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
   // The setlist, the details, the cover photo and Import Playlist all save through this one copy.
   const shown = useShownRecord<Gig, Partial<GigInput>>(id, {
     peek: (gigId) => peekGigAndSongs(gigId)?.[0],
@@ -54,7 +56,7 @@ export default function GigPage() {
     },
     save: api.updateGig,
     remember: rememberGig,
-    held: editing || editingDetails || importBusy,
+    held: editing || editingDetails || importBusy || coverBusy,
     loadFailed: "Could not load this gig.",
   });
   const gig = shown.record;
@@ -62,9 +64,8 @@ export default function GigPage() {
   const offline = useSaveForOffline(gig?.id ?? null);
   const [ticked, setTicked] = useState<PlaylistTrack[]>([]);
   const [playlistCover, setPlaylistCover] = useState("");
-  const [coverBusy, setCoverBusy] = useState(false);
-  // A picked cover photo whose upload or save failed, for Try again.
-  const [unsavedPhoto, setUnsavedPhoto] = useState<Blob | null>(null);
+  // A picked cover photo whose upload or save failed, for Try again, and the gig's cover it was picked to replace.
+  const [unsavedPhoto, setUnsavedPhoto] = useState<{ photo: Blob; over: string } | null>(null);
   const printer = usePrintLyrics();
   const [choosingLyrics, setChoosingLyrics] = useState(false);
   const [printJob, setPrintJob] = useState<PrintJob | null>(null);
@@ -203,6 +204,7 @@ export default function GigPage() {
    */
   async function changeCover(photo: Blob | null) {
     if (coverBusy || shown.saving) return;
+    const over = gig?.cover ?? "";
     setCoverBusy(true);
     setUnsavedPhoto(null);
     setError("");
@@ -214,15 +216,21 @@ export default function GigPage() {
           cover = await api.uploadCover(photo);
         } catch (e) {
           setError(messageOf(e, "Could not upload the photo."));
-          setUnsavedPhoto(photo);
+          setUnsavedPhoto({ photo, over });
           return;
         }
       }
       const saved = await shown.save({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.");
-      if (!saved && photo) setUnsavedPhoto(photo);
+      if (!saved && photo) setUnsavedPhoto({ photo, over });
     } finally {
       setCoverBusy(false);
     }
+  }
+
+  /** Saves the photo that failed, asking first if the gig's cover is no longer the one it was picked to replace. */
+  function tryCoverAgain() {
+    if (!unsavedPhoto || !confirmReplace("The cover photo", unsavedPhoto.over, gig?.cover ?? "")) return;
+    void changeCover(unsavedPhoto.photo);
   }
 
   function startEditDetails() {
@@ -415,8 +423,9 @@ export default function GigPage() {
         ) : (
           <p role="alert" className="error">{offline.report.text}</p>
         ))}
-      {/* No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs. */}
-      <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} busy={importBusy} />
+      {/* No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.
+          Nor while a cover photo uploads: it would then be saved over theirs. */}
+      <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} busy={importBusy || coverBusy} />
       {error && <p role="alert" className="error">{error}</p>}
       {unsavedPhoto && (
         <p className="row">
@@ -425,7 +434,7 @@ export default function GigPage() {
             type="button"
             className="btn"
             disabled={coverBusy || shown.saving}
-            onClick={() => void changeCover(unsavedPhoto)}
+            onClick={tryCoverAgain}
           >
             Try again
           </button>

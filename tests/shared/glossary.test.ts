@@ -19,6 +19,7 @@ const ALLOWED: { text: string; word: string; why: string }[] = [
   { text: "Could not save the cover photo.", word: "cover", why: "part of \"cover photo\" (Gig cover photo)" },
   { text: "Could not remove the cover photo.", word: "cover", why: "part of \"cover photo\" (Gig cover photo)" },
   { text: "Your new cover photo isn't saved.", word: "cover", why: "part of \"cover photo\" (Gig cover photo)" },
+  { text: "The cover photo", word: "cover", why: "part of \"cover photo\" (Gig cover photo)" },
   { text: "This video can't play inside the page; it will open on YouTube instead.", word: "Page", why: "the web page, not a stage slide" },
   { text: "Offline mode is still setting up. Reload the page and try again.", word: "Page", why: "the web page, not a stage slide" },
   { text: "Delete \" … \"? This also deletes its song page, lyrics and chords.", word: "Page", why: "the song page, not a stage slide" },

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import BeatDisplay from "../../src/app/components/BeatDisplay";
 import SongMetronome from "../../src/app/components/SongMetronome";
 import { METRONOME_KEY } from "../../src/app/components/Metronome";
@@ -141,6 +141,47 @@ describe("SongMetronome", () => {
     renderPanel(song, { saving: true });
     fireEvent.click(screen.getByRole("button", { name: "Faster" }));
     expect(save()).toBeDisabled();
+  });
+
+  describe("when the song's tempo changes while the panel is open", () => {
+    const QUESTION = "The song's tempo has changed since you chose yours. Replace it?";
+    const panel = (s: Song) => <SongMetronome song={s} onSaveTempo={onSaveTempo} saving={false} />;
+
+    it.each([
+      ["chosen before it", { bpm: 140 }, true],
+      ["only played after it", { bpm: 140 }, false],
+      ["chosen before new beats per bar", { beatsPerBar: 4 }, true],
+      ["chosen before it was taken away", { bpm: null }, true],
+    ])("asks before a tempo %s replaces it", async (_when, theirs, first) => {
+      const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+      const { rerender } = render(panel(song));
+      if (first) fireEvent.click(screen.getByRole("button", { name: "Faster" }));
+      rerender(panel({ ...song, ...theirs, updatedAt: "y" }));
+      if (!first) fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      fireEvent.click(save()!);
+      expect(confirm).toHaveBeenCalledWith(QUESTION);
+      expect(onSaveTempo).not.toHaveBeenCalled();
+
+      // Said yes, and it failed: that answer still counts for this tempo.
+      confirm.mockReturnValue(true);
+      onSaveTempo.mockResolvedValueOnce(false);
+      await act(async () => void fireEvent.click(save()!));
+      await act(async () => void fireEvent.click(save()!));
+      expect(onSaveTempo).toHaveBeenCalledTimes(2);
+      expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it("doesn't ask about the tempo this phone saved itself, or a change to something else", async () => {
+      const confirm = vi.spyOn(window, "confirm");
+      const { rerender } = render(panel(song));
+      fireEvent.click(screen.getByRole("button", { name: "Faster" }));
+      await act(async () => void fireEvent.click(save()!));
+      rerender(panel({ ...song, bpm: 97, bandKey: "D", updatedAt: "y" }));
+      fireEvent.click(screen.getByRole("button", { name: "Faster" }));
+      await act(async () => void fireEvent.click(save()!));
+      expect(onSaveTempo).toHaveBeenLastCalledWith({ bpm: 98, beatsPerBar: 3 });
+      expect(confirm).not.toHaveBeenCalled();
+    });
   });
 
   it("starts fresh for another song: its tempo, and the previous song's sound stopped", () => {
