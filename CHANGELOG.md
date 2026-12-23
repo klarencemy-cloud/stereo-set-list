@@ -7,7 +7,7 @@ What's new on Stereo Set, newest first.
 ### Fixed
 
 - **Cancel no longer leaves an old gig on screen.** When a bandmate had changed the gig while you were editing it, Cancel took the message away but kept showing the gig as it was before their change, with nothing to say so. Now Cancel shows their version straight away, whether you were editing the details, the setlist or an imported playlist. If you have both the details and the setlist open, it shows once you've closed both.
-- **Cancel clears the message of a save that failed**, in the setlist editor and Import Playlist too, not only in the details.
+- **Cancel in Import Playlist clears the message of an import that failed.** It used to stay on the gig after the panel had closed.
 
 ## Unreleased: A new address
 
