@@ -293,6 +293,30 @@ describe("useShownRecord when a newer copy arrives in the background", () => {
     expect(send).toHaveBeenLastCalledWith("s1", { key: "Bb" }, "v9");
   });
 
+  it("shows one that arrived during a save that then had no signal, still says why, and the next save sends its version", async () => {
+    let fail!: () => void;
+    const send = vi.fn(() => new Promise<Rec>((_, reject) => (fail = () => reject(new ApiError(0, "Can't reach the server.")))));
+    const { result, arrive } = openOld(send);
+    act(() => void result.current.save({ key: "Bb" }, "Could not save."));
+    await arrive(theirs);
+    await act(async () => fail());
+    expect(result.current.error).toBe("Can't reach the server.");
+    expect(result.current.record).toEqual(theirs);
+    act(() => void result.current.save({ key: "Bb" }, "Could not save."));
+    expect(send).toHaveBeenLastCalledWith("s1", { key: "Bb" }, "v9");
+  });
+
+  it("shows the bandmate's version when a second try after a conflict had no signal, and still says why", async () => {
+    const send = vi.fn(conflict);
+    const { result, trySave } = open(send);
+    await trySave({ key: "Bb" });
+    send.mockImplementation(noSignal);
+    await trySave({ key: "Bb" });
+    expect(result.current.conflict).toBeNull();
+    expect(result.current.error).toBe("Can't reach the server.");
+    expect(result.current.record).toEqual(theirs);
+  });
+
   it("leaves a conflict on show for the user to answer", async () => {
     const { result, arrive, trySave } = openOld(conflict);
     await trySave({ key: "Bb" });
@@ -367,12 +391,16 @@ describe("useShownRecord dismiss (Cancel)", () => {
   });
 
   it("shows the bandmate's version too when a second try had no signal", async () => {
-    let save = conflict;
-    const { result, trySave } = open(() => save());
+    const send = vi.fn(conflict);
+    const { result, hold, trySave } = open(send);
+    hold(true);
     await trySave({ key: "Bb" });
-    save = noSignal;
+    send.mockImplementation(noSignal);
     await trySave({ key: "Bb" });
+    // The change is still open, so it keeps the copy it started from, and that copy's version.
     expect(result.current.record).toEqual(rec);
+    expect(send).toHaveBeenLastCalledWith("s1", { key: "Bb" }, "v1");
+    hold(false);
     act(() => result.current.dismiss());
     expect(result.current.error).toBe("");
     expect(result.current.record).toEqual(theirs);
