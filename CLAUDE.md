@@ -26,7 +26,7 @@ The live site runs on **Supabase** since 2026-12-19: project `stereo-set-list` (
   - `supabaseKV.ts`: `supabaseKV()` over Supabase with the server-only secret key: text in `public.kv` rows, bytes as objects in bucket `band` with a marker row, everything under `STORAGE_NAMESPACE` (`prod`, `dev`, `test-*`). Schema in `supabase/migrations/`.
   - `store.ts`: `storeKV(env)` picks the backend from `STORAGE_BACKEND` (unset/`blobs` or `supabase`) and throws on a typo or a missing `SUPABASE_URL`/`SUPABASE_SECRET_KEY`/`STORAGE_NAMESPACE`, never falling back. The `songs`, `gigs`, `tracks` and `covers` functions use it.
   - Every `KV` must pass `tests/server/kvContract.ts`; a new implementation runs it.
-  - `repo.ts`: all validation (`ValidationError`/`NotFoundError`) and persistence logic over a `KV`. Add field validation here; the limits it checks (`LIMITS`) are in `src/shared/types.ts`, so text boxes stop at the same length.
+  - `repo.ts`: all validation (`ValidationError`/`NotFoundError`) and persistence logic over a `KV`. Add field validation here; the limits it checks (`LIMITS`) are in `src/shared/types.ts`, where a text box can use the same number for its `maxLength`.
   - `http.ts`: `guard`, `json`, `routeParts`, etc.
   - `ug.ts`: Ultimate Guitar chord-page scraper (fixture in `tests/fixtures/ug-chords.html`); UG may block the host, so the UI falls back to pasting chords.
   - `youtube.ts`: asks YouTube's oEmbed for a reference video's title and whether it may play in other sites (the browser can't: no CORS). Served by `video.ts` (`GET /api/video/:videoId`), which stores nothing, so it exports `makeVideoHandler(fetchFn)` instead of taking a repo. The edit form calls it once per pasted link; the song page never does.

@@ -73,6 +73,17 @@ describe("uploadTrack", () => {
   });
 });
 
+/** What is in a blob (jsdom's Blob has no arrayBuffer()). It reads on a real timer. */
+function bytesOf(blob: Blob): Promise<number[]> {
+  vi.useRealTimers();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve([...new Uint8Array(reader.result as ArrayBuffer)]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 describe("downloadTrack", () => {
   const create = vi.fn();
   const revoke = vi.fn();
@@ -100,7 +111,7 @@ describe("downloadTrack", () => {
     expect(mocked.getTrackPart.mock.calls.map((c) => c[1])).toEqual([0, 1, 2]);
     const blob = create.mock.calls[0][0] as Blob;
     expect(blob.type).toBe("audio/mpeg");
-    expect(blob.size).toBe(6);
+    expect(await bytesOf(blob)).toEqual([0, 0, 1, 1, 2, 2]);
     expect(document.querySelector("a")).toBeNull();
   });
 

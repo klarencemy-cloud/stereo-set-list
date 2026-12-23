@@ -98,7 +98,7 @@ export interface Track {
 /** What the Ultimate Guitar import finds: no band key, and no tempo (the page doesn't give one). */
 export type ImportedSong = Omit<SongInput, "bandKey" | "bpm" | "beatsPerBar">;
 
-/** The most the server takes: characters in a text, or songs and items in a setlist. Text boxes stop at the same length. */
+/** The most the server takes: characters in a text, or songs and items in a setlist. A text box takes its maxLength from here. */
 export const LIMITS = {
   title: 200,
   artist: 200,

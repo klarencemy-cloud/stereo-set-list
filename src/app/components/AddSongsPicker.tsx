@@ -6,7 +6,7 @@ interface Props {
   /** Songs not in the setlist yet, sorted by title. */
   songs: SongSummary[];
   busy: boolean;
-  /** Reports the ticked songs, in the order they were ticked. */
+  /** Reports the ticked songs, in the order they were ticked. Not a save: the page holds them until Save setlist. */
   onAdd: (ids: string[]) => void;
 }
 
