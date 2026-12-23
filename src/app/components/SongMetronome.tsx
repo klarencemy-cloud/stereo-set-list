@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { songTempo } from "../../shared/song";
 import type { Song } from "../../shared/types";
+import { confirmReplace } from "../confirmReplace";
 import { useMetronome } from "../metronome/useMetronome";
 import { DEFAULT_TEMPO, MetronomeControls, mergeTempo, type Tempo } from "./Metronome";
 
@@ -31,6 +32,8 @@ function SongMetronomePanel({ song, onSaveTempo, saving, onRunning }: Props) {
   }));
   /** Someone changed or played the tempo: before that its starting value is nobody's choice, so it isn't offered. */
   const [chosen, setChosen] = useState(false);
+  /** The song's tempo this one was chosen over: a bandmate's may arrive while the panel is open. */
+  const [over, setOver] = useState(songT);
   const metro = useMetronome(tempo.bpm, tempo.beatsPerBar);
   const { running } = metro;
 
@@ -45,6 +48,12 @@ function SongMetronomePanel({ song, onSaveTempo, saving, onRunning }: Props) {
     setChosen(true);
   }
 
+  async function save() {
+    if (!confirmReplace("The song's tempo", over, songT)) return;
+    setOver(songT);
+    if (await onSaveTempo(tempo)) setOver(tempo);
+  }
+
   const differs = chosen && (tempo.bpm !== songT.bpm || tempo.beatsPerBar !== songT.beatsPerBar);
 
   return (
@@ -52,7 +61,7 @@ function SongMetronomePanel({ song, onSaveTempo, saving, onRunning }: Props) {
       <MetronomeControls tempo={tempo} onChange={change} metro={metro} />
       {differs && (
         <p className="actions">
-          <button type="button" className="btn" disabled={saving} onClick={() => void onSaveTempo(tempo)}>
+          <button type="button" className="btn" disabled={saving} onClick={() => void save()}>
             Save as song tempo
           </button>
         </p>

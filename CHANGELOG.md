@@ -2,6 +2,13 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: Asks before replacing a bandmate's photo or tempo
+
+### Fixed
+
+- **Your cover photo no longer replaces a bandmate's without asking.** If yours couldn't be saved and a bandmate added theirs in the meantime, **Try again** put yours over it with nothing said. Now it asks first. If theirs arrives while yours is still uploading, you're told that someone else changed the gig.
+- **Save as song tempo asks too** when the song's tempo has changed since you opened the metronome.
+
 ## Unreleased: Setlist changes and bandmates' versions stay
 
 ### Fixed

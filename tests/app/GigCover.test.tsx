@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 
@@ -30,8 +30,10 @@ import { shrinkPhoto } from "../../src/app/cover";
 import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import GigsPage from "../../src/app/pages/GigsPage";
 import GigPage from "../../src/app/pages/GigPage";
-import { clearLists } from "../../src/app/listCache";
-import { clearSongCache } from "../../src/app/songCache";
+import { CACHE_TTL_MS } from "../../src/app/cache";
+import { clearLists, refreshList } from "../../src/app/listCache";
+import { clearSongCache, rememberGig } from "../../src/app/songCache";
+import type { Gig } from "../../src/shared/types";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const shrink = shrinkPhoto as unknown as ReturnType<typeof vi.fn>;
@@ -290,5 +292,119 @@ describe("Gig page cover photo", () => {
     pickPhoto("Add photo");
     await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v2"));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument());
+  });
+});
+
+describe("A bandmate's cover photo is never replaced without asking", () => {
+  const THEIRS = "22222222-2222-4222-8222-222222222222";
+  const theirGig = { ...gig, cover: THEIRS, updatedAt: "v2" };
+  const conflict = () => new ApiError(409, "Someone else changed this gig. Reload to see their changes.", theirGig);
+  const noSignal = () => new ApiError(0, "Can't reach the server. Check your connection.");
+  const tryAgain = () => fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  async function openGig() {
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+  }
+
+  /** Every way their photo gets on screen while one picked before it waits to be tried again. */
+  const ROUTES: Record<string, () => Promise<void>> = {
+    "a conflict, then Reload": async () => {
+      mocked.updateGig.mockRejectedValueOnce(conflict());
+      await openGig();
+      pickPhoto("Add photo");
+      fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    },
+    "a conflict, then a second try with no signal": async () => {
+      mocked.updateGig.mockRejectedValueOnce(conflict()).mockRejectedValueOnce(noSignal());
+      await openGig();
+      pickPhoto("Add photo");
+      await screen.findByRole("button", { name: "Reload" });
+      tryAgain();
+      await screen.findByText(/Can't reach the server/);
+    },
+    "an upload that failed, then the gig arriving": async () => {
+      // This phone has an old copy, and the server's is slow to come.
+      rememberGig(gig as Gig);
+      const now = Date.now();
+      vi.spyOn(Date, "now").mockReturnValue(now + CACHE_TTL_MS + 1);
+      let arrive = () => {};
+      mocked.getGig.mockReturnValue(new Promise((resolve) => (arrive = () => resolve(theirGig))));
+      await refreshList("songs");
+      mocked.uploadCover.mockRejectedValueOnce(noSignal());
+      await openGig();
+      pickPhoto("Add photo");
+      await screen.findByRole("button", { name: "Try again" });
+      await act(async () => arrive());
+    },
+  };
+  afterEach(() => void vi.restoreAllMocks());
+
+  it.each(Object.keys(ROUTES))("Try again asks first after %s", async (route) => {
+    await ROUTES[route]();
+    await waitFor(() => expect(coverShown()).toBe(`/api/covers/${THEIRS}`));
+    mocked.updateGig.mockClear();
+    mocked.uploadCover.mockClear();
+
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    tryAgain();
+    await act(async () => {});
+    expect(confirm).toHaveBeenCalledWith("The cover photo has changed since you chose yours. Replace it?");
+    expect(mocked.uploadCover).not.toHaveBeenCalled();
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+    // Theirs stays, and so does the picked photo.
+    expect(coverShown()).toBe(`/api/covers/${THEIRS}`);
+
+    // Said yes, and it failed: that answer still counts for their photo.
+    confirm.mockReturnValue(true);
+    mocked.updateGig.mockRejectedValueOnce(noSignal());
+    tryAgain();
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v2"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
+    tryAgain();
+    await waitFor(() => expect(coverShown()).toBe(`/api/covers/${ID}`));
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("Try again doesn't ask when a bandmate changed something else", async () => {
+    mocked.updateGig.mockRejectedValueOnce(new ApiError(409, "Someone else changed this gig.", { ...gig, name: "Their name", updatedAt: "v2" }));
+    const confirm = vi.spyOn(window, "confirm");
+    await openGig();
+    pickPhoto("Add photo");
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    tryAgain();
+    await waitFor(() => expect(coverShown()).toBe(`/api/covers/${ID}`));
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("a photo of theirs that arrives while one uploads makes the save a conflict", async () => {
+    rememberGig(gig as Gig);
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + CACHE_TTL_MS + 1);
+    let arrive = () => {};
+    let uploaded = () => {};
+    mocked.getGig.mockReturnValue(new Promise((resolve) => (arrive = () => resolve(theirGig))));
+    mocked.uploadCover.mockReturnValue(new Promise((resolve) => (uploaded = () => resolve(ID))));
+    await refreshList("songs");
+    await openGig();
+    pickPhoto("Add photo");
+    await waitFor(() => expect(mocked.uploadCover).toHaveBeenCalled());
+    await act(async () => arrive());
+    await act(async () => uploaded());
+    expect(mocked.updateGig).toHaveBeenCalledWith("g1", { cover: ID }, "v1");
+  });
+
+  it("Reload waits while a second try uploads", async () => {
+    mocked.updateGig.mockRejectedValue(conflict());
+    await openGig();
+    pickPhoto("Add photo");
+    await screen.findByRole("button", { name: "Reload" });
+    let uploaded = () => {};
+    mocked.uploadCover.mockReturnValue(new Promise((resolve) => (uploaded = () => resolve(ID))));
+    tryAgain();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+    await act(async () => uploaded());
+    expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v1");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
   });
 });
