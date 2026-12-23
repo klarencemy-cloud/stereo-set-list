@@ -141,6 +141,16 @@ describe("GigPage playlist import", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("Cancel in the setlist editor clears the message of an import that failed, too", async () => {
+    mocked.importSongs.mockRejectedValue(new ApiError(500, "Import is down"));
+    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    await screen.findByText("Import is down");
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+    expect(screen.queryByText("Import is down")).toBeNull();
+  });
+
   it("after a conflict, keeps the panel and its ticks with Reload on offer, and Cancel shows their version", async () => {
     mocked.importSongs.mockResolvedValue([newSong]);
     mocked.updateGig.mockRejectedValue(conflict(theirGig));
@@ -1144,12 +1154,57 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     await failFromSetlist(conflict(theirGig));
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    // The setlist being edited still clashes with theirs.
+    // The setlist being edited still conflicts with theirs.
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
     expect(rowOf("Drag Beta")).toBeInTheDocument();
 
     vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     cancelSetlist();
+    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("asks for the songs again when the setlist closes last, if it couldn't when the details closed", async () => {
+    await conflictFromDetails(theirGig);
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    const noSignal = new ApiError(0, "Can't reach the server. Check your connection.");
+    mocked.updateGig.mockRejectedValue(noSignal);
+    mocked.listSongs.mockRejectedValue(noSignal);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText(/Can't reach the server/);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => {});
+
+    mocked.listSongs.mockResolvedValue([...songs, mk("s9", "Brand New", "D")]);
+    cancelSetlist();
+    expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
+  });
+
+  it("Save on a setlist with nothing changed counts as Cancel after a conflict", async () => {
+    await conflictFromDetails(theirGig);
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+    saveSetlist();
+    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(mocked.updateGig).toHaveBeenCalledTimes(1);
+  });
+
+  it("Cancel waits for a save that is still running, so its answer can't bring the old gig back", async () => {
+    await conflictFromDetails(theirGig);
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    let fail = () => {};
+    mocked.updateGig.mockReturnValue(
+      new Promise((_, reject) => (fail = () => reject(new ApiError(0, "Can't reach the server. Check your connection.")))),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel setlist changes" })).toBeDisabled();
+
+    await act(async () => fail());
+    cancelSetlist();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });

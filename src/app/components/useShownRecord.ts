@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ApiError, conflictOf } from "../api";
+import { conflictOf, messageOf } from "../api";
 import { isOlder, showThenRefresh } from "../cache";
 
 interface Versioned {
@@ -23,8 +23,6 @@ export interface ShownRecordOptions<T, P> {
   loadFailed: string;
 }
 
-const messageOf = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
-
 /**
  * The song or gig a page shows, and saves pieces of. This phone's copy shows at once, then newer ones as they arrive.
  *
@@ -33,7 +31,7 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof ApiError ? e.m
  * underneath would let a save pass for up to date and undo a bandmate's change instead of reporting a conflict.
  *
  * A save shows its change at once, and puts the copy back if it fails. After a conflict the bandmate's version waits
- * until the user chooses Reload, or cancels the change it clashed with.
+ * until the user chooses Reload, or cancels the change that conflicted with it.
  */
 export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: string, options: ShownRecordOptions<T, P>) {
   const { peek, load, save: send, remember, held = false, loadFailed } = options;
@@ -49,16 +47,16 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
   const [conflict, setConflict] = useState<T | null>(null);
   // Cancel was pressed. Settled after the render, when it is known whether anything else is still held.
   const [cancelled, setCancelled] = useState(false);
-  const shown = useRef<T | null>(record);
+  const latest = useRef<T | null>(record);
   // What holds the copy on show now, for a load that answers long after the effect that started it ran.
   const holding = useRef(false);
-  holding.current = held || conflict !== null;
+  holding.current = held || error !== "";
 
   // Only the record on screen counts: a save left running on another one doesn't hold this one up.
   const saving = record !== null && savingIds.has(record.id);
 
   function show(r: T | null) {
-    shown.current = r;
+    latest.current = r;
     setRecord(r);
   }
 
@@ -69,7 +67,7 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
 
   /** Shows a copy that has arrived, unless the one on show has to stay or is newer. */
   function arrive(r: T) {
-    const now = shown.current;
+    const now = latest.current;
     if (now?.id === r.id && (holding.current || busy.current.has(r.id) || isOlder(r, now))) return;
     show(r);
     clearFailure();
@@ -101,7 +99,7 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
 
   /** Resolves true when the server stored the change. */
   async function save(patch: P, failMessage: string): Promise<boolean> {
-    const r = shown.current;
+    const r = latest.current;
     if (!r || busy.current.has(r.id)) return false;
     busy.current.add(r.id);
     setSavingIds(new Set(busy.current));
@@ -109,7 +107,7 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     // Shown at once; the server's answer replaces it.
     show({ ...r, ...patch });
     // The user may have moved to another record (a swipe) while this saved: leave that one alone.
-    const stillHere = () => shown.current?.id === r.id;
+    const stillHere = () => latest.current?.id === r.id;
     try {
       const saved = await send(r.id, patch, r.updatedAt);
       remember(saved);
@@ -138,7 +136,10 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     clearFailure();
   }
 
-  /** For Cancel: the user has given up the change that failed to save. Call it as the change closes (as `held` ends). */
+  /**
+   * For Cancel: the user has given up the change that failed to save. Call it as the change closes (as `held` ends),
+   * and not while a save runs: that one's failure would still be shown.
+   */
   function dismiss() {
     setCancelled(true);
   }

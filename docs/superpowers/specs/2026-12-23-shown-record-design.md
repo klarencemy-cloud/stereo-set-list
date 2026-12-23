@@ -14,6 +14,7 @@ On the gig page: edit the details, get a conflict (409), press Cancel. The messa
 
 1. **After Cancel on a conflict** the page shows the bandmate's version at once, with no message. As their setlist may name songs this phone doesn't know, the Songs list is fetched again, as Reload does.
 2. **All three Cancels on the gig page follow that rule**: details form, setlist editor, Import Playlist panel. They also clear a save error that isn't a conflict. The setlist editor still asks "Throw away your changes to the setlist?" first. Save on a setlist with no changes left counts as Cancel.
+   Added in review: Cancel is off while a save runs, as Import Playlist's already was. A failure answering after Cancel would bring the message, and the old gig, back.
 3. **Details form and setlist editor both open:** cancelling one keeps the conflict and Reload on show until the other is closed too. Their version shows once both are closed.
 4. **The bandmate's copy is kept in the app's cache as soon as the 409 arrives** (`remember`), not only on Reload. The open page still shows the user's copy and the message until they reload or cancel.
 5. **`useShownRecord` replaces `useVersionedRecord`** (it doesn't wrap it), for both callers.
@@ -31,7 +32,7 @@ const shown = useShownRecord<Gig, Partial<GigInput>>(id, {
 
 - Pages no longer call `load`, `refresh` or `catchUp`.
 - The rule inside: once nothing is held, no save is running and no failed save is waiting, the newest copy on this phone shows.
-- A newer copy arriving is ignored while held, while a save runs, while a conflict waits, or when it is older than the one on show.
+- A newer copy arriving is ignored while held, while a save runs, while a failed save (a conflict or not) waits for an answer, or when it is older than the one on show.
 - The gig page's `peek` answers only when the Songs list is here too (without it the setlist would look empty). Its `load` is `loadGigAndSongs`, which also sets the page's songs; the hook knows about one record only.
 - The song page never passes `held`.
 - Load errors come from the hook; the pages keep their own `error` for everything else.

@@ -115,14 +115,20 @@ export async function loadSetlist(gigId: string): Promise<LoadedSetlist> {
   return setlistFrom(...(await loadGigAndSongs(gigId)));
 }
 
+/** What loadGigAndSongs last brought, however old; undefined if either is missing: the setlist would look empty. */
+export function peekGigAndSongs(gigId: string): [Gig, SongSummary[]] | undefined {
+  const gig = peekGig(gigId);
+  const all = peekList("songs");
+  return gig && all ? [gig, all] : undefined;
+}
+
 /**
  * The setlist from the gig and songs list already on this phone, however old; undefined if either is missing.
  * Moving between a gig's songs shows this at once, so the bar never empties while loadSetlist asks again.
  */
 export function peekSetlist(gigId: string): LoadedSetlist | undefined {
-  const gig = peekGig(gigId);
-  const all = peekList("songs");
-  return gig && all ? setlistFrom(gig, all) : undefined;
+  const seen = peekGigAndSongs(gigId);
+  return seen && setlistFrom(...seen);
 }
 
 function setlistFrom(gig: Gig, all: SongSummary[]): LoadedSetlist {

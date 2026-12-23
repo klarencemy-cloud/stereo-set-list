@@ -20,6 +20,11 @@ export function conflictOf<T>(e: unknown): T | null {
   return e instanceof ApiError && e.status === 409 && e.current ? (e.current as T) : null;
 }
 
+/** What to tell the user when something failed: the server's reason, else `fallback`. */
+export function messageOf(e: unknown, fallback: string): string {
+  return e instanceof ApiError ? e.message : fallback;
+}
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {

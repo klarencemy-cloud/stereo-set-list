@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, ApiError } from "../api";
+import { api, messageOf } from "../api";
 import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -12,7 +12,7 @@ import SaveNotice from "../components/SaveNotice";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
 import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
-import { loadGigAndSongs, loadSong, peekGig, rememberGig } from "../songCache";
+import { loadGigAndSongs, loadSong, peekGig, peekGigAndSongs, rememberGig } from "../songCache";
 import { peekList, refreshList } from "../listCache";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
 import { usePanelFocus } from "../components/usePanelFocus";
@@ -27,9 +27,6 @@ import { useSaveForOffline } from "../components/useSaveForOffline";
 import StageDownload from "../components/StageDownload";
 import { songCountText, stageEntry } from "../components/gigSongs";
 import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../components/Icons";
-
-/** This phone's copy of the gig, once the Songs list is here too: without the songs the setlist would look empty. */
-const peekGigWithSongs = (id: string) => (peekList("songs") ? peekGig(id) : undefined);
 
 export default function GigPage() {
   const { id = "" } = useParams();
@@ -47,7 +44,7 @@ export default function GigPage() {
   const [importBusy, setImportBusy] = useState(false);
   // The setlist, the details, the cover photo and Import Playlist all save through this one copy.
   const shown = useShownRecord<Gig, Partial<GigInput>>(id, {
-    peek: peekGigWithSongs,
+    peek: (gigId) => peekGigAndSongs(gigId)?.[0],
     load: async (gigId) => {
       const [g, s] = await loadGigAndSongs(gigId);
       setSongs(s);
@@ -118,9 +115,13 @@ export default function GigPage() {
     refreshList("songs").then(setSongs, () => {});
   }
 
-  /** What every Cancel ends with: after a save that failed, the message goes and a bandmate's version may take over. */
+  /**
+   * What every Cancel ends with: any message goes, and a bandmate's version takes over if there is one. Cancel is off
+   * while a save runs: a failure answering after it would bring the message, and the old gig, back.
+   */
   function giveUpSave() {
-    if (shown.error) refreshSongs();
+    setError("");
+    if (peekGig(id)?.updatedAt !== gig?.updatedAt) refreshSongs();
     shown.dismiss();
   }
 
@@ -151,7 +152,6 @@ export default function GigPage() {
 
   function cancelImport() {
     setImporting(false);
-    setError("");
     giveUpSave();
   }
 
@@ -165,7 +165,7 @@ export default function GigPage() {
       try {
         added = await api.importSongs(ticked);
       } catch (e) {
-        setError(e instanceof ApiError ? e.message : "Could not import the playlist.");
+        setError(messageOf(e, "Could not import the playlist."));
         return;
       }
       setSongs((prev) => {
@@ -204,7 +204,7 @@ export default function GigPage() {
           // Uploaded again on each try: the server throws away the photo of a save that failed.
           cover = await api.uploadCover(photo);
         } catch (e) {
-          setError(e instanceof ApiError ? e.message : "Could not upload the photo.");
+          setError(messageOf(e, "Could not upload the photo."));
           setUnsavedPhoto(photo);
           return;
         }
@@ -226,7 +226,6 @@ export default function GigPage() {
 
   function cancelDetails() {
     setEditingDetails(false);
-    setError("");
     giveUpSave();
   }
 
@@ -259,7 +258,7 @@ export default function GigPage() {
       allowNavigation();
       navigate("/");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not delete the gig.");
+      setError(messageOf(e, "Could not delete the gig."));
     }
   }
 
@@ -296,7 +295,7 @@ export default function GigPage() {
             <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           <div className="row">
-            <button type="button" className="btn" onClick={cancelDetails}>
+            <button type="button" className="btn" disabled={shown.saving} onClick={cancelDetails}>
               Cancel
             </button>
             <button type="submit" className="btn primary" disabled={shown.saving}>Save</button>
@@ -333,7 +332,13 @@ export default function GigPage() {
       )}
       <div className={editing ? "setlist-head editing" : "setlist-head"}>
         {editing && (
-          <button type="button" className="btn small quiet" aria-label="Cancel setlist changes" onClick={cancelEditing}>
+          <button
+            type="button"
+            className="btn small quiet"
+            aria-label="Cancel setlist changes"
+            disabled={shown.saving}
+            onClick={cancelEditing}
+          >
             Cancel
           </button>
         )}
@@ -365,7 +370,7 @@ export default function GigPage() {
             disabled={importBusy || shown.saving}
           />
           <div className="row">
-            <button type="button" className="btn" disabled={importBusy} onClick={cancelImport}>
+            <button type="button" className="btn" disabled={importBusy || shown.saving} onClick={cancelImport}>
               Cancel
             </button>
             <button

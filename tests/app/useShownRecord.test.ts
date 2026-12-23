@@ -271,6 +271,17 @@ describe("useShownRecord when a newer copy arrives in the background", () => {
     expect(result.current.record?.key).toBe("Bb");
   });
 
+  it("leaves the message of a failed save, and the copy it is about, for the user to answer", async () => {
+    const { result, arrive, trySave } = openOld(noSignal);
+    await trySave({ key: "Bb" });
+    await arrive(theirs);
+    expect(result.current.error).toBe("Can't reach the server.");
+    expect(result.current.record).toEqual(rec);
+    act(() => result.current.dismiss());
+    expect(result.current.error).toBe("");
+    expect(result.current.record).toEqual(theirs);
+  });
+
   it("leaves a conflict on show for the user to answer", async () => {
     const { result, arrive, trySave } = openOld(conflict);
     await trySave({ key: "Bb" });
