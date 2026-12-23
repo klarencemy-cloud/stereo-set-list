@@ -550,8 +550,11 @@ export function makeRepo(kv: KV) {
     if (!t.songId) {
       const existing = await getSong(t.id);
       if (existing && existing.trackId === t.id) {
-        const fresh = (await getTrack(t.id)) ?? t;
-        if (fresh.songId !== existing.id) await writeJson(`tracks/${t.id}`, { ...fresh, songId: existing.id });
+        const linked = await modify<Track>(`tracks/${t.id}`, (latest) =>
+          latest.songId === existing.id ? null : { ...latest, songId: existing.id },
+        );
+        // Unlike a song made below, this one stays when the recording is gone: it may hold chords someone added.
+        if (!linked) throw new NotFoundError("track not found");
         return existing;
       }
     }

@@ -1020,6 +1020,27 @@ describe("versions (lost-update protection)", () => {
     expect(await makeRepo(kv).updateSong(t.songId!, { title: "New" })).toMatchObject({ id: t.songId, title: "New" });
     expect(await base.list("")).toEqual([]);
   });
+
+  it("a recording deleted while it is being linked to its song stays deleted, and the song is left alone", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const { id, songId } = await halfLinked(base);
+    const before = await setup.getSong(songId);
+    const kv = interleave(base, `tracks/${id}`, () => setup.deleteTrack(id));
+    await expect(makeRepo(kv).linkTrackSong(id)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await setup.getTrack(id)).toBeNull();
+    expect(before).not.toBeNull();
+    expect(await setup.getSong(songId)).toEqual(before);
+  });
+
+  it("linking a recording to its song doesn't undo a rename made at the same moment", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const { id, songId } = await halfLinked(base);
+    const kv = interleave(base, `tracks/${id}`, () => setup.renameTrack(id, "Theirs"));
+    await makeRepo(kv).linkTrackSong(id);
+    expect(await setup.getTrack(id)).toMatchObject({ title: "Theirs", songId });
+  });
 });
 
 describe("song tempo (bpm, beatsPerBar)", () => {
