@@ -340,10 +340,10 @@ The user has a Vercel account: team "KLA" (`kla14`), Hobby. Hobby is for non-com
 
 ### Task 6: Check a preview deployment
 
-- [ ] **Step 6.1 (agent, only once the user has said to push):** Push `feat/vercel`. Vercel builds a preview. If the branch was pushed before Task 5, push again or redeploy it from the dashboard.
-- [ ] **Step 6.2 (agent):** Read the build log. Expected: Ready, 7 functions, region `sin1`.
-- [ ] **Step 6.3:** Previews are behind Vercel's own sign-in by default. Use the Vercel tools (`get_access_to_vercel_url`, `web_fetch_vercel_url`) or the user's signed-in browser. Leave the protection on.
-- [ ] **Step 6.4 (agent): The addresses, first.**
+- [x] **Step 6.1 (agent, only once the user has said to push):** Push `feat/vercel`. Vercel builds a preview. If the branch was pushed before Task 5, push again or redeploy it from the dashboard.
+- [x] **Step 6.2 (agent):** Read the build log. Expected: Ready, 7 functions, region `sin1`.
+- [x] **Step 6.3:** Previews are behind Vercel's own sign-in by default. Use the Vercel tools (`get_access_to_vercel_url`, `web_fetch_vercel_url`) or the user's signed-in browser. Leave the protection on.
+- [x] **Step 6.4 (agent): The addresses, first.**
 
 | Ask for | Expected |
 |---|---|
@@ -357,15 +357,15 @@ The user has a Vercel account: team "KLA" (`kla14`), Hobby. Hobby is for non-com
   Each answer has `X-Robots-Tag: noindex`, and the API ones have `sin1` in `x-vercel-id`.
 
   If `/api/songs/<id>` returns the list, the function isn't seeing the original address. **Stop and tell the user.** The fix is to pass the path in the rewrite and have `routeParts()` read it, which needs its own test. Don't improvise it on the live site.
-- [ ] **Step 6.5 (agent and user): The app, on `dev` data.**
+- [x] **Step 6.5 (agent and user): The app, on `dev` data.**
   1. Create, edit and transpose a song. Edit it in two tabs: the second save reports the conflict.
   2. Create a gig with a cover photo, reorder it, reload.
   3. Upload an mp3 over 3 MB, play it, seek near the end, delete it. (Vercel's limit is 4.5 MB per request; pieces are 3 MB.)
   4. Save a gig for offline, turn on flight mode, open it, open stage.
   5. Import from Ultimate Guitar and from a Spotify playlist, and paste a YouTube link. Those sites may refuse Vercel's servers. The paste box must then appear, as it does on Netlify. Tell the user if an import that works on Netlify fails here.
   6. If Task 3 was done: open `/#move=%7B%22stereo-set%3Ashow-chords%22%3A%22off%22%7D`. The address bar loses the `#…` part and song pages open with chords off.
-- [ ] **Step 6.6 (agent):** Check the preview's runtime errors. Expected: none unexplained.
-- [ ] **Step 6.7: Checkpoint.** Report what passed and what didn't, then ask whether to open the PR to `main`.
+- [x] **Step 6.6 (agent):** Check the preview's runtime errors. Expected: none unexplained.
+- [x] **Step 6.7: Checkpoint.** Report what passed and what didn't, then ask whether to open the PR to `main`.
 
 ---
 
@@ -373,15 +373,15 @@ The user has a Vercel account: team "KLA" (`kla14`), Hobby. Hobby is for non-com
 
 Both sites read and write the same `prod` data, and a save only lands if nobody changed the record since it was read. Bandmates can use either address on the same day.
 
-- [ ] **Step 7.1 (user):** Merge the PR. Vercel and Netlify both deploy it. Not on the day of a gig.
-- [ ] **Step 7.2 (agent):** On the Vercel address, repeat step 6.4 against production. Then compare `/api/songs`, `/api/gigs` and `/api/tracks` with the Netlify site: the same ids and `updatedAt` values. Confirm the address opens in a private window, without a Vercel sign-in.
-- [ ] **Step 7.3 (user):** On a real phone at the new address: open a gig, play a recording, make one small edit, and see it on the old address after a reload.
-- [ ] **Step 7.4 (user):** In Netlify's environment variables, set `VITE_NEW_ADDRESS` to the new address for **Production**, available to **Builds**. Trigger one deploy. When it's live, turn off automatic builds (Build settings → Stop builds), so later merges don't use up Netlify credits.
+- [x] **Step 7.1 (user):** Merge the PR. Vercel and Netlify both deploy it. Not on the day of a gig.
+- [x] **Step 7.2 (agent):** On the Vercel address, repeat step 6.4 against production. Then compare `/api/songs`, `/api/gigs` and `/api/tracks` with the Netlify site: the same ids and `updatedAt` values. Confirm the address opens in a private window, without a Vercel sign-in.
+- [x] **Step 7.3 (user):** On a real phone at the new address: open a gig, play a recording, make one small edit, and see it on the old address after a reload.
+- [x] **Step 7.4 (user):** In Netlify's environment variables, set `VITE_NEW_ADDRESS` to the new address for **Production**, available to **Builds**. Trigger one deploy. When it's live, turn off automatic builds (Build settings → Stop builds), so later merges don't use up Netlify credits.
 - [ ] **Step 7.5 (user):** Tell the band. Suggested message:
 
   > Stereo Set has a new address: <address>. Open the old one first and tap "Go to the new address", so your stage notes and settings come along. Then save your gigs for offline again and add the new one to your home screen. Don't delete the old icon yet: first open a song with stage notes from the new icon and check they're there. If they aren't, keep the old icon and tell me.
 
-- [ ] **Step 7.6 (agent):** Update `CLAUDE.md` with the live date and address, then Checkpoint.
+- [x] **Step 7.6 (agent):** Update `CLAUDE.md` with the live date and address, then Checkpoint.
 
 **If something is wrong:** the band goes back to the old address, which keeps working on the same data. Nothing needs copying. For a bad deploy on Vercel alone, use Instant Rollback; Hobby only goes back one deployment.
 

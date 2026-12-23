@@ -66,7 +66,7 @@ Hobby is for non-commercial use. Songs, gigs and mp3s are stored in a [Supabase]
 
 Supabase pauses a free project after about a week without visits. If the site stops loading songs, open the Supabase dashboard and restore the project.
 
-The site also still deploys to Netlify from the same code, with the settings in `netlify.toml` and the same environment variables.
+The same code also runs on Netlify, with the settings in `netlify.toml` and the same environment variables. The band's old Netlify address still works, but its automatic builds are stopped, so it no longer gets new versions.
 
 ### Check after the first deploy
 
