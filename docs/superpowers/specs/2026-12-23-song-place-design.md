@@ -43,6 +43,6 @@ Card 3 of the architecture review of 2026-12-23 (at `46ea51e`). Agreed with the 
 ## Tests
 
 - **First, against the code as it was:** the pencil link keeps the gig; the edit form goes back to the song with the gig kept; a gig's only song shows "1 of 1" and no bar.
-- **New, direct, `tests/app/songInGig.test.ts`:** first, middle, last and only song; titles, note and breaks; a deleted song skipped; not in the setlist; no gig; waiting; a failed fetch, with and without a setlist on this phone; an old setlist fetched again; changing gig; the neighbours fetched ahead; the setlist loaded once while moving; the three address functions; `stageEntry` with and without songs.
+- **New, direct, `tests/app/songInGig.test.ts`:** first, middle, last and only song; titles, note and breaks; a deleted song skipped; not in the setlist; no gig; waiting; a failed fetch, with and without a setlist on this phone; an old setlist fetched again; changing gig; the songs before and after fetched ahead; the setlist loaded once while moving; the three address functions; `stageEntry` with and without songs.
 - **Moved there from "setlist navigation" in `SongPage.test.tsx`:** no note when the gig has none; prefetches the next and previous songs; loads the setlist once while moving; keeps the next song while the setlist is fetched again; keeps it when the fetch fails; a song that isn't in the setlist; the gig can't be loaded.
 - Every other song page test stays, all of stage's included.

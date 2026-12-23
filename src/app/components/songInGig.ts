@@ -81,7 +81,8 @@ export function useSongPlace(songId: string, gigId: string | null): { place: Pla
   useEffect(() => {
     if (!gigId) return;
     const seen = peekSetlist(gigId);
-    // This phone may have forgotten the setlist since the last answer (a song in it was deleted): wait for the new one.
+    // This phone may have forgotten the setlist since the last answer (a slow delete that has only now gone
+    // through, say): wait for the new one.
     if (!seen) setAnswer(null);
     return showThenRefresh(
       seen,

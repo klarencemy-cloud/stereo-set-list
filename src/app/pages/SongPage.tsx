@@ -221,7 +221,7 @@ export default function SongPage() {
   const hasListen = !!song.spotifyTrackId || (song.referenceVideos?.length ?? 0) > 0;
   // The floating bar: only when opened from a gig and there is a song before or after (as the old Previous / Next row).
   // While this song's place is waited for, the bar keeps its last answer, so the controls don't jump about.
-  const hasBar = gigId ? (waiting ? lastHadBar.current : !!(prev || next)) : false;
+  const hasBar = waiting ? lastHadBar.current : !!(prev || next);
   lastHadBar.current = hasBar;
   // The next song's key, from the songs list its title came from: this phone's copy of the song itself may be older.
   const nextSong = peekList("songs")?.find((s) => s.id === next?.id);
