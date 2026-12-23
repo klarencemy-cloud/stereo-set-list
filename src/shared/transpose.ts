@@ -104,15 +104,19 @@ export function spellKey(bandKey: string, originalKey: string, spelling: Spellin
 }
 
 /**
+ * True when two keys are the same key, whatever their names: same note, same major or minor (Gb and F#). Transposing
+ * stores its own name for a key, so comparing names isn't enough. Keys that can't be read are the same only when they
+ * are the same text.
+ */
+export function isSameKey(a: string, b: string): boolean {
+  if (a === b) return true;
+  return isValidKey(a) && isValidKey(b) && semitonesBetween(a, b) === 0 && a.endsWith("m") === b.endsWith("m");
+}
+
+/**
  * True when a song is shown exactly as its sheet is written: it is in its original key (same note, same major or
  * minor) and this phone hasn't chosen a spelling for it. The one rule both the chords and the key name follow.
  */
 export function showsAsWritten(originalKey: string, bandKey: string, spelling: Spelling | null): boolean {
-  return (
-    spelling === null &&
-    isValidKey(originalKey) &&
-    isValidKey(bandKey) &&
-    semitonesBetween(originalKey, bandKey) === 0 &&
-    originalKey.endsWith("m") === bandKey.endsWith("m")
-  );
+  return spelling === null && isValidKey(originalKey) && isSameKey(originalKey, bandKey);
 }
