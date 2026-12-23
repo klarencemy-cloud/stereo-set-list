@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { downloadFileName, loadTrackUrl, trackAudioUrl } from "../upload";
+import { downloadTrack, trackAudioUrl } from "../upload";
 import AudioCard from "./AudioCard";
 import { useNowPlaying } from "./NowPlaying";
 
@@ -35,15 +35,7 @@ export default function TrackPlayer({ trackId }: { trackId: string }) {
     setError("");
     setBusy(true);
     try {
-      const track = await api.getTrack(trackId);
-      const url = await loadTrackUrl(track);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = downloadFileName(track.title);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await downloadTrack(await api.getTrack(trackId));
     } catch (e) {
       if (mountedRef.current) setError((e as Error).message);
     } finally {

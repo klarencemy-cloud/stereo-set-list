@@ -34,17 +34,29 @@ export function downloadFileName(title: string): string {
 
 /**
  * Where a player streams a finished track from: it starts playing after the first few hundred KB
- * and fetches the rest as it plays. Saving a copy needs the whole file: use `loadTrackUrl`.
+ * and fetches the rest as it plays. Saving a copy needs the whole file: use `downloadTrack`.
  */
 export function trackAudioUrl(trackId: string): string {
   return `/api/tracks/${encodeURIComponent(trackId)}/audio`;
 }
 
 /** The whole track, every part fetched first, as an object URL (revoke it when done). */
-export async function loadTrackUrl(track: Track): Promise<string> {
+async function loadTrackUrl(track: Track): Promise<string> {
   const parts: ArrayBuffer[] = [];
   for (let n = 0; n < track.parts; n++) parts.push(await api.getTrackPart(track.id, n));
   return URL.createObjectURL(new Blob(parts, { type: "audio/mpeg" }));
+}
+
+/** Saves the whole track on this device as an mp3 named after its title. Fails when a part can't be fetched. */
+export async function downloadTrack(track: Track): Promise<void> {
+  const url = await loadTrackUrl(track);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = downloadFileName(track.title);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** A starting title for a picked file: its name without the extension, underscores as spaces. */
