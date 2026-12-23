@@ -872,18 +872,23 @@ describe("importSongs", () => {
 });
 
 describe("versions (lost-update protection)", () => {
-  /** Runs `meanwhile` once, right after the next tagged read of `key`: a bandmate saving in between. */
+  /** Runs `meanwhile` once, just before the next write of `key`, plain or guarded: a bandmate saving in between. */
   function interleave(kv: ReturnType<typeof memoryKV>, key: string, meanwhile: () => Promise<unknown>) {
     let armed = true;
+    const beforeWrite = async (k: string) => {
+      if (!armed || k !== key) return;
+      armed = false;
+      await meanwhile();
+    };
     return {
       ...kv,
-      getTextTagged: async (k: string) => {
-        const got = await kv.getTextTagged(k);
-        if (armed && k === key) {
-          armed = false;
-          await meanwhile();
-        }
-        return got;
+      setText: async (k: string, v: string) => {
+        await beforeWrite(k);
+        return kv.setText(k, v);
+      },
+      setTextIfMatch: async (k: string, v: string, etag: string) => {
+        await beforeWrite(k);
+        return kv.setTextIfMatch(k, v, etag);
       },
     };
   }
