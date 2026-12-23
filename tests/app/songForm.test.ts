@@ -94,6 +94,24 @@ describe("choosing the original key", () => {
     expect(changesOf(withOriginalKey(formOf(song), "A"))).toEqual({ originalKey: "A", bandKey: "A" });
   });
 
+  // Transposing up and back down stores the app's own name for the key. Every key: keyRoundTrip.test.ts.
+  it.each([["Gb", "F#"], ["C#", "Db"], ["Abm", "G#m"]])("moves the band key along when it is %s under its other name, %s", (originalKey, bandKey) => {
+    expect(changesOf(withOriginalKey(formOf({ ...song, originalKey, bandKey }), "D"))).toEqual({ originalKey: "D", bandKey: "D" });
+  });
+
+  it("moves the band key along when both are empty, or the same text that can't be read", () => {
+    for (const key of ["", "H"]) {
+      const form = formOf({ ...song, originalKey: key, bandKey: key });
+      expect(withOriginalKey(form, "D")).toMatchObject({ originalKey: "D", bandKey: "D" });
+    }
+  });
+
+  it("leaves the band key alone when only one key is known, or they can't be read and differ", () => {
+    for (const [originalKey, bandKey] of [["", "G"], ["G", ""], ["H", "J"], ["H", "G"]]) {
+      expect(withOriginalKey(formOf({ ...song, originalKey, bandKey }), "D")).toMatchObject({ originalKey: "D", bandKey });
+    }
+  });
+
   it("keeps a band key the band had chosen, even when a passing choice happens to match it", () => {
     const transposed = formOf({ ...song, originalKey: "C", bandKey: "D" });
     expect(changesOf(withOriginalKey(withOriginalKey(transposed, "D"), "G"))).toEqual({ originalKey: "G" });

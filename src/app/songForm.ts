@@ -2,6 +2,7 @@ import { isTempo } from "../shared/metronome";
 import { markupFromPlainText, mergeEditedText, plainTextFromMarkup } from "../shared/sheet";
 import { fillMissingFields, SONG_FIELDS, withKeys } from "../shared/song";
 import { spotifyTrackIdFrom, spotifyTrackUrl } from "../shared/spotify";
+import { isSameKey } from "../shared/transpose";
 import type { ImportedSong, ReferenceVideo, Song, SongInput } from "../shared/types";
 
 /** What the boxes hold, as typed: numbers and links are read only when they are needed. */
@@ -65,8 +66,10 @@ export function formOf(song: Song): SongForm {
 /** A chosen original key. A song nobody transposed is played as written: correcting its key mustn't move its chords. */
 export function withOriginalKey(form: SongForm, originalKey: string): SongForm {
   const { loaded } = form;
-  const asWritten = !loaded || loaded.bandKey === loaded.originalKey;
-  return { ...form, originalKey, bandKey: asWritten ? originalKey : form.bandKey };
+  if (loaded && !isSameKey(loaded.originalKey, loaded.bandKey)) return { ...form, originalKey };
+  // Back to the key it loaded with: the band key goes back too, to its stored name, so nothing counts as changed.
+  const bandKey = originalKey === loaded?.originalKey ? loaded.bandKey : originalKey;
+  return { ...form, originalKey, bandKey };
 }
 
 /**

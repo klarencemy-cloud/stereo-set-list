@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   KEYS,
   isChord,
+  isSameKey,
   isValidKey,
   prefersFlats,
   semitonesBetween,
+  showsAsWritten,
   transposeChord,
   spellKey,
   transposeKey,
@@ -107,6 +109,31 @@ describe("isValidKey", () => {
   });
   it("rejects anything else", () => {
     for (const k of ["", "H", "Cb", "Emaj", "C7", "c", "Am7", " G"]) expect(isValidKey(k)).toBe(false);
+  });
+});
+
+describe("isSameKey", () => {
+  it("is true for one key under two names", () => {
+    for (const [a, b] of [["Gb", "F#"], ["C#", "Db"], ["Abm", "G#m"], ["G", "G"]]) {
+      expect(isSameKey(a, b)).toBe(true);
+      expect(isSameKey(b, a)).toBe(true);
+    }
+  });
+  it("is false for another note, or major against minor", () => {
+    for (const [a, b] of [["G", "A"], ["Gb", "G"], ["C", "Cm"], ["Gb", "F#m"]]) expect(isSameKey(a, b)).toBe(false);
+  });
+  it("compares empty and unreadable keys as text", () => {
+    for (const k of ["", "H", "Dbmaj"]) expect(isSameKey(k, k)).toBe(true);
+    for (const [a, b] of [["", "G"], ["G", ""], ["H", "J"], ["H", "G"], ["Dbmaj", "C#maj"]]) expect(isSameKey(a, b)).toBe(false);
+  });
+});
+
+describe("showsAsWritten", () => {
+  it("needs a key that can be read, and no spelling chosen", () => {
+    expect(showsAsWritten("Gb", "F#", null)).toBe(true);
+    expect(showsAsWritten("Gb", "Gb", "flats")).toBe(false);
+    expect(showsAsWritten("Dbmaj", "Dbmaj", null)).toBe(false);
+    expect(showsAsWritten("", "", null)).toBe(false);
   });
 });
 

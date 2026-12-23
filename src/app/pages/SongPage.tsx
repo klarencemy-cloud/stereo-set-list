@@ -42,7 +42,7 @@ import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
-import { shownSheet, songTempo } from "../../shared/song";
+import { fillMissingFields, shownSheet } from "../../shared/song";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 
@@ -198,8 +198,8 @@ export default function SongPage() {
   const shownKey = spellKey(song.bandKey, song.originalKey, spelling) || "?";
   const showsFlats = usesFlats(spelling);
   const source = song.sourceUrl && /^https?:\/\//i.test(song.sourceUrl) ? song.sourceUrl : null;
-  // Older offline copies have no tempo fields: that reads as unknown, shown as no number.
-  const tempo = songTempo(song);
+  // An older copy may lack these: that reads as not filled in, so no tempo and no players.
+  const { bpm, spotifyTrackId, referenceVideos } = fillMissingFields(song);
 
   if (stage.on) {
     return (
@@ -218,7 +218,7 @@ export default function SongPage() {
     );
   }
 
-  const hasListen = !!song.spotifyTrackId || (song.referenceVideos?.length ?? 0) > 0;
+  const hasListen = !!spotifyTrackId || referenceVideos.length > 0;
   // The floating bar: only when opened from a gig and there is a song before or after (as the old Previous / Next row).
   // While this song's place is waited for, the bar keeps its last answer, so the controls don't jump about.
   const hasBar = waiting ? lastHadBar.current : !!(prev || next);
@@ -307,7 +307,7 @@ export default function SongPage() {
           >
             {metroPlaying && <span className="live-dot" aria-hidden="true" />}
             Metronome
-            {tempo.bpm !== null && ` · ${tempo.bpm}`}
+            {bpm !== null && ` · ${bpm}`}
             {metroPlaying && <span className="sr-only"> (playing)</span>}
           </button>
           <button type="button" className="tool-btn" aria-pressed={stage.on} onClick={stage.toggle}>
@@ -364,14 +364,9 @@ export default function SongPage() {
                 <CloseIcon size={20} />
               </button>
             </div>
-            {/* Copies saved before links existed have no spotifyTrackId: no player, the same as "". */}
-            {song.spotifyTrackId && (
-              <OriginalRecording key={song.spotifyTrackId} spotifyTrackId={song.spotifyTrackId} />
-            )}
+            {spotifyTrackId && <OriginalRecording key={spotifyTrackId} spotifyTrackId={spotifyTrackId} />}
             {/* Keyed by song, so the next song in a gig starts closed on its own first video. */}
-            {song.referenceVideos && song.referenceVideos.length > 0 && (
-              <ReferenceVideos key={song.id} videos={song.referenceVideos} />
-            )}
+            {referenceVideos.length > 0 && <ReferenceVideos key={song.id} videos={referenceVideos} />}
           </section>
         </>
       )}

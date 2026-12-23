@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
@@ -17,8 +17,15 @@ vi.mock("../../src/app/api", async () => {
       getSong: vi.fn(),
       importSongs: vi.fn(),
       readPlaylist: vi.fn(),
+      uploadCover: vi.fn(),
     },
   };
+});
+
+// The phone's shrinking needs a real canvas, which the test browser doesn't have.
+vi.mock("../../src/app/cover", async () => {
+  const actual = await vi.importActual<typeof import("../../src/app/cover")>("../../src/app/cover");
+  return { ...actual, shrinkPhoto: vi.fn(async () => new Blob(["small"], { type: "image/jpeg" })) };
 });
 
 vi.mock("../../src/app/offline", async () => {
@@ -139,6 +146,16 @@ describe("GigPage playlist import", () => {
     expect(screen.getByLabelText("Spotify playlist")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the setlist from being edited while songs are being added, until the import fails", async () => {
+    let fail = () => {};
+    mocked.importSongs.mockReturnValue(new Promise((_, reject) => (fail = () => reject(new ApiError(500, "Import is down")))));
+    await openAndLoad([{ title: "Gamma", artist: "A" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    expect(screen.getByRole("button", { name: "Edit setlist" })).toBeDisabled();
+    await act(async () => fail());
+    expect(screen.getByRole("button", { name: "Edit setlist" })).toBeEnabled();
   });
 
   it("Cancel in the setlist editor clears the message of an import that failed, too", async () => {
@@ -1215,6 +1232,44 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     expect(mocked.updateGig).toHaveBeenCalledTimes(1);
   });
 
+  /** Adds Gamma from a playlist into a conflict with theirGig, then tries again with no signal: their gig shows by itself. */
+  async function theirsShowsAfterImport() {
+    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
+    mocked.importSongs.mockResolvedValue([songs[2]]);
+    mocked.updateGig.mockRejectedValue(conflict(theirGig));
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
+    await screen.findByRole("button", { name: "Reload" });
+    mocked.updateGig.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    expect(screen.getByText(/Can't reach the server/)).toBeInTheDocument();
+  }
+  const withTheirSong = [...songs, mk("s9", "Brand New", "D")];
+
+  it("shows a song this phone doesn't know yet when their version shows by itself", async () => {
+    mocked.listSongs.mockResolvedValueOnce(songs.map((s) => ({ ...s })));
+    mocked.listSongs.mockResolvedValue(withTheirSong);
+    await theirsShowsAfterImport();
+    expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
+  });
+
+  it("asks for that song once, and again on Cancel, when the songs couldn't be reached", async () => {
+    mocked.listSongs.mockResolvedValueOnce(songs.map((s) => ({ ...s })));
+    mocked.listSongs.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
+    await theirsShowsAfterImport();
+    await act(async () => {});
+    expect(mocked.listSongs).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(setlistRow("2. Brand New — Key: D"))).toBeNull();
+
+    mocked.listSongs.mockResolvedValue(withTheirSong);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
+  });
+
   it("Reload waits for an import that is still running, so its songs can't be saved over the bandmate's setlist", async () => {
     await conflictFromDetails(theirGig);
     mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
@@ -1248,6 +1303,209 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+/**
+ * Everything on the page that saves the gig, two at a time, their steps mixed in every order, against a server that
+ * refuses a change made from an old version. A new way to change the gig is one more row in CHANGES.
+ */
+describe("GigPage with two changes under way at once", () => {
+  interface Change {
+    name: string;
+    /** What of the gig it changes, when it can't be told apart from another row that changes the same. */
+    field?: string;
+    /** In order. One that can't be done now (its button is off or not there) returns false, and waits for the other change. */
+    steps: (() => unknown)[];
+    isStored: (gig: Stored) => boolean;
+    /** Whether the page still holds a change that wasn't stored, and the steps that try it again. */
+    isKept: () => boolean;
+    again: (() => unknown)[];
+  }
+  type Stored = typeof gig & { cover: string };
+  type Request = "songs" | "photo" | "gig";
+
+  let stored: Stored;
+  let current: Change;
+  let held: { by: Change; request: Request; answer: () => void }[];
+
+  /** The server answers `request` only when a step says so, and handles it then. */
+  const hold = <A extends unknown[]>(request: Request, handle: (...args: A) => unknown) => (...args: A) =>
+    new Promise((resolve, reject) => {
+      const answer = () => {
+        try {
+          resolve(handle(...args));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      held.push({ by: current, request, answer });
+    });
+  /** Nothing to answer means the page never asked: whether the change was stored or kept is checked at the end. */
+  const answer = (request: Request) => () => {
+    const at = held.findIndex((h) => h.by === current && h.request === request);
+    if (at >= 0) held.splice(at, 1)[0].answer();
+  };
+
+  // Plain lookups: finding by role is too slow for this many runs.
+  const button = (name: string) =>
+    [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
+  const box = (label: string) => screen.queryByLabelText<HTMLInputElement>(label);
+  const press = (name: string) => () => {
+    const found = button(name);
+    if (!found || found.disabled) return false;
+    fireEvent.click(found);
+  };
+  const type = (label: string, value: string) => fireEvent.change(box(label)!, { target: { value } });
+
+  const CHANGES: Change[] = [
+    {
+      name: "Import Playlist",
+      steps: [
+        async () => {
+          if (!box("Spotify playlist") && press("Import Playlist")() === false) return false;
+          if (box("Spotify playlist")!.disabled) return false;
+          type("Spotify playlist", "https://open.spotify.com/playlist/x");
+          await act(async () => void press("Load")());
+          return press("Add 1 song")();
+        },
+        answer("songs"),
+        answer("gig"),
+      ],
+      isStored: (g) => g.setlist.some((item) => item.songId === "s3"),
+      isKept: () => box("Spotify playlist") !== null,
+      again: [press("Add 1 song"), answer("songs"), answer("gig")],
+    },
+    {
+      name: "Edit setlist",
+      steps: [
+        () => {
+          if (!button("Save setlist") && press("Edit setlist")() === false) return false;
+          return press("Remove Alpha")();
+        },
+        press("Save setlist"),
+        answer("gig"),
+      ],
+      isStored: (g) => !g.setlist.some((item) => item.songId === "s1") && g.setlist.some((item) => item.songId === "s2"),
+      isKept: () => !!button("Save setlist") && !button("Remove Alpha"),
+      again: [press("Save setlist"), answer("gig")],
+    },
+    {
+      name: "Edit details",
+      steps: [
+        () => {
+          if (press("Edit details")() === false) return false;
+          type("Name", "Winter Ball");
+        },
+        press("Save"),
+        answer("gig"),
+      ],
+      isStored: (g) => g.name === "Winter Ball",
+      isKept: () => box("Name")?.value === "Winter Ball",
+      again: [press("Save"), answer("gig")],
+    },
+    {
+      name: "Change photo",
+      field: "cover",
+      steps: [
+        () => {
+          const picker = box("Change photo");
+          if (!picker || picker.disabled) return false;
+          fireEvent.change(picker, { target: { files: [new File(["x"], "me.jpg", { type: "image/jpeg" })] } });
+        },
+        answer("photo"),
+        answer("gig"),
+      ],
+      isStored: (g) => g.cover === "new-photo",
+      isKept: () => !!button("Try again"),
+      again: [press("Try again"), answer("photo"), answer("gig")],
+    },
+    {
+      name: "Remove photo",
+      field: "cover",
+      steps: [press("Remove photo"), answer("gig")],
+      isStored: (g) => g.cover === "",
+      isKept: () => false,
+      again: [],
+    },
+  ];
+
+  /** Every way to mix the steps of two changes, each keeping its own order. */
+  function mixes(a: Change, b: Change, i = 0, j = 0): Change[][] {
+    if (i === a.steps.length && j === b.steps.length) return [[]];
+    return [
+      ...(i < a.steps.length ? mixes(a, b, i + 1, j).map((rest) => [a, ...rest]) : []),
+      ...(j < b.steps.length ? mixes(a, b, i, j + 1).map((rest) => [b, ...rest]) : []),
+    ];
+  }
+
+  async function run(change: Change, step: () => unknown): Promise<boolean> {
+    current = change;
+    // Not inside one act(): the page has to redraw between the clicks of one step.
+    const doing = step();
+    const done = doing instanceof Promise ? await doing : doing;
+    await act(async () => {});
+    return done !== false;
+  }
+
+  /** Opens the gig, makes both changes in this order, and says what went wrong, if anything did. */
+  async function problemWith(both: Change[], order: Change[]): Promise<string | null> {
+    clearSongCache();
+    clearLists();
+    held = [];
+    stored = { ...gig, cover: "old-photo" };
+    renderGig();
+    await screen.findByText("Alpha");
+
+    const todo = new Map(both.map((change) => [change, [...change.steps]]));
+    /** Does the change's next step, and says whether it could. */
+    const next = async (change: Change) => {
+      const steps = todo.get(change)!;
+      if (steps.length === 0 || !(await run(change, steps[0]))) return false;
+      steps.shift();
+      return true;
+    };
+    for (const change of order) await next(change);
+    // What had to wait for the other change.
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (const change of both) while (await next(change)) moved = true;
+    }
+    for (const change of both) {
+      if (todo.get(change)!.length > 0) return `${change.name} could never be finished`;
+      if (change.isStored(stored)) continue;
+      if (!change.isKept()) return `${change.name} was lost`;
+      for (const step of change.again) await run(change, step);
+    }
+    const undone = both.find((change) => !change.isStored(stored));
+    return undone ? `${undone.name} was lost in the end` : null;
+  }
+
+  const pairs = CHANGES.flatMap((a, i) =>
+    CHANGES.slice(i + 1)
+      .filter((b) => !a.field || a.field !== b.field)
+      .map((b): [string, string, Change, Change] => [a.name, b.name, a, b]),
+  );
+
+  it.each(pairs)("loses neither: %s and %s", async (_a, _b, a, b) => {
+    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
+    mocked.getGig.mockImplementation(async () => stored);
+    mocked.importSongs.mockImplementation(hold("songs", () => [songs[2]]));
+    mocked.uploadCover.mockImplementation(hold("photo", () => "new-photo"));
+    mocked.updateGig.mockImplementation(
+      hold("gig", (_id: string, patch: Partial<Stored>, baseVersion?: string) => {
+        if (baseVersion !== stored.updatedAt) throw conflict(stored);
+        stored = { ...stored, ...patch, updatedAt: `v${Number(stored.updatedAt.slice(1)) + 1}` };
+        return stored;
+      }),
+    );
+    const problems: string[] = [];
+    for (const order of mixes(a, b)) {
+      const problem = await problemWith([a, b], order);
+      if (problem) problems.push(`${problem}: ${order.map((change) => change.name).join(" > ")}`);
+      cleanup();
+    }
+    expect(problems).toEqual([]);
   });
 });
 

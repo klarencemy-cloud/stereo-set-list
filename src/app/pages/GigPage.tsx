@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -80,6 +80,12 @@ export default function GigPage() {
   // The whole setlist, which is what edits start from and what is saved. The page shows only the songs this phone knows;
   // any other is one its songs list hasn't caught up with (the server takes deleted songs out), so it is never dropped.
   const setlist = gig ? setlistOf(gig) : [];
+  // Songs a bandmate's setlist names that this page doesn't know yet.
+  const unknownSongs = songIdsOf(setlist).some((songId) => !songs.some((s) => s.id === songId));
+  // Their version can also show by itself, after a save that failed, without the songs list that a load brings.
+  useEffect(() => {
+    if (unknownSongs) refreshSongs();
+  }, [gig?.updatedAt]);
   const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(setlist);
   const detailsChanged = editingDetails && gig !== null && (name !== gig.name || date !== gig.date);
   const { allowNavigation } = useUnsavedChanges(setlistChanged || detailsChanged);
@@ -124,7 +130,7 @@ export default function GigPage() {
   function finishCancel() {
     setError("");
     const newest = peekGig(id);
-    if (gig && newest && isOlder(gig, newest)) refreshSongs();
+    if (unknownSongs || (gig && newest && isOlder(gig, newest))) refreshSongs();
     shown.dismiss();
   }
 
@@ -357,7 +363,8 @@ export default function GigPage() {
             Save
           </button>
         ) : (
-          <button type="button" className="btn small" onClick={startEditing}>
+          // Off during an import: its save would put the songs taken out here back, or be refused for being older.
+          <button type="button" className="btn small" disabled={importBusy} onClick={startEditing}>
             Edit setlist
           </button>
         )}

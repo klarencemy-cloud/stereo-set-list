@@ -94,10 +94,10 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
       if (!(held && conflict)) clearFailure();
       return;
     }
-    if (held || saving || error) return;
+    if (held || saving || conflict) return;
     const newest = peek(id);
     if (newest) arrive(newest);
-  }, [id, held, saving, error, cancelled]);
+  }, [id, held, saving, conflict, cancelled]);
 
   /** Resolves true when the server stored the change. */
   async function save(patch: P, failMessage: string): Promise<boolean> {
