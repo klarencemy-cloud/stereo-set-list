@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { loadSetlist, loadSong, peekSetlist, peekSong, prefetchSong, rememberSong } from "../songCache";
-import type { LoadedSetlist } from "../songCache";
+import { loadSong, peekSong, rememberSong } from "../songCache";
 import { peekList } from "../listCache";
-import { showThenRefresh } from "../cache";
 import type { Song, SongInput } from "../../shared/types";
 import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
 import { shownBandKey, useSpelling } from "../components/useSpelling";
@@ -21,6 +19,7 @@ import { useAutoscroll } from "../components/useAutoscroll";
 import { useWakeLock } from "../components/useWakeLock";
 import { useSongSpeed } from "../components/useSongSpeed";
 import { useStageMode } from "../components/useStageMode";
+import { editSongPath, gigIdFrom, useSongPlace } from "../components/songInGig";
 import type { StageState } from "../components/songInGig";
 import {
   ChevronLeftIcon,
@@ -47,33 +46,14 @@ import { shownSheet, songTempo } from "../../shared/song";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 
-/** Where this song sits in the gig it was opened from. */
-interface Neighbours {
-  prev: string | null;
-  next: string | null;
-  /** The breaks between this song and the next. */
-  breaks: string[];
-  /** This song's title and place in the setlist, for stage to show when the song itself can't load. */
-  title: string | null;
-  place: { at: number; of: number } | null;
-  /** The next song's title, for the floating bar. */
-  nextTitle: string | null;
-  /** The gig's note for this song. */
-  note: string | null;
-  /** No answer yet about this song's place: the bar stays, but says nothing about the start or end of the set. */
-  waiting: boolean;
-}
-const NO_NEIGHBOURS: Neighbours = {
-  prev: null, next: null, breaks: [], title: null, place: null, nextTitle: null, note: null, waiting: false,
-};
-const WAITING: Neighbours = { ...NO_NEIGHBOURS, waiting: true };
-
+/** One list, not a new one per draw: stage cuts its slides again when it is handed a new list. */
+const NO_BREAKS: string[] = [];
 
 export default function SongPage() {
   const { id = "" } = useParams();
   const [searchParams] = useSearchParams();
-  const gigId = searchParams.get("gig");
-  const [neighbours, setNeighbours] = useState<Neighbours>(gigId ? WAITING : NO_NEIGHBOURS);
+  const gigId = gigIdFrom(searchParams);
+  const { place, waiting } = useSongPlace(id, gigId);
   // The key change and the metronome's tempo save both save through this one copy.
   const shown = useShownRecord<Song, Partial<SongInput>>(id, {
     peek: peekSong,
@@ -83,7 +63,7 @@ export default function SongPage() {
     loadFailed: "Could not load this song.",
   });
   const song = shown.record;
-  usePageTitle(song?.title ?? neighbours.title);
+  usePageTitle(song?.title ?? place?.title);
   // A key that can't be transposed. Load and save errors (and any conflict) are shown's own.
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -115,42 +95,6 @@ export default function SongPage() {
     setMetroPlaying(false);
   }, [id]);
 
-  // Opened from a gig's setlist: work out the neighbouring songs. A setlist already on this phone (however old)
-  // answers at once, and a failed fetch (a weak signal at the gig) leaves that answer in place. With none here yet
-  // the bar waits, saying nothing about the start or end of the set; if the fetch fails too, the bar goes.
-  useEffect(() => {
-    if (!gigId) {
-      setNeighbours(NO_NEIGHBOURS);
-      return;
-    }
-    const show = ({ ids, notes, breaksAfter, titles }: LoadedSetlist) => {
-      const i = ids.indexOf(id);
-      if (i === -1) {
-        setNeighbours(NO_NEIGHBOURS);
-        return;
-      }
-      const prev = ids[i - 1] ?? null;
-      const next = ids[i + 1] ?? null;
-      setNeighbours({
-        prev,
-        next,
-        breaks: breaksAfter[id] ?? [],
-        title: titles[id] ?? null,
-        place: { at: i + 1, of: ids.length },
-        nextTitle: next ? titles[next] ?? null : null,
-        note: notes[id] ?? null,
-        waiting: false,
-      });
-      // Fetch the neighbours now so Next and Previous open instantly.
-      if (next) void prefetchSong(next);
-      if (prev) void prefetchSong(prev);
-    };
-    const seen = peekSetlist(gigId);
-    if (!seen) setNeighbours(WAITING);
-    // Navigation is a convenience: if the setlist can't load, the song itself still works without it.
-    return showThenRefresh(seen, () => loadSetlist(gigId), show, () => setNeighbours(NO_NEIGHBOURS));
-  }, [id, gigId]);
-
   useAutoscroll(speed.speed, running);
   // Keep the phone from dimming or locking for as long as a song is open.
   useWakeLock(true);
@@ -159,10 +103,12 @@ export default function SongPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const sheetRef = useRef<HTMLDivElement>(null);
-  const { prev, next } = neighbours;
+  const prev = place?.prev;
+  const next = place?.next;
+  const breaks = place?.breaks ?? NO_BREAKS;
   useSwipe(sheetRef, {
-    onLeft: next ? () => navigate(`/songs/${next}?gig=${gigId}`) : undefined,
-    onRight: prev ? () => navigate(`/songs/${prev}?gig=${gigId}`) : undefined,
+    onLeft: next ? () => navigate(next.to) : undefined,
+    onRight: prev ? () => navigate(prev.to) : undefined,
   });
 
   async function transpose(semitones: number) {
@@ -208,11 +154,9 @@ export default function SongPage() {
     </button>
   );
 
-  const goNext = next ? () => navigate(`/songs/${next}?gig=${gigId}`) : null;
+  const goNext = next ? () => navigate(next.to) : null;
   // Back from the next song opens on the last slide.
-  const goPrev = prev
-    ? () => navigate(`/songs/${prev}?gig=${gigId}`, { state: { stageAt: "end" } satisfies StageState })
-    : null;
+  const goPrev = prev ? () => navigate(prev.to, { state: { stageAt: "end" } satisfies StageState }) : null;
 
   const backLink = (
     <Link className="back-link" to={gigId ? `/gigs/${gigId}` : "/songs"}>
@@ -229,15 +173,15 @@ export default function SongPage() {
         <StageView
           key={`${id}:unavailable`}
           songId={id}
-          title={neighbours.title}
+          title={place?.title ?? null}
           gigId={gigId}
           content=""
-          breaks={neighbours.breaks}
+          breaks={breaks}
           startAtEnd={stageAt === "end"}
           onNextSong={goNext}
           onPrevSong={goPrev}
           onExit={stage.toggle}
-          unavailable={{ error: shown.loadError, place: neighbours.place }}
+          unavailable={{ error: shown.loadError, place }}
         />
       );
     }
@@ -265,7 +209,7 @@ export default function SongPage() {
         title={song.title}
         gigId={gigId}
         content={content}
-        breaks={neighbours.breaks}
+        breaks={breaks}
         startAtEnd={stageAt === "end"}
         onNextSong={goNext}
         onPrevSong={goPrev}
@@ -277,10 +221,10 @@ export default function SongPage() {
   const hasListen = !!song.spotifyTrackId || (song.referenceVideos?.length ?? 0) > 0;
   // The floating bar: only when opened from a gig and the song has a neighbour (as the old Previous / Next row).
   // While this song's place is waited for, the bar keeps its last answer, so the controls don't jump about.
-  const hasBar = gigId ? (neighbours.waiting ? lastHadBar.current : !!(neighbours.prev || neighbours.next)) : false;
+  const hasBar = gigId ? (waiting ? lastHadBar.current : !!(prev || next)) : false;
   lastHadBar.current = hasBar;
   // The next song's key, from the songs list its title came from: this phone's copy of the song itself may be older.
-  const nextSong = peekList("songs")?.find((s) => s.id === neighbours.next);
+  const nextSong = peekList("songs")?.find((s) => s.id === next?.id);
   const nextKey = nextSong ? shownBandKey(nextSong) : "";
 
   const autoscroll = (
@@ -300,12 +244,8 @@ export default function SongPage() {
       {exitStage}
       <div className="page-bar song-bar-top">
         {backLink}
-        {neighbours.place && <span className="song-place muted">{`${neighbours.place.at} of ${neighbours.place.of}`}</span>}
-        <Link
-          className="icon-btn"
-          aria-label="Edit"
-          to={`/songs/${song.id}/edit${gigId ? `?gig=${encodeURIComponent(gigId)}` : ""}`}
-        >
+        {place && <span className="song-place muted">{`${place.at} of ${place.of}`}</span>}
+        <Link className="icon-btn" aria-label="Edit" to={editSongPath(song.id, gigId)}>
           <PencilIcon size={20} />
         </Link>
       </div>
@@ -321,7 +261,7 @@ export default function SongPage() {
         {source && <ExternalLink href={source}>Source</ExternalLink>}
       </p>
       {keyUnknown && <p className="muted key-note">{KEY_UNKNOWN}</p>}
-      {neighbours.note && <p className="setlist-note" role="note">{neighbours.note}</p>}
+      {place?.note && <p className="setlist-note" role="note">{place.note}</p>}
       <div className="tool-scroll">
         <div className="tool-row" role="toolbar" aria-label="Song tools">
           {!hasBar && autoscroll}
@@ -448,12 +388,12 @@ export default function SongPage() {
       )}
       {hasBar && (
         <nav className="song-bar" aria-label="Setlist">
-          {neighbours.prev ? (
-            <Link className="bar-prev" to={`/songs/${neighbours.prev}?gig=${gigId}`}>
+          {prev ? (
+            <Link className="bar-prev" to={prev.to}>
               <ChevronLeftIcon size={20} />
               Previous song
             </Link>
-          ) : neighbours.waiting ? (
+          ) : waiting ? (
             <span className="bar-prev" />
           ) : (
             <span className="bar-prev bar-end">
@@ -465,15 +405,15 @@ export default function SongPage() {
             {autoscroll}
             {speedButton}
           </span>
-          {neighbours.next ? (
-            <Link className="bar-next" to={`/songs/${neighbours.next}?gig=${gigId}`}>
+          {next ? (
+            <Link className="bar-next" to={next.to}>
               <span className="bar-next-text">
                 <span className="bar-next-cap">{nextKey ? `Next song · ${nextKey}` : "Next song"}</span>
-                {neighbours.nextTitle && <span className="bar-next-title">{neighbours.nextTitle}</span>}
+                {next.title && <span className="bar-next-title">{next.title}</span>}
               </span>
               <ChevronRightIcon />
             </Link>
-          ) : neighbours.waiting ? (
+          ) : waiting ? (
             <span className="bar-next" />
           ) : (
             <span className="bar-next bar-end">
