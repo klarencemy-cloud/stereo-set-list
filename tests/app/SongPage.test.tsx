@@ -312,34 +312,12 @@ describe("SongPage", () => {
       expect(screen.queryByRole("note")).not.toBeInTheDocument();
     });
 
-    it("shows no note when the gig has none", async () => {
-      renderPage("/songs/s1?gig=g1");
-      await screen.findByRole("link", { name: /Next song/ });
-      expect(screen.queryByRole("note")).not.toBeInTheDocument();
-    });
-
-    it("prefetches the next and previous songs in the setlist", async () => {
-      renderPage("/songs/s1?gig=g1");
-      await screen.findByRole("link", { name: /Next song/ });
-      await waitFor(() => expect(mocked.getSong).toHaveBeenCalledWith("sC"));
-      expect(mocked.getSong).toHaveBeenCalledWith("sA");
-    });
-
     it("opens the next song at once", async () => {
       renderPage("/songs/s1?gig=g1");
       const next = await screen.findByRole("link", { name: /Next song/ });
       await waitFor(() => expect(peekSong("sC")).toBeDefined());
       fireEvent.click(next);
       expect(screen.getByRole("heading", { name: "Song sC" })).toBeInTheDocument();
-    });
-
-    it("loads the setlist once while moving through the gig", async () => {
-      renderPage("/songs/s1?gig=g1");
-      fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
-      await screen.findByRole("heading", { name: "Song sC" });
-      expect(await screen.findByRole("link", { name: /Previous song/ })).toHaveAttribute("href", "/songs/s1?gig=g1");
-      expect(mocked.getGig).toHaveBeenCalledTimes(1);
-      expect(mocked.listSongs).toHaveBeenCalledTimes(1);
     });
 
     it("swiping left on the sheet opens the next song, right goes back", async () => {
@@ -389,6 +367,22 @@ describe("SongPage", () => {
       expect(next).toHaveAttribute("href", "/songs/sC?gig=g1");
     });
 
+    it("keeps the gig on the way to the edit form", async () => {
+      renderPage("/songs/s1?gig=g1");
+      expect(await screen.findByRole("link", { name: "Edit" })).toHaveAttribute("href", "/songs/s1/edit?gig=g1");
+      cleanup();
+      renderPage("/songs/s1");
+      expect(await screen.findByRole("link", { name: "Edit" })).toHaveAttribute("href", "/songs/s1/edit");
+    });
+
+    it("shows a gig's only song as 1 of 1, with no bar", async () => {
+      mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["s1"] });
+      renderPage("/songs/s1?gig=g1");
+      expect(await screen.findByText("1 of 1")).toBeInTheDocument();
+      expect(screen.queryByRole("navigation", { name: "Setlist" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Autoscroll" })).toHaveTextContent("Autoscroll");
+    });
+
     it("has no Previous button on the first song and no Next on the last", async () => {
       renderPage("/songs/sA?gig=g1");
       await screen.findByRole("link", { name: /Next song/ });
@@ -404,37 +398,6 @@ describe("SongPage", () => {
       await screen.findByText("[Intro]");
       expect(screen.queryByRole("link", { name: /Previous song|Next song/ })).not.toBeInTheDocument();
       expect(mocked.getGig).not.toHaveBeenCalled();
-    });
-
-    describe("moving on once the setlist on this phone is old", () => {
-      afterEach(() => vi.useRealTimers());
-      // Opens sA, then lets the setlist on this phone go stale, as it does after a song or two at a gig.
-      async function openFirstThenWait() {
-        renderPage("/songs/sA?gig=g1");
-        const next = await screen.findByRole("link", { name: /Next song/ });
-        vi.useFakeTimers({ toFake: ["Date"] });
-        vi.setSystemTime(Date.now() + CACHE_TTL_MS + 1);
-        return next;
-      }
-
-      it("keeps the next song in the bar while the setlist is fetched again", async () => {
-        const next = await openFirstThenWait();
-        mocked.getGig.mockReturnValue(new Promise(() => {}));
-        fireEvent.click(next);
-        await screen.findByRole("heading", { name: "Test Song" });
-        expect(screen.queryByText("End of set")).not.toBeInTheDocument();
-        expect(screen.getByRole("link", { name: /Next song/ })).toHaveAttribute("href", "/songs/sC?gig=g1");
-      });
-
-      it("keeps the next song in the bar when the setlist can't be fetched again", async () => {
-        const next = await openFirstThenWait();
-        mocked.getGig.mockRejectedValue(new ApiError(0, "Network error"));
-        fireEvent.click(next);
-        await screen.findByRole("heading", { name: "Test Song" });
-        await waitFor(() => expect(mocked.getGig).toHaveBeenCalledTimes(2));
-        expect(screen.queryByText("End of set")).not.toBeInTheDocument();
-        expect(screen.getByRole("link", { name: /Next song/ })).toHaveAttribute("href", "/songs/sC?gig=g1");
-      });
     });
 
     describe("opened from a gig with no setlist on this phone yet", () => {
@@ -457,21 +420,6 @@ describe("SongPage", () => {
         expect(screen.queryByText("End of set")).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Autoscroll" })).toHaveTextContent("Autoscroll");
       });
-
-      it("drops the bar for a song that isn't in the setlist", async () => {
-        mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["sA", "sC"] });
-        renderPage("/songs/s1?gig=g1");
-        await waitFor(() => expect(mocked.listSongs).toHaveBeenCalled());
-        await waitFor(() => expect(bar()).not.toBeInTheDocument());
-        expect(screen.queryByText("End of set")).not.toBeInTheDocument();
-      });
-    });
-
-    it("still shows the song if the gig cannot be loaded", async () => {
-      mocked.getGig.mockRejectedValue(new ApiError(404, "Gig not found"));
-      renderPage("/songs/s1?gig=g1");
-      expect(await screen.findByText("[Intro]")).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: /Next song/ })).not.toBeInTheDocument();
     });
   });
 

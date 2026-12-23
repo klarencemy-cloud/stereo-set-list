@@ -26,7 +26,8 @@ import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared
 import { shownBandKey } from "../components/useSpelling";
 import { useSaveForOffline } from "../components/useSaveForOffline";
 import StageDownload from "../components/StageDownload";
-import { songCountText, stageEntry } from "../components/gigSongs";
+import { songCountText } from "../components/gigSongs";
+import { songPath, stageEntry } from "../components/songInGig";
 import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../components/Icons";
 
 export default function GigPage() {
@@ -448,7 +449,7 @@ export default function GigPage() {
                 n++;
                 return (
                   <li key={`song:${item.songId}`}>
-                    <Link className="list-row setlist-row" to={`/songs/${s.id}?gig=${gig.id}`}>
+                    <Link className="list-row setlist-row" to={songPath(s.id, gig.id)}>
                       <span className="grow">
                         {/* Read as "1. Title — Key: A"; the key shows as a chip. */}
                         <span className="setlist-line">

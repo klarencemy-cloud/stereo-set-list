@@ -132,6 +132,18 @@ describe("SongFormPage", () => {
     expect(await screen.findByText("songs list")).toBeInTheDocument();
   });
 
+  it("opened from a gig, goes back to the song with the gig kept, by Cancel or Save", async () => {
+    mocked.getSong.mockResolvedValue(stored);
+    mocked.updateSong.mockResolvedValue({ ...stored, title: "Renamed" });
+    const router = renderRouter("/songs/s1/edit?gig=g1");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs/s1?gig=g1");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("song page")).toBeInTheDocument();
+    expect(router.state.location.pathname + router.state.location.search).toBe("/songs/s1?gig=g1");
+  });
+
   it("warns that deleting an original song deletes its recording, then returns to Original Songs", async () => {
     mocked.getSong.mockResolvedValue({ ...stored, trackId: "t1" });
     mocked.deleteSong.mockResolvedValue(undefined);
