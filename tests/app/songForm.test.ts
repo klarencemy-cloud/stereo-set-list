@@ -50,6 +50,10 @@ describe("what Save sends", () => {
     });
   });
 
+  it("needs no key: a song nobody has worked out sends just its other changes", () => {
+    expect(changesOf({ ...formOf({ ...song, originalKey: "", bandKey: "" }), title: "Renamed" })).toEqual({ title: "Renamed" });
+  });
+
   it("empties a tempo, a link and the videos", () => {
     const emptied = { ...formOf({ ...song, sourceUrl: "https://example.com/tab" }), bpm: "", beatsPerBar: "", link: " ", spotify: "  ", videos: [] };
     expect(changesOf(emptied)).toEqual({
@@ -141,6 +145,16 @@ describe("importing into the form", () => {
     const form = withImport({ ...formOf(keyless), link }, imported);
     expect(form).toMatchObject({ title: "Stored", artist: "Band", link, chords: "Am intro riff" });
     expect(changesOf(form)).toEqual({ sourceUrl: link, originalKey: "B", bandKey: "B", capo: 2, content: imported.content });
+  });
+
+  it("while editing, an emptied box means the imported chords, not the ones before", () => {
+    expect(contentOf({ ...withImport(formOf(song), imported), chords: "" })).toBe(imported.content);
+  });
+
+  it("sends chords that read the same but are stored differently, though it doesn't count them as unsaved", () => {
+    const form = withImport(formOf({ ...song, content: "Am intro riff", originalKey: "B", bandKey: "B", capo: 2 }), imported);
+    expect(changesOf(form)).toEqual({ content: imported.content });
+    expect(isUnsaved(form)).toBe(false);
   });
 
   it("while editing, keeps a band key the band already chose", () => {
