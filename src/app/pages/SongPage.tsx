@@ -74,7 +74,7 @@ export default function SongPage() {
   const [listening, setListening] = useState(false);
   const listenRef = useRef<HTMLElement>(null);
   usePanelFocus(listenRef, listening, () => setListening(false));
-  // Opened from a gig, the bar is expected (most songs in a gig have a neighbour), so the controls start there.
+  // Opened from a gig, the bar is expected (most songs in a gig have one before or after), so the controls start there.
   const lastHadBar = useRef(!!gigId);
   const chords = useShowChords();
   const printer = usePrintLyrics();
@@ -219,7 +219,7 @@ export default function SongPage() {
   }
 
   const hasListen = !!song.spotifyTrackId || (song.referenceVideos?.length ?? 0) > 0;
-  // The floating bar: only when opened from a gig and the song has a neighbour (as the old Previous / Next row).
+  // The floating bar: only when opened from a gig and there is a song before or after (as the old Previous / Next row).
   // While this song's place is waited for, the bar keeps its last answer, so the controls don't jump about.
   const hasBar = gigId ? (waiting ? lastHadBar.current : !!(prev || next)) : false;
   lastHadBar.current = hasBar;
@@ -409,7 +409,7 @@ export default function SongPage() {
             <Link className="bar-next" to={next.to}>
               <span className="bar-next-text">
                 <span className="bar-next-cap">{nextKey ? `Next song · ${nextKey}` : "Next song"}</span>
-                {next.title && <span className="bar-next-title">{next.title}</span>}
+                <span className="bar-next-title">{next.title}</span>
               </span>
               <ChevronRightIcon />
             </Link>

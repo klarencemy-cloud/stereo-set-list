@@ -38,7 +38,7 @@ export interface Place {
   of: number;
   /** The song's title in the songs list, for stage to show when the song itself can't load. */
   title: string;
-  /** The gig's note for this song. */
+  /** The setlist note for this song. */
   note: string | null;
   /** The labels of the breaks between this song and the next. */
   breaks: string[];
@@ -81,6 +81,7 @@ export function useSongPlace(songId: string, gigId: string | null): { place: Pla
   useEffect(() => {
     if (!gigId) return;
     const seen = peekSetlist(gigId);
+    // This phone may have forgotten the setlist since the last answer (a song in it was deleted): wait for the new one.
     if (!seen) setAnswer(null);
     return showThenRefresh(
       seen,
@@ -91,7 +92,7 @@ export function useSongPlace(songId: string, gigId: string | null): { place: Pla
   }, [songId, gigId]);
 
   const known = gigId && answer?.gigId === gigId ? answer : null;
-  // The same place until the setlist changes: stage cuts its slides again when it is handed a new list of breaks.
+  // The same place until the next answer or song: stage cuts its slides again when it is handed a new list of breaks.
   const place = useMemo(
     () => (known?.setlist ? placeIn(known.setlist, songId, known.gigId) : null),
     [known, songId],

@@ -85,7 +85,7 @@ describe("a song's place in its gig", () => {
     expect(now().place).toMatchObject({ at: 1, of: 1, prev: null, next: null });
   });
 
-  it("brings the gig's note for that song only, and the breaks before the next song", async () => {
+  it("brings the setlist note for that song only, and the breaks before the next song", async () => {
     mocked.getGig.mockResolvedValue(
       gig("g1", songItem("sA", "Slow count-in"), breakItem("Break"), breakItem("Set 2"), songItem("sB"), songItem("sC")),
     );
@@ -175,13 +175,24 @@ describe("while the setlist is fetched", () => {
     expect(now()).toMatchObject({ place: { at: 2, of: 3, next: { id: "sC" } }, waiting: false });
   });
 
+  it("waits again when this phone has forgotten the setlist since", async () => {
+    const { now, moveTo } = await open("sA");
+    clearSongCache();
+    mocked.getGig.mockImplementation(never);
+    await moveTo("sB");
+    expect(now()).toEqual(WAITING);
+  });
+
   it("never answers for one gig with another's setlist", async () => {
     const { now, moveTo, draws } = await open("sA");
-    mocked.getGig.mockImplementation(never);
+    let answer!: (g: unknown) => void;
+    mocked.getGig.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await moveTo("sA", "g2");
     expect(now()).toEqual(WAITING);
     // Not even for one draw.
     expect(draws.filter((d) => d.gigId === "g2" && d.place)).toEqual([]);
+    await act(async () => answer(gig("g2", songItem("sC"), songItem("sA"))));
+    expect(now().place).toMatchObject({ at: 2, of: 2, prev: { to: "/songs/sC?gig=g2" }, next: null });
     await moveTo("sA", null);
     expect(now()).toEqual(NO_PLACE);
   });
@@ -208,15 +219,10 @@ describe("a song's address", () => {
 
 describe("a gig's Stage mode button", () => {
   it("opens the first song in stage, inside the gig, past a break before it", () => {
-    const setlist = [
-      { type: "break" as const, id: "k", label: "Set 1" },
-      { type: "song" as const, songId: "s1" },
-      { type: "song" as const, songId: "s2" },
-    ];
-    expect(stageEntry({ id: "g1", setlist })).toEqual({ to: "/songs/s1?gig=g1", state: { openStage: true } });
+    expect(stageEntry(gig("g1", breakItem("Set 1"), songItem("s1"), songItem("s2")))).toEqual({ to: "/songs/s1?gig=g1", state: { openStage: true } });
   });
 
   it("goes nowhere when the gig has no songs", () => {
-    expect(stageEntry({ id: "g1", setlist: [] })).toBeNull();
+    expect(stageEntry(gig("g1"))).toBeNull();
   });
 });
