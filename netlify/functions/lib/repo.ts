@@ -501,6 +501,8 @@ export function makeRepo(kv: KV) {
 
   const readSongs = async () => (await readAll<StoredSong>("songs/")).map(toSong);
   const getTrack = (id: string) => readJson<Track>(`tracks/${id}`);
+  /** Changes only the title, on the recording as it is now. One deleted meanwhile stays deleted: resolves null. */
+  const setTrackTitle = (id: string, title: string) => modify<Track>(`tracks/${id}`, (latest) => ({ ...latest, title }));
   /** Every part has arrived: only then is a track listed, linked to a song, or played. */
   const isFinished = (t: Track) => t.uploadedParts === t.parts;
   /** Where part `n` of a track's mp3 is stored. */
@@ -550,8 +552,11 @@ export function makeRepo(kv: KV) {
     if (!t.songId) {
       const existing = await getSong(t.id);
       if (existing && existing.trackId === t.id) {
-        const fresh = (await getTrack(t.id)) ?? t;
-        if (fresh.songId !== existing.id) await writeJson(`tracks/${t.id}`, { ...fresh, songId: existing.id });
+        const linked = await modify<Track>(`tracks/${t.id}`, (latest) =>
+          latest.songId === existing.id ? null : { ...latest, songId: existing.id },
+        );
+        // Unlike a song made below, this one stays when the recording is gone: it may hold chords someone added.
+        if (!linked) throw new NotFoundError("track not found");
         return existing;
       }
     }
@@ -632,8 +637,8 @@ export function makeRepo(kv: KV) {
       });
       if (!next) throw new NotFoundError("song not found");
       if (clean.title !== undefined && next.trackId) {
-        const t = await getTrack(next.trackId);
-        if (t) await writeJson(`tracks/${t.id}`, { ...t, title: clean.title });
+        // The song is saved whether or not its recording is still there.
+        await setTrackTitle(next.trackId, clean.title);
       }
       return next;
     },
@@ -774,12 +779,12 @@ export function makeRepo(kv: KV) {
       const clean = checkString("title", title.trim(), LIMITS.title);
       const t = await getTrack(id);
       if (!t) throw new NotFoundError("track not found");
-      const next: Track = { ...t, title: clean };
       // Song first: it's the title people see, so a failure after this still shows the right name.
       if (t.songId) {
         await modify<Song>(`songs/${t.songId}`, (song) => ({ ...song, title: clean, updatedAt: nextStamp(song.updatedAt) }));
       }
-      await writeJson(`tracks/${id}`, next);
+      const next = await setTrackTitle(id, clean);
+      if (!next) throw new NotFoundError("track not found");
       return next;
     },
     /** Deletes uploads that never finished and are older than `maxAgeMs`. Returns how many were removed. */

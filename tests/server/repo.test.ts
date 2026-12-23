@@ -19,6 +19,13 @@ const song = (over: Partial<SongInput> = {}): SongInput => ({
 
 const bytes = (n: number) => new Uint8Array(n).buffer as ArrayBuffer;
 
+/** A finished recording, linked to its song. */
+async function upload(repo: ReturnType<typeof makeRepo>, title = "Demo", size = 10) {
+  const t = await repo.createTrack({ title, size });
+  for (let n = 0; n < t.parts; n++) await repo.putTrackPart(t.id, n, bytes(Math.min(size, 3_145_728)));
+  return (await repo.getTrack(t.id))!;
+}
+
 describe("songs", () => {
   it("create, list, update bandKey, get", async () => {
     const repo = makeRepo(memoryKV());
@@ -428,12 +435,6 @@ describe("gig setlists", () => {
 });
 
 describe("original songs", () => {
-  async function upload(repo: ReturnType<typeof makeRepo>, title = "Demo", size = 10) {
-    const t = await repo.createTrack({ title, size });
-    for (let n = 0; n < t.parts; n++) await repo.putTrackPart(t.id, n, bytes(Math.min(size, 3_145_728)));
-    return (await repo.getTrack(t.id))!;
-  }
-
   it("creates a linked song when the last part is uploaded", async () => {
     const repo = makeRepo(memoryKV());
     const t = await upload(repo);
@@ -872,18 +873,23 @@ describe("importSongs", () => {
 });
 
 describe("versions (lost-update protection)", () => {
-  /** Runs `meanwhile` once, right after the next tagged read of `key`: a bandmate saving in between. */
+  /** Runs `meanwhile` once, just before the next write of `key`, plain or guarded: a bandmate saving in between. */
   function interleave(kv: ReturnType<typeof memoryKV>, key: string, meanwhile: () => Promise<unknown>) {
     let armed = true;
+    const beforeWrite = async (k: string) => {
+      if (!armed || k !== key) return;
+      armed = false;
+      await meanwhile();
+    };
     return {
       ...kv,
-      getTextTagged: async (k: string) => {
-        const got = await kv.getTextTagged(k);
-        if (armed && k === key) {
-          armed = false;
-          await meanwhile();
-        }
-        return got;
+      setText: async (k: string, v: string) => {
+        await beforeWrite(k);
+        return kv.setText(k, v);
+      },
+      setTextIfMatch: async (k: string, v: string, etag: string) => {
+        await beforeWrite(k);
+        return kv.setTextIfMatch(k, v, etag);
       },
     };
   }
@@ -973,12 +979,66 @@ describe("versions (lost-update protection)", () => {
   it("renaming a track doesn't undo a song edit made at the same moment", async () => {
     const base = memoryKV();
     const setup = makeRepo(base);
-    const t = await setup.createTrack({ title: "Demo", size: 5 });
-    await setup.putTrackPart(t.id, 0, bytes(5));
-    const songId = (await setup.getTrack(t.id))!.songId!;
+    const t = await upload(setup);
+    const songId = t.songId!;
     const kv = interleave(base, `songs/${songId}`, () => setup.updateSong(songId, { content: "[C]la" }));
     await makeRepo(kv).renameTrack(t.id, "New");
     expect(await setup.getSong(songId)).toMatchObject({ title: "New", content: "[C]la" });
+  });
+
+  it("a recording deleted while it is being renamed stays deleted", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const t = await upload(setup);
+    const kv = interleave(base, `tracks/${t.id}`, () => setup.deleteTrack(t.id));
+    await expect(makeRepo(kv).renameTrack(t.id, "New")).rejects.toBeInstanceOf(NotFoundError);
+    expect(await base.list("")).toEqual([]);
+  });
+
+  /** A finished recording whose song exists, but which doesn't point at that song yet: its first linking stopped half-way. */
+  async function halfLinked(kv: ReturnType<typeof memoryKV>) {
+    const { songId, ...t } = await upload(makeRepo(kv));
+    await kv.setText(`tracks/${t.id}`, JSON.stringify(t));
+    return { id: t.id, songId: songId! };
+  }
+
+  it("renaming a recording doesn't undo a link to its song made at the same moment", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const { id, songId } = await halfLinked(base);
+    const kv = interleave(base, `tracks/${id}`, () => setup.linkTrackSong(id));
+    expect(await makeRepo(kv).renameTrack(id, "New")).toMatchObject({ title: "New", songId });
+    expect(await setup.getTrack(id)).toMatchObject({ title: "New", songId });
+  });
+
+  it("a recording deleted while its song's title is being saved stays deleted, and the save succeeds", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const t = await upload(setup);
+    const kv = interleave(base, `tracks/${t.id}`, () => setup.deleteTrack(t.id));
+    expect(await makeRepo(kv).updateSong(t.songId!, { title: "New" })).toMatchObject({ id: t.songId, title: "New" });
+    expect(await base.list("")).toEqual([]);
+  });
+
+  it("a recording deleted while it is being linked to its song stays deleted, and the song is left alone", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const { id, songId } = await halfLinked(base);
+    const before = await setup.getSong(songId);
+    const kv = interleave(base, `tracks/${id}`, () => setup.deleteTrack(id));
+    await expect(makeRepo(kv).linkTrackSong(id)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await setup.getTrack(id)).toBeNull();
+    expect(before).not.toBeNull();
+    expect(await setup.getSong(songId)).toEqual(before);
+  });
+
+  it("linking a recording to its song doesn't undo a rename made at the same moment", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const { id, songId } = await halfLinked(base);
+    const kv = interleave(base, `tracks/${id}`, () => setup.renameTrack(id, "Theirs"));
+    await makeRepo(kv).linkTrackSong(id);
+    expect(await setup.getTrack(id)).toMatchObject({ title: "Theirs", songId });
   });
 });
 
