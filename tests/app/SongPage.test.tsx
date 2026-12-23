@@ -389,6 +389,22 @@ describe("SongPage", () => {
       expect(next).toHaveAttribute("href", "/songs/sC?gig=g1");
     });
 
+    it("keeps the gig on the way to the edit form", async () => {
+      renderPage("/songs/s1?gig=g1");
+      expect(await screen.findByRole("link", { name: "Edit" })).toHaveAttribute("href", "/songs/s1/edit?gig=g1");
+      cleanup();
+      renderPage("/songs/s1");
+      expect(await screen.findByRole("link", { name: "Edit" })).toHaveAttribute("href", "/songs/s1/edit");
+    });
+
+    it("shows a gig's only song as 1 of 1, with no bar", async () => {
+      mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["s1"] });
+      renderPage("/songs/s1?gig=g1");
+      expect(await screen.findByText("1 of 1")).toBeInTheDocument();
+      expect(screen.queryByRole("navigation", { name: "Setlist" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Autoscroll" })).toHaveTextContent("Autoscroll");
+    });
+
     it("has no Previous button on the first song and no Next on the last", async () => {
       renderPage("/songs/sA?gig=g1");
       await screen.findByRole("link", { name: /Next song/ });
