@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf } from "../api";
+import { gigIdFrom, songPath } from "../components/songInGig";
 import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
@@ -87,8 +88,7 @@ export default function SongFormPage() {
   usePageTitle(editing ? "Edit song" : "Add song");
   // Opened from a song in a gig's setlist: go back there with the gig kept, so Previous/Next still show.
   const [searchParams] = useSearchParams();
-  const gigId = searchParams.get("gig");
-  const songUrl = (songId: string) => `/songs/${songId}${gigId ? `?gig=${encodeURIComponent(gigId)}` : ""}`;
+  const gigId = gigIdFrom(searchParams);
 
   const [mode, setMode] = useState<"link" | "paste">(editing ? "paste" : "link");
   const [link, setLink] = useState("");
@@ -269,13 +269,13 @@ export default function SongFormPage() {
     if (id && Object.keys(patch).length === 0) {
       // Nothing changed: nothing to save (and nothing that could clash with a bandmate's edit).
       allowNavigation();
-      navigate(songUrl(id));
+      navigate(songPath(id, gigId));
       return;
     }
     try {
       const song = id ? await api.updateSong(id, patch, loaded?.updatedAt) : await api.createSong(input);
       allowNavigation();
-      navigate(songUrl(song.id));
+      navigate(songPath(song.id, gigId));
     } catch (e) {
       // Everything typed stays in the form; Reload is the user's choice.
       setConflict(conflictOf<Song>(e));
@@ -314,7 +314,7 @@ export default function SongFormPage() {
 
   const formBar = (
     <div className="form-bar">
-      <Link className="btn quiet small" to={id ? songUrl(id) : "/songs"}>
+      <Link className="btn quiet small" to={id ? songPath(id, gigId) : "/songs"}>
         Cancel
       </Link>
       <h1>{editing ? "Edit song" : "Add song"}</h1>
