@@ -62,21 +62,25 @@ sw.addEventListener("activate", (event) => {
 /** Drops the recording saved longest ago: the words to a gig matter more. */
 const makeRoom = async () => dropOldestTrack(await caches.open(AUDIO_CACHE));
 
+/** Brings what this phone keeps up to date with a change; `res` is the server's answer to it. */
+async function updateCopies(method: string, url: URL, res: Response): Promise<void> {
+  await afterChange(method, url, res, await caches.open(API_CACHE), makeRoom);
+  const audio = await caches.open(AUDIO_CACHE);
+  const savedAudio = (await audio.keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);
+  await Promise.all(savedAudioToDrop(method, url, savedAudio).map((key) => audio.delete(key)));
+}
+
 sw.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   const route = routeFor(req.method, url, req.mode === "navigate", sw.location.origin);
   if (route === "pass") return;
   if (route === "mutate") {
-    // A saved change makes the saved copies of that item and its list out of date.
     event.respondWith(
       fetch(req).then(async (res) => {
-        if (res.ok) {
-          await afterChange(req.method, url, res.clone(), await caches.open(API_CACHE), makeRoom);
-          const audio = await caches.open(AUDIO_CACHE);
-          const savedAudio = (await audio.keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);
-          await Promise.all(savedAudioToDrop(req.method, url, savedAudio).map((key) => audio.delete(key)));
-        }
+        // A saved change makes the saved copies it touches out of date. So does a 409: a bandmate changed it first.
+        // The page gets the server's answer even when those copies can't be reached.
+        if (res.ok || res.status === 409) await updateCopies(req.method, url, res.clone()).catch(() => {});
         return res;
       }),
     );

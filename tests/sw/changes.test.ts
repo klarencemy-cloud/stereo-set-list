@@ -1,0 +1,221 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { makeGigsHandler } from "../../netlify/functions/gigs";
+import { memoryKV } from "../../netlify/functions/lib/kv";
+import { makeRepo } from "../../netlify/functions/lib/repo";
+import { makeSongsHandler } from "../../netlify/functions/songs";
+import { makeTracksHandler } from "../../netlify/functions/tracks";
+import { api } from "../../src/app/api";
+import { clearLists, loadList } from "../../src/app/listCache";
+import { clearSongCache, loadGig, loadSong } from "../../src/app/songCache";
+import type { SongInput } from "../../src/shared/types";
+import { API_CACHE, OUTDATED_HEADER } from "../../src/sw/strategy";
+import { mapCache } from "./mapCache";
+
+/**
+ * What a change makes out of date is stated twice: src/app/api.ts tells the app's caches, src/sw/strategy.ts marks the
+ * copies kept for offline (sw.js must stay one file, so they can't share a module). Here every change goes from api.ts
+ * through the real service worker to the real server, and both sides must treat the same copies as out of date.
+ */
+
+const ORIGIN = "https://band.test";
+
+interface FetchEvent {
+  request: Request;
+  respondWith(answer: Promise<Response>): void;
+  waitUntil(): void;
+}
+let onFetch: (event: FetchEvent) => void;
+
+/** The phone's Cache storage: what is saved, by cache name and then by path. */
+const phone = new Map<string, Map<string, Response>>();
+
+function openCache(name: string) {
+  const saved = phone.get(name) ?? new Map<string, Response>();
+  phone.set(name, saved);
+  return mapCache(saved);
+}
+
+beforeAll(async () => {
+  vi.stubGlobal("self", {
+    location: { origin: ORIGIN },
+    addEventListener: (type: string, listener: typeof onFetch) => {
+      if (type === "fetch") onFetch = listener;
+    },
+  });
+  await import("../../src/sw/sw");
+});
+afterAll(() => vi.unstubAllGlobals());
+
+const songInput = (title: string): SongInput => ({
+  title, artist: "Band", sourceUrl: null, originalKey: "A", bandKey: "A", capo: 0, content: "", bpm: null, beatsPerBar: null,
+});
+const bytes = () => new ArrayBuffer(3);
+
+/** A band with two songs, a recording and its song, an upload not yet finished, and two gigs: all of it open and saved on this phone. */
+async function setup() {
+  phone.clear();
+  vi.stubGlobal("caches", { open: async (name: string) => openCache(name) });
+  clearSongCache();
+  clearLists();
+  const repo = makeRepo(memoryKV());
+  const handlers: Record<string, (req: Request) => Promise<Response>> = {
+    songs: makeSongsHandler(repo),
+    gigs: makeGigsHandler(repo),
+    tracks: makeTracksHandler(repo),
+  };
+  const server = (req: Request) => handlers[new URL(req.url).pathname.split("/")[2]](req);
+
+  const song = await repo.createSong(songInput("Song"));
+  const otherSong = await repo.createSong(songInput("Other song"));
+  const recording = await repo.createTrack({ title: "Recording", size: 3 });
+  await repo.putTrackPart(recording.id, 0, bytes());
+  const recordingSong = await repo.linkTrackSong(recording.id);
+  const unfinished = await repo.createTrack({ title: "Unfinished", size: 3 });
+  const setlist = [song.id, recordingSong.id].map((songId) => ({ type: "song" as const, songId, note: "" }));
+  const gig = await repo.createGig({ name: "Gig", date: "2026-12-31", setlist });
+  const otherGig = await repo.createGig({ name: "Other gig", date: "2027-01-01", setlist: [] });
+
+  /** Paths the app asked for since this was last emptied. */
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", (to: string | Request, init?: RequestInit) => {
+    // The worker passes on the page's own request; the page gives a path.
+    if (typeof to !== "string") return server(to);
+    asked.push(to);
+    const request = new Request(ORIGIN + to, init);
+    let answer: Promise<Response> | undefined;
+    onFetch({ request, respondWith: (a) => (answer = a), waitUntil: () => {} });
+    return answer ?? server(request);
+  });
+
+  const nameOf: Record<string, string> = {
+    "/api/songs": "songs list",
+    "/api/gigs": "gigs list",
+    [`/api/songs/${song.id}`]: "song",
+    [`/api/songs/${otherSong.id}`]: "other song",
+    [`/api/songs/${recordingSong.id}`]: "recording's song",
+    [`/api/gigs/${gig.id}`]: "gig",
+    [`/api/gigs/${otherGig.id}`]: "other gig",
+  };
+  const paths = Object.keys(nameOf);
+  /** Opens every song, gig and list. The app only asks for the ones it has no up-to-date copy of. */
+  const openAll = () =>
+    Promise.all([
+      loadList("songs"),
+      loadList("gigs"),
+      ...[song, otherSong, recordingSong].map((s) => loadSong(s.id).catch(() => {})),
+      ...[gig, otherGig].map((g) => loadGig(g.id).catch(() => {})),
+    ]);
+  await openAll();
+
+  const saved = phone.get(API_CACHE)!;
+  const textOf = (path: string) => saved.get(path)?.clone().text();
+  const isMarked = (path: string) => saved.get(path)?.headers.has(OUTDATED_HEADER) ?? false;
+  const before = new Map(await Promise.all(paths.map(async (p) => [p, await textOf(p)] as const)));
+  const namesOf = (some: string[]) => some.map((p) => nameOf[p]).sort();
+  const which = async (test: (path: string) => Promise<boolean>) => {
+    const hits = await Promise.all(paths.map(test));
+    return namesOf(paths.filter((_, i) => hits[i]));
+  };
+
+  return {
+    repo, song, recording, unfinished, gig,
+    /** Copies the worker no longer hands out as they were: marked, gone, or replaced by the server's answer. */
+    workerOutdated: () => which(async (p) => isMarked(p) || (await textOf(p)) !== before.get(p)),
+    /** Copies that differ from what the server says now, with nothing to show for it. */
+    wronglyCurrent: () =>
+      which(async (p) => saved.has(p) && !isMarked(p) && (await textOf(p)) !== (await (await server(new Request(ORIGIN + p))).text())),
+    /** Copies the app asks for again when they are next opened. */
+    appOutdated: async () => {
+      asked.length = 0;
+      await openAll();
+      return namesOf(asked.filter((p) => p in nameOf));
+    },
+  };
+}
+type Band = Awaited<ReturnType<typeof setup>>;
+
+interface Row {
+  change: keyof typeof api;
+  when?: string;
+  run: (band: Band) => Promise<unknown>;
+  outdated: string[];
+  /** Only where the two sides differ on purpose, with the reason. */
+  worker?: { outdated: string[]; because: string };
+}
+
+const EVERY_GIG = ["gig", "other gig", "gigs list"];
+
+const CHANGES: Row[] = [
+  { change: "createSong", run: () => api.createSong(songInput("New")), outdated: ["songs list"] },
+  {
+    change: "importSongs",
+    run: () => api.importSongs([{ title: "Song", artist: "Band", spotifyTrackId: "1234567890123456789012" }, { title: "New", artist: "" }]),
+    outdated: ["song", "songs list"],
+  },
+  { change: "updateSong", run: ({ song }) => api.updateSong(song.id, { capo: 2 }, song.updatedAt), outdated: ["song", "songs list"] },
+  {
+    change: "updateSong",
+    when: " when a bandmate saved first (409)",
+    run: async ({ repo, song }) => {
+      await repo.updateSong(song.id, { capo: 3 });
+      await expect(api.updateSong(song.id, { capo: 2 }, song.updatedAt)).rejects.toMatchObject({ status: 409 });
+    },
+    outdated: ["song", "songs list"],
+  },
+  { change: "deleteSong", run: ({ song }) => api.deleteSong(song.id), outdated: ["song", "songs list", ...EVERY_GIG] },
+  { change: "createGig", run: () => api.createGig({ name: "New", date: "2027-02-01", setlist: [] }), outdated: ["gigs list"] },
+  { change: "updateGig", run: ({ gig }) => api.updateGig(gig.id, { name: "Renamed" }, gig.updatedAt), outdated: ["gig", "gigs list"] },
+  {
+    change: "updateGig",
+    when: " when a bandmate saved first (409)",
+    run: async ({ repo, gig }) => {
+      await repo.updateGig(gig.id, { name: "Their name" });
+      await expect(api.updateGig(gig.id, { name: "Renamed" }, gig.updatedAt)).rejects.toMatchObject({ status: 409 });
+    },
+    outdated: ["gig", "gigs list"],
+  },
+  { change: "deleteGig", run: ({ gig }) => api.deleteGig(gig.id), outdated: ["gig", "gigs list"] },
+  {
+    change: "createTrack",
+    run: () => api.createTrack("New", 3),
+    outdated: ["songs list"],
+    worker: { outdated: [], because: "nothing has changed until the upload is finished; the app asking once more is harmless" },
+  },
+  { change: "putTrackPart", run: ({ unfinished }) => api.putTrackPart(unfinished.id, 0, bytes()), outdated: ["songs list"] },
+  { change: "linkTrackSong", run: ({ recording }) => api.linkTrackSong(recording.id), outdated: ["recording's song", "songs list"] },
+  { change: "updateTrack", run: ({ recording }) => api.updateTrack(recording.id, "Renamed"), outdated: ["recording's song", "songs list"] },
+  {
+    change: "deleteTrack",
+    run: ({ recording }) => api.deleteTrack(recording.id),
+    outdated: ["song", "other song", "recording's song", "songs list", ...EVERY_GIG],
+  },
+];
+
+/** The methods of api.ts that change nothing this phone keeps a copy of. */
+const NOT_CHANGES: (keyof typeof api)[] = [
+  "listSongs", "getSong", "lookupVideo", "listGigs", "getGig", "uploadCover", "getCover",
+  "listTracks", "getTrack", "getTrackPart", "importSong", "readPlaylist",
+];
+
+describe("the app and the service worker treat the same copies as out of date after", () => {
+  it.each(CHANGES.map((row) => [`${row.change}${row.when ?? ""}`, row] as const))("%s", async (_name, row) => {
+    const band = await setup();
+    await row.run(band);
+    expect(await band.workerOutdated(), "worker").toEqual((row.worker?.outdated ?? row.outdated).slice().sort());
+    expect(await band.wronglyCurrent(), "old copies that pass for current").toEqual([]);
+    expect(await band.appOutdated(), "app").toEqual(row.outdated.slice().sort());
+  });
+
+  it("every method of api.ts: a new one is added to CHANGES or NOT_CHANGES above", () => {
+    const listed = [...new Set(CHANGES.map((row) => row.change)), ...NOT_CHANGES];
+    expect(listed.sort()).toEqual(Object.keys(api).sort());
+  });
+});
+
+it("the page still gets the server's answer when this phone's saved copies can't be reached", async () => {
+  const { repo, song } = await setup();
+  vi.stubGlobal("caches", { open: async () => Promise.reject(new Error("storage is broken")) });
+  await expect(api.updateSong(song.id, { capo: 2 }, song.updatedAt)).resolves.toMatchObject({ capo: 2 });
+  await repo.updateSong(song.id, { capo: 3 });
+  await expect(api.updateSong(song.id, { capo: 4 }, song.updatedAt)).rejects.toMatchObject({ status: 409, current: { capo: 3 } });
+});

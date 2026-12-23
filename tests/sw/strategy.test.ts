@@ -17,28 +17,21 @@ import {
   assetUrlsFromHtml,
   cacheFirst,
   dropOldestTrack,
-  invalidationKeys,
   saveShell,
   networkFirst,
   readApi,
   updateShell,
   routeFor,
-  staleAfterTrackChange,
   type CacheLike,
 } from "../../src/sw/strategy";
+import { mapCache } from "./mapCache";
 
 const ORIGIN = "https://stereo-set.netlify.app";
 const u = (path: string) => new URL(path, ORIGIN);
 
 function fakeCache(initial: Record<string, string> = {}) {
   const store = new Map<string, Response>(Object.entries(initial).map(([k, v]) => [k, new Response(v)]));
-  const cache: CacheLike = {
-    match: async (key) => store.get(key)?.clone(),
-    put: async (key, res) => {
-      store.set(key, res);
-    },
-  };
-  return { cache, store };
+  return { cache: mapCache(store), store };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -190,22 +183,6 @@ describe("assetUrlsFromHtml", () => {
   });
 });
 
-describe("invalidationKeys", () => {
-  it("drops the item and its list after a change", () => {
-    expect(invalidationKeys(u("/api/songs/s1"))).toEqual(["/api/songs/s1", "/api/songs"]);
-    expect(invalidationKeys(u("/api/gigs/g1"))).toEqual(["/api/gigs/g1", "/api/gigs"]);
-    expect(invalidationKeys(u("/api/gigs"))).toEqual(["/api/gigs"]);
-    expect(invalidationKeys(u("/api/tracks/t1"))).toEqual([]);
-  });
-
-  it("drops saved songs when a track is renamed, and gigs too when one is deleted", () => {
-    const saved = ["/api/songs", "/api/songs/s1", "/api/gigs", "/api/gigs/g1"];
-    expect(staleAfterTrackChange("PUT", u("/api/tracks/t1"), saved)).toEqual(["/api/songs", "/api/songs/s1"]);
-    expect(staleAfterTrackChange("DELETE", u("/api/tracks/t1"), saved)).toEqual(saved);
-    expect(staleAfterTrackChange("PUT", u("/api/songs/s1"), saved)).toEqual([]);
-  });
-});
-
 describe("networkFirst options", () => {
   it("with no timeout, waits for a slow network even when a copy is saved", async () => {
     vi.useFakeTimers();
@@ -309,14 +286,12 @@ describe("serveTrackAudio", () => {
   function setup() {
     const store = new Map<string, Response>();
     const cache: AudioCacheLike = {
-      match: async (key) => store.get(key)?.clone(),
+      ...mapCache(store),
       put: async (key, res) => {
         // As browsers do: the Cache API refuses partial answers.
         if (res.status === 206) throw new TypeError("Partial response (status code 206) is unsupported");
         store.set(key, new Response(await res.arrayBuffer(), res));
       },
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
     };
     const pending: Promise<unknown>[] = [];
     const load = vi.fn(async (range: string | null) => (range && /^bytes=\d/.test(range) ? serverAnswer(range) : new Response("whole")));
@@ -416,13 +391,8 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
 
   function setup(saved: Record<string, string>) {
     const { cache, store } = fakeCache(saved);
-    const full: AudioCacheLike = {
-      ...cache,
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
-    };
-    const change = (method: string, path: string, answer = "{}") => afterChange(method, u(path), new Response(answer), full);
-    return { cache: full, store, change };
+    const change = (method: string, path: string, answer = "{}") => afterChange(method, u(path), new Response(answer), cache);
+    return { cache, store, change };
   }
 
   const GIG = { "/api/songs": "list", "/api/songs/s1": "one", "/api/songs/s2": "two", "/api/gigs": "gigs", "/api/gigs/g1": "gig" };
@@ -476,6 +446,43 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
     const pending = networkFirst("/api/songs", cache, drops);
     await vi.advanceTimersByTimeAsync(9_000);
     expect(await (await pending).text()).toBe("list");
+  });
+
+  it("a gig waits for a slow server after one of the songs is deleted, and still opens with no signal", async () => {
+    vi.useFakeTimers();
+    const { cache, change } = setup(GIG);
+    await change("DELETE", "/api/songs/s1");
+    expect(await (await networkFirst("/api/gigs/g1", cache, offline)).text()).toBe("gig");
+    const slow = () => new Promise<Response>((r) => setTimeout(() => r(new Response("gig without the song")), 9_000));
+    const pending = networkFirst("/api/gigs/g1", cache, slow);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(await (await pending).text()).toBe("gig without the song");
+  });
+
+  describe("when a bandmate saved first (409)", () => {
+    const refused = (body: unknown) => new Response(JSON.stringify(body), { status: 409 });
+
+    it("the bandmate's version opens offline, and the list counts as outdated", async () => {
+      const { cache, store } = setup(GIG);
+      const theirs = { id: "s1", title: "Their title" };
+      await afterChange("PUT", u("/api/songs/s1"), refused({ message: "Someone else changed this song.", current: theirs }), cache);
+      const opened = await networkFirst("/api/songs/s1", cache, offline);
+      expect(await opened.json()).toEqual(theirs);
+      expect(opened.headers.get("Content-Type")).toBe("application/json");
+      expect(opened.headers.has(OUTDATED_HEADER)).toBe(false);
+      expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+    });
+
+    it.each([
+      ["none", refused({ message: "Someone else changed this gig." })],
+      ["an answer that can't be read", new Response("<html>", { status: 409 })],
+    ])("with %s in place of their version, the old copy counts as outdated but is kept", async (_what, answer) => {
+      const { cache, store } = setup(GIG);
+      await afterChange("PUT", u("/api/gigs/g1"), answer, cache);
+      expect(await (await networkFirst("/api/gigs/g1", cache, offline)).text()).toBe("gig");
+      expect(store.get("/api/gigs/g1")!.headers.has(OUTDATED_HEADER)).toBe(true);
+      expect(store.get("/api/gigs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+    });
   });
 
   it("keeps a saved copy's own headers when marking it", async () => {
@@ -546,13 +553,11 @@ describe("when the phone's storage is full", () => {
     const audio = new Map(tracks.map((t) => [`/api/tracks/${t}/audio?part=0`, new Response("mp3")]));
     const api = new Map<string, Response>();
     const cacheOf = (store: Map<string, Response>): AudioCacheLike => ({
-      match: async (key) => store.get(key)?.clone(),
+      ...mapCache(store),
       put: async (key, res) => {
         if (!store.has(key) && audio.size + api.size >= limit) throw full();
         store.set(key, res);
       },
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
     });
     return { audio, api, audioCache: cacheOf(audio), apiCache: cacheOf(api) };
   }
@@ -596,14 +601,9 @@ describe("updateShell: a new version of the app after a deploy", () => {
 
   function setup() {
     const { cache, store } = fakeCache();
-    const full: AudioCacheLike = {
-      ...cache,
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
-    };
     const load = vi.fn(async (url: string) => new Response(`file ${url}`));
     const assets = () => [...store.keys()].filter((k) => k.startsWith("/assets/")).sort();
-    return { store, load, assets, deploy: (...files: string[]) => updateShell(page(...files), full, load) };
+    return { store, load, assets, deploy: (...files: string[]) => updateShell(page(...files), cache, load) };
   }
 
   it("drops the scripts of versions before the last, so they don't pile up", async () => {
@@ -675,8 +675,6 @@ describe("a change saved while the phone's storage is full", () => {
         if (store.size >= limit) throw Object.assign(new Error("full"), { name: "QuotaExceededError" });
         store.set(key, res);
       },
-      keys: async () => [...store.keys()].map((k) => ({ url: new URL(k, ORIGIN).href })),
-      delete: async (key) => store.delete(key),
     };
     const makeRoom = async () => {
       if (recordings === 0) return false;
@@ -698,5 +696,16 @@ describe("a change saved while the phone's storage is full", () => {
     const { store, save } = setup(2, 0);
     await save();
     expect(await store.get("/api/songs/s1")!.clone().text()).toBe("new key");
+  });
+
+  it("keeps the old song, marked outdated, when the new one doesn't fit even in its place", async () => {
+    const { cache, store } = fakeCache({ "/api/songs/s1": "old key" });
+    const put: CacheLike["put"] = async (key, res) => {
+      if ((await res.clone().text()) === "new key") throw Object.assign(new Error("full"), { name: "QuotaExceededError" });
+      store.set(key, res);
+    };
+    await afterChange("PUT", u("/api/songs/s1"), new Response("new key"), { ...cache, put });
+    expect(await store.get("/api/songs/s1")!.clone().text()).toBe("old key");
+    expect(store.get("/api/songs/s1")!.headers.has(OUTDATED_HEADER)).toBe(true);
   });
 });
