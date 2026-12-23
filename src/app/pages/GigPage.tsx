@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, messageOf } from "../api";
+import { isOlder } from "../cache";
 import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -119,16 +120,17 @@ export default function GigPage() {
    * What every Cancel ends with: any message goes, and a bandmate's version takes over if there is one. Cancel is off
    * while a save runs: a failure answering after it would bring the message, and the old gig, back.
    */
-  function giveUpSave() {
+  function finishCancel() {
     setError("");
-    if (peekGig(id)?.updatedAt !== gig?.updatedAt) refreshSongs();
+    const newest = peekGig(id);
+    if (gig && newest && isOlder(gig, newest)) refreshSongs();
     shown.dismiss();
   }
 
   function closeEditor() {
     setDraft(null);
     setEditing(false);
-    giveUpSave();
+    finishCancel();
   }
 
   /** Saves the edited setlist; the editor (and the draft) stay until the save went through. */
@@ -152,7 +154,7 @@ export default function GigPage() {
 
   function cancelImport() {
     setImporting(false);
-    giveUpSave();
+    finishCancel();
   }
 
   /** Adds the ticked playlist tracks to the end of the setlist; the panel stays open until it saved. */
@@ -226,7 +228,7 @@ export default function GigPage() {
 
   function cancelDetails() {
     setEditingDetails(false);
-    giveUpSave();
+    finishCancel();
   }
 
   async function saveDetails(e: FormEvent) {
@@ -405,7 +407,8 @@ export default function GigPage() {
         ) : (
           <p role="alert" className="error">{offline.report.text}</p>
         ))}
-      <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} />
+      {/* No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs. */}
+      <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} busy={importBusy} />
       {error && <p role="alert" className="error">{error}</p>}
       {unsavedPhoto && (
         <p className="row">

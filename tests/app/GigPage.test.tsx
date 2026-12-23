@@ -1191,6 +1191,23 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     expect(mocked.updateGig).toHaveBeenCalledTimes(1);
   });
 
+  it("Reload waits for an import that is still running, so its songs can't be saved over the bandmate's setlist", async () => {
+    await conflictFromDetails(theirGig);
+    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
+    let imported = () => {};
+    mocked.importSongs.mockReturnValue(new Promise((resolve) => (imported = () => resolve([songs[2]]))));
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
+    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+
+    await act(async () => imported());
+    // Saved from the version on show, so the server reports the conflict again.
+    expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s1", "s2", "s3") }, "v1");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+  });
+
   it("Cancel waits for a save that is still running, so its answer can't bring the old gig back", async () => {
     await conflictFromDetails(theirGig);
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));

@@ -26,9 +26,10 @@ export interface ShownRecordOptions<T, P> {
 /**
  * The song or gig a page shows, and saves pieces of. This phone's copy shows at once, then newer ones as they arrive.
  *
- * The one rule for what shows: once nothing is held, no save is running and no failed save is waiting for an answer,
- * it is the newest copy on this phone. Until then the copy on show stays, with its version: a newer one arriving
+ * The one rule for what shows: once nothing is held, no save is running and no conflict is waiting for an answer,
+ * a newer copy shows as it arrives. Until then the copy on show stays, with its version: a newer one arriving
  * underneath would let a save pass for up to date and undo a bandmate's change instead of reporting a conflict.
+ * The message of a save that failed for another reason holds nothing up, and stays when a newer copy shows.
  *
  * A save shows its change at once, and puts the copy back if it fails. After a conflict the bandmate's version waits
  * until the user chooses Reload, or cancels the change that conflicted with it.
@@ -50,7 +51,7 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
   const latest = useRef<T | null>(record);
   // What holds the copy on show now, for a load that answers long after the effect that started it ran.
   const holding = useRef(false);
-  holding.current = held || error !== "";
+  holding.current = held || conflict !== null;
 
   // Only the record on screen counts: a save left running on another one doesn't hold this one up.
   const saving = record !== null && savingIds.has(record.id);
@@ -70,7 +71,8 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     const now = latest.current;
     if (now?.id === r.id && (holding.current || busy.current.has(r.id) || isOlder(r, now))) return;
     show(r);
-    clearFailure();
+    // The message of a failed save is about the record, not the copy: it goes only when another record shows.
+    if (now?.id !== r.id) clearFailure();
   }
 
   // Before the screen is drawn, so moving to another record never shows the one before under the new address.
@@ -119,6 +121,8 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
       if (theirs) remember(theirs);
       if (stillHere()) {
         show(r);
+        // At once, not with the next render: a load may answer before it.
+        if (theirs) holding.current = true;
         setConflict(theirs);
         setError(messageOf(e, failMessage));
       }

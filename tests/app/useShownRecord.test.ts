@@ -244,6 +244,17 @@ describe("useShownRecord loading", () => {
   });
 });
 
+describe("useShownRecord moving on from a conflict", () => {
+  it("leaves the message and the conflict behind when the next record is on this phone", async () => {
+    const { result, moveTo, trySave } = open(conflict);
+    await trySave({ key: "Bb" });
+    await moveTo("s2");
+    expect(result.current.record).toEqual(other);
+    expect(result.current.error).toBe("");
+    expect(result.current.conflict).toBeNull();
+  });
+});
+
 describe("useShownRecord when a newer copy arrives in the background", () => {
   it("shows it, and the next save sends its version", async () => {
     const send = vi.fn(async () => ({ ...rec, updatedAt: "v3" }));
@@ -271,21 +282,31 @@ describe("useShownRecord when a newer copy arrives in the background", () => {
     expect(result.current.record?.key).toBe("Bb");
   });
 
-  it("leaves the message of a failed save, and the copy it is about, for the user to answer", async () => {
-    const { result, arrive, trySave } = openOld(noSignal);
+  it("shows it after a save that failed without a conflict, still says why, and the next save sends its version", async () => {
+    const send = vi.fn(noSignal);
+    const { result, arrive, trySave } = openOld(send);
     await trySave({ key: "Bb" });
     await arrive(theirs);
     expect(result.current.error).toBe("Can't reach the server.");
-    expect(result.current.record).toEqual(rec);
-    act(() => result.current.dismiss());
-    expect(result.current.error).toBe("");
     expect(result.current.record).toEqual(theirs);
+    await trySave({ key: "Bb" });
+    expect(send).toHaveBeenLastCalledWith("s1", { key: "Bb" }, "v9");
   });
 
   it("leaves a conflict on show for the user to answer", async () => {
     const { result, arrive, trySave } = openOld(conflict);
     await trySave({ key: "Bb" });
     await arrive(theirs);
+    expect(result.current.conflict).toEqual(theirs);
+    expect(result.current.record).toEqual(rec);
+  });
+
+  it("leaves a conflict on show even when it arrives right behind it, before the page has drawn it", async () => {
+    const { result, arrive, trySave } = openOld(conflict);
+    await act(async () => {
+      await trySave({ key: "Bb" });
+      await arrive(theirs);
+    });
     expect(result.current.conflict).toEqual(theirs);
     expect(result.current.record).toEqual(rec);
   });

@@ -88,7 +88,8 @@ const notInList = new Set<string>();
 /**
  * The gig and the songs list to show it with. The two are saved apart, so the gig can hold a song a bandmate added
  * after this phone last loaded the list (the server has already taken deleted songs out): then the list is asked for
- * again (once), or the song would be missing from the setlist and from stage.
+ * again (once), or the song would be missing from the setlist and from stage. The list is the newest on this phone by
+ * the time both are here: another may have arrived while the gig was loading.
  */
 export async function loadGigAndSongs(gigId: string): Promise<[Gig, SongSummary[]]> {
   const before = peekList("songs");
@@ -103,11 +104,11 @@ export async function loadGigAndSongs(gigId: string): Promise<[Gig, SongSummary[
     try {
       list = await refreshList("songs");
     } catch {
-      return [gig, all];
+      return [gig, peekList("songs") ?? all];
     }
   }
   for (const id of unknownIn(list)) notInList.add(id);
-  return [gig, list];
+  return [gig, peekList("songs") ?? list];
 }
 
 /** The gig's songs in order (and their notes), skipping songs deleted after they were added. */

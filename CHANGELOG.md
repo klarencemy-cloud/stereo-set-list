@@ -8,6 +8,8 @@ What's new on Stereo Set, newest first.
 
 - **Cancel no longer leaves an old gig on screen.** When a bandmate had changed the gig while you were editing it, Cancel took the message away but kept showing the gig as it was before their change, with nothing to say so. Now Cancel shows their version straight away, whether you were editing the details, the setlist or an imported playlist. If you have both the details and the setlist open, it shows once you've closed both.
 - **Cancel in Import Playlist clears the message of an import that failed.** It used to stay on the gig after the panel had closed.
+- **Reload can no longer undo a bandmate's setlist.** Pressing it while a playlist was still being added put the old setlist, plus the new songs, over theirs. Reload now waits until the songs are in.
+- **A bandmate's new song stays in the setlist.** On a slow connection, a song they had just added could show and then vanish until you opened the gig again.
 
 ## Unreleased: A new address
 

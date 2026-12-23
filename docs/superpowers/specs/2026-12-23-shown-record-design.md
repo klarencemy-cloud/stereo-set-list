@@ -31,8 +31,8 @@ const shown = useShownRecord<Gig, Partial<GigInput>>(id, {
 ```
 
 - Pages no longer call `load`, `refresh` or `catchUp`.
-- The rule inside: once nothing is held, no save is running and no failed save is waiting, the newest copy on this phone shows.
-- A newer copy arriving is ignored while held, while a save runs, while a failed save (a conflict or not) waits for an answer, or when it is older than the one on show.
+- The rule inside: once nothing is held, no save is running and no conflict is waiting, a newer copy shows as it arrives.
+- A newer copy arriving is ignored while held, while a save runs, while a conflict waits for an answer, or when it is older than the one on show. After any other failed save it shows, and the message stays.
 - The gig page's `peek` answers only when the Songs list is here too (without it the setlist would look empty). Its `load` is `loadGigAndSongs`, which also sets the page's songs; the hook knows about one record only.
 - The song page never passes `held`.
 - Load errors come from the hook; the pages keep their own `error` for everything else.
@@ -41,6 +41,7 @@ const shown = useShownRecord<Gig, Partial<GigInput>>(id, {
 
 - The cached copy shows on the very first render (scroll position needs it).
 - A failed save never clears what was typed or ticked. An import that conflicts keeps its panel and ticks, with Reload on offer.
+- Added in review: Reload is off while an import runs. The import would add its songs to the setlist it started from and save that over the bandmate's.
 - A newer copy never overwrites an open edit, and that edit saves against the version it started from.
 - A save that answers after moving to another song leaves the new one alone.
 
