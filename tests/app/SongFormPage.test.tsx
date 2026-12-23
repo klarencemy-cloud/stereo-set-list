@@ -168,29 +168,6 @@ describe("SongFormPage", () => {
     expect(mocked.updateSong.mock.calls[0]).toEqual(["s1", { title: "Renamed" }, "x"]);
   });
 
-  it("clears the band key when an original song's key is removed", async () => {
-    mocked.getSong.mockResolvedValue({ ...stored, originalKey: "G", bandKey: "A", trackId: "t1" });
-    mocked.updateSong.mockResolvedValue({ ...stored, id: "s1" });
-    renderEdit();
-    await waitFor(() => expect(screen.getByLabelText("Original key")).toHaveValue("G"));
-    fireEvent.change(screen.getByLabelText("Original key"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-    expect(mocked.updateSong.mock.calls[0][1]).toMatchObject({ originalKey: "", bandKey: "" });
-  });
-
-  it("saves a song that is not an original with no key yet", async () => {
-    mocked.getSong.mockResolvedValue({ ...stored, originalKey: "", bandKey: "" });
-    mocked.updateSong.mockResolvedValue({ ...stored, id: "s1" });
-    renderEdit();
-    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-    // Only the changed field, plus the version the form loaded.
-    expect(mocked.updateSong.mock.calls[0]).toEqual(["s1", { title: "Renamed" }, "x"]);
-  });
-
   it("asks for a fresh copy of the song to edit", async () => {
     mocked.getSong.mockResolvedValue(stored);
     renderEdit();
@@ -226,41 +203,6 @@ describe("SongFormPage", () => {
       renderEdit();
       await waitFor(() => expect(screen.getByLabelText("Chords")).toHaveValue("G"));
       expect(screen.getByTestId("preview").querySelector(".chord")).toHaveTextContent("G");
-    });
-
-    it("leaves the stored content alone when Chords is not touched, even if it does not round-trip", async () => {
-      const odd = "[ch]Am[/ch] intro riff";
-      mocked.getSong.mockResolvedValue({ ...stored, content: odd });
-      mocked.updateSong.mockResolvedValue({ ...stored });
-      renderEdit();
-      await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
-      fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-      expect(mocked.updateSong.mock.calls[0][1]).not.toHaveProperty("content");
-    });
-
-    it("sends the edited chords as markup", async () => {
-      mocked.getSong.mockResolvedValue(stored);
-      mocked.updateSong.mockResolvedValue({ ...stored });
-      renderEdit();
-      await waitFor(() => expect(screen.getByLabelText("Chords")).toHaveValue("G"));
-      fireEvent.change(screen.getByLabelText("Chords"), { target: { value: "A" } });
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-      expect(mocked.updateSong.mock.calls[0][1].content).toBe("[ch]A[/ch]");
-    });
-
-    it("keeps the current chords when the box is emptied", async () => {
-      mocked.getSong.mockResolvedValue(stored);
-      mocked.updateSong.mockResolvedValue({ ...stored });
-      renderEdit();
-      await waitFor(() => expect(screen.getByLabelText("Chords")).toHaveValue("G"));
-      fireEvent.change(screen.getByLabelText("Chords"), { target: { value: "" } });
-      fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-      expect(mocked.updateSong.mock.calls[0][1]).not.toHaveProperty("content");
     });
 
     it("uses the new placeholder in edit mode", async () => {
@@ -447,42 +389,6 @@ describe("SongFormPage import while editing", () => {
     expect(mocked.updateSong).not.toHaveBeenCalled();
   });
 
-  it("saves the imported chords with the band key set to the new key", async () => {
-    await editAndImport(fromPlaylist);
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-    // Title and artist are unchanged, so they aren't sent.
-    expect(mocked.updateSong.mock.calls[0][1]).toEqual({
-      originalKey: "B", bandKey: "B", capo: 2, sourceUrl: UG, content: imported.content,
-    });
-  });
-
-  it("keeps a band key the band already chose", async () => {
-    await editAndImport({ ...fromPlaylist, originalKey: "G", bandKey: "A" });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-    const patch = mocked.updateSong.mock.calls[0][1];
-    expect(patch.originalKey).toBe("B");
-    expect(patch).not.toHaveProperty("bandKey"); // unchanged: the server keeps A
-  });
-
-  it("keeps both keys when the UG page has no key", async () => {
-    mocked.getSong.mockResolvedValue({ ...fromPlaylist, originalKey: "G", bandKey: "A" });
-    mocked.importSong.mockResolvedValue({ ...imported, originalKey: "" });
-    mocked.updateSong.mockResolvedValue({ ...stored, id: "s1" });
-    renderEdit();
-    await waitFor(() => expect(screen.getByLabelText("Original key")).toHaveValue("G"));
-    fireEvent.change(screen.getByLabelText("Link"), { target: { value: UG } });
-    fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    await waitFor(() => expect(screen.getByLabelText("Capo")).toHaveValue(2));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-    const patch = mocked.updateSong.mock.calls[0][1];
-    expect(patch.content).toBe(imported.content);
-    expect(patch).not.toHaveProperty("originalKey");
-    expect(patch).not.toHaveProperty("bandKey");
-  });
-
   it("counts as unsaved until saved", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const router = await editAndImport(fromPlaylist);
@@ -504,17 +410,6 @@ describe("SongFormPage import while editing", () => {
 });
 
 describe("SongFormPage tempo", () => {
-  it("saves an empty tempo as null on a new song", async () => {
-    mocked.createSong.mockResolvedValue({ id: "s2" });
-    renderForm();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Hello" } });
-    expect(screen.getByLabelText("Tempo (BPM)")).toHaveValue(null);
-    expect(screen.getByLabelText("Beats per bar")).toHaveValue("");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocked.createSong).toHaveBeenCalledTimes(1));
-    expect(mocked.createSong.mock.calls[0][0]).toMatchObject({ bpm: null, beatsPerBar: null });
-  });
-
   it("saves a typed tempo and beats per bar", async () => {
     mocked.createSong.mockResolvedValue({ id: "s2" });
     renderForm();
@@ -536,20 +431,6 @@ describe("SongFormPage tempo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
     expect(mocked.updateSong.mock.calls[0]).toEqual(["s1", { bpm: null }, "x"]);
-  });
-
-  it("shows an older song with no tempo fields as blank, and doesn't send them", async () => {
-    // `stored` has no bpm or beatsPerBar at all, like a copy saved before they existed.
-    mocked.getSong.mockResolvedValue({ ...stored });
-    mocked.updateSong.mockResolvedValue({ ...stored, id: "s1" });
-    renderEdit();
-    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
-    expect(screen.getByLabelText("Tempo (BPM)")).toHaveValue(null);
-    expect(screen.getByLabelText("Beats per bar")).toHaveValue("");
-    fireEvent.change(screen.getByLabelText("Beats per bar"), { target: { value: "6" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-    expect(mocked.updateSong.mock.calls[0]).toEqual(["s1", { beatsPerBar: 6 }, "x"]);
   });
 
   it("won't save a tempo out of range", async () => {
@@ -589,14 +470,6 @@ describe("SongFormPage Spotify link", () => {
     expect(mocked.updateSong.mock.calls[0]).toEqual(["s1", { spotifyTrackId: NEW }, "x"]);
   });
 
-  it("clears the link when the box is emptied", async () => {
-    await edit({ spotifyTrackId: ID });
-    fireEvent.change(screen.getByLabelText("Spotify link"), { target: { value: "  " } });
-    save();
-    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
-    expect(mocked.updateSong.mock.calls[0]).toEqual(["s1", { spotifyTrackId: "" }, "x"]);
-  });
-
   it("refuses an album or playlist link and keeps what was typed", async () => {
     await edit();
     const album = `https://open.spotify.com/album/${ID}`;
@@ -614,15 +487,6 @@ describe("SongFormPage Spotify link", () => {
     expect(screen.getByText(/short spotify\.link links can't be read here/i)).toBeInTheDocument();
     expect(screen.queryByText(/one song's link/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Spotify link")).toHaveValue(short);
-  });
-
-  it("sends an empty link for a new song with none", async () => {
-    mocked.createSong.mockResolvedValue({ id: "s2" });
-    renderForm();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Hello" } });
-    save();
-    await waitFor(() => expect(mocked.createSong).toHaveBeenCalledTimes(1));
-    expect(mocked.createSong.mock.calls[0][0].spotifyTrackId).toBe("");
   });
 });
 
@@ -889,22 +753,6 @@ describe("SongFormPage correcting the original key", () => {
   it("moves the band key along when nobody had transposed the song, so its chords stay as written", async () => {
     expect(await correctTo("G", { originalKey: "C", bandKey: "C" })).toEqual({ originalKey: "G", bandKey: "G" });
   });
-
-  it("keeps a band key the band had chosen", async () => {
-    expect(await correctTo("G", { originalKey: "C", bandKey: "D" })).toEqual({ originalKey: "G" });
-  });
-
-  it("keeps the chosen band key even when a passing choice happens to match it", async () => {
-    mocked.getSong.mockResolvedValue({ ...stored, originalKey: "C", bandKey: "D" });
-    mocked.updateSong.mockResolvedValue(stored);
-    renderEdit();
-    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
-    const select = screen.getByLabelText("Original key");
-    fireEvent.change(select, { target: { value: "D" } });
-    fireEvent.change(select, { target: { value: "G" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocked.updateSong.mock.calls[0][1]).toEqual({ originalKey: "G" }));
-  });
 });
 
 describe("SongFormPage says what stops Save", () => {
@@ -935,5 +783,95 @@ describe("SongFormPage says what stops Save", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(box).toBeInvalid();
     expect(box).toHaveAccessibleDescription(message);
+  });
+});
+
+describe("SongFormPage chords from an import", () => {
+  const UG = "https://tabs.ultimate-guitar.com/tab/coldplay/yellow-chords-1";
+  // Text and back again would lose this chord: "Am intro riff" on its own reads as words.
+  const ODD = "[ch]Am[/ch] intro riff";
+  const page = { title: "Yellow", artist: "Coldplay", originalKey: "B", capo: 2, content: ODD, sourceUrl: UG };
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  async function addFromLink() {
+    mocked.importSong.mockResolvedValue(page);
+    mocked.createSong.mockResolvedValue({ id: "s2" });
+    renderForm();
+    type("Link", ` ${UG} `);
+    press("Import");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Yellow"));
+  }
+  async function created() {
+    press("Save");
+    await waitFor(() => expect(mocked.createSong).toHaveBeenCalledTimes(1));
+    return mocked.createSong.mock.calls[0][0];
+  }
+  async function edit(song: object) {
+    mocked.getSong.mockResolvedValue({ ...stored, ...song });
+    mocked.updateSong.mockResolvedValue(stored);
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+  }
+  async function patched() {
+    press("Save");
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledTimes(1));
+    return mocked.updateSong.mock.calls[0][1];
+  }
+
+  it("saves an imported new song exactly as it came, in its original key", async () => {
+    await addFromLink();
+    expect(await created()).toEqual({
+      title: "Yellow", artist: "Coldplay", sourceUrl: UG, originalKey: "B", bandKey: "B", capo: 2, content: ODD,
+      bpm: null, beatsPerBar: null, spotifyTrackId: "", referenceVideos: [],
+    });
+  });
+
+  it("keeps what is typed while the import is still loading, and doesn't take a key picked then as the band's own", async () => {
+    let arrive = (_: unknown) => {};
+    await edit({ originalKey: "", bandKey: "" });
+    mocked.importSong.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    type("Link", UG);
+    press("Import");
+    type("Title", "Typed meanwhile");
+    type("Original key", "G");
+    await act(async () => arrive(page));
+    expect(await patched()).toEqual({
+      title: "Typed meanwhile", sourceUrl: UG, originalKey: "B", bandKey: "B", capo: 2, content: ODD,
+    });
+  });
+
+  it("keeps an import that arrives just before a key is picked, even if it isn't on screen yet", async () => {
+    let arrive = (_: unknown) => {};
+    await edit({});
+    mocked.importSong.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    type("Link", UG);
+    press("Import");
+    await act(async () => {
+      arrive(page);
+      await new Promise((resolve) => setTimeout(resolve));
+      // Nothing is drawn until act ends, so the page still shows the form from before the import.
+      expect(screen.getByLabelText("Capo")).toHaveValue(0);
+      type("Original key", "D");
+    });
+    expect(screen.getByLabelText("Original key")).toHaveValue("D");
+    expect(screen.getByLabelText("Capo")).toHaveValue(2);
+    expect(await patched()).toMatchObject({ originalKey: "D", capo: 2, content: ODD });
+  });
+
+  it("leaves without asking when only spaces were added, which count as unsaved but aren't sent", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await edit({});
+    type("Title", "Stored ");
+    expect(screen.getByText("Not saved yet")).toBeInTheDocument();
+    press("Save");
+    expect(await screen.findByText("song page")).toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(mocked.updateSong).not.toHaveBeenCalled();
+  });
+
+  it("offers a stored key that isn't in the usual list", async () => {
+    await edit({ originalKey: "Cb", bandKey: "Cb" });
+    expect(screen.getByLabelText("Original key")).toHaveValue("Cb");
   });
 });

@@ -1,85 +1,29 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf } from "../api";
+import {
+  changesOf, contentOf, formOf, inputOf, isUnsaved, newForm, problemsOf, withImport, withOriginalKey,
+  type SongForm, type SongFormBoxes,
+} from "../songForm";
 import { gigIdFrom, songPath } from "../components/songInGig";
 import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
-import { markupFromPlainText, mergeEditedText, plainTextFromMarkup } from "../../shared/sheet";
 import ChordSheet from "../components/ChordSheet";
 import ConflictNotice from "../components/ConflictNotice";
 import FieldError from "../components/FieldError";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
 import { SongFormSkeleton } from "../components/Skeleton";
-import type { ReferenceVideo, Song, SongInput } from "../../shared/types";
+import { MAX_CAPO, type Song } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
-import { songTempo } from "../../shared/song";
-import { isSpotifyShortLink, spotifyTrackIdFrom, spotifyTrackUrl } from "../../shared/spotify";
+import { isSpotifyShortLink } from "../../shared/spotify";
 
 const ALL_KEYS = KEYS.flatMap((k) => [k, `${k}m`]);
-
-interface FormValues {
-  title: string;
-  artist: string;
-  link: string;
-  spotify: string;
-  originalKey: string;
-  bandKey: string;
-  capo: number;
-  bpm: string;
-  beatsPerBar: string;
-  pasted: string;
-  videos: ReferenceVideo[];
-  videoLink: string;
-}
-
-const SONG_FIELDS = [
-  "title", "artist", "sourceUrl", "originalKey", "bandKey", "capo", "content", "bpm", "beatsPerBar", "spotifyTrackId",
-  "referenceVideos",
-] as const;
 
 const SPOTIFY_LINK_HELP = "Paste one song's link from Spotify (Share, then Copy Song Link), not an album or playlist.";
 const SPOTIFY_SHORT_LINK_HELP =
   "Short spotify.link links can't be read here. Open the song on open.spotify.com or in Spotify on a computer, " +
   "then Share, then Copy Song Link, and paste that.";
-
-/** The typed Spotify link as a track id: "" when empty, null when it isn't a link to one song. */
-function parseSpotifyLink(text: string): string | null {
-  return text.trim() ? spotifyTrackIdFrom(text) : "";
-}
-
-/** The typed tempo: null when empty, undefined when it isn't a tempo the server accepts. */
-function parseBpm(text: string): number | null | undefined {
-  if (!text.trim()) return null;
-  const n = Number(text);
-  return Number.isInteger(n) && n >= MIN_BPM && n <= MAX_BPM ? n : undefined;
-}
-
-/**
- * Only the fields the user changed since the song loaded. Sending the rest would put back what
- * this form loaded, e.g. undo a bandmate's transpose made while the form was open.
- */
-function changedFields(input: SongInput, loaded: Song): Partial<SongInput> {
-  const out: Partial<Record<keyof SongInput, unknown>> = {};
-  // A copy saved before tempo (or links) existed has no bpm, beatsPerBar or spotifyTrackId: that's the same as empty.
-  const was = {
-    ...loaded,
-    ...songTempo(loaded),
-    spotifyTrackId: loaded.spotifyTrackId ?? "",
-    referenceVideos: loaded.referenceVideos ?? [],
-  };
-  // Compared as JSON: the video list is a new array on every render, even unchanged.
-  for (const f of SONG_FIELDS) if (JSON.stringify(input[f]) !== JSON.stringify(was[f])) out[f] = input[f];
-  return out as Partial<SongInput>;
-}
-
-const BLANK: FormValues = {
-  title: "", artist: "", link: "", spotify: "", originalKey: "", bandKey: "", capo: 0, bpm: "", beatsPerBar: "", pasted: "",
-  videos: [], videoLink: "",
-};
-
-/** A comparable picture of the fields the user can change, to tell whether anything is unsaved. */
-const snapshotOf = (v: FormValues) => JSON.stringify(v);
 
 export default function SongFormPage() {
   const { id } = useParams();
@@ -91,53 +35,30 @@ export default function SongFormPage() {
   const gigId = gigIdFrom(searchParams);
 
   const [mode, setMode] = useState<"link" | "paste">(editing ? "paste" : "link");
-  const [link, setLink] = useState("");
-  const [title, setTitle] = useState("");
-  const [artist, setArtist] = useState("");
-  const [spotify, setSpotify] = useState("");
-  const [originalKey, setOriginalKey] = useState("");
-  const [bandKey, setBandKey] = useState("");
-  const [capo, setCapo] = useState(0);
-  const [bpm, setBpm] = useState("");
-  const [beatsPerBar, setBeatsPerBar] = useState("");
-  const [pasted, setPasted] = useState("");
-  const [videos, setVideos] = useState<ReferenceVideo[]>([]);
-  const [videoLink, setVideoLink] = useState("");
-  const [imported, setImported] = useState<string | null>(null);
-  const [existing, setExisting] = useState<string | null>(null);
-  const [initialPlain, setInitialPlain] = useState("");
+  // What the boxes hold and what they started from (see songForm.ts); null until the song to edit is here.
+  const [form, setForm] = useState<SongForm | null>(() => (id ? null : newForm()));
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [isOriginal, setIsOriginal] = useState(false);
   const [message, setMessage] = useState("");
   // Phones show one tab of the form at a time (all stay mounted); wide screens show all three columns.
   const [tab, setTab] = useState<"details" | "chords" | "links">("details");
   const [chordsView, setChordsView] = useState<"write" | "preview">("write");
   // The chords box's text size, for this visit only. It starts at 16: under that, an iPhone zooms in on the box.
   const [editorSize, setEditorSize] = useState(16);
-  // The song as it was loaded: what Save compares against, and the version it sends.
-  const [loaded, setLoaded] = useState<Song | null>(null);
   // A bandmate saved the song first: what is stored now, loaded into the form on Reload.
   const [conflict, setConflict] = useState<Song | null>(null);
-  // What the form looked like when it was loaded (edit) or empty (new); null until an edit has loaded.
-  const [baseline, setBaseline] = useState<string | null>(() => (id ? null : snapshotOf(BLANK)));
-
   // Raised by Try again, to load the song once more.
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!id) {
-      setBaseline(snapshotOf(BLANK));
-      return;
-    }
-    setBaseline(null);
-    setLoaded(null);
+    setForm(id ? null : newForm());
+    if (!id) return;
     setMessage("");
     let alive = true;
     // Fresh, not a saved offline copy: Save compares against it and sends its version.
     api.getSong(id, { fresh: true }).then(
-      (s) => alive && fill(s),
+      (s) => alive && setForm(formOf(s)),
       (e: Error) => alive && setMessage(e.message),
     );
     return () => {
@@ -145,74 +66,18 @@ export default function SongFormPage() {
     };
   }, [id, attempt]);
 
-  function fill(s: Song) {
-    setLoaded(s);
-    setTitle(s.title);
-    setIsOriginal(Boolean(s.trackId));
-    setArtist(s.artist);
-    const spotifyText = s.spotifyTrackId ? spotifyTrackUrl(s.spotifyTrackId) : "";
-    setSpotify(spotifyText);
-    const videoList = s.referenceVideos ?? [];
-    setVideos(videoList);
-    setVideoLink("");
-    setOriginalKey(s.originalKey);
-    setBandKey(s.bandKey);
-    setCapo(s.capo);
-    const tempo = songTempo(s);
-    const bpmText = tempo.bpm === null ? "" : String(tempo.bpm);
-    const beatsText = tempo.beatsPerBar === null ? "" : String(tempo.beatsPerBar);
-    setBpm(bpmText);
-    setBeatsPerBar(beatsText);
-    setLink(s.sourceUrl ?? "");
-    setExisting(s.content);
-    const plain = plainTextFromMarkup(s.content);
-    setPasted(plain);
-    setInitialPlain(plain);
-    setBaseline(
-      snapshotOf({
-        title: s.title,
-        artist: s.artist,
-        link: s.sourceUrl ?? "",
-        spotify: spotifyText,
-        originalKey: s.originalKey,
-        bandKey: s.bandKey,
-        capo: s.capo,
-        bpm: bpmText,
-        beatsPerBar: beatsText,
-        pasted: plain,
-        videos: videoList,
-        videoLink: "",
-      }),
-    );
-  }
+  // Every change starts from the form as it is by then, not as last drawn: an import or a video's title can arrive
+  // between the two, and would be lost.
+  const change = (boxes: Partial<SongFormBoxes>) => setForm((now) => now && { ...now, ...boxes });
 
   async function doImport() {
+    if (!form) return;
     setImporting(true);
     setMessage("");
     try {
-      const song = await api.importSong(link.trim());
-      if (editing) {
-        // The song already has its title and artist (often from a playlist): keep them, and keep
-        // a band key the band already chose. Nothing is stored until Save.
-        // Some UG pages have no key: then keep the keys the song already has.
-        if (song.originalKey) {
-          setOriginalKey(song.originalKey);
-          if (bandKey === "") setBandKey(song.originalKey);
-        }
-        setCapo(song.capo);
-        const plain = plainTextFromMarkup(song.content);
-        setExisting(song.content);
-        setPasted(plain);
-        setInitialPlain(plain);
-        return;
-      }
-      setTitle(song.title);
-      setArtist(song.artist);
-      setOriginalKey(song.originalKey);
-      setBandKey(song.originalKey);
-      setCapo(song.capo);
-      setImported(song.content);
-      setPasted("");
+      const found = await api.importSong(form.link.trim());
+      // Nothing is stored until Save.
+      setForm((now) => now && withImport(now, found, form));
     } catch (e) {
       setMessage((e as Error).message);
       if (!editing) setMode("paste");
@@ -221,59 +86,29 @@ export default function SongFormPage() {
     }
   }
 
-  // Unchanged text sends the stored content as-is: converting back and forth can lose formatting.
-  const content =
-    editing && existing !== null && pasted === initialPlain
-      ? existing
-      : pasted.trim()
-        ? editing && existing !== null
-          ? mergeEditedText(existing, pasted)
-          : markupFromPlainText(pasted)
-        : (imported ?? existing ?? "");
-  const dirty =
-    baseline !== null &&
-    snapshotOf({ title, artist, link, spotify, originalKey, bandKey, capo, bpm, beatsPerBar, pasted, videos, videoLink }) !==
-      baseline;
+  const dirty = form !== null && isUnsaved(form);
   const { allowNavigation } = useUnsavedChanges(dirty);
-  // A song may have no key yet (an original nobody has worked out, or a song imported from a playlist).
-  const bpmValue = parseBpm(bpm);
-  const spotifyTrackId = parseSpotifyLink(spotify);
-  const needsTitle = title.trim() === "";
-  // The song to edit isn't here yet, or couldn't be loaded.
-  const waiting = editing && !loaded;
-  // A YouTube link still in its box isn't in the list yet (being checked, or not a video): saving would drop it.
-  const canSave =
-    !waiting && !needsTitle && bpmValue !== undefined && spotifyTrackId !== null && videoLink.trim() === "" && !saving;
+  const problems = form ? problemsOf(form) : [];
+  const needsTitle = problems.includes("title");
+  const wrongTempo = problems.includes("tempo");
+  const wrongSpotify = problems.includes("spotify");
+  const videoLinkLeft = problems.includes("videoLink");
+  const canSave = form !== null && problems.length === 0 && !saving;
 
   async function save() {
+    if (!form) return;
     setSaving(true);
     setMessage("");
     setConflict(null);
-    const input: SongInput = {
-      title: title.trim(),
-      artist: artist.trim(),
-      sourceUrl: link.trim() || null,
-      originalKey,
-      // No key means no band key either.
-      bandKey: originalKey ? bandKey || originalKey : "",
-      capo,
-      content,
-      // Empty means nobody has set it: stored as null, never a made-up tempo.
-      bpm: bpmValue ?? null,
-      beatsPerBar: beatsPerBar ? Number(beatsPerBar) : null,
-      // Save is off while the link isn't a song's link, so null never gets here.
-      spotifyTrackId: spotifyTrackId ?? "",
-      referenceVideos: videos.map((v) => ({ ...v, title: v.title.trim() })),
-    };
-    const patch = loaded ? changedFields(input, loaded) : input;
-    if (id && Object.keys(patch).length === 0) {
+    const changes = changesOf(form);
+    if (id && Object.keys(changes).length === 0) {
       // Nothing changed: nothing to save (and nothing that could clash with a bandmate's edit).
       allowNavigation();
       navigate(songPath(id, gigId));
       return;
     }
     try {
-      const song = id ? await api.updateSong(id, patch, loaded?.updatedAt) : await api.createSong(input);
+      const song = id ? await api.updateSong(id, changes, form.loaded?.updatedAt) : await api.createSong(inputOf(form));
       allowNavigation();
       navigate(songPath(song.id, gigId));
     } catch (e) {
@@ -285,8 +120,10 @@ export default function SongFormPage() {
   }
 
   async function removeSong() {
-    if (!id || !window.confirm(
-        `Delete "${title || "this song"}"?${isOriginal ? " This also deletes its recording." : ""} This cannot be undone.`,
+    if (!id || !form) return;
+    const isOriginal = Boolean(form.loaded?.trackId);
+    if (!window.confirm(
+        `Delete "${form.title || "this song"}"?${isOriginal ? " This also deletes its recording." : ""} This cannot be undone.`,
       )) return;
     setDeleting(true);
     setMessage("");
@@ -300,12 +137,10 @@ export default function SongFormPage() {
     }
   }
 
-  const detailsNeedFix = bpmValue === undefined;
-  const linksNeedFix = spotifyTrackId === null || videoLink.trim() !== "";
   const TABS = [
-    { key: "details", label: "Details", needsFix: detailsNeedFix },
+    { key: "details", label: "Details", needsFix: wrongTempo },
     { key: "chords", label: "Chords", needsFix: false },
-    { key: "links", label: "Links", needsFix: linksNeedFix },
+    { key: "links", label: "Links", needsFix: wrongSpotify || videoLinkLeft },
   ] as const;
   const panelClass = (key: typeof tab, extra: string) => `form-panel ${extra}${tab === key ? " active" : ""}`;
   // Pasted chords can be written or previewed; an imported sheet only has the preview.
@@ -322,7 +157,7 @@ export default function SongFormPage() {
         type="button"
         className="btn primary small"
         disabled={!canSave}
-        aria-describedby={needsTitle && !waiting ? "song-needs-title" : undefined}
+        aria-describedby={needsTitle ? "song-needs-title" : undefined}
         onClick={save}
       >
         Save
@@ -331,7 +166,7 @@ export default function SongFormPage() {
   );
 
   // No fields until the song is here: it would replace anything typed, and saving blanks would write them over the song.
-  if (waiting) {
+  if (!form) {
     return (
       <main className="page song-form">
         {formBar}
@@ -349,6 +184,8 @@ export default function SongFormPage() {
     );
   }
 
+  const content = contentOf(form);
+
   return (
     <main className="page song-form">
       {formBar}
@@ -359,7 +196,7 @@ export default function SongFormPage() {
         <ConflictNotice
           message={`${message} Reloading replaces what you typed here.`}
           onReload={() => {
-            fill(conflict);
+            setForm(formOf(conflict));
             setConflict(null);
             setMessage("");
           }}
@@ -367,7 +204,7 @@ export default function SongFormPage() {
       ) : (
         message && <p className="error" role="alert">{message}</p>
       )}
-      {videoLink.trim() !== "" && (
+      {videoLinkLeft && (
         <p className="muted">To save, clear the YouTube link box, or fix the link so its video is added.</p>
       )}
 
@@ -394,29 +231,30 @@ export default function SongFormPage() {
         <section id="song-panel-details" role="tabpanel" aria-label="Details fields" className={panelClass("details", "panel-details")}>
           <label className="field">
             Title
-            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <input className="input" value={form.title} onChange={(e) => change({ title: e.target.value })} />
           </label>
           <label className="field">
             Artist
-            <input className="input" value={artist} onChange={(e) => setArtist(e.target.value)} />
+            <input className="input" value={form.artist} onChange={(e) => change({ artist: e.target.value })} />
           </label>
           <div className="field-row">
             <label className="field">
               Original key
               <select
                 className="input"
-                value={originalKey}
+                value={form.originalKey}
                 onChange={(e) => {
-                  setOriginalKey(e.target.value);
-                  // A song nobody transposed is played as written: correcting its key mustn't move its chords.
-                  if (!editing || loaded?.bandKey === loaded?.originalKey) setBandKey(e.target.value);
+                  const key = e.target.value;
+                  setForm((now) => now && withOriginalKey(now, key));
                 }}
               >
                 <option value="">Choose...</option>
                 {ALL_KEYS.map((k) => (
                   <option key={k} value={k}>{k}</option>
                 ))}
-                {originalKey && !ALL_KEYS.includes(originalKey) && <option value={originalKey}>{originalKey}</option>}
+                {form.originalKey && !ALL_KEYS.includes(form.originalKey) && (
+                  <option value={form.originalKey}>{form.originalKey}</option>
+                )}
               </select>
             </label>
             <label className="field">
@@ -425,9 +263,9 @@ export default function SongFormPage() {
                 className="input"
                 type="number"
                 min={0}
-                max={12}
-                value={capo}
-                onChange={(e) => setCapo(Math.max(0, Math.min(12, Number(e.target.value) || 0)))}
+                max={MAX_CAPO}
+                value={form.capo}
+                onChange={(e) => change({ capo: Math.max(0, Math.min(MAX_CAPO, Number(e.target.value) || 0)) })}
               />
             </label>
           </div>
@@ -441,16 +279,16 @@ export default function SongFormPage() {
                 min={MIN_BPM}
                 max={MAX_BPM}
                 step={1}
-                value={bpm}
+                value={form.bpm}
                 placeholder="Not set"
-                aria-invalid={bpmValue === undefined}
-                aria-describedby={bpmValue === undefined ? "song-tempo-error" : undefined}
-                onChange={(e) => setBpm(e.target.value)}
+                aria-invalid={wrongTempo}
+                aria-describedby={wrongTempo ? "song-tempo-error" : undefined}
+                onChange={(e) => change({ bpm: e.target.value })}
               />
             </label>
             <label className="field">
               Beats per bar
-              <select className="input" value={beatsPerBar} onChange={(e) => setBeatsPerBar(e.target.value)}>
+              <select className="input" value={form.beatsPerBar} onChange={(e) => change({ beatsPerBar: e.target.value })}>
                 <option value="">{"—"}</option>
                 {BEATS_PER_BAR.map((n) => (
                   <option key={n} value={String(n)}>{n}</option>
@@ -458,7 +296,7 @@ export default function SongFormPage() {
               </select>
             </label>
           </div>
-          {bpmValue === undefined && (
+          {wrongTempo && (
             <FieldError id="song-tempo-error">{`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM}.`}</FieldError>
           )}
           {editing && (
@@ -476,19 +314,24 @@ export default function SongFormPage() {
             <input
               className="input"
               type="url"
-              value={spotify}
+              value={form.spotify}
               placeholder="https://open.spotify.com/track/..."
-              aria-invalid={spotifyTrackId === null}
-              aria-describedby={spotifyTrackId === null ? "song-spotify-error" : undefined}
-              onChange={(e) => setSpotify(e.target.value)}
+              aria-invalid={wrongSpotify}
+              aria-describedby={wrongSpotify ? "song-spotify-error" : undefined}
+              onChange={(e) => change({ spotify: e.target.value })}
             />
           </label>
-          {spotifyTrackId === null && (
+          {wrongSpotify && (
             <FieldError id="song-spotify-error">
-              {isSpotifyShortLink(spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}
+              {isSpotifyShortLink(form.spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}
             </FieldError>
           )}
-          <ReferenceVideosEditor videos={videos} onVideosChange={setVideos} draft={videoLink} onDraftChange={setVideoLink} />
+          <ReferenceVideosEditor
+            videos={form.videos}
+            onVideosChange={(videos) => change({ videos })}
+            draft={form.videoLink}
+            onDraftChange={(videoLink) => change({ videoLink })}
+          />
         </section>
 
         <section id="song-panel-chords" role="tabpanel" aria-label="Chords fields" className={panelClass("chords", "panel-chords")}>
@@ -509,13 +352,13 @@ export default function SongFormPage() {
                 <input
                   className="input"
                   type="url"
-                  value={link}
-                  onChange={(e) => setLink(e.target.value)}
+                  value={form.link}
+                  onChange={(e) => change({ link: e.target.value })}
                   placeholder="https://tabs.ultimate-guitar.com/..."
                 />
               </label>
               {(mode === "link" || editing) && (
-                <button type="button" className="btn" onClick={doImport} disabled={!link.trim() || importing}>
+                <button type="button" className="btn" onClick={doImport} disabled={!form.link.trim() || importing}>
                   {importing ? "Importing..." : "Import"}
                 </button>
               )}
@@ -560,8 +403,8 @@ export default function SongFormPage() {
                   rows={12}
                   wrap="off"
                   style={{ fontSize: `${editorSize}px` }}
-                  value={pasted}
-                  onChange={(e) => setPasted(e.target.value)}
+                  value={form.chords}
+                  onChange={(e) => change({ chords: e.target.value })}
                   placeholder={editing ? "Fix chords here. Leave empty to keep the current chords" : "Paste chords above the lyrics"}
                 />
               </label>

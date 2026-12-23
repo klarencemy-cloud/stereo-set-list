@@ -1,9 +1,9 @@
-import { CHUNK_SIZE, COULD_NOT_READ_PHOTO, LIMITS, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types.js";
+import { CHUNK_SIZE, COULD_NOT_READ_PHOTO, LIMITS, MAX_AUDIO_BYTES, MAX_CAPO, MAX_COVER_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types.js";
 import type { BaseVersion, Gig, GigInput, ReferenceVideo, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types.js";
 import { fromSongIds, setlistOf, songIdsOf } from "../../../src/shared/setlist.js";
-import { toSongSummary } from "../../../src/shared/song.js";
+import { fillMissingFields, SONG_FIELDS, toSongSummary, withKeys, type LaterFields } from "../../../src/shared/song.js";
 import { isValidKey } from "../../../src/shared/transpose.js";
-import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../../src/shared/metronome.js";
+import { BEATS_PER_BAR, isTempo, MAX_BPM, MIN_BPM } from "../../../src/shared/metronome.js";
 import { songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from "../../../src/shared/playlist.js";
 import { isSpotifyTrackId } from "../../../src/shared/spotify.js";
 import { isYoutubeVideoId, MAX_START } from "../../../src/shared/youtube.js";
@@ -35,17 +35,8 @@ export class ConflictError extends Error {
   }
 }
 
-const SONG_FIELDS = [
-  "title", "artist", "sourceUrl", "originalKey", "bandKey", "capo", "content", "bpm", "beatsPerBar", "spotifyTrackId",
-  "referenceVideos",
-] as const;
 /** Song fields an older client may leave out of a create, and what they are stored as (unknown). */
-const OPTIONAL_SONG_FIELDS: Partial<Record<(typeof SONG_FIELDS)[number], unknown>> = {
-  bpm: null,
-  beatsPerBar: null,
-  spotifyTrackId: "",
-  referenceVideos: [],
-};
+const OPTIONAL_SONG_FIELDS: Partial<SongInput> = fillMissingFields({});
 
 function checkReferenceVideos(v: unknown): ReferenceVideo[] {
   if (!Array.isArray(v)) throw new ValidationError("referenceVideos must be a list");
@@ -73,7 +64,7 @@ function checkString(field: string, v: unknown, max: number): string {
   return v;
 }
 
-function checkSongField(field: (typeof SONG_FIELDS)[number], v: unknown): unknown {
+function checkSongField(field: keyof SongInput, v: unknown): unknown {
   switch (field) {
     case "title":
       if (typeof v === "string" && !v.trim()) throw new ValidationError("title is required");
@@ -92,12 +83,12 @@ function checkSongField(field: (typeof SONG_FIELDS)[number], v: unknown): unknow
       }
       return v;
     case "capo":
-      if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 12) {
-        throw new ValidationError("capo must be a whole number from 0 to 12");
+      if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > MAX_CAPO) {
+        throw new ValidationError(`capo must be a whole number from 0 to ${MAX_CAPO}`);
       }
       return v;
     case "bpm":
-      if (v !== null && (typeof v !== "number" || !Number.isInteger(v) || v < MIN_BPM || v > MAX_BPM)) {
+      if (v !== null && !isTempo(v)) {
         throw new ValidationError(`bpm must be empty or a whole number from ${MIN_BPM} to ${MAX_BPM}`);
       }
       return v;
@@ -131,16 +122,6 @@ function cleanSong(input: unknown, partial: boolean): Partial<SongInput> {
     out[f] = checkSongField(f, src[f]);
   }
   return out as Partial<SongInput>;
-}
-
-/**
- * Makes the two keys agree. A song may have no key yet (an original nobody has worked out, or a
- * song imported from a playlist before its chords); then the band key is empty too. A song that
- * gets a key but no band key starts in its original key.
- */
-function withKeys<T extends Pick<Song, "originalKey" | "bandKey">>(song: T): T {
-  if (song.originalKey === "") return { ...song, bandKey: "" };
-  return song.bandKey === "" ? { ...song, bandKey: song.originalKey } : song;
 }
 
 function checkSongIds(v: unknown): string[] {
@@ -331,31 +312,27 @@ function checkTracks(v: unknown): PlaylistTrack[] {
 }
 
 /** A new song nobody has filled in yet. */
-function blankSong({ id, title, artist, trackId, spotifyTrackId = "" }: {
+function blankSong({ id, title, artist, trackId, spotifyTrackId }: {
   id: string;
   title: string;
   artist: string;
   trackId?: string;
   spotifyTrackId?: string;
 }): Song {
-  return {
+  return fillMissingFields({
     id,
     title,
     artist,
     sourceUrl: null,
-    // Nobody has said what key it is in yet: leave it empty rather than invent one.
+    // Nobody has said what key it is in yet, nor its tempo: leave them empty rather than invent them.
     originalKey: "",
     bandKey: "",
     capo: 0,
     content: "",
-    // Nor its tempo.
-    bpm: null,
-    beatsPerBar: null,
     spotifyTrackId,
-    referenceVideos: [],
     ...(trackId !== undefined ? { trackId } : {}),
     updatedAt: new Date().toISOString(),
-  };
+  });
 }
 
 /** How many songs a playlist import saves at the same time. */
@@ -364,18 +341,12 @@ const IMPORT_AT_ONCE = 10;
 /** How many times a conditional write is re-applied to a record that changed under it before giving up. */
 export const WRITE_ATTEMPTS = 5;
 
-/** A song as stored; songs saved before tempo (or the original recording) existed lack those fields. */
-type StoredSong = Omit<Song, "bpm" | "beatsPerBar"> & Partial<Pick<Song, "bpm" | "beatsPerBar">>;
+/** A song as stored; one saved before a field existed lacks it. */
+type StoredSong = Omit<Song, keyof LaterFields> & Partial<LaterFields>;
 
 /** Every song read goes through this, so get, list, update and import can't disagree. */
 function toSong(stored: StoredSong): Song {
-  return {
-    ...stored,
-    bpm: stored.bpm ?? null,
-    beatsPerBar: stored.beatsPerBar ?? null,
-    spotifyTrackId: stored.spotifyTrackId ?? "",
-    referenceVideos: stored.referenceVideos ?? [],
-  };
+  return fillMissingFields(stored);
 }
 
 type StoredGig = {

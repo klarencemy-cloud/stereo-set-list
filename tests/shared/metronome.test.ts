@@ -10,3 +10,8 @@ describe("tempo constants", () => {
     expect(schedule.clampBpm(500)).toBe(300);
   });
 });
+
+describe("isTempo", () => {
+  it.each([30, 96, 300])("takes %s", (bpm) => expect(shared.isTempo(bpm)).toBe(true));
+  it.each([29, 301, 96.5, Number.NaN, "96", null, undefined])("refuses %s", (bpm) => expect(shared.isTempo(bpm)).toBe(false));
+});
