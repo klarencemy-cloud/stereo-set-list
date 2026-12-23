@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shownSheet, songTempo, toSongSummary } from "../../src/shared/song";
+import { SONG_FIELDS, shownSheet, songTempo, toSongSummary, withKeys, withMissingFields } from "../../src/shared/song";
 import type { Song } from "../../src/shared/types";
 
 const song: Song = {
@@ -23,6 +23,41 @@ describe("songTempo", () => {
   });
   it("passes a known tempo through", () => {
     expect(songTempo({ bpm: 100, beatsPerBar: 6 })).toEqual({ bpm: 100, beatsPerBar: 6 });
+  });
+});
+
+describe("SONG_FIELDS", () => {
+  it("lists every field the band can fill in, and none the server sets itself", () => {
+    expect([...SONG_FIELDS].sort()).toEqual([
+      "artist", "bandKey", "beatsPerBar", "bpm", "capo", "content", "originalKey", "referenceVideos", "sourceUrl",
+      "spotifyTrackId", "title",
+    ]);
+  });
+});
+
+describe("withMissingFields", () => {
+  const empty = { bpm: null, beatsPerBar: null, spotifyTrackId: "", referenceVideos: [] };
+  it("reads fields an older song was saved without as empty, and keeps the rest", () => {
+    expect(withMissingFields({ title: "T", bpm: 96 })).toEqual({ title: "T", ...empty, bpm: 96 });
+  });
+  it("reads a stored null the same way", () => {
+    expect(withMissingFields({ spotifyTrackId: null, referenceVideos: null } as never)).toEqual(empty);
+  });
+  it("keeps the fields a song has", () => {
+    const full = { bpm: 96, beatsPerBar: 3, spotifyTrackId: "4uLU6hMCjMI75M1A2tKUQC", referenceVideos: [{ videoId: "dQw4w9WgXcQ", start: 5, title: "Live" }] };
+    expect(withMissingFields(full)).toEqual(full);
+  });
+});
+
+describe("withKeys", () => {
+  it("clears the band key of a song with no original key", () => {
+    expect(withKeys({ originalKey: "", bandKey: "A" })).toEqual({ originalKey: "", bandKey: "" });
+  });
+  it("starts a song with no band key in its original key", () => {
+    expect(withKeys({ originalKey: "G", bandKey: "" })).toEqual({ originalKey: "G", bandKey: "G" });
+  });
+  it("keeps a band key that differs", () => {
+    expect(withKeys({ originalKey: "G", bandKey: "A" })).toEqual({ originalKey: "G", bandKey: "A" });
   });
 });
 

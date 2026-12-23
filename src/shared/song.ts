@@ -1,18 +1,60 @@
 import { transposeContent } from "./sheet.js";
 import type { Spelling } from "./transpose.js";
-import type { Song, SongSummary } from "./types.js";
+import type { Song, SongInput, SongSummary } from "./types.js";
+
+// Typed so that a field added to SongInput and forgotten here fails the build.
+const IS_SONG_FIELD: Record<keyof SongInput, true> = {
+  title: true,
+  artist: true,
+  sourceUrl: true,
+  originalKey: true,
+  bandKey: true,
+  capo: true,
+  content: true,
+  bpm: true,
+  beatsPerBar: true,
+  spotifyTrackId: true,
+  referenceVideos: true,
+};
+/** Every field the band can fill in: what the form compares and sends, and what the server checks and stores. */
+export const SONG_FIELDS = Object.keys(IS_SONG_FIELD) as readonly (keyof SongInput)[];
+
+/** Fields added after the first songs were saved. */
+type LaterFields = Required<Pick<Song, "bpm" | "beatsPerBar" | "spotifyTrackId" | "referenceVideos">>;
+
+/**
+ * A song with every field there. One saved before a field existed (or an offline copy, or one sent by an older
+ * client) lacks it: that means nobody has filled it in, never a made-up value.
+ */
+export function withMissingFields<T extends Partial<LaterFields>>(song: T): T & LaterFields {
+  return {
+    ...song,
+    bpm: song.bpm ?? null,
+    beatsPerBar: song.beatsPerBar ?? null,
+    spotifyTrackId: song.spotifyTrackId ?? "",
+    referenceVideos: song.referenceVideos ?? [],
+  };
+}
+
+/**
+ * Makes the two keys agree. A song may have no key yet (an original nobody has worked out, or a
+ * song imported from a playlist before its chords); then the band key is empty too. A song that
+ * gets a key but no band key starts in its original key.
+ */
+export function withKeys<T extends Pick<Song, "originalKey" | "bandKey">>(song: T): T {
+  if (song.originalKey === "") return { ...song, bandKey: "" };
+  return song.bandKey === "" ? { ...song, bandKey: song.originalKey } : song;
+}
 
 /** A song as it appears in lists: no sheet, just whether it has one. Every list goes through this. */
 export function toSongSummary({ content, ...rest }: Song): SongSummary {
   return { ...rest, hasChords: content.trim() !== "" };
 }
 
-/**
- * The song's tempo, unknown as null. Copies saved before the fields existed (offline, or an older
- * server) have them missing; this reads that as unknown too.
- */
+/** The song's tempo, unknown (or missing, on an older copy) as null. */
 export function songTempo(song: Pick<Song, "bpm" | "beatsPerBar">): { bpm: number | null; beatsPerBar: number | null } {
-  return { bpm: song.bpm ?? null, beatsPerBar: song.beatsPerBar ?? null };
+  const { bpm, beatsPerBar } = withMissingFields(song);
+  return { bpm, beatsPerBar };
 }
 
 /**
