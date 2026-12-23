@@ -1,8 +1,8 @@
 import type { Config } from "@netlify/functions";
-import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http";
-import { storeKV } from "./lib/store";
-import { parseRange } from "./lib/range";
-import { makeRepo, ValidationError, type Repo } from "./lib/repo";
+import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http.js";
+import { storeKV } from "./lib/store.js";
+import { parseRange } from "./lib/range.js";
+import { makeRepo, ValidationError, type Repo } from "./lib/repo.js";
 
 /** An upload that is still incomplete after this long is treated as abandoned. */
 const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000;

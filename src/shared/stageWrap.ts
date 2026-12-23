@@ -1,8 +1,8 @@
-import { plainOfLine, plainOfParts } from "./sheet";
-import type { SheetPart } from "./sheet";
-import { pairSegments } from "./chordPairs";
-import type { PairSegment } from "./chordPairs";
-import type { StageRow } from "./stage";
+import { plainOfLine, plainOfParts } from "./sheet.js";
+import type { SheetPart } from "./sheet.js";
+import { pairSegments } from "./chordPairs.js";
+import type { PairSegment } from "./chordPairs.js";
+import type { StageRow } from "./stage.js";
 
 /*
  * Lines too wide for a stage column, broken into rows that fit: a chord line together with the lyric under it, or a

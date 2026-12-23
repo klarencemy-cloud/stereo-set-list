@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
-import { PlaylistError, importPlaylist } from "./lib/spotify";
-import { linkImportEndpoint } from "./lib/http";
+import { PlaylistError, importPlaylist } from "./lib/spotify.js";
+import { linkImportEndpoint } from "./lib/http.js";
 
 const UNREADABLE = "Couldn't read that playlist. Paste the track list instead.";
 const MESSAGES = {

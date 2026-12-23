@@ -1,8 +1,8 @@
 import type { Config } from "@netlify/functions";
-import type { BaseVersion, SongInput } from "../../src/shared/types";
-import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http";
-import { storeKV } from "./lib/store";
-import { makeRepo, type Repo } from "./lib/repo";
+import type { BaseVersion, SongInput } from "../../src/shared/types.js";
+import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http.js";
+import { storeKV } from "./lib/store.js";
+import { makeRepo, type Repo } from "./lib/repo.js";
 
 export function makeSongsHandler(repo: Repo) {
   return guard(async (req) => {

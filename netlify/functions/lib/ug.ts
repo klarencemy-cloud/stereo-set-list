@@ -1,4 +1,4 @@
-import type { ImportedSong } from "../../../src/shared/types";
+import type { ImportedSong } from "../../../src/shared/types.js";
 
 export type ImportErrorCode = "not_ug" | "blocked" | "parse";
 

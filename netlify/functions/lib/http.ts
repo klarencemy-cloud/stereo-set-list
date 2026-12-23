@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError, ValidationError } from "./repo";
+import { ConflictError, NotFoundError, ValidationError } from "./repo.js";
 
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

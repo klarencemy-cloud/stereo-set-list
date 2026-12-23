@@ -3,6 +3,7 @@ import { NavLink, RouterProvider, Route, Routes, ScrollRestoration, createBrowse
 import { SITE_NAME } from "./config";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { usePageTitle } from "./components/usePageTitle";
+import NewAddressNotice from "./components/NewAddressNotice";
 import { NowPlayingProvider } from "./components/NowPlaying";
 import { CalendarIcon, DiscIcon, NoteIcon, SlidersIcon } from "./components/Icons";
 import SongsPage from "./pages/SongsPage";
@@ -55,6 +56,7 @@ export function AppRoutes() {
           </NavLink>
         </nav>
       </header>
+      <NewAddressNotice address={import.meta.env.VITE_NEW_ADDRESS} />
       <ErrorBoundary resetKey={location.pathname}>
         <Routes>
           <Route path="/" element={<GigsPage />} />

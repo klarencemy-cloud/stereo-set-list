@@ -45,24 +45,34 @@ npm run build
 
 With Chrome installed, `npm run check:covered` also checks that nothing on the screen covers a button or a line of a song.
 
-## Deploy on Netlify (free plan)
+## Deploy on Vercel (free Hobby plan)
+
+Hobby is for non-commercial use. Songs, gigs and mp3s are stored in a [Supabase](https://supabase.com) project (its free plan is enough), set up with the files in `supabase/migrations/`.
 
 1. Push this repository to GitHub.
-2. In Netlify, choose **Add new site → Import an existing project**, then pick the GitHub repository.
-3. Netlify reads the settings from `netlify.toml`, so you don't need to change anything:
-   - Build command: `npm run build`
-   - Publish directory: `dist`
-   - Functions directory: `netlify/functions`
-   - Node version: 22
-4. Deploy. Songs, gigs and mp3s are stored in Netlify Blobs, which comes with the site, so no other account or database is needed.
+2. In Vercel, choose **Add New → Project**, then import the GitHub repository. The project's name becomes the site's address (`<name>.vercel.app`). Choose it with care: phones keep stage notes, settings and saved gigs per address, so changing it later loses them.
+3. Leave the build settings alone: Vercel reads them from `vercel.json`.
+4. Before you deploy, add these environment variables:
 
-The free plan has a monthly usage limit. If it runs out, Netlify pauses the whole site until the next month.
+   | Name | Production | Preview |
+   |---|---|---|
+   | `STORAGE_BACKEND` | `supabase` | `supabase` |
+   | `STORAGE_NAMESPACE` | `prod` | `dev` |
+   | `SUPABASE_URL` | your project's URL | same |
+   | `SUPABASE_SECRET_KEY` (mark it Sensitive) | your project's secret key | same |
+
+   Preview deployments then use data of their own, never the band's.
+5. Deploy, then set **Settings → General → Node.js Version** to 22.x.
+
+Supabase pauses a free project after about a week without visits. If the site stops loading songs, open the Supabase dashboard and restore the project.
+
+The site also still deploys to Netlify from the same code, with the settings in `netlify.toml` and the same environment variables.
 
 ### Check after the first deploy
 
 - Open `/api/songs`. It should show `[]` or a list.
-- Open a song link directly (for example reload a song's page). It should load the song, not a Netlify error page.
-- Import an Ultimate Guitar link. Ultimate Guitar may block requests from Netlify's servers; if so, the site switches to the paste box.
+- Open a song link directly (for example reload a song's page). It should load the song, not a Vercel error page.
+- Import an Ultimate Guitar link. Ultimate Guitar may block requests from Vercel's servers; if so, the site switches to the paste box.
 - Transpose a song on one phone, then reload it on another phone. Both should show the same key.
 
 ## Notes for this computer

@@ -1,6 +1,6 @@
-import { transposeContent } from "./sheet";
-import type { Spelling } from "./transpose";
-import type { Song, SongSummary } from "./types";
+import { transposeContent } from "./sheet.js";
+import type { Spelling } from "./transpose.js";
+import type { Song, SongSummary } from "./types.js";
 
 /** A song as it appears in lists: no sheet, just whether it has one. Every list goes through this. */
 export function toSongSummary({ content, ...rest }: Song): SongSummary {

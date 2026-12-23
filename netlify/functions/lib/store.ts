@@ -1,5 +1,5 @@
-import { blobsKV, type KV } from "./kv";
-import { isValidNamespace, supabaseKV } from "./supabaseKV";
+import { blobsKV, type KV } from "./kv.js";
+import { isValidNamespace, supabaseKV } from "./supabaseKV.js";
 
 /**
  * The store the functions use, chosen by STORAGE_BACKEND: Netlify Blobs (unset, empty or "blobs")

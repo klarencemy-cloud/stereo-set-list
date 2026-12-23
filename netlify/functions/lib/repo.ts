@@ -1,15 +1,15 @@
-import { CHUNK_SIZE, COULD_NOT_READ_PHOTO, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types";
-import type { BaseVersion, Gig, GigInput, ReferenceVideo, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types";
-import { fromSongIds, setlistOf, songIdsOf } from "../../../src/shared/setlist";
-import { toSongSummary } from "../../../src/shared/song";
-import { isValidKey } from "../../../src/shared/transpose";
-import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../../src/shared/metronome";
-import { songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from "../../../src/shared/playlist";
-import { isSpotifyTrackId } from "../../../src/shared/spotify";
-import { isYoutubeVideoId, MAX_START } from "../../../src/shared/youtube";
-import type { KV } from "./kv";
-import { partSlice, type ByteSpan } from "./range";
-import { fetchSpotifyCover, isSpotifyImageUrl } from "./spotify";
+import { CHUNK_SIZE, COULD_NOT_READ_PHOTO, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types.js";
+import type { BaseVersion, Gig, GigInput, ReferenceVideo, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types.js";
+import { fromSongIds, setlistOf, songIdsOf } from "../../../src/shared/setlist.js";
+import { toSongSummary } from "../../../src/shared/song.js";
+import { isValidKey } from "../../../src/shared/transpose.js";
+import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../../src/shared/metronome.js";
+import { songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from "../../../src/shared/playlist.js";
+import { isSpotifyTrackId } from "../../../src/shared/spotify.js";
+import { isYoutubeVideoId, MAX_START } from "../../../src/shared/youtube.js";
+import type { KV } from "./kv.js";
+import { partSlice, type ByteSpan } from "./range.js";
+import { fetchSpotifyCover, isSpotifyImageUrl } from "./spotify.js";
 
 export class ValidationError extends Error {
   constructor(message: string) {

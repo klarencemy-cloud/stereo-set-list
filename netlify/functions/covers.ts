@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
-import { guard, json, methodNotAllowed, notFound, routeParts } from "./lib/http";
-import { storeKV } from "./lib/store";
-import { makeRepo, type Repo } from "./lib/repo";
+import { guard, json, methodNotAllowed, notFound, routeParts } from "./lib/http.js";
+import { storeKV } from "./lib/store.js";
+import { makeRepo, type Repo } from "./lib/repo.js";
 
 /**
  * Gig cover photos. POST stores a photo (the phone has already shrunk it) and answers its id, which a gig save

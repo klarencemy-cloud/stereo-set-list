@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { KV } from "./kv";
+import type { KV } from "./kv.js";
 
 export interface SupabaseKVOptions {
   url: string;

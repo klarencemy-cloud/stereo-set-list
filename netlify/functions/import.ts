@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
-import { ImportError, importFromUg } from "./lib/ug";
-import { linkImportEndpoint } from "./lib/http";
+import { ImportError, importFromUg } from "./lib/ug.js";
+import { linkImportEndpoint } from "./lib/http.js";
 
 const MESSAGES = {
   not_ug: "That link isn't an Ultimate Guitar chords page",

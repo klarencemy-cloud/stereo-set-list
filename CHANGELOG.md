@@ -2,6 +2,14 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: A new address
+
+### Changed
+
+- **Stereo Set has a new web address.** The old address keeps working for now, with the same songs, gigs and recordings, and shows a link to the new one.
+- **Your stage notes and settings come with you.** Open the old address on your phone and tap **Go to the new address**: your stage notes, colours, text sizes, scroll speeds, and tuner and metronome settings are carried over. Anything already set at the new address is kept.
+- **Save your gigs for offline again at the new address.** Gigs saved for offline at the old one stay there. Then add the new address to your home screen and delete the old icon.
+
 ## Unreleased: Grey shapes while a page loads
 
 ### Changed

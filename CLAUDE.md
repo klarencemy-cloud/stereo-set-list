@@ -14,7 +14,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Architecture
 
-Private band site (setlists, chord sheets, mp3s). React 18 + react-router SPA on Netlify, with Netlify Functions as the API. Storage is Netlify Blobs or Supabase (Postgres table `public.kv` plus private Storage bucket `band`), chosen by `STORAGE_BACKEND` in `netlify/functions/lib/store.ts`; the browser never talks to Supabase. There is no auth by design.
+Private band site (setlists, chord sheets, mp3s). React 18 + react-router SPA with serverless functions as the API, deployed to two hosts from the same code: Netlify and Vercel. Storage is Netlify Blobs or Supabase (Postgres table `public.kv` plus private Storage bucket `band`), chosen by `STORAGE_BACKEND` in `netlify/functions/lib/store.ts`; the browser never talks to Supabase. There is no auth by design.
+
+Hosting is moving from Netlify to **Vercel** (`docs/superpowers/plans/2026-12-23-vercel-migration.md`; not live there yet): project `stereo-set-list`, team `kla14`, free Hobby plan, functions in Singapore (`sin1`) beside the database. `api/*.ts` are thin entry points that hand Vercel the handlers in `netlify/functions/*.ts`, and `vercel.json` holds the addresses, region and headers. A new function needs both a `netlify/functions/<name>.ts` and an `api/<name>.ts`, plus a place in `vercel.json`'s first rewrite if it has addresses longer than `/api/<name>`; `tests/server/vercelRouting.test.ts` fails otherwise. The Netlify site keeps working on the same Supabase data and is the way back, so don't remove or rename its files (`netlify/functions/`, `netlify.toml`, `public/_redirects`, `public/_headers`). Blobs can't be used on Vercel: there `STORAGE_BACKEND` must be `supabase`. `VITE_NEW_ADDRESS`, set only on Netlify once the move is done, makes the old address show `NewAddressNotice`, whose link carries the phone's `stereo-set:` settings to the new one (`src/app/moveDevice.ts`).
 
 The live site runs on **Supabase** since 2026-12-19: project `stereo-set-list` (ref `nlbagdhhyuzedyedtoam`, Singapore, free plan, so it pauses after about a week without visits). Netlify's Production context sets `STORAGE_BACKEND=supabase` and `STORAGE_NAMESPACE=prod`; Deploy Previews and branch deploys use `dev`. Netlify applies changed settings to functions only on a newly built deploy, never on republishing an old one. Blobs still holds the data as it was before the switch and is the way back (clear Production `STORAGE_BACKEND`, build a new deploy, and first copy back edits with `copy-store --from supabase --to blobs --namespace prod`); don't remove Blobs from the code until the user says so. The user's other Supabase project (ref `swroarnwyxuyfqykmwcz`) belongs to another app: never read, write or migrate it.
 
@@ -32,7 +34,7 @@ The live site runs on **Supabase** since 2026-12-19: project `stereo-set-list` (
 - `src/app/` — the SPA: `api.ts` (fetch wrapper), `pages/`, `components/` (including hooks like `useAutoscroll`, `useWakeLock`, `useFontSize`, `useSwipe`), `offline.ts` / `songCache.ts` (offline song caching).
 - `src/app/tuner/` and `src/app/metronome/` — the `/tools` page's audio tools (the song page's metronome, `SongMetronome`, reuses the Tools metronome's controls, on that phone only, but never shares the Tools tempo: each song starts at its own saved tempo). The maths (`pitch.ts`, `schedule.ts`) is pure and unit-tested; the Web Audio and microphone code lives in the `use*` hooks (shared helpers in `src/app/audio.ts`).
 - `src/sw/` — offline service worker. It is a **second Vite rollup entry** emitted as `/sw.js` (see `vite.config.ts`). `sw.ts` must import only from `./strategy` so the build produces one self-contained classic-worker file. Caching logic lives in `strategy.ts` so it is unit-testable.
-- Routing: `public/_redirects` provides the SPA fallback in production; `netlify.toml` `[dev]` runs Vite as a custom framework, so don't add redirect rules to `netlify.toml`.
+- Routing: `public/_redirects` provides the SPA fallback on Netlify, and the second rewrite in `vercel.json` on Vercel; `netlify.toml` `[dev]` runs Vite as a custom framework, so don't add redirect rules to `netlify.toml`.
 
 ## Testing
 
@@ -40,6 +42,7 @@ Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app
 
 ## Conventions (learned from past bugs)
 
+- Relative imports in `api/`, `netlify/functions/` and `src/shared/` end in `.js` (`./repo.js` for `repo.ts`). Vercel compiles each file on its own and Node needs the ending: without it everything builds and every request then crashes. `tests/server/importExtensions.test.ts` checks.
 - Optimistic saves (e.g. `GigPage.save`) resolve `true`/`false`. Never clear what the user entered (typed text, ticked songs, search) until the save resolved `true`; a failed save must leave it in place to retry.
 - When the same resource can be read more than one way (e.g. `getGig` and `listGigs`), every read path goes through the same normalising helper, so the responses can't disagree.
 - Don't invent placeholder data. If a value isn't known, store it empty and show it as unknown in the UI (an original song with no key has `originalKey: ""`; the app shows `?` or nothing, never a made-up `C`).
@@ -52,6 +55,8 @@ Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app
 ## Environment quirks
 
 `package.json` `overrides` swaps Rollup for `@rollup/wasm-node` because Windows Application Control blocks the native binary on the author's machine. Leave it in place.
+
+`vercel build` and `vercel dev` can't run on this machine (Windows blocks the symlinks they make), so local development stays on `npm run dev` (`netlify dev`), and Vercel is checked on a real preview deployment.
 
 Design specs and plans live in `docs/superpowers/`; `CHANGELOG.md` tracks releases.
 
