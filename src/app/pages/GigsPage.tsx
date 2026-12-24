@@ -9,6 +9,7 @@ import { usePageTitle } from "../components/usePageTitle";
 import PlaylistImport from "../components/PlaylistImport";
 import { GigsSkeleton } from "../components/Skeleton";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
+import { GigTimePlaceFields, GigTimePlaceLine } from "../components/GigTimePlace";
 import { usePickedPhoto } from "../components/usePickedPhoto";
 import { gigSongIds, songCountText } from "../components/gigSongs";
 import { stageEntry } from "../components/songInGig";
@@ -23,6 +24,7 @@ export default function GigsPage() {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
+  const [timePlace, setTimePlace] = useState({ start: "", location: "" });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   // The optional playlist: null until "Import Playlist" is opened.
@@ -64,7 +66,7 @@ export default function GigsPage() {
       // Reuses songs that already exist, so trying again after a failed save makes no copies.
       const songs = tracks.length > 0 ? await api.importSongs(tracks) : [];
       const setlist = songs.map((s) => ({ type: "song" as const, songId: s.id }));
-      const input: GigInput = { name: name.trim(), date, setlist };
+      const input: GigInput = { name: name.trim(), date, ...timePlace, setlist };
       // Uploaded on every try: the server throws away the photo of a save that failed.
       if (photo) input.cover = await api.uploadCover(photo.blob);
       // The server uses it only when no photo was added.
@@ -114,6 +116,7 @@ export default function GigsPage() {
             Date
             <input className="input" type="date" min={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
+          <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />
           {showPlaylist ? (
             <PlaylistImport songs={allSongs ?? []} onTicked={setTicked} onCover={setPlaylistCover} disabled={saving} />
           ) : (
@@ -187,6 +190,7 @@ function NextGigCard({ gig, today }: { gig: Gig; today: string }) {
           <span className="key-chip when-chip">{whenLabel(gig.date, today)}</span>
           <h3>{gig.name}</h3>
           <span className="muted">{formatGigDate(gig.date)} · {songCount(gig)}</span>
+          <GigTimePlaceLine gig={gig} />
         </span>
       </Link>
       <div className="next-gig-actions">
@@ -212,6 +216,7 @@ function GigRows({ gigs }: { gigs: Gig[] }) {
             <span className="grow">
               <strong>{g.name}</strong>
               <span className="muted block">{formatGigDate(g.date)} · {songCount(g)}</span>
+              <GigTimePlaceLine gig={g} />
             </span>
             <ChevronRightIcon />
           </Link>

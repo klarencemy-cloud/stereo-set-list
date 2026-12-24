@@ -34,6 +34,7 @@ vi.mock("../../src/app/offline", async () => {
 
 import { api, ApiError } from "../../src/app/api";
 import { NOT_READY, canSaveOffline, saveGigForOffline } from "../../src/app/offline";
+import { FROM_CALENDAR } from "../../src/app/calendarPlace";
 import GigPage from "../../src/app/pages/GigPage";
 import { clearLists, loadList, peekList } from "../../src/app/listCache";
 import { loadGigAndSongs, clearSongCache } from "../../src/app/songCache";
@@ -68,14 +69,14 @@ const saveSetlist = () => fireEvent.click(screen.getByRole("button", { name: "Sa
 const rowOf = (dragLabel: string) => screen.getByRole("button", { name: dragLabel }).closest("li") as HTMLElement;
 
 /** The page in a data router, as the app has: its warning before leaving with unsaved changes needs one. */
-function renderGig() {
+function renderGig(state?: unknown) {
   const router = createMemoryRouter(
     [
       { path: "/gigs/:id", element: <GigPage /> },
       { path: "/songs/:id", element: <div>song page</div> },
       { path: "/", element: <div>home</div> },
     ],
-    { initialEntries: ["/gigs/g1"] },
+    { initialEntries: [{ pathname: "/gigs/g1", state }] },
   );
   return render(<RouterProvider router={router} />);
 }
@@ -740,10 +741,14 @@ describe("GigPage", () => {
     expect(screen.getByLabelText("Date")).toHaveValue("2026-12-20");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: " Spring Show " } });
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2027-03-05" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start time: Not set" }));
+    fireEvent.change(screen.getByLabelText(/^Location/), { target: { value: "Riverside Hall" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(mocked.updateGig).toHaveBeenCalledWith("g1", { name: "Spring Show", date: "2027-03-05" }, "v1"),
+      expect(mocked.updateGig).toHaveBeenCalledWith("g1", { name: "Spring Show", date: "2027-03-05", start: "19:00", location: "Riverside Hall" }, "v1"),
     );
+    expect(await screen.findByText("Riverside Hall")).toBeInTheDocument();
+    expect(screen.getByText("19:00")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Spring Show" })).toBeInTheDocument();
     expect(screen.getByText("Fri, 5 Mar 2027")).toBeInTheDocument();
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
@@ -757,6 +762,12 @@ describe("GigPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter a name and a date.");
     expect(mocked.updateGig).not.toHaveBeenCalled();
+  });
+
+  it("leads back to the calendar when it was opened from there", async () => {
+    renderGig(FROM_CALENDAR);
+    expect(await screen.findByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/calendar");
+    expect(screen.queryByRole("link", { name: "All gigs" })).toBeNull();
   });
 
   it("cancel leaves the details unchanged", async () => {

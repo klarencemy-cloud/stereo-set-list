@@ -1008,6 +1008,46 @@ body.stage { padding-bottom: 0; }
   text-decoration: none;
 }
 .gig-row > .icon { color: var(--muted); flex: none; }
+.gig-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.gig-head .gig-facts { margin-top: 4px; }
+.gig-facts > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.gig-facts .icon { flex: none; }
+.gig-page form { margin-bottom: 16px; }
+.optional { color: var(--muted); font-weight: 400; }
+
+/* The time wheel: hours and minutes to roll, like an iPhone's. A row is 40px high in TimePicker.tsx too. */
+.time-field { display: flex; align-items: center; justify-content: space-between; text-align: left; cursor: pointer; }
+.time-field[aria-expanded="true"] { color: var(--accent-ink); font-weight: 700; }
+.time-wheel { padding: 4px 0 12px; border-top: 1px solid var(--border); text-align: center; scroll-margin: 90px; }
+.field + .time-wheel { margin-top: -4px; border-top: 0; }
+.time-columns { position: relative; display: flex; justify-content: center; gap: 12px; }
+.time-columns::before { content: ""; position: absolute; inset: 80px 0 auto; height: 40px; border-radius: var(--radius-ctl); background: var(--raised); }
+.time-column {
+  position: relative;
+  box-sizing: border-box;
+  width: 96px;
+  height: 200px;
+  padding: 80px 0;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  border-radius: var(--radius-ctl);
+  cursor: pointer;
+}
+.time-column::-webkit-scrollbar { display: none; }
+.time-column:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: -3px; }
+.time-column > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  scroll-snap-align: center;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.time-wheel .btn { min-height: 44px; margin-top: 8px; }
 .show-past { width: 100%; margin: 6px 0; border-style: dashed; background: transparent; color: var(--muted); }
 .gig-row .gig-cover + .grow { padding-top: 0; }
 @media (min-width: 900px) {

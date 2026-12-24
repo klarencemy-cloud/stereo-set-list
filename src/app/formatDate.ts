@@ -1,5 +1,6 @@
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const short = (name: string) => name.slice(0, 3);
 
 /** Today's date as "YYYY-MM-DD" in the device's local timezone. */
 export function todayISO(): string {
@@ -27,11 +28,25 @@ export function formatSoon(time: string, now: number): string {
   return `${day}, ${clock}`;
 }
 
-/** "2026-12-20" -> "Sun, 20 Dec 2026", independent of the machine's timezone. */
-export function formatGigDate(date: string): string {
+/** The words of a "YYYY-MM-DD" date, independent of the machine's timezone. What isn't such a date is shown as it is. */
+function worded(date: string, words: (weekday: string, day: number, month: string, year: number) => string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!m) return date;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const weekday = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
-  return `${WEEKDAYS[weekday]}, ${d} ${MONTHS[mo - 1]} ${y}`;
+  return words(WEEKDAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()], d, MONTHS[mo - 1], y);
 }
+
+/** "2026-12-20" -> "Sun, 20 Dec 2026". */
+export const formatGigDate = (date: string) => worded(date, (weekday, d, month, y) => `${short(weekday)}, ${d} ${short(month)} ${y}`);
+
+/** "2026-12-20" -> "Sunday 20 December". */
+export const formatLongDate = (date: string) => worded(date, (weekday, d, month) => `${weekday} ${d} ${month}`);
+
+/** "2026-12-20" -> "Sun 20 Dec". */
+export const formatShortDate = (date: string) => worded(date, (weekday, d, month) => `${short(weekday)} ${d} ${short(month)}`);
+
+/** "2026-12-20" -> "20 December". */
+export const formatDayMonth = (date: string) => worded(date, (_, d, month) => `${d} ${month}`);
+
+/** "2026-12-20" -> "December 2026". */
+export const formatMonth = (date: string) => worded(date, (_weekday, _day, month, y) => `${month} ${y}`);
