@@ -2,6 +2,25 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: Accounts, and an HQ for your band
+
+### Added
+
+- **Log in to open your band's songs.** Sign up with your email or with Google, and pick the name your bandmates see. They never see your email address. You stay logged in on your phone, also with no signal. Tools still open without logging in.
+- **Your band has its own HQ.** Only its members can open its songs, gigs and recordings. You can create or join as many HQs as you like and switch between them; nothing is mixed.
+- **Invite your bandmates** with a link or a code. An invite works for one day and for everyone you send it to. Making a new one ends the old one.
+- **A band cover photo.** It shows on the HQ page and on the page where people join, and on gigs that have no photo of their own.
+- **Owner, admins and members.** Every member can add, change and delete songs, gigs and recordings, and invite people. Admins can also rename or delete the HQ, change its photo and remove members. Only the owner can hand the HQ over.
+- **A deleted HQ can come back** for 30 days. The owner or an admin can restore it.
+- **A privacy page** says what the site keeps, who can see it and how to delete it. It's linked from logging in and from Account.
+
+### Changed
+
+- **The songs, gigs and recordings you already have move into your band's HQ.** Ask the bandmate who created it for an invite.
+- **Save your gigs for offline again** once you've joined. Gigs saved before this don't carry over.
+- **Logging out takes saved songs, gigs and recordings off your phone.** Your stage notes are hidden too, and come back when you log in there again.
+- **The old web address only points to the new one.** Tap **Go to the new address** there to bring your stage notes and settings along.
+
 ## Unreleased: Asks before replacing a bandmate's photo or tempo
 
 ### Fixed

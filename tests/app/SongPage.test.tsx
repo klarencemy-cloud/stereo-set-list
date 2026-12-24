@@ -35,7 +35,7 @@ const song = {
 function renderPage(path = "/songs/s1") {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <NowPlayingProvider>
+      <NowPlayingProvider hqOpen>
         <Routes>
           <Route path="/songs/:id" element={<SongPage />} />
           <Route path="/songs/:id/edit" element={<div>edit page</div>} />
@@ -187,7 +187,7 @@ describe("SongPage", () => {
   it("opens straight in stage mode when a gig's Stage mode button sent it, once", async () => {
     render(
       <MemoryRouter initialEntries={[{ pathname: "/songs/s1", state: { openStage: true } }]}>
-        <NowPlayingProvider>
+        <NowPlayingProvider hqOpen>
           <Routes>
             <Route path="/songs/:id" element={<SongPage />} />
           </Routes>
@@ -558,7 +558,7 @@ describe("SongPage original songs", () => {
     // It plays here, in the same card as Now playing, but not as the floating Now playing.
     const player = await screen.findByRole("region", { name: "Recording" });
     expect(player).toHaveClass("audio-card");
-    expect(player.querySelector("audio")).toHaveAttribute("src", "/api/tracks/t1/audio");
+    expect(player.querySelector("audio")).toHaveAttribute("src", "/api/hq/h1/tracks/t1/audio");
     expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument();
     expect(mocked.getTrack).not.toHaveBeenCalled();
     expect(mocked.getTrackPart).not.toHaveBeenCalled();
@@ -583,7 +583,7 @@ describe("SongPage original songs", () => {
     }
     render(
       <MemoryRouter initialEntries={["/songs/s1"]}>
-        <NowPlayingProvider>
+        <NowPlayingProvider hqOpen>
           <StartElsewhere />
           <Routes>
             <Route path="/songs/:id" element={<SongPage />} />
@@ -1462,7 +1462,7 @@ describe("SongPage coming back to a song", () => {
     render(
       <MemoryRouter initialEntries={["/songs/s1"]}>
         <Routes>
-          <Route path="/songs/:id" element={<NowPlayingProvider><SongPage /></NowPlayingProvider>} />
+          <Route path="/songs/:id" element={<NowPlayingProvider hqOpen><SongPage /></NowPlayingProvider>} />
         </Routes>
         <Probe />
       </MemoryRouter>,

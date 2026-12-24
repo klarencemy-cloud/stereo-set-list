@@ -4,11 +4,11 @@ import { memoryKV } from "../../netlify/functions/lib/kv";
 import { makeRepo } from "../../netlify/functions/lib/repo";
 import { makeSongsHandler } from "../../netlify/functions/songs";
 import { makeTracksHandler } from "../../netlify/functions/tracks";
-import { api } from "../../src/app/api";
+import { api, onAccessLost, type AccessLost } from "../../src/app/api";
 import { clearLists, loadList } from "../../src/app/listCache";
 import { clearSongCache, loadGig, loadSong } from "../../src/app/songCache";
 import type { SongInput } from "../../src/shared/types";
-import { API_CACHE, OUTDATED_HEADER } from "../../src/sw/strategy";
+import { API_CACHE, OUTDATED_HEADER, copiesToForget } from "../../src/sw/strategy";
 import { mapCache } from "./mapCache";
 
 /**
@@ -18,6 +18,9 @@ import { mapCache } from "./mapCache";
  */
 
 const ORIGIN = "https://band.test";
+
+// The app reads which HQ is open as it loads, so it has to be there before the imports above run.
+vi.hoisted(() => vi.stubGlobal("localStorage", { getItem: (key: string) => (key === "stereo-set:hq" ? "h1" : null) }));
 
 interface FetchEvent {
   request: Request;
@@ -63,7 +66,7 @@ async function setup() {
     gigs: makeGigsHandler(repo),
     tracks: makeTracksHandler(repo),
   };
-  const server = (req: Request) => handlers[new URL(req.url).pathname.split("/")[2]](req);
+  const server = (req: Request) => handlers[new URL(req.url).pathname.split("/")[4]](req);
 
   const song = await repo.createSong(songInput("Song"));
   const otherSong = await repo.createSong(songInput("Other song"));
@@ -88,13 +91,13 @@ async function setup() {
   });
 
   const nameOf: Record<string, string> = {
-    "/api/songs": "songs list",
-    "/api/gigs": "gigs list",
-    [`/api/songs/${song.id}`]: "song",
-    [`/api/songs/${otherSong.id}`]: "other song",
-    [`/api/songs/${recordingSong.id}`]: "recording's song",
-    [`/api/gigs/${gig.id}`]: "gig",
-    [`/api/gigs/${otherGig.id}`]: "other gig",
+    "/api/hq/h1/songs": "songs list",
+    "/api/hq/h1/gigs": "gigs list",
+    [`/api/hq/h1/songs/${song.id}`]: "song",
+    [`/api/hq/h1/songs/${otherSong.id}`]: "other song",
+    [`/api/hq/h1/songs/${recordingSong.id}`]: "recording's song",
+    [`/api/hq/h1/gigs/${gig.id}`]: "gig",
+    [`/api/hq/h1/gigs/${otherGig.id}`]: "other gig",
   };
   const paths = Object.keys(nameOf);
   /** Opens every song, gig and list. The app only asks for the ones it has no up-to-date copy of. */
@@ -195,6 +198,8 @@ const CHANGES: Row[] = [
 const NOT_CHANGES: (keyof typeof api)[] = [
   "listSongs", "getSong", "lookupVideo", "listGigs", "getGig", "uploadCover", "getCover",
   "listTracks", "getTrack", "getTrackPart", "importSong", "readPlaylist",
+  // People, logins, HQs and invites are never kept. What they make this phone forget: tests/sw/forget.test.ts.
+  "me", "saveMe", "deleteMe", "auth", "hq", "invites",
 ];
 
 describe("the app and the service worker treat the same copies as out of date after", () => {
@@ -218,4 +223,22 @@ it("the page still gets the server's answer when this phone's saved copies can't
   await expect(api.updateSong(song.id, { capo: 2 }, song.updatedAt)).resolves.toMatchObject({ capo: 2 });
   await repo.updateSong(song.id, { capo: 3 });
   await expect(api.updateSong(song.id, { capo: 4 }, song.updatedAt)).rejects.toMatchObject({ status: 409, current: { capo: 3 } });
+});
+
+/** Which refusals mean access is lost is stated twice as well, for the same reason (accessLost and copiesToForget). */
+describe("the app and the service worker agree on whether access is lost, for a", () => {
+  const CODES = ["login", "not-member", "deleted", "role", "origin", "invite-ended"];
+  const REFUSED = [400, 401, 403, 404, 409, 410, 500, 503].flatMap((status) => CODES.map((code) => [status, code] as const));
+
+  it.each(REFUSED)("%s %s", async (status, code) => {
+    vi.stubGlobal("fetch", async () => Response.json({ message: "No.", code }, { status }));
+    const told: AccessLost[] = [];
+    const stop = onAccessLost((lost) => told.push(lost));
+    await api.hq.get("h2").catch(() => {});
+    await api.invites.get("K7QM-42XP").catch(() => {});
+    stop();
+    const app = told.map((lost) => (lost.why === "login" ? "all" : `/api/hq/${lost.hqId}/`));
+    const worker = ["/api/hq/h2", "/api/invites/K7QM-42XP"].map((path) => copiesToForget("GET", path, status, code));
+    expect(app).toEqual(worker.filter((which) => which !== null));
+  });
 });

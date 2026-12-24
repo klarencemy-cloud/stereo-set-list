@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { hqAddress } from "./hq";
 import { CHUNK_SIZE, MAX_AUDIO_BYTES } from "../shared/types";
 import type { Track } from "../shared/types";
 
@@ -37,7 +38,7 @@ export function downloadFileName(title: string): string {
  * and fetches the rest as it plays. Saving a copy needs the whole file: use `downloadTrack`.
  */
 export function trackAudioUrl(trackId: string): string {
-  return `/api/tracks/${encodeURIComponent(trackId)}/audio`;
+  return hqAddress(`/tracks/${encodeURIComponent(trackId)}/audio`);
 }
 
 /** The whole track, every part fetched first, as an object URL (revoke it when done). */

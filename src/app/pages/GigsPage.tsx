@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, messageOf } from "../api";
@@ -9,6 +9,7 @@ import { usePageTitle } from "../components/usePageTitle";
 import PlaylistImport from "../components/PlaylistImport";
 import { GigsSkeleton } from "../components/Skeleton";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
+import { usePickedPhoto } from "../components/usePickedPhoto";
 import { gigSongIds, songCountText } from "../components/gigSongs";
 import { stageEntry } from "../components/songInGig";
 import { ChevronRightIcon, MonitorIcon, PlusIcon } from "../components/Icons";
@@ -29,14 +30,11 @@ export default function GigsPage() {
   const [showPlaylist, setShowPlaylist] = useState(false);
   const [ticked, setTicked] = useState<PlaylistTrack[]>([]);
   // The gig cover photo: a photo added here wins over the loaded playlist's cover.
-  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const { photo, pick, remove, reading, setReading } = usePickedPhoto();
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverError, setCoverError] = useState("");
   const [showPast, setShowPast] = useState(false);
   const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
-
-  // The preview of an added photo is freed once it is replaced, removed or the page closes.
-  useEffect(() => (photo ? () => URL.revokeObjectURL(photo.url) : undefined), [photo]);
 
   function openPlaylist() {
     setShowPlaylist(true);
@@ -50,7 +48,7 @@ export default function GigsPage() {
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    if (saving) return;
+    if (saving || reading) return;
     if (!name.trim() || !date) {
       setFormError("Enter a name and a date.");
       return;
@@ -100,9 +98,10 @@ export default function GigsPage() {
             <GigCover src={shownCover} size={120} />
             <CoverButtons
               hasPhoto={!!photo}
-              busy={saving}
-              onPicked={(blob) => setPhoto({ blob, url: URL.createObjectURL(blob) })}
-              onRemove={() => setPhoto(null)}
+              busy={saving || reading}
+              onPicked={pick}
+              onRemove={remove}
+              onReading={setReading}
               onError={setCoverError}
             />
           </div>
@@ -123,7 +122,7 @@ export default function GigsPage() {
           {formError && <p className="error" role="alert">{formError}</p>}
           <div className="row">
             <button type="button" className="btn" onClick={() => setCreating(false)}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={saving}>Create gig</button>
+            <button type="submit" className="btn primary" disabled={saving || reading}>Create gig</button>
           </div>
         </form>
       )}

@@ -21,6 +21,7 @@ import { usePanelFocus } from "../components/usePanelFocus";
 import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useShownRecord } from "../components/useShownRecord";
+import { useOtherHq } from "../components/useOtherHq";
 import type { PlaylistTrack } from "../../shared/playlist";
 import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
@@ -58,6 +59,7 @@ export default function GigPage() {
     remember: rememberGig,
     held: editing || editingDetails || importBusy || coverBusy,
     loadFailed: "Could not load this gig.",
+    elsewhere: useOtherHq("gigs"),
   });
   const gig = shown.record;
   usePageTitle(gig?.name);

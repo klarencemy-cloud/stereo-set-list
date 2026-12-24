@@ -22,7 +22,7 @@ const track = { id: "t1", title: "Demo Song", size: 3, parts: 1, uploadedParts: 
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={["/tracks"]}>
-      <NowPlayingProvider>
+      <NowPlayingProvider hqOpen>
         <Routes>
           <Route path="/tracks" element={<TracksPage />} />
           <Route path="/songs/:id" element={<SongStub />} />
@@ -249,12 +249,12 @@ describe("TracksPage redesign", () => {
     const player = await screen.findByRole("region", { name: "Now playing" });
     expect(player).toHaveTextContent("Demo Song");
     // Streamed: the player starts on the first few hundred KB; nothing is downloaded first.
-    expect(player.querySelector("audio")).toHaveAttribute("src", "/api/tracks/t1/audio");
+    expect(player.querySelector("audio")).toHaveAttribute("src", "/api/hq/h1/tracks/t1/audio");
     expect(mocked.getTrackPart).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Play Second" }));
     await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second"));
     expect(document.querySelectorAll("audio")).toHaveLength(1);
-    expect(document.querySelector("audio")).toHaveAttribute("src", "/api/tracks/t2/audio");
+    expect(document.querySelector("audio")).toHaveAttribute("src", "/api/hq/h1/tracks/t2/audio");
   });
 
   it("puts Rename and Delete behind each track's More button", async () => {

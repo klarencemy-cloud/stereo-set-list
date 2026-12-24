@@ -1,11 +1,12 @@
 import type { Config } from "@netlify/functions";
-import { guard, json, methodNotAllowed, notFound, routeParts } from "./lib/http.js";
-import { storeKV } from "./lib/store.js";
-import { makeRepo, type Repo } from "./lib/repo.js";
+import { inHq } from "./lib/access.js";
+import { guard, json, methodNotAllowed, notFound, photo, routeParts } from "./lib/http.js";
+import type { Repo } from "./lib/repo.js";
 
 /**
  * Gig cover photos. POST stores a photo (the phone has already shrunk it) and answers its id, which a gig save
- * then names in `cover`; GET serves one. Ids are random and a photo is never rewritten, so browsers keep them.
+ * then names in `cover`; GET serves one. Ids are random and a photo is never rewritten, so browsers keep them for a
+ * day: not longer, as someone can leave the HQ.
  */
 export function makeCoversHandler(repo: Repo) {
   return guard(async (req) => {
@@ -16,16 +17,11 @@ export function makeCoversHandler(repo: Repo) {
       return methodNotAllowed();
     }
     if (req.method !== "GET") return methodNotAllowed();
-    const cover = await repo.getCover(id);
-    if (!cover) return notFound();
-    // "private" keeps the Netlify CDN from serving a deleted photo.
-    return new Response(cover.bytes, {
-      status: 200,
-      headers: { "Content-Type": cover.type, "Cache-Control": "private, max-age=31536000, immutable" },
-    });
+    // "private" keeps the hosts' own caches from serving it to someone who isn't a member.
+    return photo(await repo.getCover(id), { "Cache-Control": "private, max-age=86400" });
   });
 }
 
-export default (req: Request) => makeCoversHandler(makeRepo(storeKV()))(req);
+export default inHq(makeCoversHandler);
 
-export const config: Config = { path: ["/api/covers", "/api/covers/:id"] };
+export const config: Config = { path: ["/api/hq/:hqId/covers", "/api/hq/:hqId/covers/:id"] };

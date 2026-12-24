@@ -1,11 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { MOVE_HASH, receiveMove } from "./moveDevice";
-import { registerServiceWorker } from "./offline";
+import { MOVE_HASH, newAddress, receiveMove } from "./moveDevice";
+import { registerServiceWorker, removeOfflineCopies } from "./offline";
+import MovedPage from "./pages/MovedPage";
+import "./styles.css";
+
+const movedTo = newAddress();
 
 // Before the first render: components read their settings when they first appear.
-if (location.hash.startsWith(MOVE_HASH)) {
+if (!movedTo && location.hash.startsWith(MOVE_HASH)) {
   try {
     receiveMove(location.hash, localStorage);
   } catch {
@@ -14,10 +18,8 @@ if (location.hash.startsWith(MOVE_HASH)) {
   history.replaceState(null, "", location.pathname + location.search);
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+createRoot(document.getElementById("root")!).render(<StrictMode>{movedTo ? <MovedPage address={movedTo} /> : <App />}</StrictMode>);
 
-registerServiceWorker();
+// The old address has no app to open offline any more.
+if (movedTo) void removeOfflineCopies();
+else registerServiceWorker();

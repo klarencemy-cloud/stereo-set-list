@@ -4,6 +4,8 @@ import { moveLink, receiveMove } from "../../src/app/moveDevice";
 const NEW_ADDRESS = "https://new.example";
 const hashOf = (settings: unknown) => `#move=${encodeURIComponent(JSON.stringify(settings))}`;
 
+const emptyStorage = { length: 0 } as Storage;
+
 beforeEach(() => localStorage.clear());
 
 describe("moving a phone's settings to the new address", () => {
@@ -20,6 +22,31 @@ describe("moving a phone's settings to the new address", () => {
     expect(localStorage.getItem("stereo-set:stage-notes:s1")).toBe(notes);
     expect(localStorage.getItem("stereo-set:show-chords")).toBe("off");
     expect(localStorage.getItem("other")).toBeNull();
+  });
+
+  it("leaves the open HQ behind: which one that is belongs to a login, and the link carries none", () => {
+    localStorage.setItem("stereo-set:hq", "h1");
+    localStorage.setItem("stereo-set:show-chords", "off");
+    expect(decodeURIComponent(moveLink(NEW_ADDRESS, localStorage))).not.toContain("stereo-set:hq");
+
+    localStorage.clear();
+    expect(receiveMove(hashOf({ "stereo-set:hq": "h2", "stereo-set:show-chords": "off" }), localStorage)).toBe(1);
+    expect(localStorage.getItem("stereo-set:hq")).toBeNull();
+  });
+
+  it.each([
+    ["stereo-set:me", '{"id":"A"}'],
+    ["stereo-set:hq-lost", '{"id":"h1","name":"X"}'],
+    ["stereo-set:login", '"x"'],
+    ["stereo-set:stage-notes-owner", "A"],
+    ["stereo-set:kept:A:s1", "[]"],
+  ])("a move link can't set who is logged in, or carry what goes with it: %s", (key, value) => {
+    localStorage.setItem(key, value);
+    expect(moveLink(NEW_ADDRESS, localStorage)).toBe(moveLink(NEW_ADDRESS, emptyStorage));
+
+    localStorage.clear();
+    expect(receiveMove(hashOf({ [key]: value }), localStorage)).toBe(0);
+    expect(localStorage.length).toBe(0);
   });
 
   it("keeps what the new address already has, so following the link twice is safe", () => {

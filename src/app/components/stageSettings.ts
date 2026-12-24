@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { readSetting, useSetting } from "./deviceSetting";
+import { isStageNotes, stageNotesKey } from "../stageNotesOwner";
+import { readSetting, useMovingSetting, useSetting } from "./deviceSetting";
 import { STAGE_MODES } from "../../shared/stage";
 import type { StageMode, StageNote } from "../../shared/stage";
 
@@ -167,24 +168,9 @@ export function useStageColumns(songId: string) {
 /** The most characters a stage note holds: one short line. */
 export const STAGE_NOTE_MAX = 80;
 
-const isNote = (v: unknown) =>
-  isObject(v) &&
-  typeof v.id === "string" &&
-  typeof v.part === "string" &&
-  Number.isInteger(v.sourceIndex) &&
-  (v.sourceIndex as number) >= -1 &&
-  typeof v.line === "string" &&
-  typeof v.text === "string";
-
-const notesOf = (songId: string): Stored<StageNote[]> => ({
-  key: `notes:${songId}`,
-  fallback: [],
-  valid: (v) => Array.isArray(v) && v.every(isNote),
-});
-
-/** The song's stage notes, the same in every gig. */
+/** The song's stage notes, the same in every gig. Where they are kept can change while stage is open: see stageNotesOwner. */
 export function useStageNotes(songId: string) {
-  return useStored(notesOf(songId));
+  return useMovingSetting<StageNote[]>(() => stageNotesKey(songId), [], isStageNotes);
 }
 
 function modeKey(songId: string, gigId: string | null): string {
@@ -211,7 +197,7 @@ export function readSongStageSettings(songId: string, gigId: string | null): Son
   return {
     mode: readStored(modeOf(songId, gigId)),
     columns: readStored(columnsOf(songId)),
-    notes: readStored(notesOf(songId)),
+    notes: readSetting<StageNote[]>(stageNotesKey(songId), [], isStageNotes),
     textSize: readStored(TEXT_SIZE),
     colours: readStored(COLOURS),
   };

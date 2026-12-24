@@ -7,6 +7,7 @@ import { memoryKV } from "../../netlify/functions/lib/kv";
 import { makeRepo } from "../../netlify/functions/lib/repo";
 import { makeSongsHandler } from "../../netlify/functions/songs";
 import { makeTracksHandler } from "../../netlify/functions/tracks";
+import type { HqDetails, HqSummary, InviteView, Me, Role } from "../../src/shared/hq";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html",
@@ -56,6 +57,47 @@ async function madeUpBand() {
   return { repo, gigId: gig.id, songIds };
 }
 
+/** The HQ the made-up band is in. A page has to have it open to see the band. */
+export const HQ_ID = "h1";
+
+/** Who is logged in on the made-up phone. The HQ's name is too long for a phone's width. */
+export const PERSON: Me = {
+  id: "p1",
+  displayName: "Nobody",
+  suggestedName: "",
+  email: "nobody@example.com",
+  hqs: [{ id: HQ_ID, name: "Made Up Band With A Very Long Name Indeed HQ", cover: "", role: "member" }],
+};
+
+/** An invite to another band, whose HQ's name is as long. */
+export const INVITE_CODE = "K7QM-42XP";
+const INVITE: InviteView = { hqId: "h2", hqName: "Another Made Up Band With A Very Long Name HQ", invitedBy: "Somebody", members: 4, hasCover: true };
+
+/** That HQ, for someone who is in it. */
+export const INVITED_HQ: HqSummary = { id: INVITE.hqId, name: INVITE.hqName, cover: "", role: "member" };
+
+/** A name as long as one can be, with no space to break it at. */
+export const UNBROKEN_NAME = "MadeUpBandWithoutAnySpaceInItsVeryLongNameWhichGoesOnAndOnAn";
+
+/** What the HQ page shows of an HQ: who is in it, the person logged in among them, and an invite that still works. */
+function details(hq: HqSummary, me: Me): HqDetails {
+  const member = (id: string, name: string, role: Role) => ({ id, name, role, isYou: false });
+  const others = [member("m2", "Jo", "member"), member("m3", UNBROKEN_NAME.slice(0, 40), "admin"), member("m4", "Zed", "member")];
+  const owner = hq.role === "owner" ? [] : [member("m1", "Somebody", "owner")];
+  return {
+    ...hq,
+    members: [...owner, { id: me.id, name: me.displayName, role: hq.role, isYou: true }, ...others],
+    invite: { code: INVITE_CODE, expiresAt: new Date(Date.now() + 23 * 3600_000).toISOString() },
+  };
+}
+
+/** A made-up photo: "wide" or "square", by its id. */
+function photo(id: string): Response {
+  const [width, height] = id === "wide" ? [800, 450] : [600, 600];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#7a3b69"/><circle cx="50%" cy="50%" r="${height / 2}" fill="#f2b134"/></svg>`;
+  return new Response(svg, { headers: { "Content-Type": "image/svg+xml" } });
+}
+
 /** The built app (dist) and its API over the made-up band, on a free port of this computer. */
 export async function startApp() {
   const dist = resolve("dist");
@@ -65,12 +107,54 @@ export async function startApp() {
     gigs: makeGigsHandler(repo),
     tracks: makeTracksHandler(repo),
   };
+  let person: Me | null = PERSON;
+  let hqChange: Partial<HqDetails> = {};
+  let created = 0;
+  /** Lets the person logged in into an HQ, as the site does. */
+  const letIn = (hq: HqSummary) => {
+    if (person) person = { ...person, hqs: [...person.hqs.filter((h) => h.id !== hq.id), hq] };
+    return Response.json({ ...hq, members: [], invite: null });
+  };
+  /** What a change to one of the person's HQs leaves of it, or null once they are out of it. */
+  const change = (id: string, to: (hq: HqSummary) => HqSummary | null) => {
+    if (person) person = { ...person, hqs: person.hqs.flatMap((h) => (h.id === id ? to(h) ?? [] : h)) };
+    return new Response(null, { status: 204 });
+  };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://127.0.0.1");
-    const [, root, resource] = url.pathname.split("/");
+    const [, root, hq, id, resource] = url.pathname.split("/");
     if (root === "api") {
-      // Reading only: nothing the checks do saves anything.
-      const answer = req.method === "GET" && api[resource]
+      const theirs = hq === "hq" ? person?.hqs.find((h) => h.id === id) : undefined;
+      const [coverId] = url.pathname.split("/covers/").slice(1);
+      // Nothing the checks do changes the band's data: only which HQs there are, and who is in them.
+      const answer = req.method === "GET" && url.pathname === "/api/me"
+        ? person ? Response.json(person) : Response.json({ message: "Log in first.", code: "login" }, { status: 401 })
+        : req.method === "DELETE" && url.pathname === "/api/me"
+        ? ((person = null), new Response(null, { status: 204 }))
+        : req.method === "POST" && url.pathname === "/api/auth/logout"
+        ? ((person = null), new Response(null, { status: 204 }))
+        // Signing up, and asking for a link: no email goes anywhere.
+        : req.method === "POST" && url.pathname.startsWith("/api/auth/")
+        ? new Response(null, { status: 204 })
+        : req.method === "GET" && url.pathname === "/api/auth/google"
+        ? new Response('<title>Google</title><a href="/">Go on</a>', { headers: { "Content-Type": "text/html" } })
+        : req.method === "POST" && url.pathname === "/api/hq"
+        ? letIn({ id: `new${++created}`, name: "Made Up New HQ", cover: "", role: "owner" })
+        : req.method === "GET" && theirs && person && !resource
+        ? Response.json({ ...details(theirs, person), ...hqChange })
+        : req.method === "DELETE" && theirs && !resource
+        ? change(id, (h) => ({ ...h, deleted: { until: "2099-01-01T00:00:00.000Z", canRestore: true } }))
+        : req.method === "POST" && theirs && resource === "leave"
+        ? change(id, () => null)
+        : req.method === "POST" && url.pathname === `/api/invites/${INVITE_CODE}/join`
+        ? letIn(INVITED_HQ)
+        : req.method === "GET" && url.pathname === `/api/invites/${INVITE_CODE}`
+        ? Response.json(INVITE)
+        : req.method === "GET" && url.pathname === `/api/invites/${INVITE_CODE}/photo`
+        ? photo("wide")
+        : req.method === "GET" && hq === "hq" && coverId
+        ? photo(coverId)
+        : req.method === "GET" && hq === "hq" && api[resource]
         ? await api[resource](new Request(url, { headers: req.headers as Record<string, string> }))
         : new Response(null, { status: 404 });
       res.writeHead(answer.status, Object.fromEntries(answer.headers));
@@ -88,6 +172,12 @@ export async function startApp() {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     gigId,
     songIds,
+    /** What the site says about who is logged in, from now on: null for nobody. */
+    answerMe: (me: Me | null) => void (person = me),
+    /** What is different about the HQ the HQ page shows, from now on. */
+    answerHq: (change: Partial<HqDetails>) => void (hqChange = change),
+    /** How many HQs were created. */
+    created: () => created,
     stop: () => {
       server.closeAllConnections();
       server.close();

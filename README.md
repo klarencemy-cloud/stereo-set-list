@@ -1,11 +1,17 @@
 # Stereo Set
 
-A private website for the band: gig setlists, chord sheets, and mp3s of our unreleased songs. It works on phones and desktop, and keeps working offline for anything you've opened.
+A website where each band keeps its own gig setlists, chord sheets, and mp3s of unreleased songs. It works on phones and desktop, and keeps working offline for anything you've opened.
 
-There is no login. Anyone with the site's address can view, add, change and delete everything, including the mp3s. Only share the address with the band.
+People sign up, and each band has an **HQ** that only its members can open. Without logging in, only the welcome page and Tools open.
+
+> **Not live yet.** Until the launch, the live site still runs the version before this one. It has no login: anyone with its address can view, change and delete everything, including the mp3s. Until then, only share that address with the band.
 
 ## What it does
 
+- **Accounts and HQs**
+  - Sign up with email or Google, and pick the name your bandmates see.
+  - Create an HQ for your band, with an optional band cover photo, and invite members with a link or a code that works for one day.
+  - Be in several HQs and switch between them. Nothing is shared between HQs.
 - **Songs**
   - Paste an Ultimate Guitar chords link and the site imports the title, artist, key, capo and chords. If the import fails, paste the chords instead.
   - **Transpose** changes the key for the whole band, with a flats/sharps switch.
@@ -30,11 +36,13 @@ You need Node.js 22 or newer.
 npm install
 ```
 
+Logging in goes through a [Supabase](https://supabase.com) project, so the site needs one on your computer too. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Without them, nothing that needs a login works.
+
 ```bash
 npm run dev
 ```
 
-Then open http://localhost:8888. Data you add locally stays on your computer. Run only one `npm run dev` at a time.
+Then open http://localhost:8888. Songs, gigs, HQs and mp3s you add stay on your computer, unless `.env` sets `STORAGE_BACKEND=supabase`. Accounts are always made in the Supabase project. Run only one `npm run dev` at a time.
 
 Run the tests, and build (the build also type-checks):
 
@@ -47,7 +55,7 @@ With Chrome installed, `npm run check:covered` also checks that nothing on the s
 
 ## Deploy on Vercel (free Hobby plan)
 
-Hobby is for non-commercial use. Songs, gigs and mp3s are stored in a [Supabase](https://supabase.com) project (its free plan is enough), set up with the files in `supabase/migrations/`.
+Hobby is for non-commercial use. Accounts, songs, gigs and mp3s are stored in a [Supabase](https://supabase.com) project (its free plan is enough), set up with the files in `supabase/migrations/`.
 
 1. Push this repository to GitHub.
 2. In Vercel, choose **Add New → Project**, then import the GitHub repository. The project's name becomes the site's address (`<name>.vercel.app`). Choose it with care: phones keep stage notes, settings and saved gigs per address, so changing it later loses them.
@@ -60,20 +68,41 @@ Hobby is for non-commercial use. Songs, gigs and mp3s are stored in a [Supabase]
    | `STORAGE_NAMESPACE` | `prod` | `dev` |
    | `SUPABASE_URL` | your project's URL | same |
    | `SUPABASE_SECRET_KEY` (mark it Sensitive) | your project's secret key | same |
+   | `CRON_SECRET` (mark it Sensitive) | a long random value | leave it out |
 
-   Preview deployments then use data of their own, never the band's.
+   Preview deployments then use data of their own, never the bands'. Accounts are shared between the two. `CRON_SECRET` turns on the daily clean-up, which removes HQs that were deleted more than 30 days ago.
 5. Deploy, then set **Settings → General → Node.js Version** to 22.x.
+6. In Supabase, set up the emails, the addresses people may return to, and Google. The exact settings are in Task 16 of [the accounts plan](docs/superpowers/plans/2026-12-24-accounts-and-hqs.md).
 
 Supabase pauses a free project after about a week without visits. If the site stops loading songs, open the Supabase dashboard and restore the project.
 
-The same code also runs on Netlify, with the settings in `netlify.toml` and the same environment variables. The band's old Netlify address still works, but its automatic builds are stopped, so it no longer gets new versions.
+The site used to be on Netlify. Until the launch, that old address still runs the version of 2026-12-23. From the launch on it only shows that Stereo Set has a new address, with a button that takes a phone's stage notes and settings along. `VITE_NEW_ADDRESS`, set when that site is built, turns this page on.
 
 ### Check after the first deploy
 
-- Open `/api/songs`. It should show `[]` or a list.
+- Open the site without logging in. It should show the welcome page, and `/api/me` should say you're not logged in.
+- Sign up with an email address. The email should arrive, and its button should finish the sign-up. Then create an HQ.
 - Open a song link directly (for example reload a song's page). It should load the song, not a Vercel error page.
 - Import an Ultimate Guitar link. Ultimate Guitar may block requests from Vercel's servers; if so, the site switches to the paste box.
 - Transpose a song on one phone, then reload it on another phone. Both should show the same key.
+
+## Back up and move data
+
+These commands work on the Supabase project named in `.env`.
+
+Copy everything in one namespace into a new, empty folder outside the repository, and compare every item. Run it at a quiet moment, when nobody is editing, and don't paste what it prints anywhere:
+
+```bash
+node --env-file=.env --import tsx scripts/backup-store.ts --namespace prod --to <folder>
+```
+
+The folder then holds everything: the bands' songs and mp3s, people's names and emails, login records and invite codes that still work. Keep it private, and not in a synced folder such as OneDrive or Google Drive.
+
+Copy the songs, gigs, recordings and photos from before HQs into an HQ. `--dry-run` only shows what would be copied; leave it out to copy. The HQ must be new, with nothing in it yet, also no band cover photo. The original stays as it is:
+
+```bash
+node --env-file=.env --import tsx scripts/move-into-hq.ts --namespace prod --hq <id> --dry-run
+```
 
 ## Notes for this computer
 

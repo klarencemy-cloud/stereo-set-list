@@ -43,14 +43,14 @@ function setup(fetchFn: typeof fetch = vi.fn(async () => new Response(null, { st
 }
 
 describe("gig cover photo: uploading", () => {
-  it("stores a photo and serves it back as an image that never changes", async () => {
+  it("stores a photo and serves it back as an image, kept a day so someone removed from an HQ doesn't keep it for a year", async () => {
     const { upload, covers } = setup();
     const { res, id } = await upload(jpeg(7));
     expect(res.status).toBe(201);
     const got = await covers(jsonReq("GET", `/api/covers/${id}`));
     expect(got.status).toBe(200);
     expect(got.headers.get("Content-Type")).toBe("image/jpeg");
-    expect(got.headers.get("Cache-Control")).toMatch(/immutable/);
+    expect(got.headers.get("Cache-Control")).toBe("private, max-age=86400");
     expect(new Uint8Array(await got.arrayBuffer())).toEqual(jpeg(7));
     expect((await covers(jsonReq("GET", "/api/covers/00000000-0000-4000-8000-000000000000"))).status).toBe(404);
   });
@@ -256,12 +256,74 @@ describe("gig cover photo: nothing left behind", () => {
       expect(await coverBytes(fresh)).toEqual(jpeg(3));
     });
 
+    /** Two photos no gig uses, one of them the band cover photo, then a new gig a day later. */
+    async function tidyWithBandCover(bandCover: (band: string) => Promise<string | undefined>) {
+      const start = new Date("2026-12-01T12:00:00Z").getTime();
+      vi.setSystemTime(start);
+      let band = "";
+      const repo = makeRepo(memoryKV(), { bandCover: () => bandCover(band) });
+      band = await repo.saveCover(jpeg(1).buffer);
+      const loose = await repo.saveCover(jpeg(2).buffer);
+
+      vi.setSystemTime(start + DAY + 60 * 60 * 1000);
+      await expect(repo.createGig({ name: "Pub", date: "2026-12-01" })).resolves.toMatchObject({ name: "Pub" });
+      return { band: await repo.getCover(band), loose: await repo.getCover(loose) };
+    }
+
+    it("keeps the band cover photo and still deletes other unused photos", async () => {
+      const { band, loose } = await tidyWithBandCover(async (id) => id);
+      expect(band).not.toBeNull();
+      expect(loose).toBeNull();
+    });
+
+    it("deletes no photo when the band cover photo can't be read", async () => {
+      const { band, loose } = await tidyWithBandCover(async () => Promise.reject(new Error("down")));
+      expect(band).not.toBeNull();
+      expect(loose).not.toBeNull();
+    });
+
     it("still creates the gig when the clear-out fails", async () => {
       vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
       const kv = memoryKV();
       const repo = makeRepo({ ...kv, list: async (p: string) => (p === "covers/" ? Promise.reject(new Error("down")) : kv.list(p)) });
       await expect(repo.createGig({ name: "Pub", date: "2026-12-01" })).resolves.toMatchObject({ name: "Pub" });
     });
+  });
+});
+
+describe("a gig that was given the band cover photo's id", () => {
+  async function gigWithBandCover(bandCover: (band: string) => Promise<string | undefined> = async (id) => id) {
+    let band = "";
+    const repo = makeRepo(memoryKV(), { bandCover: () => bandCover(band) });
+    band = await repo.saveCover(jpeg(1).buffer);
+    const other = await repo.saveCover(jpeg(2).buffer);
+    const gig = await repo.createGig({ name: "Pub", date: "2026-12-01", cover: band });
+    return { repo, band, other, gig };
+  }
+
+  it("keeps that photo when the gig's cover is changed, and still deletes an ordinary one", async () => {
+    const { repo, band, other, gig } = await gigWithBandCover();
+    await expect(repo.updateGig(gig.id, { cover: other })).resolves.toMatchObject({ cover: other });
+    expect(await repo.getCover(band)).not.toBeNull();
+    await repo.updateGig(gig.id, { cover: "" });
+    expect(await repo.getCover(other)).toBeNull();
+  });
+
+  it("keeps that photo when the gig is deleted, and still deletes an ordinary one", async () => {
+    const { repo, band, other, gig } = await gigWithBandCover();
+    const plain = await repo.createGig({ name: "Show", date: "2026-12-02", cover: other });
+    await repo.deleteGig(gig.id);
+    await repo.deleteGig(plain.id);
+    expect(await repo.getCover(band)).not.toBeNull();
+    expect(await repo.getCover(other)).toBeNull();
+  });
+
+  it("keeps the photo, and still changes and deletes the gig, when the band cover photo can't be read", async () => {
+    const { repo, band, other, gig } = await gigWithBandCover(async () => Promise.reject(new Error("down")));
+    await expect(repo.updateGig(gig.id, { cover: other })).resolves.toMatchObject({ cover: other });
+    await expect(repo.deleteGig(gig.id)).resolves.toBeUndefined();
+    expect(await repo.getCover(band)).not.toBeNull();
+    expect(await repo.getCover(other)).not.toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
@@ -33,24 +33,31 @@ import GigPage from "../../src/app/pages/GigPage";
 import { CACHE_TTL_MS } from "../../src/app/cache";
 import { clearLists, refreshList } from "../../src/app/listCache";
 import { clearSongCache, rememberGig } from "../../src/app/songCache";
+import { memoryMe, setPerson } from "../../src/app/me";
 import type { Gig } from "../../src/shared/types";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const shrink = shrinkPhoto as unknown as ReturnType<typeof vi.fn>;
 const SPOTIFY_COVER = "https://i.scdn.co/image/playlist-cover";
-const LOGO = "/logo-192.png";
+/** The letter shown when there is no photo: of Stereobloc HQ, the open one. */
+const LETTER = "S";
+const BAND_PHOTO = "33333333-3333-4333-8333-333333333333";
 const ID = "11111111-1111-4111-8111-111111111111";
 const tracks = [{ title: "Yellow", artist: "Coldplay" }];
 const song = { id: "s1", title: "Yellow", artist: "Coldplay", sourceUrl: null, originalKey: "", bandKey: "", capo: 0, content: "", updatedAt: "x" };
 const gig = { id: "g1", name: "Winter Show", date: "2026-12-20", setlist: [], songIds: [], cover: "", updatedAt: "v1" };
 
-/** The picture a cover shows: a photo's address, or the band logo. */
+/** What a cover shows: a photo's address, or a letter. */
 const coverShown = (scope: ParentNode = document) =>
-  (scope.querySelector(".gig-cover img") as HTMLImageElement | null)?.getAttribute("src");
+  scope.querySelector(".gig-cover img")?.getAttribute("src") ?? scope.querySelector(".gig-cover")?.textContent;
+/** Gives the open HQ this photo and name. */
+const theBand = (cover: string, name = "Stereobloc HQ") =>
+  setPerson({ ...memoryMe()!, hqs: [{ id: "h1", name, cover, role: "owner" }] });
 const pickPhoto = (label: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { files: [new File(["x"], "me.heic", { type: "image/heic" })] } });
 
 beforeEach(() => {
+  theBand("");
   clearSongCache();
   clearLists();
   Object.values(mocked).forEach((f) => f.mockReset());
@@ -97,7 +104,7 @@ async function loadPlaylist() {
 }
 
 describe("Gigs list cover photos", () => {
-  it("shows each gig's cover photo beside it, and the band logo for a gig without one", async () => {
+  it("shows each gig's cover photo beside it, and a letter for a gig without one", async () => {
     mocked.listGigs.mockResolvedValue([
       { ...gig, id: "a", name: "With photo", date: "2099-01-02", cover: ID },
       { ...gig, id: "b", name: "Without", date: "2099-01-01", cover: "" },
@@ -107,24 +114,81 @@ describe("Gigs list cover photos", () => {
     renderAt("/");
     const row = (name: string) => screen.getByText(name).closest("a")!;
     await screen.findByText("With photo");
-    expect(coverShown(row("With photo"))).toBe(`/api/covers/${ID}`);
-    expect(coverShown(row("Without"))).toBe(LOGO);
-    expect(coverShown(row("Old copy"))).toBe(LOGO);
+    expect(coverShown(row("With photo"))).toBe(`/api/hq/h1/covers/${ID}`);
+    expect(coverShown(row("Without"))).toBe(LETTER);
+    expect(coverShown(row("Old copy"))).toBe(LETTER);
   });
 
-  it("shows the logo when a cover photo can't load (offline and not saved on this phone)", async () => {
+  it("shows a letter when a cover photo can't load (offline and not saved on this phone)", async () => {
     mocked.listGigs.mockResolvedValue([{ ...gig, date: "2099-01-01", cover: ID }]);
     renderAt("/");
     await screen.findByText("Winter Show");
     fireEvent.error(document.querySelector(".gig-cover img")!);
-    expect(coverShown()).toBe(LOGO);
+    expect(coverShown()).toBe(LETTER);
+  });
+});
+
+describe("the band's own photo", () => {
+  const PLACES: [string, string, () => Promise<unknown>][] = [
+    ["the next gig", "/", () => screen.findByText("Winter Show")],
+    ["the gig page", "/gigs/g1", () => screen.findByRole("heading", { name: "Winter Show" })],
+  ];
+  const show = async (cover: string, path: string, open: () => Promise<unknown>) => {
+    clearSongCache();
+    clearLists();
+    mocked.listGigs.mockResolvedValue([{ ...gig, date: "2099-01-01", cover }]);
+    mocked.getGig.mockResolvedValue({ ...gig, cover });
+    renderAt(path);
+    await open();
+  };
+  const fail = () => fireEvent.error(document.querySelector(".gig-cover img")!);
+
+  it("a gig with no photo shows the band cover photo, and one with a photo its own", async () => {
+    theBand(BAND_PHOTO);
+    for (const [, path, open] of PLACES) {
+      for (const [cover, shown] of [["", BAND_PHOTO], [ID, ID]]) {
+        await show(cover, path, open);
+        expect(coverShown()).toBe(`/api/hq/h1/covers/${shown}`);
+        cleanup();
+      }
+    }
+  });
+
+  it.each([["Stereobloc HQ", "S"], ["🎸 the amps", "T"], ["amps", "A"]])("a gig in an HQ without a photo shows its first letter (%s)", async (name, letter) => {
+    theBand("", name);
+    for (const [, path, open] of PLACES) {
+      await show("", path, open);
+      expect(coverShown()).toBe(letter);
+      cleanup();
+    }
+  });
+
+  it.each(PLACES)("comes after a gig's photo that can't load, and before the letter: %s", async (_where, path, open) => {
+    theBand(BAND_PHOTO);
+    await show(ID, path, open);
+    fail();
+    expect(coverShown()).toBe(`/api/hq/h1/covers/${BAND_PHOTO}`);
+    fail();
+    expect(coverShown()).toBe(LETTER);
+    act(() => theBand("c2"));
+    expect(coverShown()).toBe("/api/hq/h1/covers/c2");
+  });
+
+  it("isn't the gig's: there is none to change or remove, and none is saved", async () => {
+    theBand(BAND_PHOTO);
+    await show("", "/gigs/g1", PLACES[1][2]);
+    expect(screen.queryByRole("button", { name: "Remove photo" })).toBeNull();
+    cleanup();
+    await openForm();
+    expect(coverShown()).toBe(`/api/hq/h1/covers/${BAND_PHOTO}`);
+    expect(screen.queryByRole("button", { name: "Remove photo" })).toBeNull();
   });
 });
 
 describe("New gig cover photo", () => {
-  it("starts with the logo, then shows the playlist's cover once the playlist loads, and saves it", async () => {
+  it("starts with a letter, then shows the playlist's cover once the playlist loads, and saves it", async () => {
     await openForm();
-    expect(coverShown()).toBe(LOGO);
+    expect(coverShown()).toBe(LETTER);
     await loadPlaylist();
     expect(coverShown()).toBe(SPOTIFY_COVER);
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
@@ -156,12 +220,35 @@ describe("New gig cover photo", () => {
     expect(coverShown()).toBe(SPOTIFY_COVER);
   });
 
+  it("creates no gig while an added photo is still being read, also once the form was closed and opened", async () => {
+    let read = (_: Blob) => {};
+    shrink.mockReturnValue(new Promise((r) => (read = r)));
+    await openForm();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Big Show" } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-01-02" } });
+    pickPhoto("Add photo");
+    for (const reopened of [false, true]) {
+      if (reopened) {
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        fireEvent.click(screen.getByRole("button", { name: "New gig" }));
+      }
+      expect(screen.getByRole("button", { name: "Create gig" })).toBeDisabled();
+      expect(screen.getByLabelText("Add photo")).toBeDisabled();
+      fireEvent.submit(document.querySelector("form")!);
+      await act(async () => {});
+      expect(mocked.createGig).not.toHaveBeenCalled();
+    }
+    await act(async () => read(new Blob(["big"])));
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    await waitFor(() => expect(mocked.createGig).toHaveBeenCalledWith(expect.objectContaining({ cover: expect.any(String) })));
+  });
+
   it("says so when the photo can't be read, and keeps the cover it had", async () => {
     shrink.mockRejectedValue(new Error(COULD_NOT_READ_PHOTO));
     await openForm();
     pickPhoto("Add photo");
     expect(await screen.findByText("Couldn't read that photo. Try a JPEG or PNG.")).toBeInTheDocument();
-    expect(coverShown()).toBe(LOGO);
+    expect(coverShown()).toBe(LETTER);
   });
 
   it("keeps the added photo when the gig can't be saved, and uploads it again on retry", async () => {
@@ -179,11 +266,11 @@ describe("New gig cover photo", () => {
 });
 
 describe("Gig page cover photo", () => {
-  it("shows the cover photo beside the name, or the logo", async () => {
+  it("shows the cover photo beside the name, or a letter", async () => {
     mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
     renderAt("/gigs/g1");
     await screen.findByRole("heading", { name: "Winter Show" });
-    expect(coverShown()).toBe(`/api/covers/${ID}`);
+    expect(coverShown()).toBe(`/api/hq/h1/covers/${ID}`);
     expect(screen.getByRole("button", { name: "Remove photo" })).toBeInTheDocument();
     expect(screen.getByLabelText("Change photo")).toBeInTheDocument();
   });
@@ -191,20 +278,20 @@ describe("Gig page cover photo", () => {
   it("Add photo uploads it and saves it on the gig, from the version this page loaded", async () => {
     renderAt("/gigs/g1");
     await screen.findByRole("heading", { name: "Winter Show" });
-    expect(coverShown()).toBe(LOGO);
+    expect(coverShown()).toBe(LETTER);
     expect(screen.queryByRole("button", { name: "Remove photo" })).not.toBeInTheDocument();
     pickPhoto("Add photo");
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { cover: ID }, "v1"));
-    await waitFor(() => expect(coverShown()).toBe(`/api/covers/${ID}`));
+    await waitFor(() => expect(coverShown()).toBe(`/api/hq/h1/covers/${ID}`));
   });
 
-  it("Remove photo goes back to the logo", async () => {
+  it("Remove photo goes back to the letter", async () => {
     mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
     renderAt("/gigs/g1");
     await screen.findByRole("heading", { name: "Winter Show" });
     fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { cover: "" }, "v1"));
-    expect(coverShown()).toBe(LOGO);
+    expect(coverShown()).toBe(LETTER);
   });
 
   it("a change a bandmate beat you to is a conflict, offering Reload", async () => {
@@ -216,7 +303,7 @@ describe("Gig page cover photo", () => {
     pickPhoto("Add photo");
     expect(await screen.findByText(/Someone else changed this gig/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
-    expect(coverShown()).toBe(LOGO);
+    expect(coverShown()).toBe(LETTER);
   });
 
   it("keeps Reload on offer after a conflict, even when the details form is then sent blank", async () => {
@@ -342,7 +429,7 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
 
   it.each(Object.keys(ROUTES))("Try again asks first after %s", async (route) => {
     await ROUTES[route]();
-    await waitFor(() => expect(coverShown()).toBe(`/api/covers/${THEIRS}`));
+    await waitFor(() => expect(coverShown()).toBe(`/api/hq/h1/covers/${THEIRS}`));
     mocked.updateGig.mockClear();
     mocked.uploadCover.mockClear();
 
@@ -353,7 +440,7 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
     expect(mocked.uploadCover).not.toHaveBeenCalled();
     expect(mocked.updateGig).not.toHaveBeenCalled();
     // Theirs stays, and so does the picked photo.
-    expect(coverShown()).toBe(`/api/covers/${THEIRS}`);
+    expect(coverShown()).toBe(`/api/hq/h1/covers/${THEIRS}`);
 
     // Said yes, and it failed: that answer still counts for their photo.
     confirm.mockReturnValue(true);
@@ -362,7 +449,7 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v2"));
     await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
     tryAgain();
-    await waitFor(() => expect(coverShown()).toBe(`/api/covers/${ID}`));
+    await waitFor(() => expect(coverShown()).toBe(`/api/hq/h1/covers/${ID}`));
     expect(confirm).toHaveBeenCalledTimes(2);
   });
 
@@ -373,7 +460,7 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
     pickPhoto("Add photo");
     fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
     tryAgain();
-    await waitFor(() => expect(coverShown()).toBe(`/api/covers/${ID}`));
+    await waitFor(() => expect(coverShown()).toBe(`/api/hq/h1/covers/${ID}`));
     expect(confirm).not.toHaveBeenCalled();
   });
 

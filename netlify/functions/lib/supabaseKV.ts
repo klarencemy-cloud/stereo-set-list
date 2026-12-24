@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { shownKey } from "./keys.js";
 import type { KV } from "./kv.js";
 
 export interface SupabaseKVOptions {
@@ -42,7 +43,7 @@ export function supabaseKV(opts: SupabaseKVOptions): KV {
   const path = (k: string) => `${ns}/${k}`;
 
   function check<T>(op: string, key: string, r: { data: T; error: { message: string } | null }): T {
-    if (r.error) throw new Error(`supabase ${op} ${key}: ${r.error.message}`);
+    if (r.error) throw new Error(`supabase ${op} ${shownKey(key)}: ${r.error.message}`);
     return r.data;
   }
 
@@ -116,7 +117,7 @@ export function supabaseKV(opts: SupabaseKVOptions): KV {
       const r = await row(k);
       if (!r || !r.is_bytes) return null;
       const blob = check("download", k, await bucket().download(path(k)));
-      if (!blob) throw new Error(`supabase download ${k}: no data`);
+      if (!blob) throw new Error(`supabase download ${shownKey(k)}: no data`);
       return await blob.arrayBuffer();
     },
     async setBytes(k, v) {

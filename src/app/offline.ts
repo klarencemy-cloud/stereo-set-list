@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { hqAddress } from "./hq";
 
 export const NOT_READY = "Offline mode is still setting up. Reload the page and try again.";
 
@@ -17,18 +18,30 @@ export function registerServiceWorker(): void {
 }
 
 async function removeLeftoverWorkers(): Promise<void> {
+  // The page is still controlled by the old worker until it reloads.
+  if (await removeOfflineCopies()) window.location.reload();
+}
+
+/**
+ * Takes the service worker and every saved copy this site made off the phone, as far as the browser allows; settings
+ * stay. True when there was a worker to remove.
+ */
+export async function removeOfflineCopies(): Promise<boolean> {
+  let removed = false;
   try {
     const regs = await navigator.serviceWorker.getRegistrations();
-    if (regs.length === 0) return;
-    await Promise.all(regs.map((r) => r.unregister()));
-    for (const name of await caches.keys()) {
-      if (name.startsWith("stereo-set-")) await caches.delete(name);
-    }
-    // The page is still controlled by the old worker until it reloads.
-    window.location.reload();
+    removed = (await Promise.allSettled(regs.map((r) => r.unregister()))).some((r) => r.status === "fulfilled" && r.value);
   } catch {
-    // Nothing to clean up, or the browser refused: dev still works.
+    // No service workers here, or the browser refused.
   }
+  try {
+    // The names in src/sw/strategy.ts, older versions too. Not imported: sw.js must share no file with the app.
+    const ours = (await caches.keys()).filter((name) => name.startsWith("stereo-set-"));
+    await Promise.allSettled(ours.map((name) => caches.delete(name)));
+  } catch {
+    // No saved copies, or the browser refused.
+  }
+  return removed;
 }
 
 export function canSaveOffline(): boolean {
@@ -36,12 +49,12 @@ export function canSaveOffline(): boolean {
 }
 
 /**
- * Whether the service worker really kept a copy of `path`: an answer that couldn't be stored (storage full) still
+ * Whether the service worker really kept a copy of `path` in the open HQ: an answer that couldn't be stored (storage full) still
  * reaches the page, so loading it proves nothing.
  */
 async function isKept(path: string): Promise<boolean> {
   if (typeof caches === "undefined") return true;
-  return (await caches.match(path)) !== undefined;
+  return (await caches.match(hqAddress(path))) !== undefined;
 }
 
 /**
@@ -56,7 +69,7 @@ async function saveGigShell(gigId: string): Promise<string[]> {
   // Without it the gig shows the band logo offline, so a failure doesn't count against the save.
   if (gig.cover) await api.getCover(gig.cover).catch(() => {});
   // Without either of these the gig can't open offline, whatever songs are saved.
-  for (const path of [`/api/gigs/${gigId}`, "/api/songs"]) if (!(await isKept(path))) throw new Error("Not enough storage.");
+  for (const path of [`/gigs/${gigId}`, "/songs"]) if (!(await isKept(path))) throw new Error("Not enough storage.");
   const exists = new Set(all.map((s) => s.id));
   return gig.songIds.filter((sid) => exists.has(sid));
 }
@@ -85,7 +98,7 @@ export async function saveGigForOffline(gigId: string): Promise<{ saved: number;
   for (const id of ids) {
     try {
       await api.getSong(id, { fresh: true });
-      if (await isKept(`/api/songs/${id}`)) saved++;
+      if (await isKept(`/songs/${id}`)) saved++;
     } catch {
       // Counted as not saved; the user can try again.
     }

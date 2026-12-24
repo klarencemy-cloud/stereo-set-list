@@ -1,8 +1,8 @@
 import type { Config } from "@netlify/functions";
 import type { BaseVersion, SongInput } from "../../src/shared/types.js";
+import { inHq } from "./lib/access.js";
 import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http.js";
-import { storeKV } from "./lib/store.js";
-import { makeRepo, type Repo } from "./lib/repo.js";
+import type { Repo } from "./lib/repo.js";
 
 export function makeSongsHandler(repo: Repo) {
   return guard(async (req) => {
@@ -29,6 +29,6 @@ export function makeSongsHandler(repo: Repo) {
   });
 }
 
-export default (req: Request) => makeSongsHandler(makeRepo(storeKV()))(req);
+export default inHq(makeSongsHandler);
 
-export const config: Config = { path: ["/api/songs", "/api/songs/:id"] };
+export const config: Config = { path: ["/api/hq/:hqId/songs", "/api/hq/:hqId/songs/:id"] };

@@ -55,7 +55,7 @@ function renderAt(path: string) {
     { initialEntries: [path] },
   );
   render(
-    <NowPlayingProvider>
+    <NowPlayingProvider hqOpen>
       <RouterProvider router={router} />
     </NowPlayingProvider>,
   );

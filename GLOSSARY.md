@@ -1,8 +1,38 @@
 # Stereo Set
 
-A private site for one band: its songs, chord sheets, gigs and recordings, and the tools the band plays along to.
+A site where each band keeps its songs, chord sheets, gigs and recordings to itself, with the tools the band plays along to.
 
 ## Language
+
+### Bands and people
+
+**HQ**:
+One band's private space, holding its songs, gigs and band recordings, seen only by its **members**. It carries the band's name, as in "Stereobloc HQ". Each band has its own, and nothing is shared between them.
+_Avoid_: Band room, private room, workspace
+
+**Member**:
+A person who has joined an **HQ**. One person can be a member of several. To each other, members of the same HQ are bandmates.
+_Avoid_: Participant, collaborator
+
+**Owner**:
+The one **member** in charge of an **HQ**. They can do everything an **admin** can, and only they can hand the HQ over. It is whoever created the HQ, until they hand it over.
+_Avoid_: Leader, host
+
+**Admin**:
+A **member** trusted with the changes other members can't make: renaming or deleting the **HQ**, changing its **band cover photo**, and removing members. The **owner** or another admin makes someone an admin, and only the owner takes admin away; an HQ can have any number.
+_Avoid_: Moderator, manager
+
+**Band cover photo**:
+An **HQ**'s picture, standing for the whole band. An HQ has at most one, and it is separate from each gig's own **gig cover photo**.
+_Avoid_: Banner, band picture
+
+**Invite**:
+What lets someone join an **HQ**: a link and a code to type in, which do the same thing. Any **member** can make one; an HQ has at most one working invite at a time, for one day.
+_Avoid_: Invitation, join request
+
+**Display name**:
+The name a person picks for their bandmates to see. Their email address is never shown to them.
+_Avoid_: Username, nickname
 
 ### Transposing
 
@@ -38,7 +68,7 @@ _Avoid_: Sample, snippet
 ### Gigs
 
 **Gig cover photo**:
-A gig's picture. It is a photo a bandmate added or, failing that, the cover of the Spotify playlist the gig's songs were imported from. A photo a bandmate added always wins over a playlist cover. A gig has at most one. A gig without one shows the band logo, which is not its cover photo.
+A gig's picture. It is a photo a bandmate added or, failing that, the cover of the Spotify playlist the gig's songs were imported from. A photo a bandmate added always wins over a playlist cover. A gig has at most one. A gig without one shows the **band cover photo**, which is not its own.
 _Avoid_: Gig photo, playlist photo, thumbnail, artwork
 
 **Place**:

@@ -44,7 +44,11 @@ describe("blobsKV", () => {
   it("refuses to hand out a value without an etag rather than write unconditionally", async () => {
     store.getWithMetadata.mockResolvedValueOnce({ data: "v1", etag: undefined, metadata: {} });
     store.list.mockResolvedValueOnce({ blobs: [], directories: [] });
-    await expect(blobsKV().getTextTagged("songs/a")).rejects.toThrow(/etag/);
+    await expect(blobsKV().getTextTagged("songs/a")).rejects.toThrow(/etag for songs\/a/);
+    store.getWithMetadata.mockResolvedValueOnce({ data: "v1", etag: undefined, metadata: {} });
+    store.list.mockResolvedValueOnce({ blobs: [], directories: [] });
+    // Not whose login it is, nor its hash.
+    await expect(blobsKV().getTextTagged("sessions/someone/0a1b2c")).rejects.toThrow(/etag for sessions\/$/);
   });
 });
 

@@ -1,4 +1,4 @@
-# The site has no sign-in: its address is its only protection, so search engines must not list it.
+# Bands' private pages, and an old address that only points to the new one: search engines must not list either.
 # Netlify sends these with pages and files only; the functions add their own (netlify/functions/lib/http.ts).
 /*
   X-Robots-Tag: noindex

@@ -69,6 +69,40 @@ export function PlusIcon(p: IconProps) {
   );
 }
 
+export function ChevronDownIcon(p: IconProps) {
+  return (
+    <Icon size={20} {...p}>
+      <path d="M6 9l6 6 6-6" />
+    </Icon>
+  );
+}
+
+export function CheckIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M5 12l5 5 9-10" />
+    </Icon>
+  );
+}
+
+export function InfoIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </Icon>
+  );
+}
+
+export function KeyIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <circle cx="8" cy="15" r="5" />
+      <path d="M12 11l9-9M17 6l3 3" />
+    </Icon>
+  );
+}
+
 export function MonitorIcon(p: IconProps) {
   return (
     <Icon {...p}>
@@ -183,6 +217,45 @@ export function VolumeIcon(p: IconProps) {
       <path d="M11 5L6 9H3v6h3l5 4z" />
       <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
     </Icon>
+  );
+}
+
+export function MailIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
+    </Icon>
+  );
+}
+
+export function PeopleIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.700" />
+    </Icon>
+  );
+}
+
+export function CopyIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+    </Icon>
+  );
+}
+
+/** Google's own G, in its own colours. */
+export function GoogleIcon() {
+  return (
+    <svg width={18} height={18} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path fill="#EA4335" d="M24 9.500c3.500 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z" />
+      <path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.700 7.200l7.700 6C44.400 38 47 32 47 24.600z" />
+      <path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z" />
+      <path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z" />
+    </svg>
   );
 }
 

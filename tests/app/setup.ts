@@ -9,6 +9,12 @@ if (dom) {
   for (const name of ["localStorage", "sessionStorage"] as const) {
     Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] });
   }
+  // The app's tests are of someone logged in, with an HQ open. Both are read once, when a page (here: a test file) loads.
+  localStorage.setItem("stereo-set:hq", "h1");
+  localStorage.setItem(
+    "stereo-set:me",
+    JSON.stringify({ id: "p1", displayName: "Klarence", suggestedName: "", email: "k@example.com", hqs: [{ id: "h1", name: "Stereobloc HQ", cover: "", role: "owner" }] }),
+  );
 }
 
 afterEach(() => cleanup());
