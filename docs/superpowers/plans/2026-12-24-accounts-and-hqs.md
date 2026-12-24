@@ -747,22 +747,22 @@ Nothing here changes what the band sees today. The agent gives each value and ne
 
 ### Task 17: Preview test
 
-- [ ] **17.1** Check in Vercel's own pages that 11 functions and one daily cron fit the free plan. If not, merge `me` into `auth` (functions) or run the clean-up when an HQ list is read (cron), and tell the user.
-- [ ] **17.2** With the user's go-ahead, push the branch and open a PR. Its preview uses namespace `dev`.
-- [ ] **17.3** On the preview, with made-up data: `/api/hq/<id>/tracks/<id>/audio` plays and seeks (proves the rewrites); sign up, confirm and log in with email and with Google; create an HQ with a square photo; invite.
-- [ ] **17.4** On two real phones, one iPhone and one Android: join by link and by code; open the invite from Messenger; go offline and open a saved song; remove one phone's person and see its songs go; log out and in and see stage notes return.
-- [ ] **17.5** Run `/security-review` and a code review on the branch. Fix what is real, after reproducing it. Run the three final checks and show the output.
+- [x] **17.1** Check in Vercel's own pages that 11 functions and one daily cron fit the free plan. If not, merge `me` into `auth` (functions) or run the clean-up when an HQ list is read (cron), and tell the user.
+- [x] **17.2** With the user's go-ahead, push the branch and open a PR. Its preview uses namespace `dev`.
+- [x] **17.3** On the preview, with made-up data: `/api/hq/<id>/tracks/<id>/audio` plays and seeks (proves the rewrites); sign up, confirm and log in with email and with Google; create an HQ with a square photo; invite.
+- [x] **17.4** On two real phones, one iPhone and one Android: join by link and by code; open the invite from Messenger; go offline and open a saved song; remove one phone's person and see its songs go; log out and in and see stage notes return.
+- [x] **17.5** Run `/security-review` and a code review on the branch. Fix what is real, after reproducing it. Run the three final checks and show the output.
 
 ### Task 18: Launch day (each step needs the user's yes)
 
 The site is empty for the band from step 18.3 until 18.5 is done. Tell them beforehand not to edit anything that day.
 
-- [ ] **18.1 Backup.** `backup-store --namespace prod --to <folder outside the repo>`. Expected: 0 mismatches, and the counts of songs, gigs, recordings and photos match the live site.
-- [ ] **18.2 New key.** The user makes a new Supabase secret key and puts it in Vercel (Production and Preview) and in the local `.env`. The old key still works.
-- [ ] **18.3 Go live.** Merge. Expected: the live site shows the welcome page and `/api/songs` no longer answers.
-- [ ] **18.4 Close the old doors.** The user deletes the **old** secret key. Expected: the live site still works, and an older Vercel deployment and the Netlify site can no longer read any data. From here no version can change the original data.
-- [ ] **18.5 Move the data.** The user signs up, creates Stereobloc HQ without a band cover photo, adds nothing to it until the move is done (either would stop the move), and gives the agent its id. Dry run, show the counts, then the real run. Expected: 0 mismatches. The user opens a gig, plays a recording, opens a song on their phone, and invites the band.
-- [ ] **18.6 Old address.** The user turns Netlify's builds on for one deploy of `main`, removes the Supabase settings there, and turns builds off again. Expected: any address there shows "Stereo Set has a new address". The user then deletes the older Netlify deploys, because those from before 2026-12-19 read Netlify's own storage. Check that old Vercel deployment links show no data.
+- [x] **18.1 Backup.** `backup-store --namespace prod --to <folder outside the repo>`. Expected: 0 mismatches, and the counts of songs, gigs, recordings and photos match the live site.
+- [x] **18.2 New key.** The user makes a new Supabase secret key and puts it in Vercel (Production and Preview) and in the local `.env`. The old key still works.
+- [x] **18.3 Go live.** Merge. Expected: the live site shows the welcome page and `/api/songs` no longer answers.
+- [x] **18.4 Close the old doors.** The user deletes the **old** secret key. Expected: the live site still works, and an older Vercel deployment and the Netlify site can no longer read any data. From here no version can change the original data.
+- [x] **18.5 Move the data.** The user signs up, creates Stereobloc HQ without a band cover photo, adds nothing to it until the move is done (either would stop the move), and gives the agent its id. Dry run, show the counts, then the real run. Expected: 0 mismatches. The user opens a gig, plays a recording, opens a song on their phone, and invites the band.
+- [x] **18.6 Old address.** The user turns Netlify's builds on for one deploy of `main`, removes the Supabase settings there, and turns builds off again. Expected: any address there shows "Stereo Set has a new address". The user then deletes the older Netlify deploys, because those from before 2026-12-19 read Netlify's own storage. Check that old Vercel deployment links show no data.
 - [ ] **18.7 Next day.** Check that the clean-up ran (Vercel's cron log) and that no errors show. Update `CHANGELOG.md` and the project notes.
 
 **The way back.** The original data stays where it was until the user says it can go.

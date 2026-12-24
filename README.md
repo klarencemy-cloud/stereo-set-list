@@ -4,8 +4,6 @@ A website where each band keeps its own gig setlists, chord sheets, and mp3s of 
 
 People sign up, and each band has an **HQ** that only its members can open. Without logging in, only the welcome page and Tools open.
 
-> **Not live yet.** Until the launch, the live site still runs the version before this one. It has no login: anyone with its address can view, change and delete everything, including the mp3s. Until then, only share that address with the band.
-
 ## What it does
 
 - **Accounts and HQs**
@@ -76,7 +74,7 @@ Hobby is for non-commercial use. Accounts, songs, gigs and mp3s are stored in a 
 
 Supabase pauses a free project after about a week without visits. If the site stops loading songs, open the Supabase dashboard and restore the project.
 
-The site used to be on Netlify. Until the launch, that old address still runs the version of 2026-12-23. From the launch on it only shows that Stereo Set has a new address, with a button that takes a phone's stage notes and settings along. `VITE_NEW_ADDRESS`, set when that site is built, turns this page on.
+The site used to be on Netlify. That old address now only shows that Stereo Set has a new address, with a button that takes a phone's stage notes and settings along. `VITE_NEW_ADDRESS`, set when that site is built, turns this page on.
 
 ### Check after the first deploy
 
