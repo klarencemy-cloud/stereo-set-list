@@ -96,8 +96,9 @@ describe("GigsPage playlist import", () => {
     expect(mocked.importSongs).toHaveBeenCalledWith([tracks[1]]);
   });
 
-  it("creates an empty gig as before when no playlist is used", async () => {
+  it("creates an empty gig, without the spaces around its name, when no playlist is used", async () => {
     await openForm();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: " Pub " } });
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     await screen.findByText("gig page");
     expect(mocked.importSongs).not.toHaveBeenCalled();
@@ -131,6 +132,38 @@ describe("GigsPage playlist import", () => {
   });
 });
 
+describe("GigsPage new gig", () => {
+  it("shows an error when creating fails", async () => {
+    mocked.createGig.mockRejectedValue(new ApiError(400, "bad date"));
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("bad date");
+  });
+
+  describe("past dates", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 20, 15, 0) });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("blocks a past date and does not create the gig", async () => {
+      await openForm();
+      expect(screen.getByLabelText("Date")).toHaveAttribute("min", "2026-12-20");
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-19" } });
+      fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("past");
+      expect(mocked.createGig).not.toHaveBeenCalled();
+    });
+
+    it("allows today", async () => {
+      await openForm();
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-20" } });
+      fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+      await waitFor(() => expect(mocked.createGig).toHaveBeenCalled());
+    });
+  });
+});
+
 describe("GigsPage next gig and past gigs", () => {
   const g = (id: string, name: string, date: string, songs: string[] = []) => ({
     id, name, date, setlist: songs.map((songId) => ({ type: "song" as const, songId })), songIds: songs, cover: "",
@@ -154,10 +187,20 @@ describe("GigsPage next gig and past gigs", () => {
     );
   }
 
-  it("shows the soonest upcoming gig as a large card, with its song count and how many days away it is", async () => {
+  it("lists gigs with name and date", async () => {
+    mocked.listGigs.mockResolvedValue([g("g2", "New Year", "2027-01-01"), g("g1", "Winter Show", "2026-12-20", ["s1", "s2"])]);
+    renderList();
+    expect(await screen.findByText("New Year")).toBeInTheDocument();
+    expect(screen.getByText(/^Fri, 1 Jan 2027/)).toBeInTheDocument();
+    expect(screen.getByText("Winter Show").closest("a")).toHaveAttribute("href", "/gigs/g1");
+  });
+
+  it("shows the soonest upcoming gig as a large card, with its song count and how many days away it is, and the other upcoming ones after it by date", async () => {
     mocked.listGigs.mockResolvedValue([
       g("b", "Later", "2027-01-10"),
       g("a", "Soon", "2026-12-20", ["s1", "s2"]),
+      g("d", "Between", "2026-12-28"),
+      g("c", "October", "2026-10-01"),
     ]);
     renderList();
     const next = await screen.findByRole("region", { name: "Next up" });
@@ -166,7 +209,10 @@ describe("GigsPage next gig and past gigs", () => {
     expect(next).toHaveTextContent("Sun, 20 Dec 2026 · 2 songs");
     expect(within(next).getByRole("link", { name: "Open setlist" })).toHaveAttribute("href", "/gigs/a");
     const upcoming = screen.getByRole("region", { name: "Upcoming" });
-    expect(within(upcoming).getAllByRole("link").map((l) => l.textContent)).toEqual([expect.stringContaining("Later")]);
+    expect(within(upcoming).getAllByRole("link").map((l) => l.textContent)).toEqual([
+      expect.stringContaining("Between"),
+      expect.stringContaining("Later"),
+    ]);
     expect(upcoming).toHaveTextContent("Sun, 10 Jan 2027 · No songs yet");
   });
 
@@ -206,6 +252,14 @@ describe("GigsPage next gig and past gigs", () => {
     expect(within(screen.getByRole("region", { name: "Past" })).getByText("October")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Hide past gigs" }));
     expect(screen.queryByText("October")).not.toBeInTheDocument();
+  });
+
+  it("has no Past section when there are no past gigs", async () => {
+    mocked.listGigs.mockResolvedValue([g("a", "Soon", "2026-12-20")]);
+    renderList();
+    await screen.findByRole("region", { name: "Next up" });
+    expect(screen.queryByRole("region", { name: "Past" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show past gigs" })).not.toBeInTheDocument();
   });
 
   it("still says No upcoming gigs when only past ones exist", async () => {
