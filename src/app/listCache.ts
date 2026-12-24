@@ -3,10 +3,11 @@ import type { Dispatch, SetStateAction } from "react";
 import { api, onChange } from "./api";
 import type { Change } from "./api";
 import { createStore, showThenRefresh } from "./cache";
+import type { CalendarEvent, Category } from "../shared/calendar";
 import type { Gig, SongSummary, Track } from "../shared/types";
 
 /**
- * The lists behind the Gigs, Songs and Original Songs tabs, kept while the app is open so that
+ * The lists behind the Gigs, Calendar, Songs and Original Songs tabs, kept while the app is open so that
  * going back to a tab shows its list at once instead of a skeleton (and doesn't cost a server call).
  * A list that is old, or that a save made out of date, is still shown, then refreshed quietly.
  */
@@ -14,14 +15,18 @@ interface Lists {
   songs: SongSummary[];
   gigs: Gig[];
   tracks: Track[];
+  events: CalendarEvent[];
+  categories: Category[];
 }
 export type ListName = keyof Lists;
 
-const NAMES: ListName[] = ["songs", "gigs", "tracks"];
+const NAMES: ListName[] = ["songs", "gigs", "tracks", "events", "categories"];
 const fetchers: { [N in ListName]: () => Promise<Lists[N]> } = {
   songs: () => api.listSongs(),
   gigs: () => api.listGigs(),
   tracks: () => api.listTracks(),
+  events: () => api.listEvents(),
+  categories: () => api.listCategories(),
 };
 const lists = createStore<ListName, Lists[ListName]>((name) => fetchers[name]());
 
@@ -34,7 +39,14 @@ const touches = (ids: string[] | "all" | undefined) => ids === "all" || (ids?.le
  */
 export function staleLists(change: Change): ListName[] {
   const songsOrTracks = touches(change.songs) || touches(change.tracks);
-  return NAMES.filter((name) => (name === "gigs" ? touches(change.setlists) : songsOrTracks));
+  const stale: Record<ListName, boolean> = {
+    songs: songsOrTracks,
+    tracks: songsOrTracks,
+    gigs: touches(change.setlists),
+    events: touches(change.events),
+    categories: touches(change.categories),
+  };
+  return NAMES.filter((name) => stale[name]);
 }
 
 // api.ts reports every successful change. The old list stays on show (minus anything deleted)
