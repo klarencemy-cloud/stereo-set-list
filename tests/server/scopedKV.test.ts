@@ -39,6 +39,7 @@ describe("scopedKV", () => {
     setText: (kv, k) => kv.setText(k, "x"),
     getTextTagged: (kv, k) => kv.getTextTagged(k),
     setTextIfMatch: (kv, k) => kv.setTextIfMatch(k, "x", "tag"),
+    setTextIfNew: (kv, k) => kv.setTextIfNew(k, "x"),
     getBytes: (kv, k) => kv.getBytes(k),
     setBytes: (kv, k) => kv.setBytes(k, new ArrayBuffer(1)),
     delete: (kv, k) => kv.delete(k),

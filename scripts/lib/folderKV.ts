@@ -100,6 +100,11 @@ export function folderKV(dir: string): KV {
       put(k, ".txt", v);
       return true;
     },
+    async setTextIfNew(k, v) {
+      if (orNull(() => etagOf(k)) !== null) return false;
+      put(k, ".txt", v);
+      return true;
+    },
     async getBytes(k) {
       const read = orNull(() => readFileSync(fileOf(k, ".bin")));
       return read && new Uint8Array(read).buffer;

@@ -43,7 +43,7 @@ export function fakeSupabase() {
     return [...rows.values()].filter((r) => tests.every((t) => t(r))).sort((a, b) => (a.key < b.key ? -1 : 1));
   }
 
-  function table(method: string, params: URLSearchParams, body: string): Response {
+  function table(method: string, params: URLSearchParams, body: string, prefer: string): Response {
     const found = matching(params);
     const columns = params.get("select")?.split(",");
     const shown = (list: Row[]) => json(list.map((r) => Object.fromEntries((columns ?? []).map((c) => [c, r[c as keyof Row]]))));
@@ -53,6 +53,11 @@ export function fakeSupabase() {
     }
     if (method === "POST") {
       const row = JSON.parse(body) as Row;
+      if (prefer.includes("resolution=ignore-duplicates")) {
+        if (rows.has(id(row))) return shown([]);
+        rows.set(id(row), { ...row, version: ++version });
+        return shown([row]);
+      }
       rows.set(id(row), { ...row, version: ++version });
       return new Response(null, { status: 201 });
     }
@@ -70,7 +75,7 @@ export function fakeSupabase() {
     const path = decodeURIComponent(url.pathname);
     requests.push({ method: req.method, path });
     if (failing(req.method, path)) return json({ message: "the service is down" }, 500);
-    if (path === "/rest/v1/kv") return table(req.method, url.searchParams, await req.text());
+    if (path === "/rest/v1/kv") return table(req.method, url.searchParams, await req.text(), req.headers.get("Prefer") ?? "");
     const object = /^\/storage\/v1\/object\/band(?:\/(.+))?$/.exec(path);
     if (!object) throw new Error(`fakeSupabase: ${req.method} ${path}`);
     if (req.method === "DELETE") {

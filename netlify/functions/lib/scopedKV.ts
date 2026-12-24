@@ -25,6 +25,7 @@ export function scopedKV(kv: KV, prefix: string): KV {
     setText: async (k, v) => kv.setText(full(k), v),
     getTextTagged: async (k) => kv.getTextTagged(full(k)),
     setTextIfMatch: async (k, v, etag) => kv.setTextIfMatch(full(k), v, etag),
+    setTextIfNew: async (k, v) => kv.setTextIfNew(full(k), v),
     getBytes: async (k) => kv.getBytes(full(k)),
     setBytes: async (k, v) => kv.setBytes(full(k), v),
     delete: async (k) => kv.delete(full(k)),
