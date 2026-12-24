@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
-import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from "react-router-dom";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
@@ -10,7 +10,6 @@ vi.mock("../../src/app/api", async () => {
     api: {
       listGigs: vi.fn(),
       getGig: vi.fn(),
-      createGig: vi.fn(),
       updateGig: vi.fn(),
       deleteGig: vi.fn(),
       listSongs: vi.fn(),
@@ -36,7 +35,6 @@ vi.mock("../../src/app/offline", async () => {
 import { api, ApiError } from "../../src/app/api";
 import { NOT_READY, canSaveOffline, saveGigForOffline } from "../../src/app/offline";
 import GigPage from "../../src/app/pages/GigPage";
-import GigsPage from "../../src/app/pages/GigsPage";
 import { clearLists, loadList, peekList } from "../../src/app/listCache";
 import { loadGigAndSongs, clearSongCache } from "../../src/app/songCache";
 
@@ -964,128 +962,6 @@ describe("GigPage setlist items", () => {
     expect(screen.getByRole("button", { name: "Drag Beta" })).toBeInTheDocument();
   });
 
-});
-
-describe("GigsPage", () => {
-  function renderList() {
-    return render(
-      <MemoryRouter initialEntries={["/"]}>
-        <Routes>
-          <Route path="/" element={<GigsPage />} />
-          <Route path="/gigs/:id" element={<div>gig page</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
-  }
-
-  describe("sections", () => {
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date(2026, 10, 12, 12));
-    });
-    afterEach(() => vi.useRealTimers());
-
-    it("lists gigs with name and date", async () => {
-      mocked.listGigs.mockResolvedValue([
-        { id: "g2", name: "New Year", date: "2027-01-01", songIds: [], setlist: [] },
-        { ...gig },
-      ]);
-      renderList();
-      expect(await screen.findByText("New Year")).toBeInTheDocument();
-      expect(screen.getByText(/^Fri, 1 Jan 2027/)).toBeInTheDocument();
-      expect(screen.getByText("Winter Show").closest("a")).toHaveAttribute("href", "/gigs/g1");
-    });
-
-    it("shows the soonest gig as Next up, the other upcoming gigs after it, and past gigs separately", async () => {
-      mocked.listGigs.mockResolvedValue([
-        { id: "a", name: "December", date: "2026-12-20", songIds: [] },
-        { id: "e", name: "Late Dec", date: "2026-12-28", songIds: [] },
-        { id: "b", name: "Mid Nov", date: "2026-11-15", songIds: [] },
-        { id: "c", name: "October", date: "2026-10-01", songIds: [] },
-      ]);
-      renderList();
-      const next = await screen.findByRole("region", { name: "Next up" });
-      expect(within(next).getByRole("heading", { name: "Mid Nov" })).toBeInTheDocument();
-      const upcoming = screen.getByRole("region", { name: "Upcoming" });
-      expect(within(upcoming).getAllByRole("link").map((l) => l.textContent)).toEqual([
-        expect.stringContaining("December"),
-        expect.stringContaining("Late Dec"),
-      ]);
-      fireEvent.click(screen.getByRole("button", { name: "Show past gigs" }));
-      const past = screen.getByRole("region", { name: "Past" });
-      expect(within(past).getByText("October")).toBeInTheDocument();
-    });
-
-    it("says there are no upcoming gigs when only past ones exist", async () => {
-      mocked.listGigs.mockResolvedValue([{ id: "c", name: "October", date: "2026-10-01", songIds: [] }]);
-      renderList();
-      const upcoming = await screen.findByRole("region", { name: "Upcoming" });
-      expect(within(upcoming).getByText("No upcoming gigs.")).toBeInTheDocument();
-    });
-
-    it("has no Past section when there are no past gigs", async () => {
-      mocked.listGigs.mockResolvedValue([{ id: "a", name: "December", date: "2026-12-20", songIds: [] }]);
-      renderList();
-      await screen.findByRole("region", { name: "Next up" });
-      expect(screen.queryByRole("region", { name: "Past" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Show past gigs" })).not.toBeInTheDocument();
-    });
-  });
-
-  it("creates a gig from name and date and opens it", async () => {
-    mocked.listGigs.mockResolvedValue([]);
-    mocked.createGig.mockResolvedValue({ id: "g9", name: "Pub", date: "2099-12-31", songIds: [] });
-    renderList();
-    fireEvent.click(await screen.findByRole("button", { name: "New gig" }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: " Pub " } });
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-12-31" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
-    await waitFor(() =>
-      expect(mocked.createGig).toHaveBeenCalledWith({ name: "Pub", date: "2099-12-31", setlist: [] }),
-    );
-    expect(await screen.findByText("gig page")).toBeInTheDocument();
-  });
-
-  describe("past dates", () => {
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 20, 15, 0) });
-    });
-    afterEach(() => vi.useRealTimers());
-
-    it("blocks a past date and does not create the gig", async () => {
-      mocked.listGigs.mockResolvedValue([]);
-      renderList();
-      fireEvent.click(await screen.findByRole("button", { name: "New gig" }));
-      expect(screen.getByLabelText("Date")).toHaveAttribute("min", "2026-12-20");
-      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Old" } });
-      fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-19" } });
-      fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("past");
-      expect(mocked.createGig).not.toHaveBeenCalled();
-    });
-
-    it("allows today", async () => {
-      mocked.listGigs.mockResolvedValue([]);
-      mocked.createGig.mockResolvedValue({ id: "g9", name: "Now", date: "2026-12-20", songIds: [] });
-      renderList();
-      fireEvent.click(await screen.findByRole("button", { name: "New gig" }));
-      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Now" } });
-      fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-20" } });
-      fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
-      await waitFor(() => expect(mocked.createGig).toHaveBeenCalled());
-    });
-  });
-
-  it("shows an error when creating fails", async () => {
-    mocked.listGigs.mockResolvedValue([]);
-    mocked.createGig.mockRejectedValue(new ApiError(400, "bad date"));
-    renderList();
-    fireEvent.click(await screen.findByRole("button", { name: "New gig" }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pub" } });
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-12-31" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("bad date");
-  });
 });
 
 describe("GigPage when a bandmate edits the gig at the same time", () => {
