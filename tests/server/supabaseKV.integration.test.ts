@@ -20,7 +20,7 @@ describe.skipIf(process.env.RUN_SUPABASE_TESTS !== "1")("supabaseKV against Supa
 
   afterAll(async () => {
     for (const kv of made) for (const k of await kv.list("")) await kv.delete(k);
-  });
+  }, 30_000);
 
   kvContract("supabaseKV", make);
 
