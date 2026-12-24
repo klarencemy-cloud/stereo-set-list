@@ -139,7 +139,15 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
 .hq-columns .card > .btn { width: 100%; margin-bottom: 10px; }
 .hq-columns .actions .btn { flex: 1 1 130px; }
 .account-page > .card { margin-top: 16px; padding-block: 2px 14px; }
-.account-page > .danger { display: block; margin-top: 16px; }
+.account-page > .text-button { margin-top: 16px; }
+.account-page > .danger { display: block; }
+
+/* The privacy page: short lists to read. */
+.privacy-page { line-height: 1.5; overflow-wrap: anywhere; }
+.privacy-page h2 { margin-top: 1.5rem; }
+.privacy-page ul { margin: 0; padding-left: 1.2rem; }
+.privacy-page li + li { margin-top: 8px; }
+.privacy-page a { color: var(--accent-ink); }
 .account-email { padding: 12px 0; }
 .account-email b, .account-email span { display: block; }
 /* Their sheets (ActionSheet): one button under the other, each as tall as a long name needs. */

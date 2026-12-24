@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ROLE_NAMES, type HqSummary, type Me } from "../../shared/hq";
 import { SITE_NAME } from "../config";
 import { firstLetter } from "../firstLetter";
 import { CANT_SWITCH, goToHq } from "../hq";
 import { chooseHq, takeChosenHq } from "../hqChoice";
 import { useMe, useOpenHq } from "../me";
+import { isOpenPage } from "../openPages";
 import ChoiceLink from "./ChoiceLink";
 import HqPhoto from "./HqPhoto";
 import { CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon } from "./Icons";
 import { usePanelFocus } from "./usePanelFocus";
 
-/** Between Tools, which needs no login, and logging in. */
+/** Between logging in and Tools, which needs no login. */
 function LoggedOutLink() {
-  return useMatch("/tools") ? (
+  return isOpenPage(useLocation().pathname) ? (
     <Link className="btn small topbar-end" to="/">
       Log in
     </Link>

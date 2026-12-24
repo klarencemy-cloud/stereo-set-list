@@ -7,6 +7,7 @@ import { ChoiceButton } from "../components/ChoiceLink";
 import { InfoIcon } from "../components/Icons";
 import { Field, SendForm, TextButton } from "../components/LoginParts";
 import Outcome from "../components/Outcome";
+import PrivacyLink from "../components/PrivacyLink";
 import { useBoxes } from "../components/useBoxes";
 import { usePageTitle } from "../components/usePageTitle";
 import { usePageSend } from "../components/usePageSend";
@@ -182,6 +183,7 @@ export default function AccountPage() {
           <Outcome sending={at("phone")} />
         </div>
       </section>
+      <PrivacyLink />
       <span className="danger">
         <TextButton
           disabled={sending.busy}

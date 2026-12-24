@@ -230,6 +230,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       shows: ["You're joining Another Made Up Band With A Very Long Name HQ", "Email", "Password"],
     },
     { what: "Tools, logged out", path: "/tools", shows: ["Log in", "Sign up"] },
+    { what: "Privacy, logged out", path: "/privacy", shows: ["Log in", "stereobloc05@gmail.com"] },
   ])("$what", async ({ path, me = null, ready, shows }) => {
     app.answerMe(me);
     // Nothing kept on this phone about who was logged in.

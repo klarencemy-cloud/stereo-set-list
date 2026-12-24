@@ -8,6 +8,7 @@ import { needConnection } from "../noSignal";
 import BoxPage from "../components/BoxPage";
 import { GoogleIcon, PeopleIcon } from "../components/Icons";
 import { CheckEmail, EmailField, Field, ForgotPassword, NewPasswordField, SendForm, TextButton } from "../components/LoginParts";
+import PrivacyLink from "../components/PrivacyLink";
 import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
 import { useSend } from "../components/useSend";
@@ -150,6 +151,7 @@ export default function WelcomePage({ invite, start }: { invite?: { code: string
           </>
         )}
       </SendForm>
+      <PrivacyLink />
     </BoxPage>
   );
 }

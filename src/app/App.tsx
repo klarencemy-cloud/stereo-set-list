@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RouterProvider, Route, Routes, ScrollRestoration, createBrowserRouter, matchPath, useLocation } from "react-router-dom";
+import { RouterProvider, Route, Routes, ScrollRestoration, createBrowserRouter, useLocation } from "react-router-dom";
 import AccessBar, { useLeftAfterLoss } from "./components/AccessBar";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { usePageTitle } from "./components/usePageTitle";
@@ -9,6 +9,7 @@ import TopBar from "./components/TopBar";
 import { otherHqs, type HqSummary, type Me } from "../shared/hq";
 import { currentHqId, openFirstHq } from "./hq";
 import { useMe } from "./me";
+import { isOpenPage } from "./openPages";
 import SongsPage from "./pages/SongsPage";
 import SongFormPage from "./pages/SongFormPage";
 import SongPage from "./pages/SongPage";
@@ -16,6 +17,7 @@ import GigsPage from "./pages/GigsPage";
 import GigPage from "./pages/GigPage";
 import TracksPage from "./pages/TracksPage";
 import ToolsPage from "./pages/ToolsPage";
+import PrivacyPage from "./pages/PrivacyPage";
 import WelcomePage from "./pages/WelcomePage";
 import EmailLinkPage from "./pages/EmailLinkPage";
 import NamePage from "./pages/NamePage";
@@ -81,9 +83,7 @@ export function AppRoutes() {
   const location = useLocation();
   const { state, reload } = useMe();
   if (useLeftAfterLoss()) return null;
-  // Tools needs neither a login nor the site.
-  const onTools = matchPath("/tools", location.pathname) !== null;
-  const waits = (state.is === "loading" || state.is === "unreachable") && !onTools;
+  const waits = (state.is === "loading" || state.is === "unreachable") && !isOpenPage(location.pathname);
   const me = state.is === "in" ? state.me : null;
   const named = !!me?.displayName;
   const hq = me && named ? hqOf(me) : null;
@@ -102,6 +102,7 @@ export function AppRoutes() {
           // One list, so a page that stays open (a name half typed at /hq/new) isn't drawn anew when more of them open.
           <Routes>
             <Route path="/tools" element={<ToolsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
             {/* From a link in an email, which can belong to another login. */}
             <Route path="/confirm" element={<EmailLinkPage />} />
             <Route path="/new-password" element={<EmailLinkPage />} />

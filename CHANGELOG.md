@@ -12,6 +12,7 @@ What's new on Stereo Set, newest first.
 - **A band cover photo.** It shows on the HQ page and on the page where people join, and on gigs that have no photo of their own.
 - **Owner, admins and members.** Every member can add, change and delete songs, gigs and recordings, and invite people. Admins can also rename or delete the HQ, change its photo and remove members. Only the owner can hand the HQ over.
 - **A deleted HQ can come back** for 30 days. The owner or an admin can restore it.
+- **A privacy page** says what the site keeps, who can see it and how to delete it. It's linked from logging in and from Account.
 
 ### Changed
 
