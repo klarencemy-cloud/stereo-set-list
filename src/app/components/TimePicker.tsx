@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
+import { formatTime, twoDigits } from "../formatDate";
+import { reducedMotion } from "../reducedMotion";
 
 const ROW = 40; // px, as in styles.css
 const COPIES = 5; // of the numbers under each other, so a column can be rolled round without reaching an end
 const MIDDLE = Math.floor(COPIES / 2);
-const two = (n: number) => String(n).padStart(2, "0");
-const reducedMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** One column of the wheel: `count` numbers, `step` apart. */
 function Column({ label, count, step, value, onPick }: { label: string; count: number; step: number; value: number; onPick: (value: number) => void }) {
@@ -90,7 +90,7 @@ function Column({ label, count, step, value, onPick }: { label: string; count: n
       aria-valuemin={0}
       aria-valuemax={(count - 1) * step}
       aria-valuenow={value}
-      aria-valuetext={two(value)}
+      aria-valuetext={twoDigits(value)}
       onScroll={onScroll}
       onTouchStart={() => {
         held.current = true;
@@ -102,7 +102,7 @@ function Column({ label, count, step, value, onPick }: { label: string; count: n
     >
       {Array.from({ length: count * COPIES }, (_, i) => (
         <div key={i} aria-hidden="true" onClick={() => box.current?.scrollTo({ top: i * ROW, behavior: reducedMotion() ? "auto" : "smooth" })}>
-          <span>{two((i % count) * step)}</span>
+          <span>{twoDigits((i % count) * step)}</span>
         </div>
       ))}
     </div>
@@ -135,7 +135,11 @@ interface TimePickerProps {
 export function TimePicker({ label, value, onChange, first, none, open, onOpen, buttonClass, unset = "", describedBy, icon, row }: TimePickerProps) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [hours, minutes] = (value || first).split(":").map(Number);
+  const partsOf = (time: string) => time.split(":").map(Number);
+  const [hours, minutes] = partsOf(value || first);
+  // The time as last rolled: both columns can move again before the page has drawn the change.
+  const latest = useRef("");
+  latest.current = value || first;
 
   useLayoutEffect(() => {
     if (open) panel.current?.scrollIntoView?.({ block: "nearest" });
@@ -149,28 +153,30 @@ export function TimePicker({ label, value, onChange, first, none, open, onOpen, 
     onOpen(false);
     button.current?.focus();
   }
+  function pick(part: { hours?: number; minutes?: number }) {
+    const [h, m] = partsOf(latest.current);
+    latest.current = formatTime(part.hours ?? h, part.minutes ?? m);
+    onChange(latest.current);
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    if (!open || e.key !== "Escape") return;
+    e.stopPropagation();
+    leave();
+  }
 
   return (
     <>
       {row(
-        <button ref={button} type="button" className={buttonClass} aria-label={`${label}: ${value || unset}`} aria-describedby={describedBy} aria-expanded={open} onClick={toggle}>
+        <button ref={button} type="button" className={buttonClass} aria-label={`${label}: ${value || unset}`} aria-describedby={describedBy} aria-expanded={open} onClick={toggle} onKeyDown={onKeyDown}>
           <span>{value || unset}</span>
           {icon}
         </button>,
       )}
       {open && (
-        <div
-          ref={panel}
-          className="time-wheel"
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            e.stopPropagation();
-            leave();
-          }}
-        >
+        <div ref={panel} className="time-wheel" onKeyDown={onKeyDown}>
           <div className="time-columns">
-            <Column label={`${label}, hour`} count={24} step={1} value={hours} onPick={(h) => onChange(`${two(h)}:${two(minutes)}`)} />
-            <Column label={`${label}, minutes`} count={12} step={5} value={minutes} onPick={(m) => onChange(`${two(hours)}:${two(m)}`)} />
+            <Column label={`${label}, hour`} count={24} step={1} value={hours} onPick={(h) => pick({ hours: h })} />
+            <Column label={`${label}, minutes`} count={12} step={5} value={minutes} onPick={(m) => pick({ minutes: m })} />
           </div>
           {none && (
             <button

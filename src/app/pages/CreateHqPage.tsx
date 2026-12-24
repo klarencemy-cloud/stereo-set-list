@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { HqSummary } from "../../shared/hq";
 import { LIMITS } from "../../shared/types";
@@ -8,6 +8,7 @@ import { CoverButtons } from "../components/GigCover";
 import HqPhoto from "../components/HqPhoto";
 import { Field, SendForm } from "../components/LoginParts";
 import { useBoxes } from "../components/useBoxes";
+import { useHere } from "../components/useHere";
 import { useNewViewFocus } from "../components/useNewViewFocus";
 import { usePickedPhoto } from "../components/usePickedPhoto";
 import { useSend } from "../components/useSend";
@@ -30,11 +31,7 @@ export default function CreateHqPage() {
   /** The last try: the name it had, and the HQs this person was in before it. */
   const tried = useRef<{ name: string; before: string[] } | null>(null);
   const [cantTell, setCantTell] = useState(false);
-  const here = useRef(true);
-  useEffect(() => {
-    here.current = true;
-    return () => void (here.current = false);
-  }, []);
+  const here = useHere();
   useNewViewFocus(made ? "made" : "form");
 
   /** The HQ that the last try made after all, or null when it made none. */

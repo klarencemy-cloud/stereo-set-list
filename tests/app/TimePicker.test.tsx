@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { TimePicker } from "../../src/app/components/TimePicker";
 
 function Page({ start = "" }: { start?: string }) {
@@ -44,6 +44,25 @@ describe("TimePicker", () => {
     expect(opened()).toHaveTextContent("01:45");
   });
 
+  it("keeps both columns when they are rolled at the same moment", () => {
+    render(<Page start="19:00" />);
+    fireEvent.click(button());
+    act(() => {
+      scroll(hour(), 24 * 2 + 21);
+      scroll(minutes(), 12 * 2 + 6);
+    });
+    expect(opened()).toHaveTextContent("21:30");
+  });
+
+  it("rolls to a number that is pressed", () => {
+    render(<Page start="19:00" />);
+    fireEvent.click(button());
+    const scrollTo = vi.fn();
+    hour().scrollTo = scrollTo;
+    fireEvent.click(hour().children[24 * 2 + 21]);
+    expect(scrollTo).toHaveBeenCalledWith({ top: (24 * 2 + 21) * 40, behavior: "smooth" });
+  });
+
   it("takes the arrow keys round and round", () => {
     render(<Page start="23:55" />);
     fireEvent.click(button());
@@ -76,5 +95,8 @@ describe("TimePicker", () => {
     fireEvent.keyDown(hour(), { key: "Escape" });
     expect(screen.queryByRole("spinbutton")).toBeNull();
     expect(button()).toHaveFocus();
+    fireEvent.click(button());
+    fireEvent.keyDown(opened(), { key: "Escape" });
+    expect(screen.queryByRole("spinbutton")).toBeNull();
   });
 });

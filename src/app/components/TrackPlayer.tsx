@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { api } from "../api";
 import { downloadTrack, trackAudioUrl } from "../upload";
 import AudioCard from "./AudioCard";
 import { useNowPlaying } from "./NowPlaying";
+import { useHere } from "./useHere";
 
 /**
  * A band recording's Play and Download on its song page. It plays here, in the same card as Now playing, but only
@@ -15,14 +16,7 @@ export default function TrackPlayer({ trackId }: { trackId: string }) {
   const [plays, setPlays] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const here = useHere();
 
   function play() {
     setError("");
@@ -37,9 +31,9 @@ export default function TrackPlayer({ trackId }: { trackId: string }) {
     try {
       await downloadTrack(await api.getTrack(trackId));
     } catch (e) {
-      if (mountedRef.current) setError((e as Error).message);
+      if (here.current) setError((e as Error).message);
     } finally {
-      if (mountedRef.current) setBusy(false);
+      if (here.current) setBusy(false);
     }
   }
 

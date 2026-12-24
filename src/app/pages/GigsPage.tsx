@@ -9,7 +9,7 @@ import { usePageTitle } from "../components/usePageTitle";
 import PlaylistImport from "../components/PlaylistImport";
 import { GigsSkeleton } from "../components/Skeleton";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
-import { GigTimePlaceFields, GigTimePlaceLine } from "../components/GigTimePlace";
+import { GigTimePlaceFields, GigTimePlaceLine, NO_TIME_PLACE } from "../components/GigTimePlace";
 import { usePickedPhoto } from "../components/usePickedPhoto";
 import { gigSongIds, songCountText } from "../components/gigSongs";
 import { stageEntry } from "../components/songInGig";
@@ -24,7 +24,7 @@ export default function GigsPage() {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
-  const [timePlace, setTimePlace] = useState({ start: "", location: "" });
+  const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   // The optional playlist: null until "Import Playlist" is opened.

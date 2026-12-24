@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { reducedMotion } from "../reducedMotion";
 import { LOCK_OFF, nextLock } from "../tuner/lock";
 import type { LockState } from "../tuner/lock";
 import { DEFAULT_A4, MAX_A4, MIN_A4, clampA4, noteFromFrequency } from "../tuner/pitch";
@@ -51,8 +52,7 @@ function useNeedle(target: number | null) {
     const place = (p: number) => {
       el.style.left = `${50 + p}%`;
     };
-    const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (a.pos === null || reduced || typeof requestAnimationFrame !== "function") {
+    if (a.pos === null || reducedMotion() || typeof requestAnimationFrame !== "function") {
       a.pos = target;
       place(target);
       return;

@@ -75,6 +75,7 @@ function renderGig(state?: unknown) {
       { path: "/gigs/:id", element: <GigPage /> },
       { path: "/songs/:id", element: <div>song page</div> },
       { path: "/", element: <div>home</div> },
+      { path: "/calendar", element: <div>the calendar</div> },
     ],
     { initialEntries: [{ pathname: "/gigs/g1", state }] },
   );
@@ -768,6 +769,10 @@ describe("GigPage", () => {
     renderGig(FROM_CALENDAR);
     expect(await screen.findByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/calendar");
     expect(screen.queryByRole("link", { name: "All gigs" })).toBeNull();
+    mocked.deleteGig.mockResolvedValue(undefined);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    expect(await screen.findByText("the calendar")).toBeInTheDocument();
   });
 
   it("cancel leaves the details unchanged", async () => {

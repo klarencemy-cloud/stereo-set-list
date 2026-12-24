@@ -10,7 +10,7 @@ import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
-import { GigTimePlaceFields, GigTimePlaceLine, timePlaceOf } from "../components/GigTimePlace";
+import { GigTimePlaceFields, GigTimePlaceLine, NO_TIME_PLACE, sameTimePlace, timePlaceOf } from "../components/GigTimePlace";
 import { GigSkeleton } from "../components/Skeleton";
 import SaveNotice from "../components/SaveNotice";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
@@ -46,7 +46,7 @@ export default function GigPage() {
   const [editingDetails, setEditingDetails] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
-  const [timePlace, setTimePlace] = useState({ start: "", location: "" });
+  const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
   const [importing, setImporting] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -93,11 +93,10 @@ export default function GigPage() {
     if (unknownSongs) refreshSongs();
   }, [gig?.updatedAt]);
   const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(setlist);
-  const savedPlace = gig && timePlaceOf(gig);
   const detailsChanged =
     editingDetails &&
     gig !== null &&
-    (name !== gig.name || date !== gig.date || timePlace.start !== savedPlace?.start || timePlace.location !== savedPlace.location);
+    (name !== gig.name || date !== gig.date || !sameTimePlace(timePlace, timePlaceOf(gig)));
   const { allowNavigation } = useUnsavedChanges(setlistChanged || detailsChanged);
 
   const fromCalendar = cameFromCalendar(useLocation().state);
