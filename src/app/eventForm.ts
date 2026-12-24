@@ -1,4 +1,5 @@
-import { addDays, timesProblem, type CalendarEvent, type EventInput } from "../shared/calendar";
+import { FIRST_START, timesProblem, weeklyDates, type CalendarEvent, type EventInput } from "../shared/calendar";
+import { formatTime } from "./formatDate";
 
 /** What is in the boxes of the event form. */
 export interface EventForm {
@@ -16,12 +17,11 @@ export interface EventForm {
   weeks: number;
 }
 
-const FIRST_START = "19:00";
 const DAY = 24 * 60;
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const timeOf = (minutes: number) => {
   const m = ((minutes % DAY) + DAY) % DAY;
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  return formatTime(Math.floor(m / 60), m % 60);
 };
 
 export const newForm = (date: string): EventForm => ({
@@ -45,7 +45,7 @@ export const firstEnd = (form: EventForm) => timeOf(minutesOf(form.start) + 60);
 export const endProblem = (form: EventForm) => (form.allDay ? null : timesProblem(form.start, form.end));
 
 /** The date of the last event the form makes. */
-export const lastDate = (form: EventForm) => addDays(form.date, form.weeks * 7);
+export const lastDate = (form: EventForm) => weeklyDates(form.date, form.weeks)[form.weeks];
 
 export const inputOf = (form: EventForm, categoryId: string): EventInput => ({
   title: form.title.trim(),

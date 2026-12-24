@@ -5,6 +5,8 @@ export const calendarPlace = {
   month: "",
   showPast: false,
   scrollY: 0,
+  /** Where the calendar itself last scrolled to; null once the band member changed what the list shows there. */
+  landed: 0 as number | null,
 };
 
 /** The state of a link to the calendar: what to say there, and which date to show. */

@@ -6,7 +6,7 @@ import { ChevronRightIcon } from "./Icons";
 
 /** One gig, which opens its page, or one event, which opens its details. */
 export default function CalendarItemRow({ item, more, onEvent }: { item: CalendarItem; more?: string; onEvent: (id: string) => void }) {
-  const looks = { className: "gig-row cal-item", ...colourAs(item.colour) };
+  const looks = { className: "gig-row cal-item", ...colourAs(item.kind === "gig" ? "gig" : item.category.colour) };
   const face = (
     <>
       <ItemFace item={item} more={more} />

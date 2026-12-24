@@ -179,10 +179,12 @@ const memberAddress = (hqId: string, personId: string) => addressIn(hqId, `/memb
 /** Where "Continue with Google" leads: a page to open, not a request. `join` is the invite code someone came with. */
 export const googleLoginUrl = (join?: string) => `/api/auth/google${join ? `?join=${encodeURIComponent(join)}` : ""}`;
 
+const freshly = (opts?: { fresh?: boolean }): RequestInit | undefined => (opts?.fresh ? { headers: { [FRESH_HEADER]: "1" } } : undefined);
+
 export const api = {
   listSongs: () => hqJson<SongSummary[]>("/songs"),
   getSong: (id: string, opts?: { fresh?: boolean }) =>
-    hqJson<Song>(`/songs/${id}`, opts?.fresh ? { headers: { [FRESH_HEADER]: "1" } } : undefined),
+    hqJson<Song>(`/songs/${id}`, freshly(opts)),
   createSong: (input: SongInput) =>
     changing((s: Song) => ({ songs: [s.id] }), () => hqJson<Song>("/songs", send("POST", input))),
   // Reusing a song can give it its Spotify link, so saved copies of the songs it returns are stale.
@@ -214,7 +216,7 @@ export const api = {
       await hqRequest(`/gigs/${id}`, { method: "DELETE" });
     }),
 
-  listEvents: () => hqJson<CalendarEvent[]>("/events"),
+  listEvents: (opts?: { fresh?: boolean }) => hqJson<CalendarEvent[]>("/events", freshly(opts)),
   /** The event, and with `weeks` the same one for that many more weeks: all the events it made. */
   createEvents: (input: NewEvents) =>
     changing((made: CalendarEvent[]) => ({ events: made.map((e) => e.id) }), () => hqJson<CalendarEvent[]>("/events", send("POST", input))),
@@ -226,7 +228,7 @@ export const api = {
       await hqRequest(`/events/${id}`, { method: "DELETE" });
     }),
 
-  listCategories: () => hqJson<Category[]>("/categories"),
+  listCategories: (opts?: { fresh?: boolean }) => hqJson<Category[]>("/categories", freshly(opts)),
   createCategory: (input: CategoryInput) =>
     changing((c: Category) => ({ categories: [c.id] }), () => hqJson<Category>("/categories", send("POST", input))),
   updateCategory: (id: string, patch: Partial<CategoryInput>, baseVersion?: string) =>

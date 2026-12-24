@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { calendarItems, itemFacts, monthStart, monthWeeks, timeWords } from "../../src/app/calendarItems";
-import { formatDayMonth, formatLongDate, formatMonth, formatShortDate } from "../../src/app/formatDate";
+import { calendarItems, itemFacts, kindName, monthStart, monthWeeks, timeWords } from "../../src/app/calendarItems";
+import { formatDateNear, formatDayMonth, formatFullDate, formatLongDate, formatMonth, formatShortDate, shortParts } from "../../src/app/formatDate";
 import { FIRST_CATEGORIES } from "../../src/shared/calendar";
 import type { CalendarEvent } from "../../src/shared/calendar";
 import type { Gig } from "../../src/shared/types";
@@ -20,10 +20,10 @@ describe("calendarItems", () => {
     expect(items.map((i) => i.title)).toEqual(["gig", "all day", "after midnight", "gig at 7", "at 7", "next day"]);
   });
 
-  it("gives an event its category's name and colour, and a gig neither", () => {
+  it("gives an event its category, and calls a gig a gig", () => {
     const [aGig, anEvent] = calendarItems([gig("g", "2026-12-31")], [event("e", "2026-12-31", "", { categoryId: FIRST_CATEGORIES[1].id })], FIRST_CATEGORIES);
-    expect([aGig.word, aGig.colour]).toEqual(["Gig", null]);
-    expect([anEvent.word, anEvent.colour]).toEqual(["Recording", "orange"]);
+    expect([aGig, anEvent].map(kindName)).toEqual(["Gig", "Recording"]);
+    expect(anEvent).toMatchObject({ category: { name: "Recording", colour: "orange" } });
   });
 
   it("says only the facts that are known, and the category only when the title doesn't", () => {
@@ -58,6 +58,10 @@ describe("months", () => {
   });
 
   it("words dates", () => {
-    expect([formatLongDate, formatShortDate, formatDayMonth, formatMonth].map((f) => f("2026-12-25"))).toEqual(["Friday 25 December", "Fri 25 Dec", "25 December", "December 2026"]);
+    expect([formatLongDate, formatFullDate, formatShortDate, formatDayMonth, formatMonth].map((f) => f("2026-12-25"))).toEqual([
+      "Friday 25 December", "Friday 25 December 2026", "Fri 25 Dec", "25 December", "December 2026",
+    ]);
+    expect(shortParts("2026-12-25")).toEqual({ weekday: "Fri", day: "25", month: "Dec" });
+    expect(["2026-12-25", "2027-01-08"].map((date) => formatDateNear(date, "2026-12-01"))).toEqual(["Fri 25 Dec", "Fri 8 Jan 2027"]);
   });
 });

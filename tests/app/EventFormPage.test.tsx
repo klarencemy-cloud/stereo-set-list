@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => ({
@@ -8,8 +8,9 @@ vi.mock("../../src/app/api", async () => ({
 }));
 
 import { api, ApiError } from "../../src/app/api";
+import { editList, loadList } from "../../src/app/listCache";
 import EventFormPage from "../../src/app/pages/EventFormPage";
-import { anEvent, startCalendar } from "./calendarBand";
+import { anEvent, RECORDING, REHEARSAL, startCalendar } from "./calendarBand";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 beforeEach(() => startCalendar(mocked, { events: [anEvent()] }));
@@ -32,6 +33,12 @@ async function open(path = "/calendar/new", show?: string) {
 }
 const title = () => screen.findByRole("textbox", { name: "Title" });
 const type = async (text: string) => fireEvent.change(await title(), { target: { value: text } });
+/** An answer that comes when the test says so. */
+function later<T>() {
+  let answer!: (value: T) => void;
+  const promise = new Promise<T>((resolve) => (answer = resolve));
+  return { promise, answer: (value: T) => act(async () => answer(value)) };
+}
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save event" }));
 const calendar = async () => JSON.parse((await screen.findByTestId("calendar")).textContent!);
 const rollHour = (label: string, key: string) => {
@@ -75,6 +82,45 @@ describe("a new event", () => {
     expect(screen.getByText("The date can't be in the past.")).toBeVisible();
     expect(screen.getByLabelText("Date")).toHaveFocus();
     expect(mocked.createEvents).not.toHaveBeenCalled();
+  });
+
+  it("can't be in the past after a midnight that came while it was typed", async () => {
+    await open();
+    await type("Vocals");
+    vi.setSystemTime(new Date(2026, 11, 26, 0, 5));
+    save();
+    expect(await screen.findByText("The date can't be in the past.")).toBeVisible();
+    expect(mocked.createEvents).not.toHaveBeenCalled();
+  });
+
+  it("has one wheel open at a time, and says when the end is the next day", async () => {
+    await open();
+    await title();
+    fireEvent.click(screen.getByRole("button", { name: /^Starts:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ends:/ }));
+    expect(screen.getAllByRole("spinbutton").map((el) => el.getAttribute("aria-label"))).toEqual(["Ends, hour", "Ends, minutes"]);
+    for (const key of "01") fireEvent.keyDown(screen.getByRole("spinbutton", { name: "Ends, hour" }), { key });
+    expect(screen.getByText("the next day")).toBeVisible();
+  });
+
+  it("leaves the page the band member went to alone when the save is done late", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const made = later<unknown>();
+    mocked.createEvents.mockReturnValue(made.promise);
+    await open();
+    await type("Vocals");
+    save();
+    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    const left = await calendar();
+    await made.answer([anEvent()]);
+    expect(await calendar()).toEqual(left);
+  });
+
+  it("leaves the calendar where it was when it is closed", async () => {
+    await open("/calendar/new", "2026-12-30");
+    await title();
+    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    expect(await calendar()).toEqual({});
   });
 
   it("can't end when it starts", async () => {
@@ -162,6 +208,37 @@ describe("its category", () => {
     expect(mocked.createCategory).toHaveBeenCalledWith({ name: "Photos", colour: "purple" });
   });
 
+  const PHOTOS = { id: "c3", name: "Photos", colour: "purple" as const, updatedAt: "x" };
+  async function addPhotos() {
+    fireEvent.click((await openMenu()).getByRole("menuitem", { name: "Add a category" }));
+    fireEvent.change(screen.getByLabelText("Name of the new category"), { target: { value: "Photos" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add category" }));
+  }
+
+  it("isn't changed by a new one that was cancelled on its way", async () => {
+    const made = later<unknown>();
+    mocked.createCategory.mockReturnValue(made.promise);
+    await open();
+    await addPhotos();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await made.answer(PHOTOS);
+    expect(await button()).toHaveTextContent("Rehearsal");
+    expect((await openMenu()).getByRole("menuitemradio", { name: "Photos" })).toBeVisible();
+  });
+
+  it("stays the new one when an older list of categories arrives late", async () => {
+    await loadList("categories");
+    vi.setSystemTime(new Date(2026, 11, 25, 12, 5));
+    const old = later<unknown>();
+    mocked.listCategories.mockReturnValue(old.promise);
+    mocked.createCategory.mockResolvedValue(PHOTOS);
+    await open();
+    await addPhotos();
+    await waitFor(async () => expect(await button()).toHaveTextContent("Photos"));
+    await old.answer([REHEARSAL, RECORDING]);
+    expect(await button()).toHaveTextContent("Photos");
+  });
+
   it("must be added or cancelled before saving", async () => {
     await open();
     await type("Demo");
@@ -194,6 +271,38 @@ describe("editing an event", () => {
     save();
     expect(await calendar()).toEqual({ show: "2026-12-25" });
     expect(mocked.updateEvent).not.toHaveBeenCalled();
+  });
+
+  it("keeps a category this phone doesn't know yet", async () => {
+    const photos = { id: "c3", name: "Photos", colour: "purple" as const, updatedAt: "x" };
+    await loadList("categories");
+    editList("categories", () => [REHEARSAL, RECORDING]);
+    mocked.listCategories.mockResolvedValue([REHEARSAL, RECORDING, photos]);
+    mocked.listEvents.mockResolvedValue([anEvent({ categoryId: "c3" })]);
+    mocked.updateEvent.mockResolvedValue(anEvent({ categoryId: "c3" }));
+    await edit();
+    expect(await screen.findByRole("button", { name: /^Category/ })).toHaveTextContent("Photos");
+    await type("Old set");
+    save();
+    await calendar();
+    expect(mocked.updateEvent).toHaveBeenCalledWith("e1", { title: "Old set" }, "e1-v1");
+  });
+
+  it("never sends a category nobody chose", async () => {
+    mocked.listEvents.mockResolvedValue([anEvent({ categoryId: "made a moment ago" })]);
+    mocked.updateEvent.mockResolvedValue(anEvent());
+    await edit();
+    await type("Old set");
+    save();
+    await calendar();
+    expect(mocked.updateEvent).toHaveBeenCalledWith("e1", { title: "Old set" }, "e1-v1");
+  });
+
+  it("asks the server itself for the event and the categories", async () => {
+    await edit();
+    await title();
+    expect(mocked.listEvents).toHaveBeenCalledWith({ fresh: true });
+    expect(mocked.listCategories).toHaveBeenCalledWith({ fresh: true });
   });
 
   it("lets a past event be corrected", async () => {

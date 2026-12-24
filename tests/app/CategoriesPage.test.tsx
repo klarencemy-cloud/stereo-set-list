@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => ({
@@ -71,6 +71,33 @@ describe("CategoriesPage", () => {
     press("Save");
     fireEvent.click(await sheet().findByRole("button", { name: "Reload" }));
     expect(sheet().getByLabelText("Name")).toHaveValue("Band night");
+  });
+
+  it("leaves a sheet opened meanwhile alone when a slow save arrives", async () => {
+    let saved!: (category: unknown) => void;
+    mocked.updateCategory.mockReturnValue(new Promise((resolve) => (saved = resolve)));
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    typeName("Practice");
+    press("Save");
+    press("Cancel");
+    fireEvent.click(await row("Recording"));
+    await act(async () => saved({ ...REHEARSAL, name: "Practice" }));
+    expect(sheet().getByLabelText("Name")).toHaveValue("Recording");
+    expect(screen.getByRole("button", { name: /^Practice/, hidden: true })).toBeInTheDocument();
+  });
+
+  it("says that a change was lost to a bandmate's when its sheet is already closed", async () => {
+    let refuse!: (e: unknown) => void;
+    mocked.updateCategory.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    typeName("Practice");
+    press("Save");
+    press("Cancel");
+    await act(async () => refuse(new ApiError(409, "Someone else changed this category.", { ...REHEARSAL, updatedAt: "c1-v2" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/Someone else changed this category/)).toBeInTheDocument();
   });
 
   it("moves the events of a category in use before deleting it", async () => {

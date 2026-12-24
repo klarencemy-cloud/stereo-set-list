@@ -2,15 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api, saysNotFound } from "../api";
-import { byDate, calendarItems, monthStart, type CalendarItem } from "../calendarItems";
+import { byDate, calendarItems, monthStart, type CalendarItem, type EventItem } from "../calendarItems";
 import { calendarPlace, type CalendarState } from "../calendarPlace";
 import { monthInSight, placeOf, stickPoint } from "../calendarScroll";
 import { formatMonth, todayISO } from "../formatDate";
 import { editList, useList } from "../listCache";
-import { Dot, OfflineNote } from "../components/CalendarBits";
+import { ChangeLink, Dot, OfflineNote } from "../components/CalendarBits";
 import CalendarList from "../components/CalendarList";
 import CalendarMonth from "../components/CalendarMonth";
-import { ChangeLink, DaySheet, DeleteEventSheet, EventSheet } from "../components/CalendarSheets";
+import { DaySheet, DeleteEventSheet, EventSheet } from "../components/CalendarSheets";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PlusIcon, TicketIcon } from "../components/Icons";
 import { CalendarSkeleton } from "../components/Skeleton";
 import { useOnline } from "../components/useOnline";
@@ -30,7 +30,7 @@ export default function CalendarPage() {
   const { list: events, setList: setEvents, error: eventsError } = useList("events");
   const { list: categories, error: categoriesError } = useList("categories");
   const [status, setStatus] = useState({ text: asked?.status ?? "" });
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [asksFor, setSheet] = useState<Sheet | null>(null);
   const sending = useSend();
   const heading = useRef<HTMLHeadingElement>(null);
   // What the first sheet was opened from: a sheet can lead to another, whose own opener is then gone.
@@ -43,6 +43,18 @@ export default function CalendarPage() {
     // Only for what this page was opened with.
   }, []);
 
+  const items = useMemo(() => (gigs && events && categories ? calendarItems(gigs, events, categories) : null), [gigs, events, categories]);
+  const days = useMemo(() => byDate(items ?? []), [items]);
+  const today = todayISO();
+
+  const event = asksFor && asksFor.asks !== "day" ? items?.find((i): i is EventItem => i.kind === "event" && i.id === asksFor.id) : undefined;
+  // Someone else can delete the event a sheet is about: that closes it.
+  const sheet = asksFor?.asks === "day" || event ? asksFor : null;
+  // For what comes back after an await: by then another sheet can be open.
+  const showing = useRef(sheet);
+  showing.current = sheet;
+  const error = gigsError || eventsError || categoriesError || (sheet ? "" : sending.error);
+
   const wasOpen = useRef(false);
   useEffect(() => {
     if (!sheet && wasOpen.current && document.activeElement === document.body) {
@@ -50,11 +62,6 @@ export default function CalendarPage() {
     }
     wasOpen.current = !!sheet;
   }, [sheet]);
-
-  const items = useMemo(() => (gigs && events && categories ? calendarItems(gigs, events, categories) : null), [gigs, events, categories]);
-  const days = useMemo(() => byDate(items ?? []), [items]);
-  const today = todayISO();
-  const error = gigsError || eventsError || categoriesError || (sheet ? "" : sending.error);
 
   function open(next: Sheet) {
     if (!sheet) opener.current = document.activeElement as HTMLElement | null;
@@ -64,7 +71,8 @@ export default function CalendarPage() {
   const openEvent = (id: string) => open({ asks: "event", id });
   const close = () => setSheet(null);
 
-  function remove({ id, title }: CalendarItem) {
+  function remove({ id, title }: EventItem) {
+    const sent = sheet;
     void sending.send({
       toDo: "delete an event",
       work: async () => {
@@ -74,16 +82,17 @@ export default function CalendarPage() {
           // Someone else deleted it first: it is gone, as asked.
           if (!saysNotFound(e)) throw e;
         }
+        if (showing.current === sent) {
+          opener.current = null;
+          close();
+        }
         editList("events", (rows) => rows.filter((row) => row.id !== id));
         setEvents((rows) => rows && rows.filter((row) => row.id !== id));
-        opener.current = null;
-        close();
         setStatus({ text: `Deleted "${title}".` });
       },
     });
   }
 
-  const event = sheet && sheet.asks !== "day" ? items?.find((i) => i.kind === "event" && i.id === sheet.id) : undefined;
   return (
     <main className="page calendar-page">
       <div className="row">
@@ -161,17 +170,16 @@ function Views({ days, today, show, onDay, onEvent }: {
   const before = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  // Where this page itself last scrolled to, and where the list was when it was switched away from.
-  const landed = useRef(0);
+  // Where the list was when it was switched away from.
   const listLeft = useRef<{ month: string; scrollY: number } | null>(null);
 
   function scrollTo(y: number) {
     window.scrollTo(0, y);
-    landed.current = window.scrollY;
+    calendarPlace.landed = window.scrollY;
   }
 
   useLayoutEffect(() => {
-    if (!show) scrollTo(calendarPlace.scrollY);
+    if (!show) window.scrollTo(0, calendarPlace.scrollY);
     else scrollTo(list.current ? placeOf(show, list.current, bar.current!) : 0);
     return () => {
       calendarPlace.scrollY = window.scrollY;
@@ -190,7 +198,8 @@ function Views({ days, today, show, onDay, onEvent }: {
     let at = month;
     if (list.current && days.size) {
       // Left where it opened, the list still shows the month it was opened for.
-      if (Math.abs(window.scrollY - landed.current) > 4) at = monthInSight(list.current, bar.current!);
+      const { landed } = calendarPlace;
+      if (landed === null || Math.abs(window.scrollY - landed) > 4) at = monthInSight(list.current, bar.current!);
       listLeft.current = { month: at, scrollY: window.scrollY };
     }
     const date = at === thisMonth ? today : at;
@@ -206,6 +215,11 @@ function Views({ days, today, show, onDay, onEvent }: {
     scrollTo(stuck ? Math.max(y, stick) : y);
   }
 
+  function changePast(show: boolean) {
+    setShowPast(show);
+    calendarPlace.landed = null;
+  }
+
   const views = [
     { is: "month", name: "Month", Icon: CalendarIcon },
     { is: "list", name: "List", Icon: ListIcon },
@@ -213,7 +227,7 @@ function Views({ days, today, show, onDay, onEvent }: {
   return (
     <>
       <div ref={before} />
-      <div className="cal-bar-top" ref={bar}>
+      <div className="cal-tools" ref={bar}>
         <div className="cal-switch" role="group" aria-label="Show as">
           {views.map(({ is, name, Icon }) => (
             <button key={is} type="button" aria-pressed={view === is} onClick={() => switchTo(is)}>
@@ -238,7 +252,7 @@ function Views({ days, today, show, onDay, onEvent }: {
       {view === "month" ? (
         <CalendarMonth month={month} today={today} days={days} onDay={onDay} />
       ) : (
-        <CalendarList list={list} today={today} days={days} showPast={showPast} onShowPast={setShowPast} onEvent={onEvent} />
+        <CalendarList list={list} today={today} days={days} showPast={showPast} onShowPast={changePast} onEvent={onEvent} />
       )}
     </>
   );

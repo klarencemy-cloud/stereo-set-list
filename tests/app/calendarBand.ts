@@ -23,7 +23,7 @@ export function startCalendar(mocked: Mocked, { gigs = [] as Gig[], events = [] 
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 25, 12) });
   // jsdom has no scrolling.
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-  Object.assign(calendarPlace, { view: "month", month: "", showPast: false, scrollY: 0 });
+  Object.assign(calendarPlace, { view: "month", month: "", showPast: false, scrollY: 0, landed: 0 });
   clearLists();
   for (const fn of Object.values(mocked)) fn.mockReset();
   mocked.listGigs?.mockResolvedValue(gigs);

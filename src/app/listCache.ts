@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { api, onChange } from "./api";
 import type { Change } from "./api";
@@ -78,6 +78,24 @@ export function refreshList<N extends ListName>(name: N): Promise<Lists[N]> {
   return lists.refresh(name) as Promise<Lists[N]>;
 }
 
+/**
+ * The server's list for a form, whose Save compares against it: never a copy the service worker saved, nor the answer
+ * to something asked before. Kept for the other pages.
+ */
+export async function loadFresh<N extends "events" | "categories">(name: N): Promise<Lists[N]> {
+  const ask: { [F in "events" | "categories"]: () => Promise<Lists[F]> } = {
+    events: () => api.listEvents({ fresh: true }),
+    categories: () => api.listCategories({ fresh: true }),
+  };
+  const rows = await ask[name]();
+  lists.remember(name, rows);
+  return rows;
+}
+
+/** `rows` with `row` in place of the one with its id, or else as the last. */
+export const withRow = <T extends { id: string }>(rows: readonly T[], row: T): T[] =>
+  rows.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row];
+
 /** Changes the saved list, if there is one, e.g. to put in a row a save sent back. */
 export function editList<N extends ListName>(name: N, change: (rows: Lists[N]) => Lists[N]): void {
   lists.edit(name, change as unknown as (rows: Lists[ListName]) => Lists[ListName]);
@@ -100,24 +118,38 @@ export interface ListState<T> {
 
 /** The named list for a page: the saved one at once if there is one, refreshed when it is old. */
 export function useList<N extends ListName>(name: N): ListState<Lists[N]> {
-  const [list, setList] = useState<Lists[N] | null>(() => peekList(name) ?? null);
+  const [list, setShown] = useState<Lists[N] | null>(() => peekList(name) ?? null);
   const [error, setError] = useState("");
+  const changes = useRef(0);
 
-  const reload = useCallback(
-    () =>
-      refreshList(name).then(
-        (value) => {
-          setList(value);
-          setError("");
-        },
-        (e: Error) => setError(e.message),
-      ),
-    [name],
-  );
+  const setList = useCallback((next: SetStateAction<Lists[N] | null>) => {
+    changes.current++;
+    setShown(next);
+  }, []);
+
+  /** Shows an answer asked for now, unless the page changes its list before it comes: then it is from before the change. */
+  const answers = useCallback(() => {
+    const before = changes.current;
+    return (value: Lists[N]) => {
+      const overtaken = changes.current !== before;
+      setShown((now) => (overtaken && now ? now : value));
+    };
+  }, []);
+
+  const reload = useCallback(() => {
+    const show = answers();
+    return refreshList(name).then(
+      (value) => {
+        show(value);
+        setError("");
+      },
+      (e: Error) => setError(e.message),
+    );
+  }, [name, answers]);
 
   useEffect(
-    () => showThenRefresh(peekList(name), () => loadList(name), setList, (e) => setError((e as Error).message)),
-    [name],
+    () => showThenRefresh(peekList(name), () => loadList(name), answers(), (e) => setError((e as Error).message)),
+    [name, answers],
   );
 
   return { list, setList, error, reload };

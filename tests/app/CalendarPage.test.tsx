@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => ({
@@ -110,6 +110,7 @@ describe("an event", () => {
     await openEvent();
     fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
     expect(mocked.deleteEvent).not.toHaveBeenCalled();
+    expect(sheet().getByText(/25 December 2026\. This cannot be undone\./)).toBeInTheDocument();
     fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
     expect(await screen.findByText('Deleted "New set".')).toBeInTheDocument();
     expect(await day("Friday 25 December (today). nothing on")).toBeInTheDocument();
@@ -132,6 +133,19 @@ describe("an event", () => {
     expect(await sheet().findByText("The server had a problem.")).toBeInTheDocument();
     expect(await day(/New set/)).toBeInTheDocument();
   });
+
+  it("leaves a sheet opened meanwhile alone when a slow delete arrives", async () => {
+    let deleted!: () => void;
+    mocked.deleteEvent.mockReturnValue(new Promise<void>((resolve) => (deleted = resolve)));
+    await openEvent();
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    fireEvent.click(sheet().getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await day(/^Thursday 31 December/));
+    await act(async () => deleted());
+    expect(sheet().getByText(/New Year party/)).toBeInTheDocument();
+    expect(await screen.findByText('Deleted "New set".')).toBeInTheDocument();
+  });
 });
 
 describe("the list", () => {
@@ -144,6 +158,45 @@ describe("the list", () => {
     expect(screen.getByText("Long ago")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Hide past" }));
     expect(screen.queryByText("Long ago")).toBeNull();
+  });
+
+  const scrolledTo = (y: number) => Object.assign(window, { scrollY: y });
+  /** jsdom lays nothing out: says that only this month of the list is on the screen. */
+  const inSight = (month: string) =>
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const [top, bottom] = (this as HTMLElement).dataset.month === month ? [0, 600] : [5000, 5000];
+      return { top, bottom } as DOMRect;
+    });
+
+  it("leaves the month it was scrolled to, also after coming back from a gig", async () => {
+    const { unmount } = open();
+    await show("List");
+    scrolledTo(500);
+    unmount();
+    open();
+    await screen.findByRole("heading", { level: 2, name: "February 2027" });
+    inSight("2027-02-01");
+    await show("Month");
+    expect(month()).toHaveTextContent("February 2027");
+    scrolledTo(0);
+  });
+
+  it("leaves the month Show past put at its top", async () => {
+    open();
+    await show("List");
+    fireEvent.click(screen.getByRole("button", { name: "Show past" }));
+    inSight("2026-11-01");
+    await show("Month");
+    expect(month()).toHaveTextContent("November 2026");
+  });
+
+  it("keeps showing the past when it is opened again", async () => {
+    const { unmount } = open();
+    await show("List");
+    fireEvent.click(screen.getByRole("button", { name: "Show past" }));
+    unmount();
+    open();
+    expect(await screen.findByText("Long ago")).toBeInTheDocument();
   });
 
   it("always has today", async () => {
@@ -174,12 +227,16 @@ describe("the page", () => {
     startCalendar(mocked);
     open();
     expect(await screen.findByText("Nothing planned yet")).toBeInTheDocument();
+    expect(screen.getByText(/Your gigs appear here by themselves\./)).toBeInTheDocument();
     expect(await day(TODAY)).toBeInTheDocument();
   });
 
   it("can only be looked at without internet", async () => {
     setOnline(false);
     open();
+    await day(TODAY);
+    expect(screen.getByRole("button", { name: "New event" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Edit categories" })).toBeDisabled();
     fireEvent.click(await day(TODAY));
     expect(screen.getByText("No internet")).toBeInTheDocument();
     expect(sheet().getByRole("button", { name: "New event on this day" })).toBeDisabled();

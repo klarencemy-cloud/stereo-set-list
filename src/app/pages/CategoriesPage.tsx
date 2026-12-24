@@ -1,17 +1,20 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { categoryNameProblem, type Category, type CategoryInput } from "../../shared/calendar";
-import { LIMITS } from "../../shared/types";
+import { cantDeleteCategory, categoryNameProblem, FIRST_START, type Category, type CategoryInput } from "../../shared/calendar";
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
+import type { ItemLooks } from "../calendarItems";
 import ActionSheet from "../components/ActionSheet";
-import { colourAs, ColourChoice, Dot, freeColour, ItemBar, ItemFace, OfflineNote } from "../components/CalendarBits";
+import { colourAs, Dot, freeColour, ItemBar, ItemFace, OfflineNote } from "../components/CalendarBits";
+import CategoryFields from "../components/CategoryFields";
 import ConflictNotice from "../components/ConflictNotice";
 import { ChevronLeftIcon, PencilIcon, PlusIcon } from "../components/Icons";
 import Outcome from "../components/Outcome";
+import { CategoriesSkeleton } from "../components/Skeleton";
+import { useHere } from "../components/useHere";
 import { useOnline } from "../components/useOnline";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend, type Sending } from "../components/useSend";
-import { useList } from "../listCache";
+import { editList, useList, withRow } from "../listCache";
 
 type Sheet = { asks: "add" } | { asks: "edit" | "delete"; category: Category };
 
@@ -24,6 +27,9 @@ export default function CategoriesPage() {
   const { list: categories, setList, error: categoriesError, reload } = useList("categories");
   const { list: events, error: eventsError, reload: reloadEvents } = useList("events");
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  // For what comes back after an await: by then another sheet can be open.
+  const showing = useRef(sheet);
+  showing.current = sheet;
   const sending = useSend();
   const rows = useRef<HTMLUListElement>(null);
   // The row to go to once the sheet is closed: the one the change was about.
@@ -39,7 +45,9 @@ export default function CategoriesPage() {
     sending.refuse("");
     setSheet(next);
   }
-  function done(rowId: string) {
+  /** Closes the sheet that did it, if it is still the one that shows, and goes to the row it was about. */
+  function done(sent: Sheet, rowId: string) {
+    if (showing.current !== sent) return;
     goTo.current = rowId;
     setSheet(null);
   }
@@ -68,6 +76,7 @@ export default function CategoriesPage() {
       {!online && <OfflineNote />}
       <Outcome sending={{ said: sending.said, error: sheet ? "" : sending.error }} />
       {error && <p className="error" role="alert">{error}</p>}
+      {!(categories && events) && !error && <CategoriesSkeleton />}
       {categories && events && (
         <ul className="category-rows" ref={rows}>
           {categories.map((c) => (
@@ -91,11 +100,9 @@ export default function CategoriesPage() {
           categories={categories}
           sending={sending}
           onSaved={(saved) => {
-            setList((now) => {
-              const all = now ?? [];
-              return all.some((c) => c.id === saved.id) ? all.map((c) => (c.id === saved.id ? saved : c)) : [...all, saved];
-            });
-            done(saved.id);
+            setList((now) => withRow(now ?? [], saved));
+            editList("categories", (all) => withRow(all, saved));
+            done(sheet, saved.id);
           }}
           onOutdated={lookAgain}
           onDelete={(category) => open({ asks: "delete", category })}
@@ -109,9 +116,11 @@ export default function CategoriesPage() {
           used={usedBy(sheet.category.id)}
           sending={sending}
           onDeleted={(movedTo) => {
-            setList((now) => now && now.filter((c) => c.id !== sheet.category.id));
+            const without = (all: Category[]) => all.filter((c) => c.id !== sheet.category.id);
+            setList((now) => now && without(now));
+            editList("categories", without);
             void reloadEvents();
-            done(movedTo || categories.find((c) => c.id !== sheet.category.id)!.id);
+            done(sheet, movedTo || categories.find((c) => c.id !== sheet.category.id)!.id);
           }}
           onOutdated={lookAgain}
           onClose={() => setSheet(null)}
@@ -139,9 +148,9 @@ function EditSheet({ category, categories, sending, onSaved, onOutdated, onDelet
   onClose: () => void;
 }) {
   const [base, setBase] = useState(category);
-  const [name, setName] = useState(category?.name ?? "");
-  const [colour, setColour] = useState(category?.colour ?? freeColour(categories));
+  const [fields, setFields] = useState<CategoryInput>({ name: category?.name ?? "", colour: category?.colour ?? freeColour(categories) });
   const [conflict, setConflict] = useState<{ message: string; theirs: Category } | null>(null);
+  const here = useHere();
   const box = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -149,7 +158,7 @@ function EditSheet({ category, categories, sending, onSaved, onOutdated, onDelet
   }, [category]);
 
   function save() {
-    const input = { name: name.trim(), colour };
+    const input = { ...fields, name: fields.name.trim() };
     const problem = categoryNameProblem(input.name, categories, base?.id);
     if (problem) {
       sending.refuse(problem);
@@ -166,7 +175,12 @@ function EditSheet({ category, categories, sending, onSaved, onOutdated, onDelet
       explain: (e) => {
         const theirs = conflictOf<Category>(e);
         if (theirs) {
-          setConflict({ message: messageOf(e, ""), theirs });
+          const message = messageOf(e, "");
+          if (!here.current) {
+            onOutdated();
+            return message;
+          }
+          setConflict({ message, theirs });
           return null;
         }
         if (!saysNotFound(e)) return undefined;
@@ -178,13 +192,14 @@ function EditSheet({ category, categories, sending, onSaved, onOutdated, onDelet
 
   function takeTheirs(theirs: Category) {
     setBase(theirs);
-    setName(theirs.name);
-    setColour(theirs.colour);
+    setFields({ name: theirs.name, colour: theirs.colour });
     setConflict(null);
     onOutdated();
   }
 
-  const looks = { id: "", kind: "event" as const, title: name.trim() || "Name", date: "", start: "19:00", end: "", location: "", notes: "", word: "", colour, songs: "" };
+  const title = fields.name.trim() || "Name";
+  const looks: ItemLooks = { kind: "event", title, start: FIRST_START, end: "", location: "", category: { ...fields, name: title } };
+  const only = cantDeleteCategory(categories);
   return (
     <ActionSheet
       title={base ? "Edit category" : "Add a category"}
@@ -192,36 +207,31 @@ function EditSheet({ category, categories, sending, onSaved, onOutdated, onDelet
       action={{ label: base ? "Save" : "Add category", onSend: save }}
       more={
         base &&
-        (categories.length > 1 ? (
+        (only ? (
+          <p className="muted">{only} Every event needs one. Add another first.</p>
+        ) : (
           <button type="button" className="btn danger" disabled={sending.busy} onClick={() => onDelete(base)}>
             Delete category
           </button>
-        ) : (
-          <p className="muted">This is the only category, so it can't be deleted. Every event needs one. Add another first.</p>
         ))
       }
       onClose={onClose}
     >
       {conflict && <ConflictNotice message={conflict.message} onReload={() => takeTheirs(conflict.theirs)} />}
-      <label className="field">
-        Name
-        <input
-          ref={box}
-          className="input"
-          maxLength={LIMITS.categoryName}
-          autoComplete="off"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            sending.refuse("");
-          }}
-        />
-      </label>
-      <ColourChoice named value={colour} onChange={setColour} />
+      <CategoryFields
+        label="Name"
+        box={box}
+        value={fields}
+        onChange={(next) => {
+          setFields(next);
+          sending.refuse("");
+        }}
+        named
+      />
       <p className="category-looks">How its events look</p>
       <div className="category-preview" aria-hidden="true">
         <ItemBar item={looks} />
-        <span className="cal-item" {...colourAs(colour)}>
+        <span className="cal-item" {...colourAs(fields.colour)}>
           <ItemFace item={looks} />
         </span>
       </div>
@@ -293,7 +303,7 @@ function DeleteSheet({ category, others, used, sending, onDeleted, onOutdated, o
           </div>
         </>
       ) : (
-        <p>No events use it. This can't be undone.</p>
+        <p>No events use it. This cannot be undone.</p>
       )}
     </ActionSheet>
   );

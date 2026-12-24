@@ -1,21 +1,19 @@
 import type { CSSProperties } from "react";
-import { monthWeeks, timeWords, type CalendarItem } from "../calendarItems";
-import { formatLongDate } from "../formatDate";
-import { ItemBar } from "./CalendarBits";
+import { kindName, monthStart, monthWeeks, timeWords, type CalendarItem } from "../calendarItems";
+import { dayName, ItemBar } from "./CalendarBits";
 
 /** How many gigs and events a day has room for. */
 const SHOWN = 2;
 
-/** "Friday 25 December (today)" */
-export const dayName = (date: string, today: string) => `${formatLongDate(date)}${date === today ? " (today)" : ""}`;
 
 function dayWords(date: string, today: string, items: readonly CalendarItem[]): string {
-  const on = items.map((item) => [`${item.word}: ${item.title}`, timeWords(item)].filter(Boolean).join(", "));
+  const on = items.map((item) => [`${kindName(item)}: ${item.title}`, timeWords(item)].filter(Boolean).join(", "));
   return [dayName(date, today), ...(on.length ? on : ["nothing on"])].join(". ");
 }
 
 /** One month as a grid of days, each a button with what is on. */
 export default function CalendarMonth({ month, today, days, onDay }: {
+  /** Its first day. */
   month: string;
   today: string;
   days: ReadonlyMap<string, CalendarItem[]>;
@@ -23,7 +21,7 @@ export default function CalendarMonth({ month, today, days, onDay }: {
 }) {
   const weeks = monthWeeks(month);
   function classOf(date: string) {
-    const out = date.slice(0, 7) === month.slice(0, 7) ? "" : " out";
+    const out = monthStart(date) === month ? "" : " out";
     return `cal-day${out}${date === today ? " today" : ""}`;
   }
   return (

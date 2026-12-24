@@ -6,15 +6,18 @@ import { api, conflictOf } from "../api";
 import { isNextDay } from "../calendarItems";
 import type { CalendarState } from "../calendarPlace";
 import { changesOf, endProblem, firstEnd, formOf, inputOf, lastDate, newForm, withStart, type EventForm } from "../eventForm";
-import { formatDayMonth, formatShortDate, todayISO } from "../formatDate";
-import { editList, refreshList, replaceRow, useList } from "../listCache";
+import { formatDateNear, formatDayMonth, formatShortDate, todayISO } from "../formatDate";
+import { editList, loadFresh, replaceRow, useList, withRow } from "../listCache";
 import { failureOf } from "../noSignal";
-import { ColourChoice, colourAs, freeColour } from "../components/CalendarBits";
+import { colourAs, freeColour } from "../components/CalendarBits";
+import CategoryFields from "../components/CategoryFields";
 import CategoryMenu from "../components/CategoryMenu";
 import FieldError from "../components/FieldError";
 import { CheckIcon, CloseIcon, ListIcon, PinIcon } from "../components/Icons";
 import SaveNotice from "../components/SaveNotice";
+import { EventFormSkeleton } from "../components/Skeleton";
 import { TimePicker } from "../components/TimePicker";
+import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend } from "../components/useSend";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
@@ -28,7 +31,8 @@ export default function EventFormPage() {
   usePageTitle(title);
   const navigate = useNavigate();
   const asked = (useLocation().state as CalendarState | null)?.show;
-  const today = todayISO();
+  // Looked at again when saving: the form can stay open past midnight.
+  const [today, setToday] = useState(todayISO);
   const { list: categories, setList: setCategories, error: categoriesError, reload: reloadCategories } = useList("categories");
   const [form, setForm] = useState<EventForm | null>(() => (id ? null : newForm(asked && asked >= today ? asked : today)));
   const [start, setStart] = useState(form);
@@ -44,6 +48,7 @@ export default function EventFormPage() {
   const [newName, setNewName] = useState<string | null>(null);
   const [newProblem, setNewProblem] = useState("");
 
+  const here = useHere();
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLElement>(null);
   const categoryButton = useRef<HTMLButtonElement>(null);
@@ -59,10 +64,11 @@ export default function EventFormPage() {
   useEffect(() => {
     if (!id) return;
     let alive = true;
-    // Fresh, not a saved copy: Save compares against it and sends its version.
-    refreshList("events").then(
-      (events) => {
+    // Not saved copies: Save compares against the event and sends its version.
+    Promise.all([loadFresh("events"), loadFresh("categories")]).then(
+      ([events, latest]) => {
         if (!alive) return;
+        setCategories(latest);
         const event = events.find((e) => e.id === id);
         if (event) show(event);
         else setLoadError("This event was deleted.");
@@ -72,7 +78,7 @@ export default function EventFormPage() {
     return () => {
       alive = false;
     };
-  }, [id, attempt]);
+  }, [id, attempt, setCategories]);
 
   const dirty = !!newName?.trim() || JSON.stringify(form) !== JSON.stringify(start);
   const { allowNavigation } = useUnsavedChanges(dirty);
@@ -84,7 +90,7 @@ export default function EventFormPage() {
   // The form's page stays the way out while nothing of it can show.
   const bar = (save: ReactNode) => (
     <div className="event-bar">
-      <button type="button" className="round-btn" aria-label="Close without saving" onClick={() => goBack({ show: loaded?.date ?? asked })}>
+      <button type="button" className="round-btn" aria-label="Close without saving" onClick={() => goBack({})}>
         <CloseIcon />
       </button>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
@@ -96,6 +102,7 @@ export default function EventFormPage() {
     return (
       <main className="page event-page">
         {bar(null)}
+        {!missing && <EventFormSkeleton />}
         {missing && (
           <>
             <p className="error" role="alert">{missing}</p>
@@ -116,21 +123,24 @@ export default function EventFormPage() {
     );
   }
 
-  const change = (boxes: Partial<EventForm>) => setForm({ ...form, ...boxes });
+  const change = (boxes: Partial<EventForm>) => setForm((now) => now && { ...now, ...boxes });
   const category = categoryOf(form, categories);
-  const inPast = !id && form.date < today;
+  const isPast = (date: string, now: string) => !id && date < now;
+  const inPast = isPast(form.date, today);
   const wrongEnd = endProblem(form);
 
-  function firstProblem(boxes: EventForm): Problem | null {
+  function firstProblem(boxes: EventForm, now: string): Problem | null {
     if (newName !== null) return "newCategory";
     if (!boxes.title.trim()) return "title";
-    if (inPast) return "date";
+    if (isPast(boxes.date, now)) return "date";
     return wrongEnd ? "end" : null;
   }
 
   async function save(boxes: EventForm) {
     if (saving) return;
-    const problem = firstProblem(boxes);
+    const now = todayISO();
+    setToday(now);
+    const problem = firstProblem(boxes, now);
     if (problem) {
       if (problem === "title") setTitleMissing(true);
       if (problem === "newCategory") setNewProblem("Add this category or cancel it first.");
@@ -142,9 +152,11 @@ export default function EventFormPage() {
     setConflict(null);
     try {
       const status = await store(boxes);
+      if (!here.current) return;
       allowNavigation();
       goBack({ show: boxes.date, status });
     } catch (e) {
+      if (!here.current) return;
       // Everything typed stays in the form; Reload is the user's choice.
       setConflict(conflictOf<CalendarEvent>(e));
       setError(failureOf(e, "save an event"));
@@ -157,7 +169,9 @@ export default function EventFormPage() {
 
   /** Resolves what to say about it. */
   async function store(boxes: EventForm): Promise<string | undefined> {
-    const input = inputOf(boxes, category.id);
+    // One shown because the event's own is unknown was never chosen: saving something else must not change it.
+    const categoryId = loaded && category.id !== boxes.categoryId ? loaded.categoryId : category.id;
+    const input = inputOf(boxes, categoryId);
     if (loaded) {
       const changes = changesOf(input, loaded);
       if (Object.keys(changes).length === 0) return undefined;
@@ -186,7 +200,7 @@ export default function EventFormPage() {
     categoryButton.current?.focus();
   }
 
-  const year = form.date.slice(0, 4);
+
   return (
     <main className="page event-page" ref={page}>
       {bar(
@@ -234,9 +248,10 @@ export default function EventFormPage() {
                 setNewName(name);
                 setNewProblem("");
               }}
-              onAdded={(made) => {
-                setCategories((now) => [...(now ?? []), made]);
-                editList("categories", (rows) => [...rows, made]);
+              onAdded={(made, stillOpen) => {
+                setCategories((now) => withRow(now ?? [], made));
+                editList("categories", (rows) => withRow(rows, made));
+                if (!stillOpen) return;
                 change({ categoryId: made.id });
                 closeNew();
               }}
@@ -248,7 +263,7 @@ export default function EventFormPage() {
           <div className="event-row" data-box="date">
             <span aria-hidden="true">Date</span>
             <span className="event-pill">
-              <span aria-hidden="true">{formatShortDate(form.date)}{year === today.slice(0, 4) ? "" : ` ${year}`}</span>
+              <span aria-hidden="true">{formatDateNear(form.date, today)}</span>
               {/* Not controlled: a date half typed has no value, and would be put back at every key. */}
               <input
                 key={loaded?.updatedAt}
@@ -381,11 +396,13 @@ function NewCategory({ categories, name, problem, onName, onAdded, onCancel }: {
   name: string;
   problem: string;
   onName: (name: string) => void;
-  onAdded: (made: Category) => void;
+  /** `stillOpen` is false when this was cancelled while the category was on its way. */
+  onAdded: (made: Category, stillOpen: boolean) => void;
   onCancel: () => void;
 }) {
   const [colour, setColour] = useState(() => freeColour(categories));
   const { busy, error, refuse, send } = useSend();
+  const here = useHere();
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => box.current?.focus(), []);
   const wrong = problem || error;
@@ -398,32 +415,23 @@ function NewCategory({ categories, name, problem, onName, onAdded, onCancel }: {
       box.current?.focus();
       return;
     }
-    void send({ toDo: "add a category", work: async () => onAdded(await api.createCategory(input)) });
+    void send({ toDo: "add a category", work: async () => onAdded(await api.createCategory(input), here.current) });
   }
 
   return (
     <div className="new-category" data-box="newCategory">
-      <label className="field">
-        Name of the new category
-        <input
-          ref={box}
-          className="input"
-          maxLength={LIMITS.categoryName}
-          autoComplete="off"
-          aria-describedby={wrong ? "new-category-problem" : undefined}
-          value={name}
-          onChange={(e) => {
-            onName(e.target.value);
-            refuse("");
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter") return;
-            e.preventDefault();
-            add();
-          }}
-        />
-      </label>
-      <ColourChoice value={colour} onChange={setColour} />
+      <CategoryFields
+        label="Name of the new category"
+        box={box}
+        value={{ name, colour }}
+        onChange={(next) => {
+          onName(next.name);
+          setColour(next.colour);
+          refuse("");
+        }}
+        describedBy={wrong ? "new-category-problem" : undefined}
+        onEnter={add}
+      />
       {wrong && <FieldError id="new-category-problem">{wrong}</FieldError>}
       <div className="new-category-buttons">
         <button type="button" className="btn primary" disabled={busy} onClick={add}>Add category</button>

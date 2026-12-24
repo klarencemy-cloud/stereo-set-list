@@ -1,45 +1,55 @@
 import { addDays, categoryOf } from "../shared/calendar";
-import type { CalendarEvent, Category, CategoryColour } from "../shared/calendar";
+import type { CalendarEvent, Category, CategoryInput } from "../shared/calendar";
 import type { Gig } from "../shared/types";
 import { gigSongIds, songCountText } from "./components/gigSongs";
 
-/** A gig or an event, as the calendar shows it. */
-export interface CalendarItem {
+export interface GigItem {
+  kind: "gig";
   id: string;
-  kind: "gig" | "event";
+  title: string;
+  date: string;
+  /** "" when it isn't known. */
+  start: string;
+  location: string;
+  /** How many songs it has, in words. */
+  songs: string;
+}
+
+export interface EventItem {
+  kind: "event";
+  id: string;
   title: string;
   date: string;
   start: string;
   end: string;
   location: string;
   notes: string;
-  /** "Gig", or the name of the event's category. */
-  word: string;
-  /** null for a gig: it has the site's own colour. */
-  colour: CategoryColour | null;
-  /** How many songs a gig has, in words; "" for an event. */
-  songs: string;
+  category: CategoryInput;
 }
 
-const gigItem = (gig: Gig): CalendarItem => ({
+/** A gig or an event, as the calendar shows it. */
+export type CalendarItem = GigItem | EventItem;
+
+/** What of an item its bar and row show. */
+export type ItemLooks = Omit<GigItem, "id" | "date"> | Omit<EventItem, "id" | "date" | "notes">;
+
+const gigItem = (gig: Gig): GigItem => ({
   id: gig.id,
   kind: "gig",
   title: gig.name,
   date: gig.date,
   start: gig.start ?? "",
-  end: "",
   location: gig.location ?? "",
-  notes: "",
-  word: "Gig",
-  colour: null,
   songs: songCountText(gigSongIds(gig).length),
 });
 
-function eventItem(event: CalendarEvent, categories: readonly Category[]): CalendarItem {
+function eventItem(event: CalendarEvent, categories: readonly Category[]): EventItem {
   const { id, title, date, start, end, location, notes } = event;
-  const category = categoryOf(event, categories);
-  return { id, kind: "event", title, date, start, end, location, notes, word: category.name, colour: category.colour, songs: "" };
+  return { kind: "event", id, title, date, start, end, location, notes, category: categoryOf(event, categories) };
 }
+
+/** "Gig", or the name of an event's category. */
+export const kindName = (item: ItemLooks) => (item.kind === "gig" ? "Gig" : item.category.name);
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -51,8 +61,10 @@ export function calendarItems(gigs: readonly Gig[], events: readonly CalendarEve
 }
 
 /** "19:00 to 22:00", "19:00", "All day", "21:00 to 01:00 the next day"; "" for a gig whose time isn't known. */
-export function timeWords({ kind, start, end }: Pick<CalendarItem, "kind" | "start" | "end">): string {
-  if (!start) return kind === "gig" ? "" : "All day";
+export function timeWords(item: Pick<GigItem, "kind" | "start"> | Pick<EventItem, "kind" | "start" | "end">): string {
+  if (item.kind === "gig") return item.start;
+  const { start, end } = item;
+  if (!start) return "All day";
   if (!end) return start;
   return `${start} to ${end}${isNextDay(start, end) ? " the next day" : ""}`;
 }
@@ -61,8 +73,9 @@ export function timeWords({ kind, start, end }: Pick<CalendarItem, "kind" | "sta
 export const isNextDay = (start: string, end: string) => end !== "" && end < start;
 
 /** The small line under a title. The category's name is left out when the title already says it. */
-export function itemFacts(item: CalendarItem): string {
-  return [item.word === item.title ? "" : item.word, timeWords(item), item.location, item.songs].filter(Boolean).join(" · ");
+export function itemFacts(item: ItemLooks): string {
+  const kind = kindName(item);
+  return [kind === item.title ? "" : kind, timeWords(item), item.location, item.kind === "gig" ? item.songs : ""].filter(Boolean).join(" · ");
 }
 
 /** The items of each date that has any. */

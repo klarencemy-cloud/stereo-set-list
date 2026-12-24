@@ -1,8 +1,8 @@
 import type { RefObject } from "react";
-import type { CalendarItem } from "../calendarItems";
-import { formatMonth, formatShortDate } from "../formatDate";
+import { monthStart, type CalendarItem } from "../calendarItems";
+import { formatMonth, shortParts } from "../formatDate";
+import { dayName } from "./CalendarBits";
 import CalendarItemRow from "./CalendarItemRow";
-import { dayName } from "./CalendarMonth";
 
 /** Every day with something on, and today, under the name of its month. */
 export default function CalendarList({ list, today, days, showPast, onShowPast, onEvent }: {
@@ -16,7 +16,7 @@ export default function CalendarList({ list, today, days, showPast, onShowPast, 
 }) {
   const all = days.size ? [...new Set([today, ...days.keys()])].sort() : [];
   const shown = all.filter((date) => showPast || date >= today);
-  const months = [...new Set(shown.map((date) => date.slice(0, 7)))];
+  const months = [...new Set(shown.map((date) => monthStart(date)))];
   return (
     <div className="cal-list">
       {all.some((date) => date < today) && (
@@ -26,10 +26,10 @@ export default function CalendarList({ list, today, days, showPast, onShowPast, 
       )}
       <div id="cal-months" className="cal-months" ref={list}>
         {months.map((month) => (
-          <section key={month} data-month={`${month}-01`}>
-            <h2>{formatMonth(`${month}-01`)}</h2>
+          <section key={month} data-month={month}>
+            <h2>{formatMonth(month)}</h2>
             {shown
-              .filter((date) => date.startsWith(month))
+              .filter((date) => monthStart(date) === month)
               .map((date) => (
                 <ListDay key={date} date={date} today={today} items={days.get(date) ?? []} onEvent={onEvent} />
               ))}
@@ -41,14 +41,14 @@ export default function CalendarList({ list, today, days, showPast, onShowPast, 
 }
 
 function ListDay({ date, today, items, onEvent }: { date: string; today: string; items: CalendarItem[]; onEvent: (id: string) => void }) {
-  const [weekday, number, monthName] = formatShortDate(date).split(" ");
+  const { weekday, day, month } = shortParts(date);
   return (
     <div className={date === today ? "cal-list-day today" : "cal-list-day"} data-date={date}>
       <h3 className="sr-only">{dayName(date, today)}</h3>
       <span className="cal-when" aria-hidden="true">
         {weekday}
-        <b>{number}</b>
-        {monthName}
+        <b>{day}</b>
+        {month}
       </span>
       <div className="cal-list-items">
         {date === today && <p className="cal-today" aria-hidden="true">Today</p>}

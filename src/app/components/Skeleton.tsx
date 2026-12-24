@@ -114,6 +114,37 @@ export function CalendarSkeleton() {
   );
 }
 
+export function EventFormSkeleton() {
+  return (
+    <Skeleton>
+      <div className="event-main">
+        {[1, 1, 4].map((rows, card) => (
+          <div key={card} className="event-card">
+            {Array.from({ length: rows }, (_, i) => (
+              <div key={i} className="event-row">
+                <Bone w={TITLES[card + i]} h={18} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </Skeleton>
+  );
+}
+
+export function CategoriesSkeleton() {
+  return (
+    <Skeleton className="category-rows">
+      {TITLES.slice(0, 2).map((w) => (
+        <div key={w} className="category-row">
+          <Bone w={14} h={14} style={{ borderRadius: 7 }} />
+          <TwoLines w={w} />
+        </div>
+      ))}
+    </Skeleton>
+  );
+}
+
 export function SongsSkeleton() {
   return (
     <Skeleton className="list">

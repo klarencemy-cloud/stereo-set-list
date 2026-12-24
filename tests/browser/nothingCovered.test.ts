@@ -276,7 +276,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
         await today();
         await rehearsal();
         await press(button("Delete"));
-        await page.waitForSelector("::-p-text(This can't be undone)");
+        await page.waitForSelector("::-p-text(This cannot be undone)");
       },
       inside: ".action-sheet",
       shows: ["Delete", "Cancel"],
@@ -319,6 +319,21 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(await sideways()).toBe(0);
     expect(await spilling(inside)).toEqual([]);
     expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
+  });
+
+  it("the calendar's month, with each bar and its time whole within its day", async () => {
+    await open("/calendar");
+    await page.waitForSelector(".cal-bar-time");
+    const cut = await page.$$eval(".cal-bar, .cal-bar-time, .cal-more", (parts) =>
+      parts
+        .filter((part) => {
+          const { width, right, bottom } = part.getBoundingClientRect();
+          const day = part.closest(".cal-day")!.getBoundingClientRect();
+          return !width || right > day.right + 1 || bottom > day.bottom + 1;
+        })
+        .map((part) => part.textContent),
+    );
+    expect(cut).toEqual([]);
   });
 
   // A phone on its side has no room for the days, those words and Now playing. They let taps through, and go by themselves.
@@ -456,7 +471,7 @@ describe("the calendar's list", () => {
     expect(months.length).toBeGreaterThan(2);
     await page.$$eval("[data-month]", (all) => window.scrollTo(0, all[1].getBoundingClientRect().top + scrollY - 60));
     await settled();
-    expect(await page.$eval(".cal-bar-top", (bar) => bar.getBoundingClientRect().top)).toBe(0);
+    expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(0);
     await page.$$eval(".cal-switch button", (all) => (all[0] as HTMLElement).click());
     await page.waitForSelector(".cal-month");
     expect(await shownMonth()).toBe(months[1]);
@@ -472,7 +487,7 @@ describe("the calendar's list", () => {
     await settled();
     const top = await page.evaluate((month) => {
       const heading = [...document.querySelectorAll("[data-month] h2")].find((h) => h.textContent === month)!;
-      return heading.getBoundingClientRect().top - document.querySelector(".cal-bar-top")!.getBoundingClientRect().bottom;
+      return heading.getBoundingClientRect().top - document.querySelector(".cal-tools")!.getBoundingClientRect().bottom;
     }, month);
     expect(Math.abs(top)).toBeLessThan(12);
   });
