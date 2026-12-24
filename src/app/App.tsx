@@ -15,6 +15,9 @@ import SongFormPage from "./pages/SongFormPage";
 import SongPage from "./pages/SongPage";
 import GigsPage from "./pages/GigsPage";
 import GigPage from "./pages/GigPage";
+import CalendarPage from "./pages/CalendarPage";
+import CategoriesPage from "./pages/CategoriesPage";
+import EventFormPage from "./pages/EventFormPage";
 import TracksPage from "./pages/TracksPage";
 import ToolsPage from "./pages/ToolsPage";
 import PrivacyPage from "./pages/PrivacyPage";
@@ -123,6 +126,10 @@ export function AppRoutes() {
               <>
                 <Route path="/" element={<GigsPage />} />
                 <Route path="/gigs/:id" element={<GigPage />} />
+                <Route path="/calendar" element={<CalendarPage />} />
+                <Route path="/calendar/new" element={<EventFormPage />} />
+                <Route path="/calendar/events/:id" element={<EventFormPage />} />
+                <Route path="/calendar/categories" element={<CategoriesPage />} />
                 <Route path="/songs" element={<SongsPage />} />
                 <Route path="/songs/new" element={<SongFormPage />} />
                 <Route path="/songs/:id/edit" element={<SongFormPage />} />
@@ -148,8 +155,9 @@ export default function App() {
         path: "*",
         element: (
           <>
-            <AppRoutes />
+            {/* First: the calendar then scrolls to its own place after it. */}
             <ScrollRestoration />
+            <AppRoutes />
           </>
         ),
       },

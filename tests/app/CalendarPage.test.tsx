@@ -1,0 +1,203 @@
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+
+vi.mock("../../src/app/api", async () => ({
+  ...(await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api")),
+  api: { listGigs: vi.fn(), listEvents: vi.fn(), listCategories: vi.fn(), deleteEvent: vi.fn() },
+}));
+
+import { api, ApiError } from "../../src/app/api";
+import type { CalendarState } from "../../src/app/calendarPlace";
+import CalendarPage from "../../src/app/pages/CalendarPage";
+import { aGig, anEvent, setOnline, startCalendar } from "./calendarBand";
+
+const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const EVENTS = [anEvent(), anEvent({ id: "e2", title: "Demo", categoryId: "c2", date: "2027-02-03", start: "", end: "" }), anEvent({ id: "e3", title: "Long ago", date: "2026-11-02" })];
+beforeEach(() => startCalendar(mocked, { gigs: [aGig()], events: EVENTS }));
+afterEach(() => vi.useRealTimers());
+
+function Elsewhere() {
+  const { pathname, state } = useLocation();
+  return <p data-testid="elsewhere">{pathname} {JSON.stringify(state)}</p>;
+}
+const open = (state: CalendarState | null = null) =>
+  render(
+    <StrictMode>
+      <MemoryRouter initialEntries={[{ pathname: "/calendar", state }]}>
+        <Routes>
+          <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="*" element={<Elsewhere />} />
+        </Routes>
+      </MemoryRouter>
+    </StrictMode>,
+  );
+const day = (name: string | RegExp) => screen.findByRole("button", { name });
+const TODAY = /^Friday 25 December \(today\)/;
+const show = async (view: "Month" | "List") => fireEvent.click(await screen.findByRole("button", { name: view }));
+const month = () => screen.getByRole("heading", { level: 2 });
+const sheet = () => within(screen.getByRole("dialog"));
+
+describe("the month", () => {
+  it("shows today's month, with what is on said for every day", async () => {
+    open();
+    expect(await day("Friday 25 December (today). Rehearsal: New set, 19:00 to 22:00")).toHaveAttribute("aria-current", "date");
+    expect(month()).toHaveTextContent("December 2026");
+    expect(await day("Thursday 31 December. Gig: New Year party")).toBeInTheDocument();
+    expect(await day("Saturday 26 December. nothing on")).toBeInTheDocument();
+  });
+
+  it("goes to other months and back to today's", async () => {
+    open();
+    await day(TODAY);
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(month()).toHaveTextContent("January 2027");
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    expect(month()).toHaveTextContent("November 2026");
+  });
+
+  it("shows two of a full day and counts the rest", async () => {
+    mocked.listEvents.mockResolvedValue(["a", "b", "c", "d"].map((id) => anEvent({ id })));
+    open();
+    expect(await day(TODAY)).toHaveTextContent("+2 more");
+  });
+
+  it("opens where it was left", async () => {
+    const { unmount } = open();
+    await day(TODAY);
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    unmount();
+    open();
+    await day(/^Friday 1 January/);
+    expect(month()).toHaveTextContent("January 2027");
+  });
+});
+
+describe("a day", () => {
+  it("opens with what is on, and a new event starts on it", async () => {
+    open();
+    fireEvent.click(await day(/^Thursday 31 December/));
+    expect(sheet().getByRole("link", { name: /New Year party/ })).toHaveAttribute("href", "/gigs/g1");
+    fireEvent.click(sheet().getByRole("link", { name: "New event on this day" }));
+    expect(screen.getByTestId("elsewhere")).toHaveTextContent('/calendar/new {"show":"2026-12-31"}');
+  });
+
+  it("that is over takes no new event", async () => {
+    open();
+    fireEvent.click(await day(/^Tuesday 1 December/));
+    expect(sheet().getByText("Nothing on this day.")).toBeInTheDocument();
+    expect(sheet().queryByRole("link", { name: "New event on this day" })).toBeNull();
+  });
+});
+
+describe("an event", () => {
+  const openEvent = async () => {
+    open();
+    fireEvent.click(await day(TODAY));
+    fireEvent.click(sheet().getByRole("button", { name: /New set/ }));
+  };
+
+  it("opens with all there is to know, and can be edited", async () => {
+    await openEvent();
+    for (const text of ["Rehearsal", "Friday 25 December 2026", "19:00 to 22:00", "Studio 5", "Bring cables"]) expect(sheet().getByText(text)).toBeInTheDocument();
+    expect(sheet().getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/calendar/events/e1");
+  });
+
+  it("is deleted after asking", async () => {
+    mocked.deleteEvent.mockResolvedValue(undefined);
+    await openEvent();
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    expect(mocked.deleteEvent).not.toHaveBeenCalled();
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText('Deleted "New set".')).toBeInTheDocument();
+    expect(await day("Friday 25 December (today). nothing on")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("counts as deleted when someone else was first", async () => {
+    mocked.deleteEvent.mockRejectedValue(new ApiError(404, "Event not found"));
+    await openEvent();
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText('Deleted "New set".')).toBeInTheDocument();
+  });
+
+  it("stays, with the reason, when deleting fails", async () => {
+    mocked.deleteEvent.mockRejectedValue(new ApiError(500, "The server had a problem."));
+    await openEvent();
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    expect(await sheet().findByText("The server had a problem.")).toBeInTheDocument();
+    expect(await day(/New set/)).toBeInTheDocument();
+  });
+});
+
+describe("the list", () => {
+  it("shows what is coming, and the past when asked", async () => {
+    open();
+    await show("List");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["December 2026", "February 2027"]);
+    expect(screen.queryByText("Long ago")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show past" }));
+    expect(screen.getByText("Long ago")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide past" }));
+    expect(screen.queryByText("Long ago")).toBeNull();
+  });
+
+  it("always has today", async () => {
+    mocked.listEvents.mockResolvedValue([]);
+    open();
+    await show("List");
+    expect(screen.getByRole("heading", { level: 3, name: "Friday 25 December (today)" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing on today")).toBeInTheDocument();
+  });
+
+  it("leads to a gig, which can lead back", async () => {
+    open();
+    await show("List");
+    fireEvent.click(screen.getByRole("link", { name: /New Year party/ }));
+    expect(screen.getByTestId("elsewhere")).toHaveTextContent('/gigs/g1 {"from":"calendar"}');
+  });
+});
+
+describe("the page", () => {
+  it("opens on the date it was asked for, and says what was done", async () => {
+    open({ show: "2027-02-03", status: "Added on Wed 3 Feb." });
+    await day(/^Wednesday 3 February/);
+    expect(month()).toHaveTextContent("February 2027");
+    expect(await screen.findByText("Added on Wed 3 Feb.")).toBeInTheDocument();
+  });
+
+  it("explains itself while there is nothing in it", async () => {
+    startCalendar(mocked);
+    open();
+    expect(await screen.findByText("Nothing planned yet")).toBeInTheDocument();
+    expect(await day(TODAY)).toBeInTheDocument();
+  });
+
+  it("can only be looked at without internet", async () => {
+    setOnline(false);
+    open();
+    fireEvent.click(await day(TODAY));
+    expect(screen.getByText("No internet")).toBeInTheDocument();
+    expect(sheet().getByRole("button", { name: "New event on this day" })).toBeDisabled();
+    fireEvent.click(sheet().getByRole("button", { name: /New set/ }));
+    expect(sheet().getByRole("button", { name: "Edit" })).toBeDisabled();
+    expect(sheet().getByRole("button", { name: "Delete" })).toBeDisabled();
+  });
+
+  it("names the colours", async () => {
+    open();
+    const legend = await screen.findByRole("list", { name: "What the colours mean" });
+    expect(within(legend).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Gig", "Rehearsal", "Recording"]);
+  });
+
+  it("says why it is empty when loading fails", async () => {
+    mocked.listEvents.mockRejectedValue(new ApiError(500, "The server had a problem."));
+    open();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server had a problem.");
+    await waitFor(() => expect(screen.queryByRole("button", { name: TODAY })).toBeNull());
+  });
+});
