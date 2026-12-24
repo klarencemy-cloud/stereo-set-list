@@ -1,0 +1,116 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+
+vi.mock("../../src/app/api", async () => ({
+  ...(await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api")),
+  api: { listEvents: vi.fn(), listCategories: vi.fn(), createCategory: vi.fn(), updateCategory: vi.fn(), deleteCategory: vi.fn() },
+}));
+
+import { api, ApiError } from "../../src/app/api";
+import CategoriesPage from "../../src/app/pages/CategoriesPage";
+import { anEvent, RECORDING, REHEARSAL, setOnline, startCalendar } from "./calendarBand";
+
+const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
+beforeEach(() => startCalendar(mocked, { events: [anEvent(), anEvent({ id: "e2" })] }));
+afterEach(() => vi.useRealTimers());
+
+const open = () => render(<MemoryRouter><CategoriesPage /></MemoryRouter>);
+const row = (name: string) => screen.findByRole("button", { name: new RegExp(`^${name}`) });
+const sheet = () => within(screen.getByRole("dialog"));
+const typeName = (name: string) => fireEvent.change(sheet().getByLabelText("Name"), { target: { value: name } });
+const press = (name: string) => fireEvent.click(sheet().getByRole("button", { name }));
+
+describe("CategoriesPage", () => {
+  it("lists the categories with how many events use each", async () => {
+    open();
+    expect(await row("Rehearsal")).toHaveTextContent("2 events");
+    expect(await row("Recording")).toHaveTextContent("Not used yet");
+  });
+
+  it("adds one, in a colour that is still free", async () => {
+    mocked.createCategory.mockResolvedValue({ id: "c3", name: "Photos", colour: "purple", updatedAt: "x" });
+    open();
+    await row("Rehearsal");
+    fireEvent.click(screen.getByRole("button", { name: "Add a category" }));
+    expect(sheet().getByLabelText("Name")).toHaveFocus();
+    typeName("Photos");
+    press("Add category");
+    expect(await screen.findByText("Added Photos.")).toBeInTheDocument();
+    expect(mocked.createCategory).toHaveBeenCalledWith({ name: "Photos", colour: "purple" });
+    await waitFor(async () => expect(await row("Photos")).toHaveFocus());
+  });
+
+  it("refuses a name that is taken, and keeps it typed", async () => {
+    open();
+    await row("Rehearsal");
+    fireEvent.click(screen.getByRole("button", { name: "Add a category" }));
+    typeName("recording");
+    press("Add category");
+    expect(sheet().getByRole("alert")).toBeInTheDocument();
+    expect(sheet().getByLabelText("Name")).toHaveValue("recording");
+    expect(mocked.createCategory).not.toHaveBeenCalled();
+  });
+
+  it("changes a name, with the version it was loaded at", async () => {
+    mocked.updateCategory.mockResolvedValue({ ...REHEARSAL, name: "Practice" });
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    typeName("Practice");
+    press("Save");
+    expect(await screen.findByText("Rehearsal is now called Practice.")).toBeInTheDocument();
+    expect(mocked.updateCategory).toHaveBeenCalledWith("c1", { name: "Practice", colour: "green" }, "c1-v1");
+  });
+
+  it("offers someone else's version instead of writing over it", async () => {
+    const theirs = { ...REHEARSAL, name: "Band night", updatedAt: "c1-v2" };
+    mocked.updateCategory.mockRejectedValue(new ApiError(409, "Someone else changed this category.", theirs));
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    typeName("Practice");
+    press("Save");
+    fireEvent.click(await sheet().findByRole("button", { name: "Reload" }));
+    expect(sheet().getByLabelText("Name")).toHaveValue("Band night");
+  });
+
+  it("moves the events of a category in use before deleting it", async () => {
+    mocked.deleteCategory.mockResolvedValue(undefined);
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    press("Delete category");
+    press("Move events and delete");
+    expect(sheet().getByText("Choose a category first.")).toBeInTheDocument();
+    expect(mocked.deleteCategory).not.toHaveBeenCalled();
+    fireEvent.click(sheet().getByRole("radio", { name: "Recording" }));
+    press("Move events and delete");
+    expect(await screen.findByText("Deleted Rehearsal. 2 events moved to Recording.")).toBeInTheDocument();
+    expect(mocked.deleteCategory).toHaveBeenCalledWith("c1", "c2");
+    expect(screen.queryByRole("button", { name: /^Rehearsal/ })).toBeNull();
+  });
+
+  it("deletes an unused one without asking where to", async () => {
+    mocked.deleteCategory.mockResolvedValue(undefined);
+    open();
+    fireEvent.click(await row("Recording"));
+    press("Delete category");
+    press("Delete category");
+    expect(await screen.findByText("Deleted Recording.")).toBeInTheDocument();
+    expect(mocked.deleteCategory).toHaveBeenCalledWith("c2", undefined);
+  });
+
+  it("keeps the last one", async () => {
+    mocked.listCategories.mockResolvedValue([RECORDING]);
+    open();
+    fireEvent.click(await row("Recording"));
+    expect(sheet().queryByRole("button", { name: "Delete category" })).toBeNull();
+    expect(sheet().getByText(/This is the only category/)).toBeInTheDocument();
+  });
+
+  it("can only be looked at without internet", async () => {
+    setOnline(false);
+    open();
+    expect(await row("Rehearsal")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add a category" })).toBeDisabled();
+    expect(screen.getByText("No internet")).toBeInTheDocument();
+  });
+});

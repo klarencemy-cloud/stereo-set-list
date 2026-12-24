@@ -1,0 +1,300 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { categoryNameProblem, type Category, type CategoryInput } from "../../shared/calendar";
+import { LIMITS } from "../../shared/types";
+import { api, conflictOf, messageOf, saysNotFound } from "../api";
+import ActionSheet from "../components/ActionSheet";
+import { colourAs, ColourChoice, Dot, freeColour, ItemBar, ItemFace, OfflineNote } from "../components/CalendarBits";
+import ConflictNotice from "../components/ConflictNotice";
+import { ChevronLeftIcon, PencilIcon, PlusIcon } from "../components/Icons";
+import Outcome from "../components/Outcome";
+import { useOnline } from "../components/useOnline";
+import { usePageTitle } from "../components/usePageTitle";
+import { useSend, type Sending } from "../components/useSend";
+import { useList } from "../listCache";
+
+type Sheet = { asks: "add" } | { asks: "edit" | "delete"; category: Category };
+
+const eventsText = (n: number) => (n === 1 ? "1 event" : `${n} events`);
+const DELETED = "Someone else deleted this category.";
+
+export default function CategoriesPage() {
+  usePageTitle("Categories");
+  const online = useOnline();
+  const { list: categories, setList, error: categoriesError, reload } = useList("categories");
+  const { list: events, error: eventsError, reload: reloadEvents } = useList("events");
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const sending = useSend();
+  const rows = useRef<HTMLUListElement>(null);
+  // The row to go to once the sheet is closed: the one the change was about.
+  const goTo = useRef("");
+
+  useEffect(() => {
+    if (sheet || !goTo.current) return;
+    rows.current?.querySelector<HTMLElement>(`[data-id="${goTo.current}"]`)?.focus({ preventScroll: true });
+    goTo.current = "";
+  }, [sheet, categories]);
+
+  function open(next: Sheet) {
+    sending.refuse("");
+    setSheet(next);
+  }
+  function done(rowId: string) {
+    goTo.current = rowId;
+    setSheet(null);
+  }
+  /** Someone else changed something first: what is on the page is out of date. */
+  const lookAgain = () => void Promise.all([reload(), reloadEvents()]);
+
+  const usedBy = (id: string) => (events ?? []).filter((e) => e.categoryId === id).length;
+  const error = categoriesError || eventsError;
+
+  return (
+    <main className="page categories-page">
+      <div className="page-bar">
+        <Link className="back-link" to="/calendar">
+          <ChevronLeftIcon />
+          Calendar
+        </Link>
+      </div>
+      <div className="row">
+        <h1>Categories</h1>
+        <button type="button" className="btn primary" disabled={!online || !categories} onClick={() => open({ asks: "add" })}>
+          <PlusIcon size={18} />
+          Add a category
+        </button>
+      </div>
+      <p className="muted">Every event has a category. Any member can change them. Gigs don't need one.</p>
+      {!online && <OfflineNote />}
+      <Outcome sending={{ said: sending.said, error: sheet ? "" : sending.error }} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {categories && events && (
+        <ul className="category-rows" ref={rows}>
+          {categories.map((c) => (
+            <li key={c.id}>
+              <button type="button" className="category-row" data-id={c.id} disabled={!online} onClick={() => open({ asks: "edit", category: c })}>
+                <Dot colour={c.colour} />
+                <span className="category-name">
+                  <b>{c.name}</b>
+                  <small>{usedBy(c.id) ? eventsText(usedBy(c.id)) : "Not used yet"}</small>
+                </span>
+                <span className="sr-only">Edit</span>
+                <PencilIcon size={20} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {categories && (sheet?.asks === "add" || sheet?.asks === "edit") && (
+        <EditSheet
+          category={sheet.asks === "edit" ? sheet.category : null}
+          categories={categories}
+          sending={sending}
+          onSaved={(saved) => {
+            setList((now) => {
+              const all = now ?? [];
+              return all.some((c) => c.id === saved.id) ? all.map((c) => (c.id === saved.id ? saved : c)) : [...all, saved];
+            });
+            done(saved.id);
+          }}
+          onOutdated={lookAgain}
+          onDelete={(category) => open({ asks: "delete", category })}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {categories && sheet?.asks === "delete" && (
+        <DeleteSheet
+          category={sheet.category}
+          others={categories.filter((c) => c.id !== sheet.category.id)}
+          used={usedBy(sheet.category.id)}
+          sending={sending}
+          onDeleted={(movedTo) => {
+            setList((now) => now && now.filter((c) => c.id !== sheet.category.id));
+            void reloadEvents();
+            done(movedTo || categories.find((c) => c.id !== sheet.category.id)!.id);
+          }}
+          onOutdated={lookAgain}
+          onClose={() => setSheet(null)}
+        />
+      )}
+    </main>
+  );
+}
+
+/** What a saved change did, in words; undefined when it changed nothing. */
+function changeText(before: Category | null, { name, colour }: CategoryInput): string | undefined {
+  if (!before) return `Added ${name}.`;
+  if (before.name !== name) return `${before.name} is now called ${name}.`;
+  return before.colour === colour ? undefined : `${name} is now ${colour}.`;
+}
+
+function EditSheet({ category, categories, sending, onSaved, onOutdated, onDelete, onClose }: {
+  /** null adds one. */
+  category: Category | null;
+  categories: Category[];
+  sending: Sending;
+  onSaved: (saved: Category) => void;
+  onOutdated: () => void;
+  onDelete: (category: Category) => void;
+  onClose: () => void;
+}) {
+  const [base, setBase] = useState(category);
+  const [name, setName] = useState(category?.name ?? "");
+  const [colour, setColour] = useState(category?.colour ?? freeColour(categories));
+  const [conflict, setConflict] = useState<{ message: string; theirs: Category } | null>(null);
+  const box = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!category) box.current?.focus();
+  }, [category]);
+
+  function save() {
+    const input = { name: name.trim(), colour };
+    const problem = categoryNameProblem(input.name, categories, base?.id);
+    if (problem) {
+      sending.refuse(problem);
+      box.current?.focus();
+      return;
+    }
+    const says = changeText(base, input);
+    if (base && !says) return onClose();
+    setConflict(null);
+    void sending.send({
+      toDo: base ? "change a category" : "add a category",
+      work: async () => onSaved(await (base ? api.updateCategory(base.id, input, base.updatedAt) : api.createCategory(input))),
+      says,
+      explain: (e) => {
+        const theirs = conflictOf<Category>(e);
+        if (theirs) {
+          setConflict({ message: messageOf(e, ""), theirs });
+          return null;
+        }
+        if (!saysNotFound(e)) return undefined;
+        onOutdated();
+        return DELETED;
+      },
+    });
+  }
+
+  function takeTheirs(theirs: Category) {
+    setBase(theirs);
+    setName(theirs.name);
+    setColour(theirs.colour);
+    setConflict(null);
+    onOutdated();
+  }
+
+  const looks = { id: "", kind: "event" as const, title: name.trim() || "Name", date: "", start: "19:00", end: "", location: "", notes: "", word: "", colour, songs: "" };
+  return (
+    <ActionSheet
+      title={base ? "Edit category" : "Add a category"}
+      sending={sending}
+      action={{ label: base ? "Save" : "Add category", onSend: save }}
+      more={
+        base &&
+        (categories.length > 1 ? (
+          <button type="button" className="btn danger" disabled={sending.busy} onClick={() => onDelete(base)}>
+            Delete category
+          </button>
+        ) : (
+          <p className="muted">This is the only category, so it can't be deleted. Every event needs one. Add another first.</p>
+        ))
+      }
+      onClose={onClose}
+    >
+      {conflict && <ConflictNotice message={conflict.message} onReload={() => takeTheirs(conflict.theirs)} />}
+      <label className="field">
+        Name
+        <input
+          ref={box}
+          className="input"
+          maxLength={LIMITS.categoryName}
+          autoComplete="off"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            sending.refuse("");
+          }}
+        />
+      </label>
+      <ColourChoice named value={colour} onChange={setColour} />
+      <p className="category-looks">How its events look</p>
+      <div className="category-preview" aria-hidden="true">
+        <ItemBar item={looks} />
+        <span className="cal-item" {...colourAs(colour)}>
+          <ItemFace item={looks} />
+        </span>
+      </div>
+    </ActionSheet>
+  );
+}
+
+function DeleteSheet({ category, others, used, sending, onDeleted, onOutdated, onClose }: {
+  category: Category;
+  others: Category[];
+  /** How many events use it. */
+  used: number;
+  sending: Sending;
+  /** Given the category its events went to; "" when it had none. */
+  onDeleted: (movedTo: string) => void;
+  onOutdated: () => void;
+  onClose: () => void;
+}) {
+  const [moveTo, setMoveTo] = useState("");
+  const group = useId();
+  const target = others.find((c) => c.id === moveTo);
+  const [events, them] = used === 1 ? ["event", "it"] : ["events", "them"];
+
+  function remove() {
+    if (used && !target) return sending.refuse("Choose a category first.");
+    void sending.send({
+      toDo: "delete a category",
+      work: async () => {
+        await api.deleteCategory(category.id, used ? moveTo : undefined);
+        onDeleted(used ? moveTo : "");
+      },
+      says: `Deleted ${category.name}.${used && target ? ` ${eventsText(used)} moved to ${target.name}.` : ""}`,
+      explain: (e) => {
+        onOutdated();
+        return saysNotFound(e) ? DELETED : undefined;
+      },
+    });
+  }
+
+  return (
+    <ActionSheet
+      title={`Delete ${category.name}?`}
+      sending={sending}
+      action={{ label: used ? `Move ${events} and delete` : "Delete category", danger: true, onSend: remove }}
+      onClose={onClose}
+    >
+      {used ? (
+        <>
+          <p>
+            {eventsText(used)} {used === 1 ? "uses" : "use"} {category.name}. Choose another category for {them}. No event is deleted.
+          </p>
+          <div role="radiogroup" aria-label={`Move ${them} to`}>
+            <p className="category-looks" aria-hidden="true">Move {them} to</p>
+            {others.map((c) => (
+              <label key={c.id} className="choice">
+                <Dot colour={c.colour} />
+                <span className="choice-text">{c.name}</span>
+                <input
+                  type="radio"
+                  name={group}
+                  checked={c.id === moveTo}
+                  onChange={() => {
+                    setMoveTo(c.id);
+                    sending.refuse("");
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p>No events use it. This can't be undone.</p>
+      )}
+    </ActionSheet>
+  );
+}

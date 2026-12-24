@@ -13,6 +13,8 @@ interface Props {
   /** Other buttons, below that one. */
   more?: ReactNode;
   onClose: () => void;
+  /** The words of the last button, where there is nothing to cancel. */
+  close?: string;
   children?: ReactNode;
 }
 
@@ -20,7 +22,7 @@ interface Props {
  * Asks before something is done, or for what it needs. It can be closed while that is on its way: the page then says how
  * it went.
  */
-export default function ActionSheet({ title, heading, sending, action, more, onClose, children }: Props) {
+export default function ActionSheet({ title, heading, sending, action, more, onClose, close = "Cancel", children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   usePanelFocus(panel, true, onClose);
   return (
@@ -40,7 +42,7 @@ export default function ActionSheet({ title, heading, sending, action, more, onC
         )}
         {more}
         <button type="button" className="btn" onClick={onClose}>
-          Cancel
+          {close}
         </button>
       </div>
     </>

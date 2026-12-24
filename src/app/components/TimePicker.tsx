@@ -124,13 +124,15 @@ interface TimePickerProps {
   buttonClass: string;
   /** What the button shows while there is no time. */
   unset?: string;
+  /** The id of what is said about the time. */
+  describedBy?: string;
   icon?: ReactNode;
   /** The button in its row; the wheel opens under it. */
   row: (button: ReactNode) => ReactNode;
 }
 
 /** A button that opens a wheel of hours and minutes, in steps of five minutes, like an iPhone's. */
-export function TimePicker({ label, value, onChange, first, none, open, onOpen, buttonClass, unset = "", icon, row }: TimePickerProps) {
+export function TimePicker({ label, value, onChange, first, none, open, onOpen, buttonClass, unset = "", describedBy, icon, row }: TimePickerProps) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [hours, minutes] = (value || first).split(":").map(Number);
@@ -151,7 +153,7 @@ export function TimePicker({ label, value, onChange, first, none, open, onOpen, 
   return (
     <>
       {row(
-        <button ref={button} type="button" className={buttonClass} aria-label={`${label}: ${value || unset}`} aria-expanded={open} onClick={toggle}>
+        <button ref={button} type="button" className={buttonClass} aria-label={`${label}: ${value || unset}`} aria-describedby={describedBy} aria-expanded={open} onClick={toggle}>
           <span>{value || unset}</span>
           {icon}
         </button>,

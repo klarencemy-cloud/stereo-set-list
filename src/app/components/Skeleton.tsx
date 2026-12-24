@@ -98,6 +98,22 @@ export function GigsSkeleton() {
   );
 }
 
+export function CalendarSkeleton() {
+  return (
+    <Skeleton>
+      <Bone w="100%" h={54} style={{ margin: "10px 0 14px", borderRadius: 14 }} />
+      <Bone w={170} h={22} style={{ margin: "0 0 20px" }} />
+      <div className="cal-weeks" style={{ "--rows": 5 } as CSSProperties}>
+        {Array.from({ length: 35 }, (_, i) => (
+          <span key={i} className="cal-day">
+            <Bone w={16} h={14} className="cal-num" style={{ margin: "5px 0" }} />
+          </span>
+        ))}
+      </div>
+    </Skeleton>
+  );
+}
+
 export function SongsSkeleton() {
   return (
     <Skeleton className="list">
