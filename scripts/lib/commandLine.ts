@@ -25,7 +25,6 @@ export function readFlags<V extends string, S extends string>(
   return { ...values, ...on };
 }
 
-/** `value` of the flag `--name`, which has no default. */
 export function required(name: string, value: string | undefined): string {
   if (!value) throw new Error(`--${name} is required`);
   return value;

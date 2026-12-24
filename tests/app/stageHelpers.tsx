@@ -26,10 +26,8 @@ export function renderStage(props: Partial<StageViewProps> = {}) {
   );
 }
 
-/** A key press, as the keyboard or the clicker sends it. */
 export const key = (k: string) => fireEvent.keyDown(window, { key: k });
 
-/** The slide showing. */
 export const slide = () => screen.getByTestId("stage-slide");
 
 /** Whether the button called `name` is pressed in: "true" or "false". */

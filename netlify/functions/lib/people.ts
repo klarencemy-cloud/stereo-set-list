@@ -29,7 +29,6 @@ export interface Session {
   startedAt: number;
 }
 
-/** How long a login lasts. */
 export const SESSION_MS = 400 * 24 * 60 * 60 * 1000;
 
 /** A login older than this is renewed when it is used, so that only one nobody uses runs out. */

@@ -2,7 +2,6 @@
 
 import { clampBpm } from "../../shared/metronome";
 
-// The tempo limits are shared with the server (a song's saved tempo).
 export { BEATS_PER_BAR, MAX_BPM, MIN_BPM, clampBpm } from "../../shared/metronome";
 
 export interface Beat {

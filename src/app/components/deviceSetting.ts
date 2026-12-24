@@ -28,7 +28,6 @@ export function writeSetting(key: string, value: unknown): void {
   }
 }
 
-/** Forgets what is saved under `key`. */
 export function removeSetting(key: string): void {
   try {
     localStorage.removeItem(key);

@@ -85,7 +85,6 @@ export interface StageCut {
   mode: StageMode;
   /** The parts set to two columns. */
   columns: Record<string, 2>;
-  /** The stage notes to show. */
   notes: StageNote[];
   /** The text size chosen with A− and A+; null fits each slide to the screen. */
   textSize: number | null;

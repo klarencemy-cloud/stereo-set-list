@@ -44,7 +44,6 @@ function keyOf(path: string): string | null {
   }
 }
 
-/** What `read` gives, or null when there is no such file. */
 function orNull<T>(read: () => T): T | null {
   try {
     return read();

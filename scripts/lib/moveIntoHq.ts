@@ -8,7 +8,6 @@ import { mirrorStore, type MirrorReport, type MirrorSource } from "./mirror";
 
 const START_AGAIN = "The originals are untouched: create a new HQ and move into that";
 
-/** What a key holds, for someone reading a refusal. */
 const WHAT: Record<string, string> = { "songs/": "a song", "gigs/": "a gig", "tracks/": "a recording", "covers/": "a cover photo", "audio/": "part of a recording" };
 
 /**

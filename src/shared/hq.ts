@@ -27,15 +27,11 @@ export function tidyInviteCode(typed: string): string | null {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A number of days in words: "one day", "30 days". */
 const daysIn = (ms: number) => (ms === DAY_MS ? "one day" : `${ms / DAY_MS} days`);
-/** How long an invite works. */
 export const INVITE_MS = DAY_MS;
 export const INVITE_TIME = daysIn(INVITE_MS);
-/** How long a deleted HQ can be brought back. */
 export const RESTORE_MS = 30 * DAY_MS;
 export const RESTORE_TIME = daysIn(RESTORE_MS);
-/** Until when an HQ deleted at `deletedAt` can be brought back. */
 export const restoreEnds = (deletedAt: number) => new Date(deletedAt + RESTORE_MS);
 
 export interface HqSummary {

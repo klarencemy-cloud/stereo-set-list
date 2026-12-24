@@ -10,7 +10,6 @@ import { storeKV } from "./store.js";
 
 export type Handler = (req: Request) => Promise<Response>;
 
-/** What the functions work with: the storage, and the people, HQs and logins kept in it. */
 export interface Site {
   kv: KV;
   people: People;
@@ -53,7 +52,6 @@ export function setCookie(name: string, value: string, req: Request, { path, sec
   return `${name}=${value}; HttpOnly; SameSite=Lax; Path=${path}; Max-Age=${seconds}${secure}`;
 }
 
-/** The value of the cookie called `name`, or "". */
 export function readCookie(req: Request, name: string): string {
   for (const pair of (req.headers.get("Cookie") ?? "").split(";")) {
     const at = pair.indexOf("=");
@@ -117,7 +115,6 @@ export async function requireLogin(site: Site, req: Request): Promise<{ person: 
   return { person, session };
 }
 
-/** `handler`, for people who are logged in. */
 export function loggedIn(handler: Handler, site: () => Site = liveSite): Handler {
   return guard(async (req) => {
     await requireLogin(site(), req);

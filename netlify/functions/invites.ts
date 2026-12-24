@@ -4,7 +4,6 @@ import { guard, json, methodNotAllowed, notFound, photo, routeParts } from "./li
 import { makeRepo } from "./lib/repo.js";
 import { hqDataPrefix, scopedKV } from "./lib/scopedKV.js";
 
-/** /api/invites/<code>: what an invite shows to anyone who has it, and joining with it. */
 export function makeInvitesHandler(site: () => Site): Handler {
   return guard(async (req) => {
     const [code, part, ...rest] = routeParts(req);

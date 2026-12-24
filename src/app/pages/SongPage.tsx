@@ -98,7 +98,6 @@ export default function SongPage() {
   }, [id]);
 
   useAutoscroll(speed.speed, running);
-  // Keep the phone from dimming or locking for as long as a song is open.
   useWakeLock(true);
   const font = useFontSize();
   const { spelling, toggle: toggleSpelling } = useSpelling(id);
@@ -157,7 +156,6 @@ export default function SongPage() {
   );
 
   const goNext = next ? () => navigate(next.to) : null;
-  // Back from the next song opens on the last slide.
   const goPrev = prev ? () => navigate(prev.to, { state: { stageAt: "end" } satisfies StageState }) : null;
 
   const backLink = (

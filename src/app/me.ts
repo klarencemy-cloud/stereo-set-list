@@ -36,7 +36,6 @@ const isMe = (v: unknown): v is Me => {
 };
 
 const keptMe = () => readSetting<Me | null>(ME_KEY, null, isMe);
-/** The HQ this person last lost, or null. */
 export const lostHq = () => readSetting<LostHq | null>(LOST_HQ_KEY, null, (v) => hasStrings(v, "id", "name"));
 
 let state: MeState = { is: "loading" };

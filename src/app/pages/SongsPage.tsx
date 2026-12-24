@@ -7,7 +7,6 @@ import { ChevronRightIcon, PlusIcon, SearchIcon } from "../components/Icons";
 import { SongsSkeleton } from "../components/Skeleton";
 import type { SongSummary } from "../../shared/types";
 
-/** The filter chips, over the list the page already has (no extra request). */
 const FILTERS = [
   { key: "all", label: "All", keep: () => true },
   // An original song is one with an mp3 on Original Songs; a cover is any other.

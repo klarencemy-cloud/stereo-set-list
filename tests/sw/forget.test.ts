@@ -109,8 +109,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// ---- Which answers ----
-
 describe("copiesToForget", () => {
   it.each([
     ["POST", "/api/auth/logout", 204, undefined, "all"],

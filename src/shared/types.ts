@@ -121,9 +121,7 @@ export const LIMITS = {
 /** How long a password may be: at least `min` letters, at most `max` bytes (a plain letter is one). */
 export const PASSWORD = { min: 8, max: 72 } as const;
 
-/** Audio is uploaded in chunks of at most this many bytes. */
 export const CHUNK_SIZE = 3_145_728;
-/** Largest accepted audio file. */
 export const MAX_AUDIO_BYTES = 26_214_400;
 /** Said when a picked file isn't a picture: by the phone when it can't open it, and by the server when it isn't one. */
 export const COULD_NOT_READ_PHOTO = "Couldn't read that photo. Try a JPEG or PNG.";

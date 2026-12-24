@@ -50,7 +50,6 @@ afterEach(() => {
 });
 
 const open = (path: string) => page.goto(app.url + path);
-/** Presses the first thing matching, as a person would, once it is there. */
 const press = (selector: string) => page.locator(selector).click();
 const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
 

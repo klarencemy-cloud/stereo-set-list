@@ -14,7 +14,6 @@ import { api, ApiError } from "../../src/app/api";
 import GigsPage from "../../src/app/pages/GigsPage";
 import { clearLists, loadList } from "../../src/app/listCache";
 
-// The tab lists are kept between visits; each test starts with none.
 beforeEach(() => clearLists());
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;

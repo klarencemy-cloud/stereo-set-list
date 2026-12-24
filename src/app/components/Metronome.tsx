@@ -29,7 +29,6 @@ export function readSavedMetronome(): Tempo {
   return DEFAULT_TEMPO;
 }
 
-/** Remembers the Tools metronome's tempo on this phone. */
 export function saveMetronome(settings: Tempo): void {
   try {
     localStorage.setItem(METRONOME_KEY, JSON.stringify(settings));
@@ -38,7 +37,6 @@ export function saveMetronome(settings: Tempo): void {
   }
 }
 
-/** A tempo change merged into `current`, with the tempo kept within the limits. */
 export function mergeTempo(current: Tempo, next: Partial<Tempo>): Tempo {
   const merged = { ...current, ...next };
   return { ...merged, bpm: clampBpm(merged.bpm) };

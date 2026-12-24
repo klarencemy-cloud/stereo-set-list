@@ -46,7 +46,6 @@ export interface StagePdfSource {
   saveForOffline?: () => Promise<boolean>;
 }
 
-/** Makes the stage PDF of `source` on this screen and downloads it. */
 export async function downloadStagePdf(source: StagePdfSource, opts: StagePdfOptions): Promise<StagePdfResult> {
   const size = { width: window.innerWidth, height: window.innerHeight };
   const dark = phoneIsDark();

@@ -146,7 +146,6 @@ export default function StageView(props: StageViewProps) {
   // The lines move clear of the controls meanwhile: every line has to be there to tap. (Otherwise the controls lie over
   // the slide and hide by themselves.)
   const roomBelow = useControlsRoom(rootRef, writingNotes);
-  /** The note open in the panel. */
   const [editingId, setEditingId] = useState<string | null>(null);
   const shownNotes = useMemo(() => shownStageNotes(notes, editingId), [notes, editingId]);
 

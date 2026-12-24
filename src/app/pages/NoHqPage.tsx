@@ -4,7 +4,6 @@ import BoxPage from "../components/BoxPage";
 import ChoiceLink from "../components/ChoiceLink";
 import { ChevronRightIcon, KeyIcon, PlusIcon, SlidersIcon } from "../components/Icons";
 
-/** For someone in no HQ. */
 export default function NoHqPage({ me }: { me: Me }) {
   return (
     <BoxPage title={`Hi ${me.displayName}. Where's your band?`}>

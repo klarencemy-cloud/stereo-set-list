@@ -4,7 +4,6 @@ import { guard, json, methodNotAllowed, noContent, notFound, readBody, routePart
 import { parseRange } from "./lib/range.js";
 import { ValidationError, type Repo } from "./lib/repo.js";
 
-/** An upload that is still incomplete after this long is treated as abandoned. */
 const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /**

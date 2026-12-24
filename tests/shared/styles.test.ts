@@ -74,7 +74,6 @@ describe("text colours", () => {
         expect(contrast(hex(vars["--muted"]), ground)).toBeGreaterThanOrEqual(4.5);
         // "In tune"
         expect(contrast(hex(vars["--good"]), ground)).toBeGreaterThanOrEqual(4.5);
-        // The key chip
         expect(contrast(hex(vars["--key-text"]), over(vars["--key-bg"], ground))).toBeGreaterThanOrEqual(4.5);
       }
     });

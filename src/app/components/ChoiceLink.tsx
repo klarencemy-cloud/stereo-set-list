@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRightIcon } from "./Icons";
 
-/** A row that leads somewhere: its icon in a circle, what it is, and a line about it. */
 export default function ChoiceLink({ to, icon, title, line, end, onClick }: {
   to: string;
   icon: ReactNode;

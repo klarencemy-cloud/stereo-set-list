@@ -37,7 +37,6 @@ interface Change {
   says?: string;
 }
 
-/** What someone with `role` can do about `member`. */
 function choicesFor(role: Role, member: Member) {
   const others = !member.isYou && member.role !== "owner";
   return {
@@ -156,7 +155,6 @@ function InviteCard({ invite, now, sending, onSend, onNew, onCancel, children }:
   );
 }
 
-/** Someone in the HQ: their first letter, name and role. */
 function Person({ member }: { member: Member }) {
   const role = ROLE_NAMES[member.role];
   return (
@@ -256,7 +254,6 @@ function ManageSheet({ member, role, sending, onRole, onRemove, onClose }: {
   );
 }
 
-/** Where the open HQ is run: its photo, its invite, who is in it, and what can be done with the HQ itself. */
 export default function HqPage() {
   const id = currentHqId()!;
   const known = useOpenHq();

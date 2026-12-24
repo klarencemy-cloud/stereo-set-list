@@ -947,7 +947,6 @@ body.stage { padding-bottom: 0; }
   .live-dot { animation: live-pulse 1.6s ease-in-out infinite; }
 }
 @keyframes live-pulse { 50% { opacity: 0.4; } }
-/* Read by screen readers, not shown. */
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -1461,7 +1460,6 @@ body.stage .now-playing { display: none; }
   .tool-panel, .tool-panel.active { display: block; }
 }
 
-/* Stage mode controls: the new look (10 px corners, the dark bar surface). Slides, colours and layout are unchanged. */
 .stage-toolbar .pill,
 .stage-panel .pill,
 .stage-exit {
@@ -1475,7 +1473,6 @@ body.stage .now-playing { display: none; }
 .stage-panel .pill-split button { min-height: 38px; border-radius: 7px; }
 .stage-toolbar .pill-split button[aria-pressed="true"],
 .stage-panel .pill-split button[aria-pressed="true"] { border-radius: 7px; }
-/* Yellow stays yellow (in light mode too), as before. */
 .stage-toolbar .pill.pill-yellow,
 .stage-panel .pill.pill-yellow { background: var(--pill-yellow); color: var(--pill-yellow-text); border-color: var(--pill-yellow); }
 .stage-toolbar > .stage-count { border-radius: var(--radius-ctl); }

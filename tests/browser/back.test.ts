@@ -16,7 +16,6 @@ let app: Awaited<ReturnType<typeof startApp>>;
 let browser: Browser;
 let context: BrowserContext;
 let page: Page;
-/** Every page the browser loaded. */
 let loads: string[];
 
 beforeAll(async () => {

@@ -112,7 +112,6 @@ describe("a login", () => {
     expect(await people.startSession(ID)).not.toBe(await people.startSession(ID));
   });
 
-  /** A watch on every way of reading the store. */
   const watchReads = () => (["getText", "getTextTagged", "getAllText", "list"] as const).map((m) => vi.spyOn(kv, m));
   const timesRead = (reads: ReturnType<typeof watchReads>) => reads.reduce((n, r) => n + r.mock.calls.length, 0);
 

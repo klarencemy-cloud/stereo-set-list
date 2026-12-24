@@ -25,7 +25,6 @@ function canSetVolume(): boolean {
 /** Said in the card when the stream can't be fetched or played (offline, say). */
 export const COULD_NOT_PLAY = "Couldn't play the recording. Check the connection and try again.";
 
-/** Where this device keeps the band recordings' volume. */
 export const VOLUME_KEY = "stereo-set:audio-volume";
 
 function formatTime(seconds: number): string {

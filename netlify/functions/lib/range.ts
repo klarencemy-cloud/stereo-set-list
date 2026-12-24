@@ -27,9 +27,7 @@ export function parseRange(header: string | null, size: number): ByteSpan | "uns
 
 /** The bytes to read from one stored part to answer (the start of) a range. */
 export interface PartSlice {
-  /** Which part to read. */
   part: number;
-  /** Where in that part to start, and how many bytes to take. */
   offset: number;
   length: number;
   /** The file positions those bytes cover. */

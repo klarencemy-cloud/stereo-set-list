@@ -16,7 +16,6 @@ export const waiting = {
   now: () => performance.now(),
 };
 
-/** The JSON record stored at `key`, or null. */
 export async function readJson<T>(kv: KV, key: string): Promise<T | null> {
   const t = await kv.getText(key);
   return t === null ? null : (JSON.parse(t) as T);
@@ -26,7 +25,6 @@ export async function writeJson(kv: KV, key: string, value: unknown): Promise<vo
   await kv.setText(key, JSON.stringify(value));
 }
 
-/** Every JSON record under `prefix`. */
 export async function readAll<T>(kv: KV, prefix: string): Promise<T[]> {
   return (await kv.getAllText(prefix)).map((t) => JSON.parse(t) as T);
 }

@@ -1,9 +1,3 @@
-/**
- * A song's original recording on Spotify, stored as its track id. Used by the client (the edit form
- * and the song page's player), the server (validation) and the playlist reader, so all three accept
- * the same links.
- */
-
 /** Spotify track ids are 22 base-62 characters. */
 const TRACK_ID = /^[A-Za-z0-9]{22}$/;
 
@@ -60,7 +54,6 @@ export function isSpotifyShortLink(input: string): boolean {
 /** The track's page: on a phone it opens the Spotify app. */
 export const spotifyTrackUrl = (id: string) => `https://open.spotify.com/track/${id}`;
 
-/** Spotify's embedded player for the track. */
 export const spotifyEmbedUrl = (id: string) => `https://open.spotify.com/embed/track/${id}`;
 
 /** Spotify's own login page, which sends the listener on to the track's page once they're in. */

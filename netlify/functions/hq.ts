@@ -17,12 +17,10 @@ interface Asked {
   target: string;
 }
 type Action = (asked: Asked) => Promise<unknown>;
-/** What an address does, by method. */
 type Methods = Map<string, (asked: Asked) => Promise<Response>>;
 
 const detailsOf = async ({ site, by }: Asked, id: string, status = 200) => json(await site.hqs.details(id, by), status);
 
-/** Answers with the HQ as it is after the change. */
 const changing = (change: Action) => async (asked: Asked) => {
   await change(asked);
   return detailsOf(asked, asked.id);
@@ -82,7 +80,6 @@ const MEMBER: Methods = new Map([
   ["DELETE", changing(({ site, by, id, target }) => site.hqs.removeMember(id, by, target))],
 ]);
 
-/** What the address after /api/hq can do; undefined when there is no such address. */
 function methodsAt([id, part, target, ...rest]: string[]): Methods | undefined {
   if (id === undefined) return ALL;
   if (part === undefined) return ONE;
@@ -111,7 +108,6 @@ export function makeHqHandler(site: () => Site, cronSecret: string | undefined):
   return guard(async (req) => {
     const parts = routeParts(req);
     if (parts.length === 1 && parts[0] === "clean-up") {
-      // Like an address that isn't there, for anyone else.
       return req.method === "GET" && isCron(req, cronSecret) ? cleanUp(site()) : notFound();
     }
     const methods = methodsAt(parts);

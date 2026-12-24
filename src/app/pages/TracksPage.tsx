@@ -24,7 +24,6 @@ export default function TracksPage() {
   const [draft, setDraft] = useState("");
   // The upload form opens from Upload recording; it stays open while an upload runs or has failed.
   const [showUpload, setShowUpload] = useState(false);
-  // The track whose More menu (Rename, Delete) is open.
   const [menuId, setMenuId] = useState("");
   const navigate = useNavigate();
   const player = useNowPlaying();
@@ -52,7 +51,6 @@ export default function TracksPage() {
     }
   };
 
-  // Streams at once in the Now playing card; if it can't, the card says so.
   const onPlay = (t: Track) => {
     setError("");
     player.play(t);
@@ -110,7 +108,6 @@ export default function TracksPage() {
     }
   };
 
-  // What went wrong with the last action here, else why the list couldn't be loaded.
   const shownError = error || loadError;
 
   const uploadOpen = showUpload || uploading || uploadError !== "";

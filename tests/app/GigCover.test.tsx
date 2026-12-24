@@ -50,7 +50,6 @@ const gig = { id: "g1", name: "Winter Show", date: "2026-12-20", setlist: [], so
 /** What a cover shows: a photo's address, or a letter. */
 const coverShown = (scope: ParentNode = document) =>
   scope.querySelector(".gig-cover img")?.getAttribute("src") ?? scope.querySelector(".gig-cover")?.textContent;
-/** Gives the open HQ this photo and name. */
 const theBand = (cover: string, name = "Stereobloc HQ") =>
   setPerson({ ...memoryMe()!, hqs: [{ id: "h1", name, cover, role: "owner" }] });
 const pickPhoto = (label: string) =>

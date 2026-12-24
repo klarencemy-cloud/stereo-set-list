@@ -38,7 +38,6 @@ export interface Place {
   of: number;
   /** The song's title in the songs list, for stage to show when the song itself can't load. */
   title: string;
-  /** The setlist note for this song. */
   note: string | null;
   /** The labels of the breaks between this song and the next. */
   breaks: string[];

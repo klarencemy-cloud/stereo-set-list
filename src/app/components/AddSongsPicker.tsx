@@ -13,7 +13,6 @@ interface Props {
 /** Search + checkboxes, so several songs can go into the setlist in one go. */
 export default function AddSongsPicker({ songs, busy, onAdd }: Props) {
   const [query, setQuery] = useState("");
-  // In the order they were ticked.
   const [picked, setPicked] = useState<string[]>([]);
 
   const q = query.trim().toLowerCase();

@@ -84,7 +84,6 @@ export function DeletedHqPage({ me, hq }: { me: Me; hq: HqSummary }) {
           </button>
         )}
         <OtherHqButton me={me} primary={!canRestore} />
-        {/* Never a dead end. */}
         {otherHqs(me, hq.id).length === 0 && <JoinLink />}
       </div>
     </BoxPage>
