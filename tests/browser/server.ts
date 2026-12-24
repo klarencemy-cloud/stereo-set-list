@@ -2,11 +2,15 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve } from "node:path";
+import { makeCategoriesHandler } from "../../netlify/functions/categories";
+import { makeEventsHandler } from "../../netlify/functions/events";
 import { makeGigsHandler } from "../../netlify/functions/gigs";
 import { memoryKV } from "../../netlify/functions/lib/kv";
 import { makeRepo } from "../../netlify/functions/lib/repo";
 import { makeSongsHandler } from "../../netlify/functions/songs";
 import { makeTracksHandler } from "../../netlify/functions/tracks";
+import { todayISO } from "../../src/app/formatDate";
+import { addDays } from "../../src/shared/calendar";
 import type { HqDetails, HqSummary, InviteView, Me, Role } from "../../src/shared/hq";
 
 const TYPES: Record<string, string> = {
@@ -27,7 +31,7 @@ function silentMp3(): ArrayBuffer {
   return bytes.buffer;
 }
 
-/** Made-up songs, a gig and recordings, in memory only: long enough to fill a page, with titles too long for their place. */
+/** Made-up songs, gigs, events and recordings, in memory only: long enough to fill a page, with titles too long for their place. */
 async function madeUpBand() {
   const repo = makeRepo(memoryKV());
   const lines = Array.from({ length: 24 }, (_, n) => `[ch]G[/ch]        [ch]Am[/ch]        [ch]D7[/ch]\nMade up words for line number ${n + 1}`);
@@ -54,7 +58,16 @@ async function madeUpBand() {
     const track = await repo.createTrack({ title: `Made Up Recording ${n}`, size: mp3.byteLength });
     await repo.putTrackPart(track.id, 0, mp3);
   }
-  return { repo, gigId: gig.id, songIds };
+  // Today is as full as a day gets, and the list is long enough to scroll.
+  const today = todayISO();
+  await repo.createGig({ name: "Made Up Gig Of Yesterday", date: addDays(today, -1), setlist: [], start: "20:00", location: "A Made Up Hall" });
+  const [rehearsal, recording] = await repo.listCategories();
+  const event = { title: "Made Up Rehearsal With A Very Long Title", categoryId: rehearsal.id, date: today, start: "19:00", end: "00:30", location: "A Made Up Studio In A Very Long Street 123", notes: "Bring:\nyour own cables" };
+  const [{ id: eventId }] = await repo.createEvents({ ...event, weeks: 12 });
+  await repo.createEvents({ ...event, title: UNBROKEN_NAME, categoryId: recording.id, start: "09:00", end: "" });
+  await repo.createEvents({ ...event, title: "Made Up Photos", start: "12:00", end: "13:00", location: "", notes: "" });
+  await repo.createCategory({ name: UNBROKEN_NAME.slice(0, 30), colour: "pink" });
+  return { repo, gigId: gig.id, songIds, eventId };
 }
 
 /** The HQ the made-up band is in. A page has to have it open to see the band. */
@@ -101,11 +114,13 @@ function photo(id: string): Response {
 /** The built app (dist) and its API over the made-up band, on a free port of this computer. */
 export async function startApp() {
   const dist = resolve("dist");
-  const { repo, gigId, songIds } = await madeUpBand();
+  const { repo, gigId, songIds, eventId } = await madeUpBand();
   const api: Record<string, (req: Request) => Promise<Response>> = {
     songs: makeSongsHandler(repo),
     gigs: makeGigsHandler(repo),
     tracks: makeTracksHandler(repo),
+    events: makeEventsHandler(repo),
+    categories: makeCategoriesHandler(repo),
   };
   let person: Me | null = PERSON;
   let hqChange: Partial<HqDetails> = {};
@@ -171,6 +186,7 @@ export async function startApp() {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     gigId,
     songIds,
+    eventId,
     /** What the site says about who is logged in, from now on: null for nobody. */
     answerMe: (me: Me | null) => void (person = me),
     /** What is different about the HQ the HQ page shows, from now on. */
