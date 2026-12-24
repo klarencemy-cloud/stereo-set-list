@@ -9,8 +9,9 @@ export interface Checked {
  * Runs inside the page. Looks at every control and every piece of text showing, and lists those that something else lies
  * over wherever the page is scrolled to: taking its taps, or drawn on top of it.
  * It must not use anything from outside itself: the browser gets only this function's own text.
+ * `within`: only there, for a panel that lies over the page on purpose.
  */
-export function findCovered(): Checked {
+export function findCovered(within = "body"): Checked {
   const CONTROLS = "button, a[href], input, select, textarea";
   /** Lines that are tapped as well as read. */
   const TAPPED_LINES = ".stage-writing-notes .stage-row";
@@ -45,7 +46,7 @@ export function findCovered(): Checked {
     (!above.contains(el) && (hasOwnWords(above) || filled(getComputedStyle(above)) || above.matches("svg, svg *, img, canvas, input")));
 
   const targets = new Set<Element>();
-  for (const el of document.body.querySelectorAll("*")) {
+  for (const el of document.querySelector(within)!.querySelectorAll("*")) {
     if (!showing(el)) continue;
     // A control's words are looked at with its box, unless it has none (display: contents).
     const control = el.closest(CONTROLS);

@@ -53,7 +53,7 @@ export interface Gig {
   /** Derived from `setlist`, read-only. Kept so offline copies and older clients keep working. */
   songIds: string[];
   /**
-   * The gig cover photo: the id it is stored under (served at /api/covers/:id), "" when the gig has none.
+   * The gig cover photo: the id it is stored under (served at /api/hq/:hqId/covers/:id), "" when the gig has none.
    * Optional because offline copies and older clients don't have it; the server always returns it.
    */
   cover?: string;
@@ -64,7 +64,7 @@ export interface GigInput {
   name: string;
   date: string;
   setlist?: SetlistItem[];
-  /** An uploaded photo's id (POST /api/covers), or "" to remove the cover photo. */
+  /** An uploaded photo's id (POST /api/hq/:hqId/covers), or "" to remove the cover photo. */
   cover?: string;
   /**
    * The cover of the Spotify playlist the songs came from. The server copies it, but only when the gig
@@ -113,7 +113,12 @@ export const LIMITS = {
   note: 200,
   breakLabel: 100,
   videoTitle: 200,
+  displayName: 40,
+  hqName: 60,
 } as const;
+
+/** How long a password may be: at least `min` letters, at most `max` bytes (a plain letter is one). */
+export const PASSWORD = { min: 8, max: 72 } as const;
 
 /** Audio is uploaded in chunks of at most this many bytes. */
 export const CHUNK_SIZE = 3_145_728;

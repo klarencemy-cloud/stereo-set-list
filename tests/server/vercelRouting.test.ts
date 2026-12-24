@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 // config.path; Vercel takes them from the file's name in api/ and from vercel.json. These keep the two the same.
 interface VercelConfig {
   regions: string[];
+  crons: { path: string; schedule: string }[];
   rewrites: { source: string; destination: string }[];
   headers: { source: string; headers: { key: string; value: string }[] }[];
 }
@@ -23,7 +24,7 @@ const names = functionsIn("netlify/functions");
 function rewritten(address: string): string | undefined {
   for (const { source, destination } of vercel().rewrites) {
     const match = new RegExp(`^${source}$`).exec(address);
-    if (match) return destination.replace("$1", match[1]);
+    if (match) return destination.replace(/\$([12])/g, (_, n) => match[Number(n)]);
   }
   return undefined;
 }
@@ -53,6 +54,24 @@ it.each(names)("every address of %s reaches it, never the app's page", async (na
 it("app pages open the app, and an unknown API address doesn't", () => {
   for (const page of ["/", "/songs/abc", "/gigs/abc", "/tools"]) expect([page, rewritten(page)]).toEqual([page, "/index.html"]);
   for (const unknown of ["/api/nope", "/api/nope/x"]) expect([unknown, rewritten(unknown)]).toEqual([unknown, undefined]);
+});
+
+it("an HQ's own data goes to the function for it, everything else about an HQ to hq", () => {
+  const HQ = "/api/hq/0b1c2d3e-0000-4000-8000-000000000000";
+  expect(rewritten(`${HQ}/tracks/T/parts/2`)).toBe("/api/tracks");
+  expect(rewritten(`${HQ}/songs`)).toBe("/api/songs");
+  expect(rewritten(`${HQ}/members/P`)).toBe("/api/hq");
+  expect(rewritten(HQ)).toBe("/api/hq");
+  expect(rewritten("/api/invites/K7QM-42XP/join")).toBe("/api/invites");
+  expect(rewritten("/join/K7QM-42XP")).toBe("/index.html");
+});
+
+it("the addresses from before HQs reach nothing", () => {
+  for (const old of ["/api/songs/x", "/api/gigs/x", "/api/tracks/x/audio", "/api/covers/x"]) expect([old, rewritten(old)]).toEqual([old, undefined]);
+});
+
+it("the daily clean-up is sent to hq", () => {
+  expect(vercel().crons.map(({ path }) => rewritten(path))).toEqual(["/api/hq"]);
 });
 
 it("runs beside the database", () => {

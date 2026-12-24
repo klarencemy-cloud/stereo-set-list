@@ -1,26 +1,21 @@
 import { useState } from "react";
 import type { ChangeEvent } from "react";
 import { COULD_NOT_READ_PHOTO } from "../../shared/types";
-import { BAND_LOGO, coverUrl, shrinkPhoto } from "../cover";
+import { coverUrl, hqCoverUrl, shrinkPhoto } from "../cover";
+import { useOpenHq } from "../me";
+import { PhotoOrLetter } from "./HqPhoto";
 
 /** Where a gig's cover photo is shown from: its stored photo, or "" for none. */
 export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gig.cover) : "");
 
 /**
- * A gig cover photo as a square of `size` px (or a banner, `wide`), cropped to fit. With no photo, or one that can't load (offline
- * and not saved on this phone), it shows the band logo.
+ * A gig cover photo as a square of `size` px, cropped to fit, or a banner that tall (`wide`). With no photo, or one that
+ * can't load (offline and not saved on this phone), it shows the band's own, then its HQ's first letter.
  */
 export function GigCover({ src, size, wide = false }: { src: string; size: number; wide?: boolean }) {
-  // The photo that failed to load; a different one is tried again.
-  const [failed, setFailed] = useState("");
-  const photo = src && src !== failed ? src : "";
-  // Wide: a banner across its card, `size` px tall.
-  const box = wide ? { width: "100%", height: size } : { width: size, height: size };
-  return (
-    <span className={`gig-cover${photo ? "" : " logo"}${wide ? " wide" : ""}`} style={box}>
-      <img src={photo || BAND_LOGO} alt="" onError={() => photo && setFailed(photo)} />
-    </span>
-  );
+  const hq = useOpenHq();
+  const band = hq?.cover ? hqCoverUrl(hq.id, hq.cover) : "";
+  return <PhotoOrLetter photos={[src, band]} name={hq?.name ?? ""} size={size} banner={wide} className={wide ? "gig-cover wide" : "gig-cover"} />;
 }
 
 interface ButtonsProps {
@@ -30,11 +25,13 @@ interface ButtonsProps {
   /** Called with the photo, already shrunk for upload. */
   onPicked: (photo: Blob) => void;
   onRemove: () => void;
+  /** Called when a picked photo starts being read, and when that is done. */
+  onReading?: (reading: boolean) => void;
   onError: (message: string) => void;
 }
 
 /** Add photo (or Change photo) and Remove photo. Any picture the browser can open, at any size, is accepted. */
-export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onError }: ButtonsProps) {
+export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onReading, onError }: ButtonsProps) {
   const [reading, setReading] = useState(false);
 
   async function picked(e: ChangeEvent<HTMLInputElement>) {
@@ -44,6 +41,7 @@ export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onErr
     input.value = "";
     if (!file) return;
     setReading(true);
+    onReading?.(true);
     onError("");
     try {
       onPicked(await shrinkPhoto(file));
@@ -51,6 +49,7 @@ export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onErr
       onError(COULD_NOT_READ_PHOTO);
     } finally {
       setReading(false);
+      onReading?.(false);
     }
   }
 

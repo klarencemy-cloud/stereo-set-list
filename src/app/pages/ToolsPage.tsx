@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import Metronome from "../components/Metronome";
 import { usePageTitle } from "../components/usePageTitle";
 import Tuner from "../components/Tuner";
+import { useMe } from "../me";
 
 const TOOLS = [
   { key: "tuner", label: "Tuner" },
@@ -10,6 +12,7 @@ const TOOLS = [
 
 export default function ToolsPage() {
   usePageTitle("Tools");
+  const loggedOut = useMe().state.is === "out";
   // Phones show one tool at a time; both stay mounted, so switching never stops the microphone or the click.
   // Wide screens show both side by side.
   const [tool, setTool] = useState<"tuner" | "metronome">("tuner");
@@ -44,6 +47,17 @@ export default function ToolsPage() {
           <Metronome />
         </div>
       </div>
+      {loggedOut && (
+        <section className="card tools-sign-up" aria-label="Sign up">
+          <p>
+            <strong>Playing in a band?</strong>
+          </p>
+          <p className="muted">Log in to see your gigs, songs and recordings.</p>
+          <Link className="btn primary" to="/?login=signup">
+            Sign up
+          </Link>
+        </section>
+      )}
     </main>
   );
 }

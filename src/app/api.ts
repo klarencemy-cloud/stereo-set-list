@@ -1,17 +1,25 @@
+import type { HqDetails, InviteView, Me, Role } from "../shared/hq";
 import type { PlaylistResult, PlaylistTrack } from "../shared/playlist";
 import type { Gig, GigInput, ImportedSong, Song, SongInput, SongSummary, Track } from "../shared/types";
 import type { VideoLookup } from "../shared/youtube";
 import { coverUrl } from "./cover";
+import { addressIn, hqAddress } from "./hq";
 
 export class ApiError extends Error {
   status: number;
   /** On a 409 (someone else saved first): the record as it is stored now. */
   current?: unknown;
-  constructor(status: number, message: string, current?: unknown) {
+  /** The server's own word for what went wrong ("login", "not-member"), for the ones a screen acts on. */
+  code?: string;
+  /** What else the server said about it: when a deleted HQ goes for good, say. */
+  details?: Record<string, unknown>;
+  constructor(status: number, message: string, current?: unknown, more: { code?: string; details?: Record<string, unknown> } = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.current = current;
+    this.code = more.code;
+    this.details = more.details;
   }
 }
 
@@ -25,6 +33,69 @@ export function messageOf(e: unknown, fallback: string): string {
   return e instanceof ApiError ? e.message : fallback;
 }
 
+/** The site was reached and has no such record. */
+export function saysNotFound(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 404;
+}
+
+/** The one answer that logs a phone out. Any other failure, another 401 included, says nothing about who is logged in. */
+export function saysLoggedOut(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 401 && e.code === "login";
+}
+
+/** An answer that says this person is out: of the site, or of one HQ. */
+export type AccessLost =
+  | { why: "login" }
+  | { why: "not-member"; hqId: string }
+  | { why: "deleted"; hqId: string; until: string; canRestore: boolean };
+
+const accessListeners = new Set<(lost: AccessLost) => void>();
+
+/** Tells `fn` of every answer that says access is lost, besides the error its caller gets. Returns a function that stops it. */
+export function onAccessLost(fn: (lost: AccessLost) => void): () => void {
+  accessListeners.add(fn);
+  return () => accessListeners.delete(fn);
+}
+
+/**
+ * What a refusal says about access, by its status and code together: a role that isn't enough is a 403 too, and an ended
+ * invite a 410. The HQ is the one asked for, which need not be the open one. The offline worker has the same rule for its
+ * copies (copiesToForget in src/sw/strategy.ts).
+ */
+function accessLost(path: string, error: ApiError): AccessLost | null {
+  const { status, code, details } = error;
+  if (saysLoggedOut(error)) return { why: "login" };
+  const asked = /^\/api\/hq\/([^/]+)/.exec(path);
+  if (!asked) return null;
+  const hqId = decodeURIComponent(asked[1]);
+  if (status === 403 && code === "not-member") return { why: "not-member", hqId };
+  if (status === 410 && code === "deleted") {
+    return { why: "deleted", hqId, until: String(details?.until ?? ""), canRestore: details?.canRestore === true };
+  }
+  return null;
+}
+
+/** The error a refusal stands for, with whatever its body says. */
+async function errorOf(res: Response): Promise<ApiError> {
+  const body: unknown = await res.json().catch(() => null);
+  const { message, current, code, ...details } = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  return new ApiError(
+    res.status,
+    typeof message === "string" ? message : `Something went wrong (${res.status})`,
+    typeof current === "object" ? current : undefined,
+    { code: typeof code === "string" ? code : undefined, details },
+  );
+}
+
+/** One listener that fails must not keep the others, or the caller, from knowing. */
+function tell(listener: (lost: AccessLost) => void, lost: AccessLost): void {
+  try {
+    listener(lost);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
@@ -33,16 +104,10 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
     throw new ApiError(0, "Can't reach the server. Check your connection.");
   }
   if (!res.ok) {
-    let message = `Something went wrong (${res.status})`;
-    let current: unknown;
-    try {
-      const body = await res.json();
-      if (body && typeof body.message === "string") message = body.message;
-      if (body && typeof body.current === "object") current = body.current;
-    } catch {
-      /* keep default message */
-    }
-    throw new ApiError(res.status, message, current);
+    const error = await errorOf(res);
+    const lost = accessLost(path, error);
+    if (lost) for (const l of accessListeners) tell(l, lost);
+    throw error;
   }
   return res;
 }
@@ -50,6 +115,15 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   return (await request(path, init)).json() as Promise<T>;
 }
+
+/** For an answer with nothing in it. */
+async function done(path: string, init?: RequestInit): Promise<void> {
+  await request(path, init);
+}
+
+// The same for band data: `path` is within the open HQ. Async, so that having none open fails like any other request.
+const hqRequest = async (path: string, init?: RequestInit) => request(hqAddress(path), init);
+const hqJson = async <T>(path: string, init?: RequestInit) => json<T>(hqAddress(path), init);
 
 // Tells the offline service worker to wait for the server rather than answer from its saved
 // copy after a timeout. Same value as FRESH_HEADER in src/sw/strategy.ts (not imported, so the
@@ -99,48 +173,53 @@ async function changing<T>(change: Change | ((result: T) => Change), run: () => 
   return result;
 }
 
+const memberAddress = (hqId: string, personId: string) => addressIn(hqId, `/members/${encodeURIComponent(personId)}`);
+
+/** Where "Continue with Google" leads: a page to open, not a request. `join` is the invite code someone came with. */
+export const googleLoginUrl = (join?: string) => `/api/auth/google${join ? `?join=${encodeURIComponent(join)}` : ""}`;
+
 export const api = {
-  listSongs: () => json<SongSummary[]>("/api/songs"),
+  listSongs: () => hqJson<SongSummary[]>("/songs"),
   getSong: (id: string, opts?: { fresh?: boolean }) =>
-    json<Song>(`/api/songs/${id}`, opts?.fresh ? { headers: { [FRESH_HEADER]: "1" } } : undefined),
+    hqJson<Song>(`/songs/${id}`, opts?.fresh ? { headers: { [FRESH_HEADER]: "1" } } : undefined),
   createSong: (input: SongInput) =>
-    changing((s: Song) => ({ songs: [s.id] }), () => json<Song>("/api/songs", send("POST", input))),
+    changing((s: Song) => ({ songs: [s.id] }), () => hqJson<Song>("/songs", send("POST", input))),
   // Reusing a song can give it its Spotify link, so saved copies of the songs it returns are stale.
   importSongs: (tracks: PlaylistTrack[]) =>
     changing(
       (songs: Song[]) => ({ songs: songs.map((s) => s.id) }),
-      () => json<Song[]>("/api/songs/batch", send("POST", { tracks })),
+      () => hqJson<Song[]>("/songs/batch", send("POST", { tracks })),
     ),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the song changed since. */
   updateSong: (id: string, patch: Partial<SongInput>, baseVersion?: string) =>
-    changing({ songs: [id] }, () => json<Song>(`/api/songs/${id}`, send("PUT", { ...patch, baseVersion }))),
+    changing({ songs: [id] }, () => hqJson<Song>(`/songs/${id}`, send("PUT", { ...patch, baseVersion }))),
   // The server also takes the song out of every setlist.
   deleteSong: (id: string): Promise<void> =>
     changing({ songs: [id], setlists: "all", deleted: { songs: [id] } }, async () => {
-      await request(`/api/songs/${id}`, { method: "DELETE" });
+      await hqRequest(`/songs/${id}`, { method: "DELETE" });
     }),
 
   /** What YouTube says about a reference video: its title, and whether it plays in the page. */
   lookupVideo: (videoId: string) => json<VideoLookup>(`/api/video/${encodeURIComponent(videoId)}`),
 
-  listGigs: () => json<Gig[]>("/api/gigs"),
-  getGig: (id: string) => json<Gig>(`/api/gigs/${id}`),
+  listGigs: () => hqJson<Gig[]>("/gigs"),
+  getGig: (id: string) => hqJson<Gig>(`/gigs/${id}`),
   createGig: (input: GigInput) =>
-    changing((g: Gig) => ({ setlists: [g.id] }), () => json<Gig>("/api/gigs", send("POST", input))),
+    changing((g: Gig) => ({ setlists: [g.id] }), () => hqJson<Gig>("/gigs", send("POST", input))),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the gig changed since. */
   updateGig: (id: string, patch: Partial<GigInput>, baseVersion?: string) =>
-    changing({ setlists: [id] }, () => json<Gig>(`/api/gigs/${id}`, send("PUT", { ...patch, baseVersion }))),
+    changing({ setlists: [id] }, () => hqJson<Gig>(`/gigs/${id}`, send("PUT", { ...patch, baseVersion }))),
   deleteGig: (id: string): Promise<void> =>
     changing({ setlists: [id], deleted: { gigs: [id] } }, async () => {
-      await request(`/api/gigs/${id}`, { method: "DELETE" });
+      await hqRequest(`/gigs/${id}`, { method: "DELETE" });
     }),
   /**
    * Stores a (shrunk) cover photo and resolves its id, for a gig save's `cover`. Upload it again for each save:
-   * the server deletes a photo whose save failed.
+   * the server deletes a photo whose save failed. For the band photo of an HQ that need not be open: `hqId`.
    */
-  uploadCover: async (photo: Blob): Promise<string> =>
+  uploadCover: async (photo: Blob, hqId?: string): Promise<string> =>
     (
-      await json<{ id: string }>("/api/covers", {
+      await json<{ id: string }>(hqId ? addressIn(hqId, "/covers") : hqAddress("/covers"), {
         method: "POST",
         headers: { "Content-Type": photo.type || "application/octet-stream" },
         body: photo,
@@ -151,39 +230,79 @@ export const api = {
     await (await request(coverUrl(id))).blob();
   },
 
-  listTracks: () => json<Track[]>("/api/tracks"),
-  getTrack: (id: string) => json<Track>(`/api/tracks/${id}`),
+  listTracks: () => hqJson<Track[]>("/tracks"),
+  getTrack: (id: string) => hqJson<Track>(`/tracks/${id}`),
   // May make the band recording its own song, and records the song on the band recording.
   linkTrackSong: (id: string) =>
     changing(
       (s: Song) => ({ songs: [s.id], tracks: [id] }),
-      () => json<Song>(`/api/tracks/${id}/song`, { method: "POST" }),
+      () => hqJson<Song>(`/tracks/${id}/song`, { method: "POST" }),
     ),
   createTrack: (title: string, size: number) =>
-    changing((t: Track) => ({ tracks: [t.id] }), () => json<Track>("/api/tracks", send("POST", { title, size }))),
+    changing((t: Track) => ({ tracks: [t.id] }), () => hqJson<Track>("/tracks", send("POST", { title, size }))),
   // The server renames the linked song too.
   updateTrack: (id: string, title: string) =>
     changing(
       (t: Track) => ({ songs: t.songId ? [t.songId] : [], tracks: [id] }),
-      () => json<Track>(`/api/tracks/${id}`, send("PUT", { title })),
+      () => hqJson<Track>(`/tracks/${id}`, send("PUT", { title })),
     ),
   // Each part changes the band recording's upload progress in the Original Songs list.
   putTrackPart: (id: string, n: number, bytes: Blob | ArrayBuffer): Promise<void> =>
     changing({ tracks: [id] }, async () => {
-      await request(`/api/tracks/${id}/parts/${n}`, {
+      await hqRequest(`/tracks/${id}/parts/${n}`, {
         method: "PUT",
         headers: { "Content-Type": "application/octet-stream" },
         body: bytes,
       });
     }),
   getTrackPart: async (id: string, n: number): Promise<ArrayBuffer> =>
-    (await request(`/api/tracks/${id}/parts/${n}`)).arrayBuffer(),
+    (await hqRequest(`/tracks/${id}/parts/${n}`)).arrayBuffer(),
   // The server also deletes the linked song (whose id isn't known here) and takes it out of setlists.
   deleteTrack: (id: string): Promise<void> =>
     changing({ songs: "all", setlists: "all", tracks: [id], deleted: { tracks: [id] } }, async () => {
-      await request(`/api/tracks/${id}`, { method: "DELETE" });
+      await hqRequest(`/tracks/${id}`, { method: "DELETE" });
     }),
 
   importSong: (url: string) => json<ImportedSong>("/api/import", send("POST", { url })),
   readPlaylist: (url: string) => json<PlaylistResult>("/api/playlist", send("POST", { url })),
+
+  me: () => json<Me>("/api/me"),
+  saveMe: (displayName: string) => json<Me>("/api/me", send("PUT", { displayName })),
+  /** Refused (409, "owner") while this person owns an HQ. */
+  deleteMe: () => done("/api/me", { method: "DELETE" }),
+
+  /** `join` is the invite code someone came with: the link in the email brings them back to it. */
+  auth: {
+    signup: (input: { email: string; password: string; displayName: string; join?: string }) => done("/api/auth/signup", send("POST", input)),
+    login: (email: string, password: string) => done("/api/auth/login", send("POST", { email, password })),
+    /** `tokenHash` is from the link in the email, as in `reset`. */
+    confirm: (tokenHash: string, password: string) => done("/api/auth/confirm", send("POST", { tokenHash, password })),
+    resend: (email: string, join?: string) => done("/api/auth/resend", send("POST", { email, join })),
+    forgot: (email: string) => done("/api/auth/forgot", send("POST", { email })),
+    reset: (tokenHash: string, password: string) => done("/api/auth/reset", send("POST", { tokenHash, password })),
+    logout: () => done("/api/auth/logout", { method: "POST" }),
+  },
+
+  hq: {
+    create: (name: string) => json<HqDetails>("/api/hq", send("POST", { name })),
+    get: (id: string) => json<HqDetails>(addressIn(id, "")),
+    /** Resolves when that HQ, which need not be the open one, has the gig or song; fails (404) when it doesn't. */
+    has: (id: string, kind: "gigs" | "songs", recordId: string) => done(addressIn(id, `/${kind}/${encodeURIComponent(recordId)}`)),
+    /** `cover` is an uploaded photo's id, or "" to remove the band's photo. */
+    update: (id: string, patch: { name?: string; cover?: string }) => json<HqDetails>(addressIn(id, ""), send("PUT", patch)),
+    /** `name` is the HQ's name, typed to confirm. */
+    delete: (id: string, name: string) => done(addressIn(id, ""), send("DELETE", { name })),
+    restore: (id: string) => json<HqDetails>(addressIn(id, "/restore"), { method: "POST" }),
+    leave: (id: string) => done(addressIn(id, "/leave"), { method: "POST" }),
+    makeOwner: (id: string, personId: string) => json<HqDetails>(addressIn(id, "/owner"), send("POST", { personId })),
+    newInvite: (id: string) => json<HqDetails>(addressIn(id, "/invite"), { method: "POST" }),
+    endInvite: (id: string) => json<HqDetails>(addressIn(id, "/invite"), { method: "DELETE" }),
+    setRole: (id: string, personId: string, role: Exclude<Role, "owner">) => json<HqDetails>(memberAddress(id, personId), send("PUT", { role })),
+    removeMember: (id: string, personId: string) => json<HqDetails>(memberAddress(id, personId), { method: "DELETE" }),
+  },
+
+  invites: {
+    get: (code: string) => json<InviteView>(`/api/invites/${encodeURIComponent(code)}`),
+    join: (code: string) => json<HqDetails>(`/api/invites/${encodeURIComponent(code)}/join`, { method: "POST" }),
+  },
 };

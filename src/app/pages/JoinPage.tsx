@@ -1,0 +1,212 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { tidyInviteCode, type HqSummary, type InviteView } from "../../shared/hq";
+import { ApiError, api, saysLoggedOut } from "../api";
+import BoxPage from "../components/BoxPage";
+import HqPhoto from "../components/HqPhoto";
+import { InfoIcon } from "../components/Icons";
+import { Field, SendForm } from "../components/LoginParts";
+import { useBoxes } from "../components/useBoxes";
+import { useNewViewFocus } from "../components/useNewViewFocus";
+import { useSend } from "../components/useSend";
+import { invitePhotoUrl } from "../cover";
+import { enterHq } from "../enterHq";
+import { CANT_SWITCH, currentHqId } from "../hq";
+import { addHq, checkedMe, memoryMe, useLoss, useMe } from "../me";
+import { failureOf } from "../noSignal";
+import WelcomePage, { type LoginState } from "./WelcomePage";
+
+function EnterCode() {
+  const boxes = useBoxes();
+  const sending = useSend();
+  const navigate = useNavigate();
+  function send(form: HTMLFormElement) {
+    const code = tidyInviteCode(boxes.read(form).code);
+    if (!code) return sending.refuse("That isn't an invite code. A code is 8 letters and numbers, like K7QM-42XP.");
+    navigate(`/join/${code}`);
+  }
+  return (
+    <BoxPage title="Enter your invite code">
+      <p className="muted">Ask anyone in the band for it. Codes last one day.</p>
+      <SendForm sending={sending} action="Continue" onSend={send}>
+        <Field boxes={boxes} name="code" label="Invite code" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+      </SendForm>
+    </BoxPage>
+  );
+}
+
+type Found = { is: "loading" } | { is: "ended" } | { is: "failed"; says: string } | { is: "open"; invite: InviteView };
+
+const saysEnded = (e: unknown) => e instanceof ApiError && e.code === "invite-ended";
+
+/** `code` is null when what was in the address can't be one. */
+function Invite({ code }: { code: string | null }) {
+  const [found, setFound] = useState<Found>(code ? { is: "loading" } : { is: "ended" });
+  const { state } = useMe();
+  const loss = useLoss();
+  const me = state.is === "in" ? state.me : null;
+  /** Who would join: a login that ended or changed while this page is open counts at once. */
+  const person = loss ? loss.next : me;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const passed = location.state as LoginState;
+  const [form, setForm] = useState<"login" | "signup" | null>(passed ? "login" : null);
+  /** In, but this phone couldn't switch to it. */
+  const [stuck, setStuck] = useState<{ hq: HqSummary; joined: boolean } | null>(null);
+  const sending = useSend();
+  /** Joining, or on the way to the HQ. */
+  const going = useRef(false);
+  /** The latest look, null once this page is left. */
+  const looking = useRef<object | null>(null);
+
+  async function look() {
+    if (!code) return;
+    const mine = (looking.current = {});
+    setFound({ is: "loading" });
+    let next: Found;
+    try {
+      next = { is: "open", invite: await api.invites.get(code) };
+      // Whether they are in already is for the site to say: this phone's list can be from before.
+      if (memoryMe()) await checkedMe();
+    } catch (e) {
+      next = saysEnded(e) ? { is: "ended" } : { is: "failed", says: failureOf(e, "see this invite") };
+    }
+    if (looking.current === mine) setFound(next);
+  }
+  useEffect(() => {
+    void look();
+    return () => void (looking.current = null);
+  }, []);
+
+  // WelcomePage takes the email out itself. Where that doesn't show, it must not wait for whoever uses this phone next.
+  const formShows = found.is === "loading" || found.is === "open";
+  useEffect(() => {
+    if (passed && (person || !formShows)) navigate(location, { replace: true, state: null });
+  }, [passed, person, formShows]);
+
+  function open(hq: HqSummary, joined: boolean): boolean {
+    const opens = enterHq(hq, { joined });
+    setStuck(opens ? null : { hq, joined });
+    return opens;
+  }
+
+  const already = found.is === "open" ? person?.hqs.find((hq) => hq.id === found.invite.hqId && !hq.deleted) : undefined;
+  useEffect(() => {
+    if (!already || going.current) return;
+    going.current = true;
+    if (already.id === currentHqId()) navigate("/", { replace: true });
+    else open(already, false);
+  }, [already]);
+
+  const who = person ? "in" : "out";
+  useNewViewFocus(stuck ? "stuck" : found.is === "open" ? `open ${who} ${form}` : found.is);
+
+  function join() {
+    void sending.send({
+      toDo: "join",
+      work: async () => {
+        going.current = true;
+        try {
+          const hq = await api.invites.join(code!);
+          // Whoever left this page meanwhile stays where they are.
+          if (looking.current === null) return void addHq(hq);
+          if (open(hq, true)) return "leaving";
+        } catch (e) {
+          going.current = false;
+          throw e;
+        }
+      },
+      explain: (e) => {
+        if (saysEnded(e)) setFound({ is: "ended" });
+        return saysEnded(e) || saysLoggedOut(e) ? null : undefined;
+      },
+    });
+  }
+
+  if (stuck) {
+    return (
+      <BoxPage title={`You're in ${stuck.hq.name}`}>
+        <p className="error" role="alert">{CANT_SWITCH}</p>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={() => open(stuck.hq, stuck.joined)}>
+            Open {stuck.hq.name}
+          </button>
+        </div>
+      </BoxPage>
+    );
+  }
+  if (found.is === "ended") {
+    return (
+      <BoxPage title="This invite has ended">
+        <p>Invites last one day. Ask someone in the band to send you a new one.</p>
+        <div className="actions">
+          <Link className="btn primary" to="/join">
+            Enter another code
+          </Link>
+          <Link className="btn" to="/">
+            {person ? "Back" : "Log in or sign up"}
+          </Link>
+        </div>
+      </BoxPage>
+    );
+  }
+  if (found.is === "failed") {
+    return (
+      <BoxPage title="Can't open this invite">
+        <p className="error" role="alert">{found.says}</p>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={() => void look()}>
+            Try again
+          </button>
+        </div>
+      </BoxPage>
+    );
+  }
+  if (found.is === "loading" || (already && !sending.busy)) return <main className="page" aria-busy="true" />;
+
+  const { invite } = found;
+  if (!person && form) return <WelcomePage invite={{ code: code!, hqName: invite.hqName }} start={form} />;
+  return (
+    <BoxPage title={`Join ${invite.hqName}?`}>
+      <HqPhoto hq={{ name: invite.hqName, cover: "" }} shape="banner" src={invite.hasCover ? invitePhotoUrl(code!) : ""} />
+      <p className="invited-by">
+        <b>{invite.invitedBy} invited you</b>
+        <small className="muted">{invite.members === 1 ? "1 member" : `${invite.members} members`}</small>
+      </p>
+      <p>You'll see the band's gigs, songs and recordings, and can add your own.</p>
+      {sending.error && <p className="error" role="alert">{sending.error}</p>}
+      <div className="actions">
+        {person ? (
+          <>
+            <button type="button" className="btn primary" disabled={sending.busy} onClick={join}>
+              Join {invite.hqName}
+            </button>
+            <Link className="btn" to="/">
+              Not now
+            </Link>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn primary" onClick={() => setForm("signup")}>
+              Sign up to join
+            </button>
+            <button type="button" className="btn" onClick={() => setForm("login")}>
+              Log in to join
+            </button>
+          </>
+        )}
+      </div>
+      {!person && (
+        <p className="box-hint">
+          <InfoIcon />
+          <span>Opened this inside Messenger or Facebook? Open it in Chrome or Safari first, or Google login may not work.</span>
+        </p>
+      )}
+    </BoxPage>
+  );
+}
+
+export default function JoinPage() {
+  const { code } = useParams();
+  return code === undefined ? <EnterCode /> : <Invite key={code} code={tidyInviteCode(code)} />;
+}

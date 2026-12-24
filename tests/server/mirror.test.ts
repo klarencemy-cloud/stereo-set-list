@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { memoryKV, type KV } from "../../netlify/functions/lib/kv";
+import { BAND_PREFIXES, kindOfKey } from "../../netlify/functions/lib/repo";
 import { mirrorStore } from "../../scripts/lib/mirror";
 
 const bytes = (...b: number[]) => new Uint8Array(b).buffer as ArrayBuffer;
@@ -116,6 +117,15 @@ describe("mirrorStore", () => {
     expect(report.byPrefix).toEqual({ "songs/": 2, "gigs/": 1, "audio/": 3 });
   });
 
+  it("copies the people, sessions, HQs, invites and each HQ's data, counted under hq-data/", async () => {
+    for (const k of ["people/1", "sessions/1", "hqs/1", "invites/1", "hq-data/x/songs/1"]) await source.setText(k, k);
+    await source.setBytes("hq-data/x/audio/1/0", bytes(1));
+    const report = await mirrorStore(source, target, { dryRun: false });
+    expect(report.mismatches).toEqual([]);
+    expect(report.byPrefix).toEqual({ "people/": 1, "sessions/": 1, "hqs/": 1, "invites/": 1, "hq-data/": 2 });
+    expect(asArray(await target.getBytes("hq-data/x/audio/1/0"))).toEqual([1]);
+  });
+
   it("does not mind a source that lists its keys unsorted (Blobs promises no order)", async () => {
     await source.setText("songs/a", "1");
     await source.setText("songs/b", "2");
@@ -124,10 +134,71 @@ describe("mirrorStore", () => {
     expect(report.mismatches).toEqual([]);
   });
 
+  it("reports what was added to the source while it ran, and says what to do", async () => {
+    await source.setText("songs/a", "1");
+    const busy: KV = { ...source, getText: async (k) => (await source.setText("songs/new", "2"), source.getText(k)) };
+    const report = await mirrorStore(busy, target, { dryRun: false });
+    expect(report.mismatches).toEqual(["added to the source while this ran, so not copied: songs/new. Run the copy again"]);
+    expect((await mirrorStore(source, target, { dryRun: false })).mismatches).toEqual([]);
+    expect(await target.getText("songs/new")).toBe("2");
+  });
+
+  it("never names an invite code or a login, only where it was", async () => {
+    const secrets = ["invites/ABCD2345", "sessions/someone/0a1b2c"];
+    for (const k of secrets) await source.setText(k, "1");
+    const said: string[] = [];
+    const failing = (work: Promise<unknown>) => work.then(() => Promise.reject(new Error("no failure")), (e: Error) => void said.push(e.message));
+
+    said.push(...(await mirrorStore(source, { ...target, setText: async () => {} }, { dryRun: false })).mismatches);
+    await failing(mirrorStore({ ...source, getText: async () => null }, target, { dryRun: false }));
+    const changing: KV = { ...source, getText: async (k) => (await source.setText("invites/WXYZ6789", "1"), crypto.randomUUID() + k) };
+    said.push(...(await mirrorStore(changing, memoryKV(), { dryRun: false })).mismatches);
+    const other = memoryKV();
+    await other.setText("songs/a", "1");
+    await failing(mirrorStore(other, source, { dryRun: false, allowDelete: false }));
+
+    const all = said.join("\n");
+    expect(all).toContain("invites/");
+    expect(all).toContain("sessions/");
+    expect(all).not.toMatch(/ABCD2345|WXYZ6789|someone|0a1b2c/);
+  });
+
   it("logs progress through the given function", async () => {
     await source.setText("songs/a", "1");
     const lines: string[] = [];
     await mirrorStore(source, target, { dryRun: false, log: (l) => lines.push(l) });
     expect(lines.length).toBeGreaterThan(0);
+  });
+
+  it("with onlyAdd, leaves what the target already has as it is, and reports where that differs", async () => {
+    const [source, target] = [memoryKV(), memoryKV()];
+    await source.setText("songs/a", "old");
+    await source.setText("songs/b", "same");
+    await source.setText("songs/c", "new");
+    await target.setText("songs/a", "edited");
+    await target.setText("songs/b", "same");
+    const report = await mirrorStore(source, target, { dryRun: false, onlyAdd: true });
+    expect(report).toMatchObject({ copied: 1, skipped: 2, mismatches: ["songs/a: text differs"] });
+    expect(await target.getText("songs/a")).toBe("edited");
+    expect(await target.getText("songs/c")).toBe("new");
+  });
+});
+
+describe("kindOfKey", () => {
+  it.each([
+    ["hq-data/x/songs/1", "text"],
+    ["hq-data/x/audio/1/0", "bytes"],
+    ["hq-data/x/people/1", undefined],
+    ["hq-data/x/hq-data/y/songs/1", undefined],
+    ["hq-data/songs/1", undefined],
+    ["people/1", "text"],
+    ["sessions/1", "text"],
+    ["hqs/1", "text"],
+    ["invites/1", "text"],
+    ["odd/1", undefined],
+  ])("kindOfKey(%s) is %s", (key, kind) => expect(kindOfKey(key)).toBe(kind));
+
+  it("names the band's own data", () => {
+    expect([...BAND_PREFIXES].sort()).toEqual(["audio/", "covers/", "gigs/", "songs/", "tracks/"]);
   });
 });

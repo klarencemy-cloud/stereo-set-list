@@ -39,10 +39,10 @@ afterEach(() => vi.useRealTimers());
 describe("constants", () => {
   it("names the caches and the timeout", () => {
     expect(SHELL_CACHE).toBe("stereo-set-shell-v1");
-    expect(API_CACHE).toBe("stereo-set-api-v1");
+    expect(API_CACHE).toBe("stereo-set-api-v2");
     expect(NETWORK_TIMEOUT_MS).toBe(4000);
     expect(SHELL_KEY).toBe("/index.html");
-    expect(AUDIO_CACHE).toBe("stereo-set-audio-v1");
+    expect(AUDIO_CACHE).toBe("stereo-set-audio-v2");
   });
 
   it("splits audio exactly as the server stores it (the worker can't import the shared constant)", () => {
@@ -52,33 +52,45 @@ describe("constants", () => {
 
 describe("routeFor", () => {
   it.each([
-    ["GET", "/api/songs", false, "api"],
-    ["GET", "/api/songs/s1", false, "api"],
-    ["GET", "/api/gigs", false, "api"],
-    ["GET", "/api/gigs/g1", false, "api"],
-    ["PUT", "/api/songs/s1", false, "mutate"],
-    ["POST", "/api/gigs", false, "mutate"],
-    ["DELETE", "/api/gigs/g1", false, "mutate"],
-    ["POST", "/api/songs", false, "mutate"],
-    ["PUT", "/api/tracks/t1", false, "mutate"],
-    ["DELETE", "/api/tracks/t1", false, "mutate"],
-    ["POST", "/api/tracks/t1/song", false, "mutate"],
-    ["PUT", "/api/tracks/t1/parts/2", false, "mutate"],
-    ["POST", "/api/tracks", false, "pass"],
-    ["POST", "/api/import", false, "pass"],
-    ["GET", "/api/tracks/t1/parts/0", true, "pass"],
-    ["GET", "/api/songs", true, "api"],
-    ["GET", "/api/tracks", false, "pass"],
-    ["GET", "/api/tracks/t1/parts/0", false, "pass"],
+    ["GET", "/api/hq/h1/songs", false, "api"],
+    ["GET", "/api/hq/h1/songs/s1", false, "api"],
+    ["GET", "/api/hq/h1/gigs", false, "api"],
+    ["GET", "/api/hq/h1/gigs/g1", false, "api"],
+    ["PUT", "/api/hq/h1/songs/s1", false, "mutate"],
+    ["POST", "/api/hq/h1/gigs", false, "mutate"],
+    ["DELETE", "/api/hq/h1/gigs/g1", false, "mutate"],
+    ["POST", "/api/hq/h1/songs", false, "mutate"],
+    ["PUT", "/api/hq/h1/tracks/t1", false, "mutate"],
+    ["DELETE", "/api/hq/h1/tracks/t1", false, "mutate"],
+    ["POST", "/api/hq/h1/tracks/t1/song", false, "mutate"],
+    ["PUT", "/api/hq/h1/tracks/t1/parts/2", false, "mutate"],
+    ["POST", "/api/hq/h1/tracks", false, "watch"],
+    ["POST", "/api/import", false, "watch"],
+    ["GET", "/api/hq/h1/tracks/t1/parts/0", true, "pass"],
+    ["GET", "/api/hq/h1/songs", true, "api"],
+    ["GET", "/api/hq/h1/tracks", false, "watch"],
+    ["GET", "/api/hq/h1/tracks/t1/parts/0", false, "watch"],
     // The streamed mp3: answered from the saved pieces when it can be, so a replay stays on the phone.
-    ["GET", "/api/tracks/t1/audio", false, "audio"],
-    ["GET", "/api/import", false, "pass"],
-    ["GET", "/api/songs/s1/extra", false, "pass"],
+    ["GET", "/api/hq/h1/tracks/t1/audio", false, "audio"],
+    ["GET", "/api/import", false, "watch"],
+    ["GET", "/api/hq/h1/songs/s1/extra", false, "watch"],
     // Gig cover photos never change under their id: kept once loaded, so a gig saved for offline keeps its cover.
-    ["GET", "/api/covers/c1", false, "cover"],
-    ["GET", "/api/covers/c1", true, "cover"],
-    ["POST", "/api/covers", false, "pass"],
-    ["GET", "/api/covers/c1/extra", false, "pass"],
+    ["GET", "/api/hq/h1/covers/c1", false, "cover"],
+    ["GET", "/api/hq/h1/covers/c1", true, "cover"],
+    ["POST", "/api/hq/h1/covers", false, "watch"],
+    ["GET", "/api/hq/h1/covers/c1/extra", false, "watch"],
+    // Never kept, but their answers can say that kept copies must go.
+    ["GET", "/api/me", false, "watch"],
+    ["GET", "/api/hq/h1", false, "watch"],
+    ["PUT", "/api/hq/h1/members/p1", false, "watch"],
+    ["POST", "/api/auth/logout", false, "watch"],
+    ["GET", "/api/invites/K7QM-42XP/photo", false, "watch"],
+    // The addresses from before there were HQs.
+    ["GET", "/api/songs", false, "watch"],
+    ["GET", "/api/covers/c1", false, "watch"],
+    // Google's round trip is a page opening, which the worker leaves alone.
+    ["GET", "/api/auth/google", true, "pass"],
+    ["GET", "/api/auth/callback", true, "pass"],
     ["GET", "/assets/index-abc.js", false, "asset"],
     ["GET", "/songs/s1", true, "navigate"],
     ["GET", "/", true, "navigate"],
@@ -90,7 +102,7 @@ describe("routeFor", () => {
   });
 
   it("passes other origins through", () => {
-    expect(routeFor("GET", new URL("https://other.example/api/songs"), false, ORIGIN)).toBe("pass");
+    expect(routeFor("GET", new URL("https://other.example/api/hq/h1/songs"), false, ORIGIN)).toBe("pass");
     expect(routeFor("GET", new URL("https://other.example/x"), true, ORIGIN)).toBe("pass");
   });
 });
@@ -120,23 +132,23 @@ describe("cacheFirst", () => {
 
 describe("networkFirst", () => {
   it("returns and stores a fresh response", async () => {
-    const { cache, store } = fakeCache({ "/api/songs": "old" });
-    const res = await networkFirst("/api/songs", cache, async () => new Response("new"));
+    const { cache, store } = fakeCache({ "/api/hq/h1/songs": "old" });
+    const res = await networkFirst("/api/hq/h1/songs", cache, async () => new Response("new"));
     expect(await res.text()).toBe("new");
     await Promise.resolve();
-    expect(await store.get("/api/songs")!.clone().text()).toBe("new");
+    expect(await store.get("/api/hq/h1/songs")!.clone().text()).toBe("new");
   });
 
   it("returns a server error without replacing the saved copy", async () => {
-    const { cache, store } = fakeCache({ "/api/songs": "old" });
-    const res = await networkFirst("/api/songs", cache, async () => new Response("boom", { status: 500 }));
+    const { cache, store } = fakeCache({ "/api/hq/h1/songs": "old" });
+    const res = await networkFirst("/api/hq/h1/songs", cache, async () => new Response("boom", { status: 500 }));
     expect(res.status).toBe(500);
-    expect(await store.get("/api/songs")!.clone().text()).toBe("old");
+    expect(await store.get("/api/hq/h1/songs")!.clone().text()).toBe("old");
   });
 
   it("falls back to the saved copy when the network fails", async () => {
-    const { cache } = fakeCache({ "/api/songs": "old" });
-    const res = await networkFirst("/api/songs", cache, async () => {
+    const { cache } = fakeCache({ "/api/hq/h1/songs": "old" });
+    const res = await networkFirst("/api/hq/h1/songs", cache, async () => {
       throw new TypeError("Failed to fetch");
     });
     expect(await res.text()).toBe("old");
@@ -145,7 +157,7 @@ describe("networkFirst", () => {
   it("rejects when the network fails and nothing is saved", async () => {
     const { cache } = fakeCache();
     await expect(
-      networkFirst("/api/songs", cache, async () => {
+      networkFirst("/api/hq/h1/songs", cache, async () => {
         throw new TypeError("Failed to fetch");
       }),
     ).rejects.toThrow("Failed to fetch");
@@ -153,8 +165,8 @@ describe("networkFirst", () => {
 
   it("uses the saved copy after 4 seconds of no answer", async () => {
     vi.useFakeTimers();
-    const { cache } = fakeCache({ "/api/songs": "old" });
-    const pending = networkFirst("/api/songs", cache, () => new Promise<Response>(() => {}));
+    const { cache } = fakeCache({ "/api/hq/h1/songs": "old" });
+    const pending = networkFirst("/api/hq/h1/songs", cache, () => new Promise<Response>(() => {}));
     await vi.advanceTimersByTimeAsync(4000);
     expect(await (await pending).text()).toBe("old");
   });
@@ -163,7 +175,7 @@ describe("networkFirst", () => {
     vi.useFakeTimers();
     const { cache } = fakeCache();
     const pending = networkFirst(
-      "/api/songs",
+      "/api/hq/h1/songs",
       cache,
       () => new Promise<Response>((r) => setTimeout(() => r(new Response("slow")), 10_000)),
     );
@@ -186,9 +198,9 @@ describe("assetUrlsFromHtml", () => {
 describe("networkFirst options", () => {
   it("with no timeout, waits for a slow network even when a copy is saved", async () => {
     vi.useFakeTimers();
-    const { cache } = fakeCache({ "/api/songs/s1": "old" });
+    const { cache } = fakeCache({ "/api/hq/h1/songs/s1": "old" });
     const pending = networkFirst(
-      "/api/songs/s1",
+      "/api/hq/h1/songs/s1",
       cache,
       () => new Promise<Response>((r) => setTimeout(() => r(new Response("fresh")), 10_000)),
       Infinity,
@@ -198,9 +210,9 @@ describe("networkFirst options", () => {
   });
 
   it("with no timeout, still falls back when the network fails", async () => {
-    const { cache } = fakeCache({ "/api/songs/s1": "old" });
+    const { cache } = fakeCache({ "/api/hq/h1/songs/s1": "old" });
     const res = await networkFirst(
-      "/api/songs/s1",
+      "/api/hq/h1/songs/s1",
       cache,
       async () => {
         throw new TypeError("Failed to fetch");
@@ -267,7 +279,7 @@ describe("saveShell", () => {
 describe("serveTrackAudio", () => {
   const P = AUDIO_PART_SIZE;
   const SIZE = 2 * P + 10; // two whole pieces and a 10-byte last one
-  const path = (id = "t1") => `/api/tracks/${id}/audio`;
+  const path = (id = "t1") => `/api/hq/h1/tracks/${id}/audio`;
 
   /** The test file's bytes: byte i is i % 251, so any slice can be checked. */
   const fileBytes = (start: number, end: number) => Uint8Array.from({ length: end - start + 1 }, (_, i) => (start + i) % 251);
@@ -364,7 +376,7 @@ describe("serveTrackAudio", () => {
       await serve(`bytes=${2 * P}-`, `t${i}`);
       if (i === 0) await serve("bytes=0-", "t0");
     }
-    const ids = new Set([...store.keys()].map((k) => k.split("/")[3]));
+    const ids = new Set([...store.keys()].map((k) => k.split("/")[5]));
     expect(ids.size).toBe(MAX_SAVED_TRACKS);
     expect(ids.has("t0")).toBe(false);
     expect(ids.has(`t${MAX_SAVED_TRACKS}`)).toBe(true);
@@ -372,15 +384,15 @@ describe("serveTrackAudio", () => {
 });
 
 describe("savedAudioToDrop", () => {
-  const saved = ["/api/tracks/t1/audio?part=0", "/api/tracks/t1/audio?part=1", "/api/tracks/t2/audio?part=0"];
+  const saved = ["/api/hq/h1/tracks/t1/audio?part=0", "/api/hq/h1/tracks/t1/audio?part=1", "/api/hq/h1/tracks/t2/audio?part=0"];
 
   it("drops a deleted track's saved pieces", () => {
-    expect(savedAudioToDrop("DELETE", u("/api/tracks/t1"), saved)).toEqual(saved.slice(0, 2));
+    expect(savedAudioToDrop("DELETE", u("/api/hq/h1/tracks/t1"), saved)).toEqual(saved.slice(0, 2));
   });
 
   it("keeps them for any other change (a rename doesn't change the sound)", () => {
-    expect(savedAudioToDrop("PUT", u("/api/tracks/t1"), saved)).toEqual([]);
-    expect(savedAudioToDrop("DELETE", u("/api/songs/t1"), saved)).toEqual([]);
+    expect(savedAudioToDrop("PUT", u("/api/hq/h1/tracks/t1"), saved)).toEqual([]);
+    expect(savedAudioToDrop("DELETE", u("/api/hq/h1/songs/t1"), saved)).toEqual([]);
   });
 });
 
@@ -395,55 +407,55 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
     return { cache, store, change };
   }
 
-  const GIG = { "/api/songs": "list", "/api/songs/s1": "one", "/api/songs/s2": "two", "/api/gigs": "gigs", "/api/gigs/g1": "gig" };
+  const GIG = { "/api/hq/h1/songs": "list", "/api/hq/h1/songs/s1": "one", "/api/hq/h1/songs/s2": "two", "/api/hq/h1/gigs": "gigs", "/api/hq/h1/gigs/g1": "gig" };
 
   it("a changed song still opens offline, as it was saved", async () => {
     const { cache, change } = setup(GIG);
-    await change("PUT", "/api/songs/s1", "one, in the new key");
-    expect(await (await networkFirst("/api/songs/s1", cache, offline)).text()).toBe("one, in the new key");
+    await change("PUT", "/api/hq/h1/songs/s1", "one, in the new key");
+    expect(await (await networkFirst("/api/hq/h1/songs/s1", cache, offline)).text()).toBe("one, in the new key");
   });
 
   it("a gig saved for offline still opens whole after a song, the setlist or a recording changes", async () => {
     const { cache, change } = setup(GIG);
-    await change("PUT", "/api/songs/s1");
-    await change("PUT", "/api/gigs/g1");
-    await change("PUT", "/api/tracks/t1/parts/0");
-    await change("PUT", "/api/tracks/t1");
-    await change("POST", "/api/songs");
+    await change("PUT", "/api/hq/h1/songs/s1");
+    await change("PUT", "/api/hq/h1/gigs/g1");
+    await change("PUT", "/api/hq/h1/tracks/t1/parts/0");
+    await change("PUT", "/api/hq/h1/tracks/t1");
+    await change("POST", "/api/hq/h1/songs");
     for (const path of Object.keys(GIG)) expect((await networkFirst(path, cache, offline)).ok).toBe(true);
   });
 
   it("never stores a list of imported songs as if it were one song", async () => {
     const { store, change } = setup(GIG);
-    await change("POST", "/api/songs/batch", "[]");
-    expect(store.has("/api/songs/batch")).toBe(false);
+    await change("POST", "/api/hq/h1/songs/batch", "[]");
+    expect(store.has("/api/hq/h1/songs/batch")).toBe(false);
   });
 
   it("drops a deleted song or gig", async () => {
     const { store, change } = setup(GIG);
-    await change("DELETE", "/api/songs/s1");
-    await change("DELETE", "/api/gigs/g1");
-    expect([...store.keys()]).toEqual(["/api/songs", "/api/songs/s2", "/api/gigs"]);
+    await change("DELETE", "/api/hq/h1/songs/s1");
+    await change("DELETE", "/api/hq/h1/gigs/g1");
+    expect([...store.keys()]).toEqual(["/api/hq/h1/songs", "/api/hq/h1/songs/s2", "/api/hq/h1/gigs"]);
   });
 
   it("a list from before the change waits for a slow server instead of showing after 4 seconds", async () => {
     vi.useFakeTimers();
     const { cache, store, change } = setup(GIG);
-    await change("PUT", "/api/songs/s1");
+    await change("PUT", "/api/hq/h1/songs/s1");
     const slow = () => new Promise<Response>((r) => setTimeout(() => r(new Response("new list")), 9_000));
-    const pending = networkFirst("/api/songs", cache, slow);
+    const pending = networkFirst("/api/hq/h1/songs", cache, slow);
     await vi.advanceTimersByTimeAsync(9_000);
     expect(await (await pending).text()).toBe("new list");
     // The new answer is an ordinary copy again.
-    expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(false);
+    expect(store.get("/api/hq/h1/songs")!.headers.has(OUTDATED_HEADER)).toBe(false);
   });
 
   it("uses that list after all when the slow connection fails", async () => {
     vi.useFakeTimers();
     const { cache, change } = setup(GIG);
-    await change("PUT", "/api/songs/s1");
+    await change("PUT", "/api/hq/h1/songs/s1");
     const drops = () => new Promise<Response>((_, reject) => setTimeout(() => reject(new TypeError("Failed to fetch")), 9_000));
-    const pending = networkFirst("/api/songs", cache, drops);
+    const pending = networkFirst("/api/hq/h1/songs", cache, drops);
     await vi.advanceTimersByTimeAsync(9_000);
     expect(await (await pending).text()).toBe("list");
   });
@@ -451,10 +463,10 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
   it("a gig waits for a slow server after one of the songs is deleted, and still opens with no signal", async () => {
     vi.useFakeTimers();
     const { cache, change } = setup(GIG);
-    await change("DELETE", "/api/songs/s1");
-    expect(await (await networkFirst("/api/gigs/g1", cache, offline)).text()).toBe("gig");
+    await change("DELETE", "/api/hq/h1/songs/s1");
+    expect(await (await networkFirst("/api/hq/h1/gigs/g1", cache, offline)).text()).toBe("gig");
     const slow = () => new Promise<Response>((r) => setTimeout(() => r(new Response("gig without the song")), 9_000));
-    const pending = networkFirst("/api/gigs/g1", cache, slow);
+    const pending = networkFirst("/api/hq/h1/gigs/g1", cache, slow);
     await vi.advanceTimersByTimeAsync(9_000);
     expect(await (await pending).text()).toBe("gig without the song");
   });
@@ -465,12 +477,12 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
     it("the bandmate's version opens offline, and the list counts as outdated", async () => {
       const { cache, store } = setup(GIG);
       const theirs = { id: "s1", title: "Their title" };
-      await afterChange("PUT", u("/api/songs/s1"), refused({ message: "Someone else changed this song.", current: theirs }), cache);
-      const opened = await networkFirst("/api/songs/s1", cache, offline);
+      await afterChange("PUT", u("/api/hq/h1/songs/s1"), refused({ message: "Someone else changed this song.", current: theirs }), cache);
+      const opened = await networkFirst("/api/hq/h1/songs/s1", cache, offline);
       expect(await opened.json()).toEqual(theirs);
       expect(opened.headers.get("Content-Type")).toBe("application/json");
       expect(opened.headers.has(OUTDATED_HEADER)).toBe(false);
-      expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+      expect(store.get("/api/hq/h1/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
     });
 
     it.each([
@@ -478,30 +490,30 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
       ["an answer that can't be read", new Response("<html>", { status: 409 })],
     ])("with %s in place of their version, the old copy counts as outdated but is kept", async (_what, answer) => {
       const { cache, store } = setup(GIG);
-      await afterChange("PUT", u("/api/gigs/g1"), answer, cache);
-      expect(await (await networkFirst("/api/gigs/g1", cache, offline)).text()).toBe("gig");
-      expect(store.get("/api/gigs/g1")!.headers.has(OUTDATED_HEADER)).toBe(true);
-      expect(store.get("/api/gigs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+      await afterChange("PUT", u("/api/hq/h1/gigs/g1"), answer, cache);
+      expect(await (await networkFirst("/api/hq/h1/gigs/g1", cache, offline)).text()).toBe("gig");
+      expect(store.get("/api/hq/h1/gigs/g1")!.headers.has(OUTDATED_HEADER)).toBe(true);
+      expect(store.get("/api/hq/h1/gigs")!.headers.has(OUTDATED_HEADER)).toBe(true);
     });
   });
 
   it("keeps a saved copy's own headers when marking it", async () => {
     const { store, change } = setup({});
-    store.set("/api/songs", new Response("[]", { headers: { "Content-Type": "application/json" } }));
-    await change("POST", "/api/songs");
-    expect(store.get("/api/songs")!.headers.get("Content-Type")).toBe("application/json");
-    expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+    store.set("/api/hq/h1/songs", new Response("[]", { headers: { "Content-Type": "application/json" } }));
+    await change("POST", "/api/hq/h1/songs");
+    expect(store.get("/api/hq/h1/songs")!.headers.get("Content-Type")).toBe("application/json");
+    expect(store.get("/api/hq/h1/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
   });
 });
 
 describe("readApi: a song, gig or list for a page", () => {
   const broken = async () => new Response("Something went wrong", { status: 500 });
-  const read = (cache: CacheLike, load: () => Promise<Response>, fresh = false) => readApi("/api/gigs/g1", cache, load, fresh);
+  const read = (cache: CacheLike, load: () => Promise<Response>, fresh = false) => readApi("/api/hq/h1/gigs/g1", cache, load, fresh);
 
   it("shows the saved copy when the server is failing, as it does with no signal", async () => {
-    const { cache, store } = fakeCache({ "/api/gigs/g1": "saved gig" });
+    const { cache, store } = fakeCache({ "/api/hq/h1/gigs/g1": "saved gig" });
     expect(await (await read(cache, broken)).text()).toBe("saved gig");
-    expect(await store.get("/api/gigs/g1")!.clone().text()).toBe("saved gig");
+    expect(await store.get("/api/hq/h1/gigs/g1")!.clone().text()).toBe("saved gig");
   });
 
   it("passes the error on when nothing is saved", async () => {
@@ -509,12 +521,12 @@ describe("readApi: a song, gig or list for a page", () => {
   });
 
   it("passes on what the server says about the gig itself (deleted, say)", async () => {
-    const { cache } = fakeCache({ "/api/gigs/g1": "saved gig" });
+    const { cache } = fakeCache({ "/api/hq/h1/gigs/g1": "saved gig" });
     expect((await read(cache, async () => new Response("{}", { status: 404 }))).status).toBe(404);
   });
 
   it("never answers a request for a fresh copy (Edit song) with a saved one because of a server error", async () => {
-    const { cache } = fakeCache({ "/api/gigs/g1": "saved gig" });
+    const { cache } = fakeCache({ "/api/hq/h1/gigs/g1": "saved gig" });
     expect((await read(cache, broken, true)).status).toBe(500);
   });
 });
@@ -550,7 +562,7 @@ describe("when the phone's storage is full", () => {
 
   /** A cache of audio pieces, and a room that holds `limit` things counting them. */
   function setup(limit: number, tracks: string[]) {
-    const audio = new Map(tracks.map((t) => [`/api/tracks/${t}/audio?part=0`, new Response("mp3")]));
+    const audio = new Map(tracks.map((t) => [`/api/hq/h1/tracks/${t}/audio?part=0`, new Response("mp3")]));
     const api = new Map<string, Response>();
     const cacheOf = (store: Map<string, Response>): AudioCacheLike => ({
       ...mapCache(store),
@@ -564,15 +576,15 @@ describe("when the phone's storage is full", () => {
 
   it("saving a gig's song drops the recording saved longest ago to make room", async () => {
     const { audio, api, audioCache, apiCache } = setup(2, ["t1", "t2"]);
-    const res = await readApi("/api/songs/s1", apiCache, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
+    const res = await readApi("/api/hq/h1/songs/s1", apiCache, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
     expect(await res.text()).toBe("song");
-    expect(await api.get("/api/songs/s1")!.clone().text()).toBe("song");
-    expect([...audio.keys()]).toEqual(["/api/tracks/t2/audio?part=0"]);
+    expect(await api.get("/api/hq/h1/songs/s1")!.clone().text()).toBe("song");
+    expect([...audio.keys()]).toEqual(["/api/hq/h1/tracks/t2/audio?part=0"]);
   });
 
   it("still shows the song when there is nothing left to drop", async () => {
     const { api, audioCache, apiCache } = setup(0, []);
-    const res = await readApi("/api/songs/s1", apiCache, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
+    const res = await readApi("/api/hq/h1/songs/s1", apiCache, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
     expect(await res.text()).toBe("song");
     expect(api.size).toBe(0);
   });
@@ -582,15 +594,15 @@ describe("when the phone's storage is full", () => {
     const pending: Promise<unknown>[] = [];
     const piece = () =>
       new Response(new Uint8Array(10), { status: 206, headers: { "Content-Range": `bytes ${AUDIO_PART_SIZE}-${AUDIO_PART_SIZE + 9}/${AUDIO_PART_SIZE + 10}` } });
-    await serveTrackAudio("/api/tracks/t1/audio", `bytes=${AUDIO_PART_SIZE}-`, audioCache, async () => piece(), (p) => pending.push(p));
+    await serveTrackAudio("/api/hq/h1/tracks/t1/audio", `bytes=${AUDIO_PART_SIZE}-`, audioCache, async () => piece(), (p) => pending.push(p));
     await Promise.all(pending);
-    expect([...audio.keys()]).toEqual(["/api/tracks/t1/audio?part=0", "/api/tracks/t1/audio?part=1"]);
+    expect([...audio.keys()]).toEqual(["/api/hq/h1/tracks/t1/audio?part=0", "/api/hq/h1/tracks/t1/audio?part=1"]);
   });
 
   it("drops nothing for any other failure", async () => {
     const { audio, audioCache, apiCache } = setup(9, ["t1"]);
     const broken: CacheLike = { ...apiCache, put: async () => Promise.reject(new TypeError("no")) };
-    await readApi("/api/songs/s1", broken, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
+    await readApi("/api/hq/h1/songs/s1", broken, async () => new Response("song"), false, () => dropOldestTrack(audioCache));
     expect(audio.size).toBe(1);
   });
 });
@@ -667,7 +679,7 @@ describe("updateShell: a new version of the app after a deploy", () => {
 describe("a change saved while the phone's storage is full", () => {
   /** Room for `limit` saved answers; `recordings` can be dropped, each making room for one more. */
   function setup(limit: number, recordings: number) {
-    const { cache, store } = fakeCache({ "/api/songs": "list", "/api/songs/s1": "old key" });
+    const { cache, store } = fakeCache({ "/api/hq/h1/songs": "list", "/api/hq/h1/songs/s1": "old key" });
     // As a full phone does it: replacing a copy needs room for the new one beside the old.
     const full: AudioCacheLike = {
       ...cache,
@@ -682,30 +694,30 @@ describe("a change saved while the phone's storage is full", () => {
       limit++;
       return true;
     };
-    return { store, save: () => afterChange("PUT", u("/api/songs/s1"), new Response("new key"), full, makeRoom) };
+    return { store, save: () => afterChange("PUT", u("/api/hq/h1/songs/s1"), new Response("new key"), full, makeRoom) };
   }
 
   it("drops a recording to keep the song as it was saved, and to mark the list outdated", async () => {
     const { store, save } = setup(2, 1);
     await save();
-    expect(await store.get("/api/songs/s1")!.clone().text()).toBe("new key");
-    expect(store.get("/api/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
+    expect(await store.get("/api/hq/h1/songs/s1")!.clone().text()).toBe("new key");
+    expect(store.get("/api/hq/h1/songs")!.headers.has(OUTDATED_HEADER)).toBe(true);
   });
 
   it("with nothing to drop, never leaves the old song passing for the new one", async () => {
     const { store, save } = setup(2, 0);
     await save();
-    expect(await store.get("/api/songs/s1")!.clone().text()).toBe("new key");
+    expect(await store.get("/api/hq/h1/songs/s1")!.clone().text()).toBe("new key");
   });
 
   it("keeps the old song, marked outdated, when the new one doesn't fit even in its place", async () => {
-    const { cache, store } = fakeCache({ "/api/songs/s1": "old key" });
+    const { cache, store } = fakeCache({ "/api/hq/h1/songs/s1": "old key" });
     const put: CacheLike["put"] = async (key, res) => {
       if ((await res.clone().text()) === "new key") throw Object.assign(new Error("full"), { name: "QuotaExceededError" });
       store.set(key, res);
     };
-    await afterChange("PUT", u("/api/songs/s1"), new Response("new key"), { ...cache, put });
-    expect(await store.get("/api/songs/s1")!.clone().text()).toBe("old key");
-    expect(store.get("/api/songs/s1")!.headers.has(OUTDATED_HEADER)).toBe(true);
+    await afterChange("PUT", u("/api/hq/h1/songs/s1"), new Response("new key"), { ...cache, put });
+    expect(await store.get("/api/hq/h1/songs/s1")!.clone().text()).toBe("old key");
+    expect(store.get("/api/hq/h1/songs/s1")!.headers.has(OUTDATED_HEADER)).toBe(true);
   });
 });

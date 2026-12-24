@@ -1,7 +1,9 @@
-import puppeteer, { type Browser, type BrowserContext, type Page } from "puppeteer-core";
+import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
+import { openChrome } from "./chrome";
 import { findCovered } from "./covered";
-import { startApp } from "./server";
+import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME, startApp } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
 // opens the built app in the Chrome on this computer. It has happened three times: the next song's title over the Speed
@@ -21,15 +23,7 @@ let page: Page;
 
 beforeAll(async () => {
   app = await startApp();
-  browser = await puppeteer.launch({
-    channel: "chrome",
-    args: [
-      // Nothing but the test's own server: no fonts, players or anything else from the internet.
-      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-      // GitHub's machines don't always allow Chrome's sandbox. The only site opened is the app's own.
-      ...(process.env.CI ? ["--no-sandbox"] : []),
-    ],
-  });
+  browser = await openChrome();
 });
 afterAll(async () => {
   await browser?.close();
@@ -42,10 +36,18 @@ beforeEach(async () => {
   page.setDefaultTimeout(10_000);
   // The same on every computer, whatever its own setting.
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+  await page.evaluateOnNewDocument((id, me) => {
+    localStorage.setItem("stereo-set:hq", id);
+    localStorage.setItem("stereo-set:me", me);
+  }, HQ_ID, JSON.stringify(PERSON));
   // No offline copies: every page comes from this run's build.
   await page.evaluateOnNewDocument(() => void Reflect.deleteProperty(Navigator.prototype, "serviceWorker"));
 });
-afterEach(() => context.close());
+afterEach(() => {
+  app.answerMe(PERSON);
+  app.answerHq({});
+  return context.close();
+});
 
 const open = (path: string) => page.goto(app.url + path);
 /** Presses the first thing matching, as a person would, once it is there. */
@@ -66,10 +68,19 @@ const settled = () =>
     }
   });
 
-async function look() {
+async function look(within?: string) {
   await settled();
-  return page.evaluate(findCovered);
+  return page.evaluate(findCovered, within);
 }
+
+/** The buttons in `within` whose words are wider than they are: a name someone else chose can be long. */
+const spilling = (within: string) =>
+  page.evaluate((within) => [...document.querySelectorAll(`${within} .btn`)].filter((btn) => btn.scrollWidth > btn.clientWidth).map((btn) => btn.textContent), within);
+
+/** How far the page can be moved sideways, which it never should. */
+const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const [{ name: LONG_NAME }] = PERSON.hqs;
+const SWITCHER = button(`${LONG_NAME}. Switch HQ`);
 
 async function openGigSong() {
   await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
@@ -118,6 +129,32 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(checked).toEqual(expect.arrayContaining(["Mute", "Speed: 1", "Made up words for line number 24"]));
   });
 
+  it("a song, with the bar that says access was lost, which stays in sight", async () => {
+    app.answerMe({ ...PERSON, hqs: [] });
+    await open(`/songs/${app.songIds[0]}`);
+    await page.waitForSelector(".sheet-line");
+    await page.waitForSelector(".access-bar");
+    const { checked, problems } = await look();
+    expect(problems).toEqual([]);
+    // What was looked at is named by its first 60 letters.
+    expect(checked).toEqual(expect.arrayContaining(["Continue", `You're no longer in ${PERSON.hqs[0].name}.`.slice(0, 60), "Stage", "Made up words for line number 24"]));
+
+    const top = await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      return document.querySelector(".access-bar")!.getBoundingClientRect().top;
+    });
+    expect(top).toBe(0);
+
+    // Not on stage: there it waits until stage closes.
+    const shown = () => page.$eval(".access-bar", (bar) => getComputedStyle(bar).display !== "none");
+    await press(button("Stage"));
+    await page.waitForSelector("body.stage");
+    expect(await shown()).toBe(false);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("body:not(.stage)");
+    expect(await shown()).toBe(true);
+  });
+
   it("stage's lines, with Notes on", async () => {
     await open(`/songs/${app.songIds[0]}`);
     await press(button("Stage"));
@@ -126,6 +163,175 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     const { checked, problems } = await look();
     expect(problems).toEqual([]);
     expect(checked).toEqual(expect.arrayContaining(["Notes", "Made up words for line number 1"]));
+  });
+
+  it("the top bar, with an HQ name too long for it", async () => {
+    await open("/");
+    await page.waitForSelector(".next-gig");
+    const { checked, problems } = await look();
+    expect(problems).toEqual([]);
+    expect(checked).toEqual(expect.arrayContaining([`${LONG_NAME}. Switch HQ`, "Account", "Gigs", "Tools"]));
+    expect(await sideways()).toBe(0);
+  });
+
+  it("the open switcher", async () => {
+    const me: Me = {
+      ...PERSON,
+      hqs: [
+        ...PERSON.hqs,
+        { id: "h2", name: "Night Shift", cover: "square", role: "owner" },
+        { id: "h3", name: "Another Made Up Band With A Very Long Name", cover: "wide", role: "admin" },
+        { id: "h4", name: "Old Band", cover: "", role: "owner", deleted: { until: "2099-01-01T00:00:00.000Z", canRestore: true } },
+      ],
+    };
+    app.answerMe(me);
+    await page.evaluateOnNewDocument((kept) => localStorage.setItem("stereo-set:me", kept), JSON.stringify(me));
+    await open("/");
+    await press(SWITCHER);
+    await page.waitForSelector(".hq-list");
+    const { checked, problems } = await look(".hq-list");
+    expect(problems).toEqual([]);
+    expect(checked).toEqual(expect.arrayContaining(["Night Shift Owner", "O Old Band Deleted", "Create an HQ", "Join with a code"]));
+    expect(checked.some((name) => name.startsWith("Members and invite"))).toBe(true);
+    expect(await sideways()).toBe(0);
+  });
+
+  const TYPED = "somebody.with.a.very.long.address@a-made-up-place.example.com";
+  it.each<{ what: string; path: string; me?: Me; ready?: () => Promise<void>; shows: string[] }>([
+    { what: "Log in", path: "/", shows: ["Tools", "Continue with Google", "Email", "Password", "Forgot password?"] },
+    { what: "Sign up", path: "/?login=signup", shows: ["Your bandmates see this name, never your email.", "Email", "At least 8 characters."] },
+    {
+      what: "Check your email",
+      path: "/?login=signup",
+      ready: async () => {
+        await page.locator('input[autocomplete="nickname"]').fill("Somebody");
+        await page.locator('input[type="email"]').fill(TYPED);
+        await page.locator('input[type="password"]').fill("made up password");
+        await press('button[type="submit"]');
+        await page.waitForSelector("::-p-text(Check your email)");
+      },
+      shows: ["Send it again", "Use a different email", "Log in"],
+    },
+    { what: "Forgot your password?", path: "/forgot", shows: ["Email", "Send the link", "Back to log in"] },
+    { what: "an email link's page to finish signing up", path: "/confirm?token_hash=x", shows: ["Type the password you want to use.", "Finish signing up"] },
+    { what: "an email link's page for a new password", path: "/new-password?token_hash=x", shows: ["At least 8 characters.", "Save and log in"] },
+    { what: "an email link that has ended", path: "/confirm", shows: ["This link has ended", "Send the link", "Log in"] },
+    { what: "that link for someone logged in", path: "/confirm", me: PERSON, shows: ["You're already logged in.", "Open the site"] },
+    { what: "the page that asks for a name", path: "/", me: { ...PERSON, displayName: "", suggestedName: "Nobody" }, shows: ["What should your band call you?", "Continue", "Log out"] },
+    { what: "a person in no HQ", path: "/", me: { ...PERSON, hqs: [] }, shows: ["Hi Nobody. Where's your band?", "Just use the tuner and metronome", "Account"] },
+    { what: "creating an HQ", path: "/hq/new", me: PERSON, shows: ["Name your HQ", "HQ name", "Create HQ", "Cancel"] },
+    { what: "typing an invite code", path: "/join", me: PERSON, shows: ["Enter your invite code", "Invite code", "Continue"] },
+    { what: "an invite, logged in", path: `/join/${INVITE_CODE}`, me: PERSON, shows: ["Somebody invited you", "4 members", "Not now"] },
+    { what: "an invite, logged out", path: `/join/${INVITE_CODE}`, shows: ["Somebody invited you", "Sign up to join", "Log in to join"] },
+    {
+      what: "logging in from an invite",
+      path: `/join/${INVITE_CODE}`,
+      ready: () => press(button("Log in to join")),
+      shows: ["You're joining Another Made Up Band With A Very Long Name HQ", "Email", "Password"],
+    },
+    { what: "Tools, logged out", path: "/tools", shows: ["Log in", "Sign up"] },
+  ])("$what", async ({ path, me = null, ready, shows }) => {
+    app.answerMe(me);
+    // Nothing kept on this phone about who was logged in.
+    await page.evaluateOnNewDocument(() => localStorage.clear());
+    await open(path);
+    await ready?.();
+    await page.waitForSelector(`::-p-text(${shows[0]})`);
+    const { checked, problems } = await look();
+    expect(problems).toEqual([]);
+    expect(checked).toEqual(expect.arrayContaining(shows));
+    expect(await sideways()).toBe(0);
+    expect(await spilling("main")).toEqual([]);
+    const small = await page.evaluate(
+      () => [...document.querySelectorAll('main form input:not([type="file"])')].filter((input) => parseFloat(getComputedStyle(input).fontSize) < 16).length,
+    );
+    // iPhones zoom in on a box with smaller letters.
+    expect(small).toBe(0);
+  });
+
+  const OWNER = { name: UNBROKEN_NAME, role: "owner" } as const;
+  const ADMIN = { role: "admin", cover: "square" } as const;
+  const pressRow = (title: string) => press(`::-p-xpath(//main//button[contains(., "${title}")])`);
+  const JO = "Manage Jo";
+  it.each<{ what: string; path?: string; hq?: Partial<HqSummary>; now?: Partial<HqDetails>; opens?: () => Promise<void>; shows: string[] }>([
+    { what: "the HQ page, for its owner", hq: OWNER, shows: [JO, "Copy link", "Copy code", "New invite", "Cancel invite", "Add photo", INVITE_CODE] },
+    { what: "the HQ page, for an admin, with a photo", hq: ADMIN, shows: [JO, "Change photo", "Remove photo", LONG_NAME] },
+    { what: "the HQ page, for a member, without an invite", now: { invite: null }, shows: ["Create an invite", LONG_NAME] },
+    { what: "making a new invite", hq: OWNER, opens: () => press(button("New invite")), shows: ["Make a new invite", "Cancel"] },
+    { what: "managing a member", hq: OWNER, opens: () => press(button(JO)), shows: ["Make admin", "Remove from HQ", "Cancel"] },
+    {
+      what: "removing someone with a long name",
+      hq: OWNER,
+      opens: async () => {
+        await press(button(`Manage ${UNBROKEN_NAME.slice(0, 40)}`));
+        await press(button("Remove from HQ"));
+      },
+      shows: [`Remove ${UNBROKEN_NAME.slice(0, 40)}`, "Cancel"],
+    },
+    { what: "renaming the HQ", hq: OWNER, opens: () => pressRow("Rename HQ"), shows: ["HQ name", "Save", "Cancel"] },
+    { what: "handing over the HQ", hq: OWNER, opens: () => pressRow("Hand over"), shows: ["Hand over", "Cancel"] },
+    { what: "deleting the HQ", hq: OWNER, opens: () => pressRow("Delete HQ"), shows: ["Delete HQ", "Cancel"] },
+    { what: "leaving the HQ", hq: { name: UNBROKEN_NAME }, opens: () => pressRow("Leave this HQ"), shows: ["Leave", "Cancel"] },
+    { what: "Account", path: "/account", shows: ["Display name", "Save", "Only you can see this.", "Delete account"] },
+    { what: "logging out", path: "/account", opens: () => pressRow("Log out"), shows: ["Log out", "Cancel"] },
+    { what: "deleting an account", path: "/account", opens: () => press(button("Delete account")), shows: ["Delete account", "Cancel"] },
+    { what: "deleting the account of an owner", path: "/account", hq: OWNER, opens: () => press(button("Delete account")), shows: [`Go to ${UNBROKEN_NAME}`.slice(0, 60), "Cancel"] },
+  ])("$what", async ({ path = "/hq", hq = {}, now = {}, opens, shows }) => {
+    const me: Me = { ...PERSON, email: `${UNBROKEN_NAME}@example.com`, hqs: [{ ...PERSON.hqs[0], ...hq }] };
+    app.answerMe(me);
+    app.answerHq(now);
+    await page.evaluateOnNewDocument((kept) => localStorage.setItem("stereo-set:me", kept), JSON.stringify(me));
+    await open(path);
+    await page.waitForSelector("main .card");
+    const inside = opens ? ".action-sheet" : "main";
+    await opens?.();
+    await page.waitForSelector(inside);
+    const { checked, problems } = await look(opens && inside);
+    expect(problems).toEqual([]);
+    for (const name of shows) expect(checked.join("\n")).toContain(name);
+    expect(await sideways()).toBe(0);
+    expect(await spilling(inside)).toEqual([]);
+    // A sheet can be moved up and down, but nothing in it reaches past its side.
+    expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
+  });
+});
+
+it("a long HQ name leaves the whole top bar on the narrowest phone", async () => {
+  await page.setViewport({ width: 320, height: 568, isMobile: true, hasTouch: true });
+  await open("/");
+  const right = await (await page.waitForSelector(".account-link"))!.evaluate((link) => link.getBoundingClientRect().right);
+  expect(right).toBeLessThanOrEqual(320 - 16);
+  expect(await sideways()).toBe(0);
+});
+
+// Chrome keeps what the router noted about a page when the same address loads again, which the pretend browser can't show.
+describe("Continue, after losing access", () => {
+  /** Presses Continue on the first page, whose fresh load finds access lost again, and says how often a page loaded. */
+  async function continueAndCount() {
+    app.answerMe({ ...PERSON, hqs: [] });
+    await open("/");
+    await page.waitForSelector(".access-bar");
+    let loads = 0;
+    page.on("request", (request) => void (request.isNavigationRequest() && loads++));
+    await press(button("Continue"));
+    await page.waitForNavigation({ waitUntil: "load" }).catch(() => {});
+    await new Promise((done) => setTimeout(done, 1000));
+    return loads;
+  }
+
+  it("loads the page once, and a second loss there shows the bar again", async () => {
+    expect(await continueAndCount()).toBe(1);
+    expect(await page.$(".access-bar")).not.toBeNull();
+  });
+
+  it("does the same when this phone's storage refuses every write", async () => {
+    await page.evaluateOnNewDocument(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError");
+      };
+    });
+    expect(await continueAndCount()).toBe(1);
+    expect(await page.$(".access-bar")).not.toBeNull();
   });
 });
 

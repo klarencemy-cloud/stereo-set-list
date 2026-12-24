@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { importPlaylist, parseSpotifyEmbedHtml, playlistIdFrom, PlaylistError } from "../../netlify/functions/lib/spotify";
-import handler from "../../netlify/functions/playlist";
+import { playlistHandler } from "../../netlify/functions/playlist";
 
 const fixture = readFileSync("tests/fixtures/spotify-embed.html", "utf8");
 const ID = "37i9dQZF1DX4UtSsGT1Sbe";
@@ -150,13 +150,13 @@ describe("POST /api/playlist", () => {
     });
 
   it("explains a link that is not a Spotify playlist", async () => {
-    const res = await handler(post({ url: "https://example.com" }));
+    const res = await playlistHandler(post({ url: "https://example.com" }));
     expect(res.status).toBe(422);
     expect(await res.json()).toEqual({ code: "not_spotify", message: "That link isn't a Spotify playlist" });
   });
 
   it("only takes POST", async () => {
-    const res = await handler(new Request("http://localhost/api/playlist"));
+    const res = await playlistHandler(new Request("http://localhost/api/playlist"));
     expect(res.status).toBe(405);
     expect(await res.json()).toEqual({ code: "method", message: "Method not allowed" });
   });

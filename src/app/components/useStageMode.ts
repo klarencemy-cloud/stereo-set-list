@@ -10,6 +10,9 @@ function exitFullscreen(): void {
   }
 }
 
+/** Stage is on the screen, whichever page opened it. */
+export const stageIsOpen = () => document.body.classList.contains("stage");
+
 /**
  * Stage mode: while `on`, `document.body` has the class `stage` (CSS hides the top bar and bottom nav) and the
  * browser is asked for fullscreen where it supports that. Without fullscreen support it still works, just

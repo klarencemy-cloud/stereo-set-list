@@ -1,5 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { isYoutubeVideoId } from "../../src/shared/youtube.js";
+import { loggedIn } from "./lib/access.js";
 import { lookupVideo } from "./lib/youtube.js";
 import { guard, json, methodNotAllowed, routeParts } from "./lib/http.js";
 import { ValidationError } from "./lib/repo.js";
@@ -14,6 +15,6 @@ export function makeVideoHandler(fetchFn: typeof fetch = fetch) {
   });
 }
 
-export default makeVideoHandler();
+export default loggedIn(makeVideoHandler());
 
 export const config: Config = { path: "/api/video/:videoId" };

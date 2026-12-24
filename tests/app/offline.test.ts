@@ -170,7 +170,7 @@ describe("saveGigForOffline counts only what the phone really kept", () => {
     mocked.getSong.mockImplementation(async (id: string) => ({ id }));
     mockServiceWorker({ register: vi.fn(), controller: {} });
     kept.clear();
-    for (const k of ["/api/gigs/g1", "/api/songs", "/api/songs/a", "/api/songs/b"]) kept.add(k);
+    for (const k of ["/api/hq/h1/gigs/g1", "/api/hq/h1/songs", "/api/hq/h1/songs/a", "/api/hq/h1/songs/b"]) kept.add(k);
     vi.stubGlobal("caches", { match: async (key: string) => (kept.has(key) ? new Response("{}") : undefined) });
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -180,12 +180,12 @@ describe("saveGigForOffline counts only what the phone really kept", () => {
   });
 
   it("doesn't count a song that loaded but couldn't be stored (storage full)", async () => {
-    kept.delete("/api/songs/b");
+    kept.delete("/api/hq/h1/songs/b");
     expect(await saveGigForOffline("g1")).toEqual({ saved: 1, total: 2 });
   });
 
   it("fails when the gig itself, or the songs list it needs, wasn't stored", async () => {
-    for (const k of ["/api/gigs/g1", "/api/songs"]) {
+    for (const k of ["/api/hq/h1/gigs/g1", "/api/hq/h1/songs"]) {
       kept.delete(k);
       await expect(saveGigForOffline("g1")).rejects.toThrow();
       kept.add(k);

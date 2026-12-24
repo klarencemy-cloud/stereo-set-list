@@ -1,15 +1,21 @@
 // Gig cover photos on the phone: shrinking a picked photo before it uploads, and where a cover is shown from.
 import { COULD_NOT_READ_PHOTO } from "../shared/types";
+import { addressIn, hqAddress } from "./hq";
 
 /** Longest side of a shrunk cover photo, in pixels: sharp at the gig page's 120 px on any screen. */
 export const COVER_PX = 800;
 const JPEG_QUALITY = 0.85;
 
-/** Where a stored cover photo is served from. */
-export const coverUrl = (id: string) => `/api/covers/${id}`;
+const coverPath = (id: string) => `/covers/${id}`;
 
-/** Shown for a gig with no cover photo, or one this phone can't load. It is not the gig's cover photo. */
-export const BAND_LOGO = "/logo-192.png";
+/** Where a cover photo of the open HQ is served from. */
+export const coverUrl = (id: string) => hqAddress(coverPath(id));
+
+/** Where the photo of a band this person is in is served from, whether or not its HQ is the open one. */
+export const hqCoverUrl = (hqId: string, id: string) => addressIn(hqId, coverPath(id));
+
+/** Where the photo of the band that sent an invite is served from: someone invited can't open its HQ yet. */
+export const invitePhotoUrl = (code: string) => `/api/invites/${encodeURIComponent(code)}/photo`;
 
 /** The size that fits within COVER_PX on its longest side, keeping its shape; never enlarged. */
 export function fitWithin(width: number, height: number, max = COVER_PX): { width: number; height: number } {

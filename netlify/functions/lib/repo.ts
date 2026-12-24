@@ -7,8 +7,11 @@ import { BEATS_PER_BAR, isTempo, MAX_BPM, MIN_BPM } from "../../../src/shared/me
 import { songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from "../../../src/shared/playlist.js";
 import { isSpotifyTrackId } from "../../../src/shared/spotify.js";
 import { isYoutubeVideoId, MAX_START } from "../../../src/shared/youtube.js";
+import { HQS, INVITES, PEOPLE, SESSIONS } from "./keys.js";
 import type { KV } from "./kv.js";
 import { partSlice, type ByteSpan } from "./range.js";
+import { modify, readAll, readJson, writeJson } from "./records.js";
+import { HQ_DATA } from "./scopedKV.js";
 import { fetchSpotifyCover, isSpotifyImageUrl } from "./spotify.js";
 
 export class ValidationError extends Error {
@@ -62,6 +65,13 @@ function checkString(field: string, v: unknown, max: number): string {
   if (typeof v !== "string") throw new ValidationError(`${field} must be text`);
   if (v.length > max) throw new ValidationError(`${field} is too long (max ${max} characters)`);
   return v;
+}
+
+/** A name that must be there: trimmed, 1 to `max` characters. */
+export function checkName(field: string, v: unknown, max: number): string {
+  const name = checkString(field, typeof v === "string" ? v.trim() : v, max);
+  if (!name) throw new ValidationError(`${field} is required`);
+  return name;
 }
 
 function checkSongField(field: keyof SongInput, v: unknown): unknown {
@@ -183,22 +193,43 @@ function checkGigField(field: "name" | "date", v: unknown): string {
   }
 }
 
+/** A random id as `crypto.randomUUID` and Supabase write them: nothing in it can reach another key. */
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /** Gig cover photos are stored under random ids, so a cover id is also a safe storage key. */
-const COVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const COVER_ID = UUID;
 const COVERS = "covers/";
 const coverKey = (id: string) => `${COVERS}${id}`;
 
-/**
- * Every key prefix this file stores, and whether its values are text (JSON) or bytes.
- * The copy script trusts this list, so a new prefix must be added here.
- */
-export const STORED_KEY_KINDS: Readonly<Record<string, "text" | "bytes">> = {
+/** The prefixes a band's own data is under, and whether the values are text (JSON) or bytes. */
+const BAND_KINDS: Readonly<Record<string, "text" | "bytes">> = {
   "songs/": "text",
   "gigs/": "text",
   "tracks/": "text",
   [COVERS]: "bytes",
   "audio/": "bytes",
 };
+export const BAND_PREFIXES: readonly string[] = Object.keys(BAND_KINDS);
+
+/**
+ * Every key prefix the site stores outside an HQ's own part, and whether its values are text (JSON) or bytes.
+ * The copy script trusts this list (through `kindOfKey`), so a new prefix must be added here.
+ */
+export const STORED_KEY_KINDS: Readonly<Record<string, "text" | "bytes">> = {
+  ...BAND_KINDS,
+  [PEOPLE]: "text",
+  [SESSIONS]: "text",
+  [HQS]: "text",
+  [INVITES]: "text",
+};
+
+/** Whether the value at `key` is text or bytes; undefined for a key the site doesn't store. */
+export function kindOfKey(key: string): "text" | "bytes" | undefined {
+  // Under an HQ's part (`hq-data/<id>/`) there is only band data.
+  const slash = key.startsWith(HQ_DATA) ? key.indexOf("/", HQ_DATA.length) : -1;
+  const [kinds, rest] = slash > HQ_DATA.length ? [BAND_KINDS, key.slice(slash + 1)] : [STORED_KEY_KINDS, key];
+  return Object.entries(kinds).find(([prefix]) => rest.startsWith(prefix))?.[1];
+}
 
 /** A new cover id: random, but starting with the time it was made (a version 7 UUID), so its age is known. */
 function newCoverId(): string {
@@ -338,9 +369,6 @@ function blankSong({ id, title, artist, trackId, spotifyTrackId }: {
 /** How many songs a playlist import saves at the same time. */
 const IMPORT_AT_ONCE = 10;
 
-/** How many times a conditional write is re-applied to a record that changed under it before giving up. */
-export const WRITE_ATTEMPTS = 5;
-
 /** A song as stored; one saved before a field existed lacks it. */
 type StoredSong = Omit<Song, keyof LaterFields> & Partial<LaterFields>;
 
@@ -380,43 +408,15 @@ function addedCover(input: unknown): string | undefined {
   return typeof v === "string" && COVER_ID.test(v) ? v : undefined;
 }
 
-export function makeRepo(kv: KV) {
-  async function readJson<T>(key: string): Promise<T | null> {
-    const t = await kv.getText(key);
-    return t === null ? null : (JSON.parse(t) as T);
-  }
-  async function writeJson(key: string, v: unknown) {
-    await kv.setText(key, JSON.stringify(v));
-  }
-  async function readAll<T>(prefix: string): Promise<T[]> {
-    return (await kv.getAllText(prefix)).map((t) => JSON.parse(t) as T);
-  }
-
-  /**
-   * Read, change, write, without losing someone else's write in between: the write only lands if
-   * the record is unchanged since it was read (an atomic etag check in Blobs), otherwise it reads
-   * again and re-applies `change`. `change` returns null to leave the record alone, or throws to stop.
-   * Resolves null when the record doesn't exist.
-   */
-  async function modify<T>(key: string, change: (cur: T) => T | null): Promise<T | null> {
-    for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
-      const got = await kv.getTextTagged(key);
-      if (!got) return null;
-      const cur = JSON.parse(got.value) as T;
-      const next = change(cur);
-      if (next === null) return cur;
-      if (await kv.setTextIfMatch(key, JSON.stringify(next), got.etag)) return next;
-    }
-    throw new Error(`${key} kept changing while saving`);
-  }
-
+/** With `bandCover` (the HQ's cover photo, when it has one), nothing done to a gig deletes that photo. */
+export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | undefined> } = {}) {
   async function getSong(id: string): Promise<Song | null> {
-    const stored = await readJson<StoredSong>(`songs/${id}`);
+    const stored = await readJson<StoredSong>(kv, `songs/${id}`);
     return stored && toSong(stored);
   }
   /** Gives a song its original recording, unless a bandmate gave it one (or deleted it) meanwhile. */
   async function fillSpotifyTrack(song: Song, spotifyTrackId: string): Promise<Song> {
-    const next = await modify<StoredSong>(`songs/${song.id}`, (stored) => {
+    const next = await modify<StoredSong>(kv, `songs/${song.id}`, (stored) => {
       const cur = toSong(stored);
       return cur.spotifyTrackId ? null : { ...cur, spotifyTrackId, updatedAt: nextStamp(cur.updatedAt) };
     });
@@ -436,9 +436,15 @@ export function makeRepo(kv: KV) {
       throw new ValidationError("That photo didn't upload. Add it again.");
     }
   }
-  /** Removes a cover photo nothing uses any more. Never fails the change that made it unused. */
-  async function dropCover(id: string | undefined) {
-    if (id) await kv.delete(coverKey(id)).catch(() => {});
+  /**
+   * Removes a cover photo no gig uses any more, unless it is the band cover photo, or that can't be read (the tidy-up
+   * gets it later). Never fails the change that made it unused.
+   */
+  async function dropCover(id: string | undefined, bandCover = opts.bandCover) {
+    if (!id) return;
+    try {
+      if (id !== (await bandCover?.())) await kv.delete(coverKey(id));
+    } catch {}
   }
   /** The playlist cover copied from Spotify; undefined when it can't be: the gig then saves without one. */
   async function copyPlaylistCover(url: string, fetchFn: typeof fetch): Promise<string | undefined> {
@@ -447,20 +453,21 @@ export function makeRepo(kv: KV) {
   }
   /** Deletes stored photos no gig uses that are older than UNUSED_COVER_MS (left by saves that never arrived). */
   async function clearUnusedCovers() {
-    const [keys, gigs] = await Promise.all([kv.list(COVERS), readAll<StoredGig>("gigs/")]);
+    const [keys, gigs, bandCover] = await Promise.all([kv.list(COVERS), readAll<StoredGig>(kv, "gigs/"), opts.bandCover?.()]);
     const used = new Set(gigs.map((g) => g.cover));
     const cutoff = Date.now() - UNUSED_COVER_MS;
     for (const key of keys) {
       const id = key.slice(COVERS.length);
       const at = storedAt(id);
-      if (at !== null && at < cutoff && !used.has(id)) await dropCover(id);
+      // The band cover photo was read once, above: not again for every photo.
+      if (at !== null && at < cutoff && !used.has(id)) await dropCover(id, async () => bandCover);
     }
   }
 
-  const readSongs = async () => (await readAll<StoredSong>("songs/")).map(toSong);
-  const getTrack = (id: string) => readJson<Track>(`tracks/${id}`);
+  const readSongs = async () => (await readAll<StoredSong>(kv, "songs/")).map(toSong);
+  const getTrack = (id: string) => readJson<Track>(kv, `tracks/${id}`);
   /** Changes only the title, on the recording as it is now. One deleted meanwhile stays deleted: resolves null. */
-  const setTrackTitle = (id: string, title: string) => modify<Track>(`tracks/${id}`, (latest) => ({ ...latest, title }));
+  const setTrackTitle = (id: string, title: string) => modify<Track>(kv, `tracks/${id}`, (latest) => ({ ...latest, title }));
   /** Every part has arrived: only then is a track listed, linked to a song, or played. */
   const isFinished = (t: Track) => t.uploadedParts === t.parts;
   /** Where part `n` of a track's mp3 is stored. */
@@ -468,10 +475,10 @@ export function makeRepo(kv: KV) {
 
   /** Takes a song out of every setlist (the song record itself is deleted by the caller). */
   async function removeSongFromGigs(id: string) {
-    for (const found of await readAll<StoredGig>("gigs/")) {
+    for (const found of await readAll<StoredGig>(kv, "gigs/")) {
       if (!songIdsOf(setlistOf(found)).includes(id)) continue;
       // Checked again inside modify: the gig may have been edited since the listing.
-      await modify<StoredGig>(`gigs/${found.id}`, (g) => {
+      await modify<StoredGig>(kv, `gigs/${found.id}`, (g) => {
         const items = setlistOf(g);
         if (!songIdsOf(items).includes(id)) return null;
         const setlist = items.filter((item) => item.type === "break" || item.songId !== id);
@@ -510,7 +517,7 @@ export function makeRepo(kv: KV) {
     if (!t.songId) {
       const existing = await getSong(t.id);
       if (existing && existing.trackId === t.id) {
-        const linked = await modify<Track>(`tracks/${t.id}`, (latest) =>
+        const linked = await modify<Track>(kv, `tracks/${t.id}`, (latest) =>
           latest.songId === existing.id ? null : { ...latest, songId: existing.id },
         );
         // Unlike a song made below, this one stays when the recording is gone: it may hold chords someone added.
@@ -519,9 +526,9 @@ export function makeRepo(kv: KV) {
       }
     }
     const song = blankSong({ id: t.songId ? crypto.randomUUID() : t.id, title: t.title, artist: "", trackId: t.id });
-    await writeJson(`songs/${song.id}`, song);
+    await writeJson(kv, `songs/${song.id}`, song);
     // Only the link changes, on the recording as it is now. One deleted meanwhile stays deleted, and needs no song.
-    if (!(await modify<Track>(`tracks/${t.id}`, (latest) => ({ ...latest, songId: song.id })))) {
+    if (!(await modify<Track>(kv, `tracks/${t.id}`, (latest) => ({ ...latest, songId: song.id })))) {
       await kv.delete(`songs/${song.id}`);
       throw new NotFoundError("track not found");
     }
@@ -535,7 +542,7 @@ export function makeRepo(kv: KV) {
   }
 
   async function getGig(id: string): Promise<Gig | null> {
-    const [stored, exists] = await Promise.all([readJson<StoredGig>(`gigs/${id}`), songExists()]);
+    const [stored, exists] = await Promise.all([readJson<StoredGig>(kv, `gigs/${id}`), songExists()]);
     return stored && withoutMissingSongs(toGig(stored), exists);
   }
 
@@ -558,7 +565,7 @@ export function makeRepo(kv: KV) {
     async createSong(input: SongInput): Promise<Song> {
       const clean = cleanSong(input, false) as SongInput;
       const song: Song = withKeys({ ...clean, id: crypto.randomUUID(), updatedAt: new Date().toISOString() });
-      await writeJson(`songs/${song.id}`, song);
+      await writeJson(kv, `songs/${song.id}`, song);
       return song;
     },
     /**
@@ -574,7 +581,7 @@ export function makeRepo(kv: KV) {
         const found = byKey.get(songMatchKey(t.title, t.artist));
         if (found) return t.spotifyTrackId && !found.spotifyTrackId ? fillSpotifyTrack(found, t.spotifyTrackId) : found;
         const song = blankSong({ id: crypto.randomUUID(), title: t.title, artist: t.artist, spotifyTrackId: t.spotifyTrackId });
-        await writeJson(`songs/${song.id}`, song);
+        await writeJson(kv, `songs/${song.id}`, song);
         return song;
       };
       // Each track is a different song, so several can be saved together: one by one, 100 songs could outlast the function.
@@ -588,7 +595,7 @@ export function makeRepo(kv: KV) {
     async updateSong(id: string, patch: Partial<SongInput> & BaseVersion): Promise<Song> {
       const clean = cleanSong(patch, true);
       const base = checkBaseVersion(patch);
-      const next = await modify<Song>(`songs/${id}`, (stored) => {
+      const next = await modify<Song>(kv, `songs/${id}`, (stored) => {
         const cur = toSong(stored);
         checkVersion(cur.updatedAt, base, "song", cur);
         return withKeys({ ...cur, ...clean, id, updatedAt: nextStamp(cur.updatedAt) });
@@ -608,7 +615,7 @@ export function makeRepo(kv: KV) {
     },
 
     async listGigs(): Promise<Gig[]> {
-      const [stored, exists] = await Promise.all([readAll<StoredGig>("gigs/"), songExists()]);
+      const [stored, exists] = await Promise.all([readAll<StoredGig>(kv, "gigs/"), songExists()]);
       return stored
         .map((g) => withoutMissingSongs(toGig(g), exists))
         .sort((a, b) => b.date.localeCompare(a.date));
@@ -621,6 +628,17 @@ export function makeRepo(kv: KV) {
       const bytes = await kv.getBytes(coverKey(id));
       const type = bytes && coverTypeOf(bytes);
       return bytes && type ? { bytes, type } : null;
+    },
+    /** The band cover photo a save asks for, checked: "" for none, or the id of a photo stored in this HQ. */
+    async checkBandCover(v: unknown): Promise<string> {
+      const id = checkCover(v);
+      await assertCoverExists(id);
+      return id;
+    },
+    /** Deletes the photo that was the band cover, unless a gig uses it. Never fails the change that replaced it. */
+    async dropReplacedBandCover(id: string): Promise<void> {
+      const gigs = id ? await readAll<StoredGig>(kv, "gigs/").catch(() => null) : null;
+      if (gigs && !gigs.some((g) => g.cover === id)) await dropCover(id);
     },
     /**
      * `spotifyCover` is copied from Spotify (with `fetchFn`) only when no photo was added. A photo the gig doesn't
@@ -644,7 +662,7 @@ export function makeRepo(kv: KV) {
           cover: coverAfter(clean, "", fromPlaylist),
           updatedAt: nextStamp(),
         };
-        await writeJson(`gigs/${stored.id}`, stored);
+        await writeJson(kv, `gigs/${stored.id}`, stored);
       } catch (e) {
         await dropCover(added);
         await dropCover(fromPlaylist);
@@ -671,13 +689,13 @@ export function makeRepo(kv: KV) {
         await assertCoverExists(added);
         if (url) {
           // Copied only when it would be used, and never for a page that is out of date (the write checks both again).
-          const seen = await readJson<StoredGig>(`gigs/${id}`);
+          const seen = await readJson<StoredGig>(kv, `gigs/${id}`);
           if (seen) {
             checkVersion(seen.updatedAt, base, "gig", null);
             if (!coverAfter(cleanGig(patch, true, setlistOf(seen)), seen.cover)) fromPlaylist = await copyPlaylistCover(url, fetchFn);
           }
         }
-        next = await modify<StoredGig>(`gigs/${id}`, (cur) => {
+        next = await modify<StoredGig>(kv, `gigs/${id}`, (cur) => {
           checkVersion(cur.updatedAt, base, "gig", null);
           const clean = cleanGig(patch, true, setlistOf(cur));
           before = cur.cover || undefined;
@@ -692,7 +710,7 @@ export function makeRepo(kv: KV) {
         });
       } catch (e) {
         // Unless it is the photo the gig already has (a save that sent it unchanged).
-        if (added !== (await readJson<StoredGig>(`gigs/${id}`))?.cover) await dropCover(added);
+        if (added !== (await readJson<StoredGig>(kv, `gigs/${id}`))?.cover) await dropCover(added);
         await dropCover(fromPlaylist);
         // Send back the gig the way getGig shows it, so a reload and a conflict can't disagree.
         if (e instanceof ConflictError) throw new ConflictError(e.message, await getGig(id));
@@ -704,14 +722,14 @@ export function makeRepo(kv: KV) {
       return toGig(next);
     },
     async deleteGig(id: string): Promise<void> {
-      const stored = await readJson<StoredGig>(`gigs/${id}`);
+      const stored = await readJson<StoredGig>(kv, `gigs/${id}`);
       if (stored === null) throw new NotFoundError("gig not found");
       await kv.delete(`gigs/${id}`);
       await dropCover(stored.cover);
     },
 
     async listTracks(): Promise<Track[]> {
-      const tracks = await readAll<Track>("tracks/");
+      const tracks = await readAll<Track>(kv, "tracks/");
       return tracks
         .filter(isFinished)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -729,7 +747,7 @@ export function makeRepo(kv: KV) {
         uploadedParts: 0,
         createdAt: new Date().toISOString(),
       };
-      await writeJson(`tracks/${track.id}`, track);
+      await writeJson(kv, `tracks/${track.id}`, track);
       return track;
     },
     async renameTrack(id: string, title: string): Promise<Track> {
@@ -739,7 +757,7 @@ export function makeRepo(kv: KV) {
       if (!t) throw new NotFoundError("track not found");
       // Song first: it's the title people see, so a failure after this still shows the right name.
       if (t.songId) {
-        await modify<Song>(`songs/${t.songId}`, (song) => ({ ...song, title: clean, updatedAt: nextStamp(song.updatedAt) }));
+        await modify<Song>(kv, `songs/${t.songId}`, (song) => ({ ...song, title: clean, updatedAt: nextStamp(song.updatedAt) }));
       }
       const next = await setTrackTitle(id, clean);
       if (!next) throw new NotFoundError("track not found");
@@ -748,7 +766,7 @@ export function makeRepo(kv: KV) {
     /** Deletes uploads that never finished and are older than `maxAgeMs`. Returns how many were removed. */
     async purgeAbandonedTracks(maxAgeMs: number, now: number = Date.now()): Promise<number> {
       let removed = 0;
-      for (const t of await readAll<Track>("tracks/")) {
+      for (const t of await readAll<Track>(kv, "tracks/")) {
         if (isFinished(t)) continue;
         if (now - Date.parse(t.createdAt) < maxAgeMs) continue;
         for (const k of await kv.list(`audio/${t.id}/`)) await kv.delete(k);
@@ -758,7 +776,7 @@ export function makeRepo(kv: KV) {
       return removed;
     },
     async putTrackPart(id: string, n: number, bytes: ArrayBuffer): Promise<void> {
-      const t = await readJson<Track>(`tracks/${id}`);
+      const t = await readJson<Track>(kv, `tracks/${id}`);
       if (!t) throw new NotFoundError("track not found");
       if (!Number.isInteger(n) || n < 0 || n >= t.parts) throw new ValidationError("part number out of range");
       if (bytes.byteLength > CHUNK_SIZE) throw new ValidationError("part is too large");
@@ -766,7 +784,7 @@ export function makeRepo(kv: KV) {
       const counted = (await kv.list(`audio/${id}/`)).length;
       // On the recording as it is now, so a rename or link made meanwhile stays. The highest count wins: another part
       // landing at the same moment may have counted this one too.
-      const now = await modify<Track>(`tracks/${id}`, (latest) => ({ ...latest, uploadedParts: Math.max(latest.uploadedParts, counted) }));
+      const now = await modify<Track>(kv, `tracks/${id}`, (latest) => ({ ...latest, uploadedParts: Math.max(latest.uploadedParts, counted) }));
       if (!now) {
         // Deleted while this part was on its way (the phone gave up on the upload): it must not come back.
         await kv.delete(partKey(id, n));

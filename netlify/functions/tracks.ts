@@ -1,18 +1,18 @@
 import type { Config } from "@netlify/functions";
+import { inHq } from "./lib/access.js";
 import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http.js";
-import { storeKV } from "./lib/store.js";
 import { parseRange } from "./lib/range.js";
-import { makeRepo, ValidationError, type Repo } from "./lib/repo.js";
+import { ValidationError, type Repo } from "./lib/repo.js";
 
 /** An upload that is still incomplete after this long is treated as abandoned. */
 const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Sent with every stored mp3 byte, whole part or streamed range. Track ids are random and the
- * audio is never rewritten, so the browser can keep it for replays; "private" keeps the Netlify
- * CDN from serving a deleted track.
+ * audio is never rewritten, so the browser can keep it for replays, for a day: not longer, as
+ * someone can leave the HQ. "private" keeps the hosts' own caches from serving it to someone who isn't a member.
  */
-const AUDIO_HEADERS = { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=31536000, immutable" };
+const AUDIO_HEADERS = { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" };
 
 export function makeTracksHandler(repo: Repo) {
   return guard(async (req) => {
@@ -96,6 +96,6 @@ async function streamAudio(repo: Repo, id: string, rangeHeader: string | null): 
   });
 }
 
-export default (req: Request) => makeTracksHandler(makeRepo(storeKV()))(req);
+export default inHq(makeTracksHandler);
 
-export const config: Config = { path: ["/api/tracks", "/api/tracks/:id", "/api/tracks/:id/parts/:n", "/api/tracks/:id/song", "/api/tracks/:id/audio"] };
+export const config: Config = { path: ["/api/hq/:hqId/tracks", "/api/hq/:hqId/tracks/:id", "/api/hq/:hqId/tracks/:id/parts/:n", "/api/hq/:hqId/tracks/:id/song", "/api/hq/:hqId/tracks/:id/audio"] };

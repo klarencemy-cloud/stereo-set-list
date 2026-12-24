@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { shownKey } from "./keys.js";
 
 export interface KV {
   getText(k: string): Promise<string | null>;
@@ -16,7 +17,7 @@ export interface KV {
 }
 
 /** getAllText for a store with no way to read many values at once: each key on its own, together. */
-async function readEach(kv: Pick<KV, "list" | "getText">, prefix: string): Promise<string[]> {
+export async function readEach(kv: Pick<KV, "list" | "getText">, prefix: string): Promise<string[]> {
   const keys = (await kv.list(prefix)).sort();
   const values = await Promise.all(keys.map((k) => kv.getText(k)));
   return values.filter((v) => v !== null);
@@ -93,7 +94,7 @@ export function blobsKV(opts?: { siteID: string; token: string }): KV {
       const { blobs } = await store.list({ prefix: k });
       const etag = blobs.find((b) => b.key === k)?.etag;
       // Without an etag the conditional write below can't be made safe, so fail loudly instead.
-      if (!etag) throw new Error(`blob store returned no etag for ${k}`);
+      if (!etag) throw new Error(`blob store returned no etag for ${shownKey(k)}`);
       const value = await store.get(k, { type: "text" });
       return value === null ? null : { value, etag };
     },

@@ -263,8 +263,8 @@ describe("tracks API", () => {
     const got = await tracks(jsonReq("GET", `/api/tracks/${t.id}/parts/0`));
     expect(got.status).toBe(200);
     expect(got.headers.get("Content-Type")).toBe("audio/mpeg");
-    // Parts never change once stored, so browsers may keep them (but shared caches may not).
-    expect(got.headers.get("Cache-Control")).toBe("private, max-age=31536000, immutable");
+    // Kept a day, though parts never change: someone removed from an HQ must not keep them for a year.
+    expect(got.headers.get("Cache-Control")).toBe("private, max-age=86400");
     expect([...new Uint8Array(await got.arrayBuffer())]).toEqual([1, 2, 3, 4, 5]);
     expect((await tracks(jsonReq("GET", `/api/tracks/${t.id}/parts/9`))).status).toBe(404);
     expect((await (await tracks(jsonReq("GET", "/api/tracks"))).json()).length).toBe(1);

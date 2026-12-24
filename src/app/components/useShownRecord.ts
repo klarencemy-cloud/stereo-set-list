@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { conflictOf, messageOf } from "../api";
+import { conflictOf, messageOf, saysNotFound } from "../api";
 import { isOlder, showThenRefresh } from "../cache";
 
 interface Versioned {
@@ -21,6 +21,11 @@ export interface ShownRecordOptions<T, P> {
   held?: boolean;
   /** Said when the record can't load and the server gives no reason. */
   loadFailed: string;
+  /**
+   * Asked when the site has no such record and nothing is on the screen: resolves to what opens it where it is (false
+   * when it couldn't), or null. Until then the page is still loading, and leaving it calls the opening off.
+   */
+  elsewhere?: (id: string) => Promise<(() => boolean) | null>;
 }
 
 /**
@@ -35,7 +40,7 @@ export interface ShownRecordOptions<T, P> {
  * until the user chooses Reload, or cancels the change that conflicted with it.
  */
 export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: string, options: ShownRecordOptions<T, P>) {
-  const { peek, load, save: send, remember, held = false, loadFailed } = options;
+  const { peek, load, save: send, remember, held = false, loadFailed, elsewhere } = options;
   const [record, setRecord] = useState<T | null>(() => peek(id) ?? null);
   // Null while the record loads, and whenever there is one to show.
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -83,7 +88,17 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
       show(null);
       clearFailure();
     }
-    return showThenRefresh(seen, () => load(id), arrive, (e) => setLoadError(messageOf(e, loadFailed)));
+    let here = true;
+    async function failed(e: unknown) {
+      const open = saysNotFound(e) && elsewhere ? await elsewhere(id) : null;
+      if (!here) return;
+      if (!open?.()) setLoadError(messageOf(e, loadFailed));
+    }
+    const stop = showThenRefresh(seen, () => load(id), arrive, (e) => void failed(e));
+    return () => {
+      here = false;
+      stop();
+    };
   }, [id]);
 
   // Catches up when whatever kept the copy on show is over. Before the screen is drawn, so the old copy never flashes.

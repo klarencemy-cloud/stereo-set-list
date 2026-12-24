@@ -74,14 +74,142 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
   background: var(--bg);
 }
 .topbar-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; }
+/* The one thing at the right of the bar: who is logged in, or the way to log in. */
+.topbar-end { gap: 8px; margin-left: auto; }
 .topbar-logo { width: 32px; height: 32px; border-radius: 8px; flex: none; display: block; }
+/* The open HQ, which opens the switcher. A long name gives way to everything beside it. */
+.hq-button { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.hq-button-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 800; }
+.hq-button .icon { flex: none; color: var(--muted); }
+.account-link { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--raised); color: inherit; font-size: 14px; font-weight: 700; text-decoration: none; }
+@media (max-width: 899px) { .topbar { gap: 12px; } }
 
-/* The old web address saying where the site is now (NewAddressNotice). In the page's flow, never floating. */
-.new-address { padding: 12px 16px 4px; border-bottom: 1px solid var(--border); background: var(--raised); }
-.new-address p { margin: 0; }
-@media print { .new-address { display: none; } }
+/* A band's photo (HqPhoto), or its HQ's first letter. */
+.hq-photo { flex: none; display: block; overflow: hidden; border-radius: 9px; background: var(--raised); }
+.hq-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hq-tile { flex: none; display: flex; align-items: center; justify-content: center; background: var(--brand-blue); color: #1c1c1e; font-weight: 800; line-height: 1; }
+/* The whole photo over its own blurred copy, both drawn from the background. */
+.hq-banner { position: relative; overflow: hidden; isolation: isolate; }
+.hq-banner::before { content: ""; position: absolute; inset: -30px; z-index: -1; background: inherit; background-size: cover; filter: blur(18px) brightness(.7); }
+.hq-banner::after { content: ""; position: absolute; inset: 0; background: inherit; background-size: contain; background-repeat: no-repeat; background-color: transparent; }
+.hq-banner { display: flex; align-items: center; justify-content: center; background-color: var(--raised); background-position: center; background-size: cover; }
+.hq-banner > img, .hq-banner:has(> .hq-tile)::before { display: none; }
+.hq-banner > .hq-tile { z-index: 1; border-radius: 14px; }
+.box-page .hq-banner { margin: 12px 0; border-radius: var(--radius-card); }
+
+/* A row that leads somewhere, or picks an HQ (ChoiceLink, the switcher). */
+.choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.choice .icon { flex: none; }
+.choice-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); }
+.choice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.choice-text small { display: block; color: var(--muted); font-size: 13px; }
+.choice-cards { display: grid; gap: 12px; margin: 16px 0; }
+.choice-cards .choice { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.choice-cards .choice > .icon { color: var(--muted); }
+.hq-list-open { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.icon-link { gap: 8px; }
+
+/* Welcomes someone to the HQ they just joined (JoinedNote). In the page's flow, never floating. */
+.joined-note { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--raised); font-weight: 600; overflow-wrap: anywhere; }
+.joined-note:empty { display: none; }
+@media print { .joined-note { display: none; } }
+
+/* The HQ page and Account: cards of rows under small headings. */
+.hq-page, .account-page { overflow-wrap: anywhere; }
+.hq-page h1, .account-page h1 { margin: 0; }
+.hq-page h1:focus { outline: none; }
+.hq-page .card, .account-page .card { padding: 4px 14px; }
+.hq-page .section-label, .account-page .section-label { margin: 20px 0 8px; }
+.hq-page .card > .choice + .choice, .account-page .card > .choice-text + .choice { border-top: 1px solid var(--border); }
+.hq-page [role="status"], .account-page [role="status"] { margin: 10px 0; font-weight: 600; }
+.hq-page [role="status"]:empty, .account-page [role="status"]:empty { margin: 0; }
+.hq-page .error, .account-page .error { margin: 10px 0; }
+.choice.danger, .danger > .text-button { color: var(--error); }
+.choice.danger .choice-text b { font-weight: 600; }
+.member { cursor: default; }
+.member .btn { flex: none; }
+.hq-page .hq-banner { margin: 8px 0 14px; border-radius: var(--radius-card); }
+.hq-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.hq-head > div { min-width: 0; }
+.hq-head p { margin: 2px 0 0; }
+.hq-photo-buttons small { display: block; margin-top: 6px; }
+.invite-link { padding: 12px; border-radius: var(--radius-ctl); background: var(--raised); font-size: 14px; user-select: all; }
+.invite-code { margin: 14px 0; font: 700 28px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.06em; text-align: center; user-select: all; }
+.invite-other { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 6px; }
+.hq-columns .card > .btn { width: 100%; margin-bottom: 10px; }
+.hq-columns .actions .btn { flex: 1 1 130px; }
+.account-page > .card { margin-top: 16px; padding-block: 2px 14px; }
+.account-page > .danger { display: block; margin-top: 16px; }
+.account-email { padding: 12px 0; }
+.account-email b, .account-email span { display: block; }
+/* Their sheets (ActionSheet): one button under the other, each as tall as a long name needs. */
+.action-sheet { overflow-wrap: anywhere; }
+.action-sheet h2 { margin: 4px 0 8px; font-size: 20px; }
+.action-sheet .btn { width: 100%; padding-block: 8px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.action-sheet > .btn { margin-top: 10px; }
+.action-sheet .actions { margin-top: 16px; }
+.action-sheet [role="radiogroup"] { margin-bottom: 16px; }
+.action-sheet input[type="radio"] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+@media (min-width: 900px) {
+  .page.hq-page { max-width: 960px; }
+  .hq-columns { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0 24px; }
+  .hq-columns > * { min-width: 0; }
+}
+
+/* Access was lost while this page is open (AccessBar). It takes its own room above the page and stays in sight as the page scrolls. */
+.access-bar {
+  position: sticky;
+  top: 0;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--raised);
+}
+.access-bar p { flex: 1; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.access-bar .btn { flex: none; }
+/* A page that hides what overflows sideways would be what the bar sticks to; one that clips it isn't. */
+html:has(.access-bar), body:has(.access-bar) { overflow-x: clip; }
+@media print { .access-bar { display: none; } }
 
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
+
+/* A page that is one short message or form and what to do next (BoxPage): narrow, its buttons under each other. A card on
+   wide screens. */
+.box-page { max-width: 420px; padding: 24px 16px; }
+/* An HQ's name in a button can take several lines. */
+.box-page .btn { width: 100%; padding-block: 8px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.box-page .actions { margin-top: 16px; }
+.box-page p { overflow-wrap: anywhere; }
+.box-page [role="status"] { margin: 12px 0; font-weight: 600; }
+.box-page [role="status"]:empty { margin: 0; }
+.box-page .seg { margin: 12px 0; }
+.box-page form + .text-button { margin-top: 8px; }
+.box-intro { margin-bottom: 16px; text-align: center; }
+.box-intro img { border-radius: 16px; }
+.box-intro p { margin: 12px 0 0; }
+.box-hint { display: flex; gap: 10px; margin: 14px 0; padding: 12px; border-radius: var(--radius-ctl); background: var(--raised); font-size: 14px; }
+.box-hint .icon { flex: none; }
+.box-other { margin: 0; }
+.box-page .invited-by { margin: 12px 0; }
+.invited-by b, .invited-by small { display: block; }
+.box-page .cover-buttons .btn { width: auto; }
+.box-page form + .btn { margin-top: 10px; }
+.box-page form > small { display: block; margin: 12px 0; }
+.photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; font-weight: 400; }
+.field .input[name="code"] { min-height: 60px; font-family: ui-monospace, Consolas, monospace; font-size: 24px; font-weight: 700; letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
+.or { display: flex; align-items: center; gap: 12px; margin: 14px 0; color: var(--muted); font-size: 14px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+@media (min-width: 900px) {
+  .box-page { padding: 44px 0; }
+  .box { padding: 12px 24px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+}
+/* Something to do that looks like a link. */
+.text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.text-button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .grow { flex: 1; min-width: 0; }
@@ -102,6 +230,7 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
 
 .field { display: block; margin: 12px 0; font-weight: 600; }
 .field .input { margin-top: 4px; font-weight: 400; }
+.field small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; font-weight: 400; }
 
 .sheet-input, .sheet {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -211,7 +340,7 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
   :root { --topbar-h: 60px; }
   body { padding-bottom: 0; }
   .topbar { padding: 0 32px; background: var(--surface); }
-  .new-address { padding-left: 32px; padding-right: 32px; }
+  .access-bar, .joined-note { padding-left: 32px; padding-right: 32px; }
   .bottom-nav {
     position: static;
     display: flex;
@@ -305,6 +434,10 @@ h2 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
 }
 @media (min-width: 900px) {
   .bottom-sheet, .listen-sheet.open { left: 50%; right: auto; bottom: auto; top: 50%; width: min(480px, 92vw); transform: translate(-50%, -50%); border: 1px solid var(--border); border-radius: var(--radius-card); }
+  /* The switcher drops down from the HQ's name. */
+  .bottom-sheet.hq-list { top: 58px; left: 28px; width: 340px; max-height: calc(100vh - 74px); padding: 8px 14px; transform: none; }
+  .bottom-sheet.hq-list::before { display: none; }
+  .hq-list-backdrop { background: transparent; }
 }
 
 :focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
@@ -524,7 +657,7 @@ li.setlist-break {
 .drag-handle:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* Stage mode: nothing but the song */
-body.stage .topbar, body.stage .bottom-nav, body.stage .new-address { display: none; }
+body.stage .topbar, body.stage .bottom-nav, body.stage .access-bar, body.stage .joined-note { display: none; }
 body.stage { padding-bottom: 0; }
 .stage-exit {
   position: fixed;
@@ -822,17 +955,8 @@ body.stage { padding-bottom: 0; }
   text-decoration: none;
 }
 
-/* Gig cover photo: a square, cropped to fit (stored uncropped). With no photo, the band logo, not cropped. */
-.gig-cover {
-  flex: none;
-  display: block;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-.gig-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.gig-cover.logo img { object-fit: contain; padding: 12%; box-sizing: border-box; }
+/* Gig cover photo: a square, cropped to fit (stored uncropped). With no photo, the band's own. */
+.gig-cover { border: 1px solid var(--border); border-radius: 8px; }
 /* The cover beside the gig's name and date: the gig page's top, and the New gig form. */
 .gig-head { display: flex; align-items: center; gap: 16px; margin: 8px 0 12px; }
 .gig-head .grow { min-width: 0; }
@@ -859,7 +983,7 @@ body.stage { padding-bottom: 0; }
 .gigs-section { margin: 18px 0; }
 .next-gig { overflow: hidden; }
 .next-gig-main { display: block; color: inherit; text-decoration: none; }
-.gig-cover.wide { border: 0; border-radius: 0; display: block; }
+.gig-cover.wide { border: 0; border-radius: 0; }
 .next-gig-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px 0; }
 .next-gig-text h3 { margin: 0; font-size: 22px; font-weight: 800; overflow-wrap: anywhere; }
 .when-chip { min-width: 0; padding: 3px 10px; border-radius: 999px; font-family: inherit; font-size: 12px; font-weight: 600; }
@@ -879,8 +1003,6 @@ body.stage { padding-bottom: 0; }
 .gig-row > .icon { color: var(--muted); flex: none; }
 .show-past { width: 100%; margin: 6px 0; border-style: dashed; background: transparent; color: var(--muted); }
 .gig-row .gig-cover + .grow { padding-top: 0; }
-.gig-row .gig-cover, .gig-cover.wide { background: var(--raised); }
-.gig-cover.wide.logo img { width: auto; margin: 0 auto; padding: 16px; }
 @media (min-width: 900px) {
   .gigs-page .next-gig { display: grid; grid-template-columns: 280px 1fr; }
   .gigs-page .next-gig-main { display: contents; }
@@ -1315,6 +1437,9 @@ body.stage .now-playing { display: none; }
 .tool-panel.active { display: block; }
 .tool { border-radius: var(--radius-card); }
 .metro-flash { border-radius: var(--radius-card); background: var(--raised); border: 1px solid var(--border); }
+.tools-sign-up { max-width: 420px; margin: 24px auto 0; padding: 16px; }
+.tools-sign-up p { margin: 0 0 4px; }
+.tools-sign-up .btn { width: 100%; margin-top: 8px; }
 .metro-tempo .btn { min-width: 48px; min-height: 48px; border-radius: 12px; }
 .metro-slider { accent-color: var(--accent); }
 .tools-page .seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }

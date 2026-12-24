@@ -28,14 +28,28 @@ export function writeSetting(key: string, value: unknown): void {
   }
 }
 
+/** Forgets what is saved under `key`. */
+export function removeSetting(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Storage blocked: nothing was saved.
+  }
+}
+
 /** A setting kept on this device under `key`: its value, and a setter that applies it now and saves it. */
 export function useSetting<T>(key: string, fallback: T, valid: (v: unknown) => boolean): [T, (next: T) => void] {
-  const [value, setValue] = useState<T>(() => readSetting(key, fallback, valid));
+  return useMovingSetting(() => key, fallback, valid);
+}
+
+/** A setting whose key can change while it is in use: `keyNow` is asked at every read and write. */
+export function useMovingSetting<T>(keyNow: () => string, fallback: T, valid: (v: unknown) => boolean): [T, (next: T) => void] {
+  const [value, setValue] = useState<T>(() => readSetting(keyNow(), fallback, valid));
   return [
     value,
     (next: T) => {
       setValue(next);
-      writeSetting(key, next);
+      writeSetting(keyNow(), next);
     },
   ];
 }

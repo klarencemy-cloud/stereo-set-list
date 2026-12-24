@@ -428,3 +428,73 @@ describe("useShownRecord dismiss (Cancel)", () => {
     expect(result.current.record).toEqual(rec);
   });
 });
+
+describe("useShownRecord when the record isn't found", () => {
+  const missing = async (): Promise<Rec> => {
+    throw new ApiError(404, "Not found");
+  };
+  /** Opens s1, with `elsewhere` answering only when `answer` is called. */
+  function search(load: (id: string) => Promise<Rec>, seen?: Rec) {
+    const go = vi.fn(() => true);
+    let answer!: (open: (() => boolean) | null) => Promise<void>;
+    const elsewhere = vi.fn(() => new Promise<(() => boolean) | null>((resolve) => (answer = (open) => act(async () => resolve(open)))));
+    const hook = renderHook(
+      ({ id }: { id: string }) =>
+        useShownRecord<Rec, Partial<Rec>>(id, {
+          peek: () => seen, load: (i) => (i === "s1" ? load(i) : never()), save: never, remember: () => {}, loadFailed: "Could not load.", elsewhere,
+        }),
+      { initialProps: { id: "s1" } },
+    );
+    return { ...hook, go, elsewhere, answer: (open: (() => boolean) | null) => answer(open) };
+  }
+
+  it("is still loading while it is looked for elsewhere, and goes there when it is", async () => {
+    const { result, elsewhere, answer, go } = search(missing);
+    await act(async () => {});
+    expect(elsewhere).toHaveBeenCalledWith("s1");
+    expect(result.current.loadError).toBeNull();
+    await answer(go);
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(result.current.loadError).toBeNull();
+  });
+
+  it("says it wasn't found when it is nowhere else", async () => {
+    const { result, answer } = search(missing);
+    await act(async () => {});
+    await answer(null);
+    expect(result.current.loadError).toBe("Not found");
+  });
+
+  it("says it wasn't found when this phone can't switch to where it is", async () => {
+    const { result, answer } = search(missing);
+    await act(async () => {});
+    await answer(() => false);
+    expect(result.current.loadError).toBe("Not found");
+  });
+
+  it("goes nowhere once the page was left, or moved to another record", async () => {
+    const left = search(missing);
+    await act(async () => {});
+    left.unmount();
+    await left.answer(left.go);
+    expect(left.go).not.toHaveBeenCalled();
+
+    const moved = search(missing);
+    await act(async () => {});
+    moved.rerender({ id: "s2" });
+    await moved.answer(moved.go);
+    expect(moved.go).not.toHaveBeenCalled();
+    expect(moved.result.current.loadError).toBeNull();
+  });
+
+  it.each<[string, () => Promise<Rec>, Rec | undefined]>([
+    ["there is no signal", noSignal, undefined],
+    ["the site fails", async () => { throw new ApiError(500, "Broken"); }, undefined],
+    ["it was on the screen already", missing, rec],
+  ])("isn't looked for when %s", async (_when, load, seen) => {
+    const { result, elsewhere } = search(load, seen);
+    await act(async () => {});
+    expect(elsewhere).not.toHaveBeenCalled();
+    expect(result.current.record).toEqual(seen ?? null);
+  });
+});

@@ -40,6 +40,30 @@ describe("supabaseKV when Supabase is failing", () => {
     await expect(kv.delete("songs/a")).rejects.toThrow();
   });
 
+  it("never names an invite code or a login in an error, only where it was", async () => {
+    const server = fakeSupabase();
+    const kv = open(server);
+    server.failWhen(() => true);
+    for (const [place, secret] of [["invites/", "ABCD2345"], ["sessions/", "someone/0a1b2c"]]) {
+      const key = place + secret;
+      const calls: (() => Promise<unknown>)[] = [
+        () => kv.getText(key),
+        () => kv.setText(key, "x"),
+        () => kv.getTextTagged(key),
+        () => kv.setTextIfMatch(key, "x", "1"),
+        () => kv.delete(key),
+        () => kv.list(key),
+        () => kv.getAllText(key),
+      ];
+      for (const call of calls) {
+        const { message }: Error = await call().then(() => Promise.reject(new Error("no failure")), (e) => e);
+        expect(message).toContain(`${place}: `);
+        expect(message).not.toContain(secret);
+      }
+    }
+    await expect(kv.getText("songs/a")).rejects.toThrow("songs/a: ");
+  });
+
   it("keeps a file findable when deleting it fails, so deleting again removes it", async () => {
     const server = fakeSupabase();
     const kv = open(server);

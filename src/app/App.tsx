@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { NavLink, RouterProvider, Route, Routes, ScrollRestoration, createBrowserRouter, useLocation } from "react-router-dom";
-import { SITE_NAME } from "./config";
+import { RouterProvider, Route, Routes, ScrollRestoration, createBrowserRouter, matchPath, useLocation } from "react-router-dom";
+import AccessBar, { useLeftAfterLoss } from "./components/AccessBar";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { usePageTitle } from "./components/usePageTitle";
-import NewAddressNotice from "./components/NewAddressNotice";
 import { NowPlayingProvider } from "./components/NowPlaying";
-import { CalendarIcon, DiscIcon, NoteIcon, SlidersIcon } from "./components/Icons";
+import JoinedNote from "./components/JoinedNote";
+import TopBar from "./components/TopBar";
+import { otherHqs, type HqSummary, type Me } from "../shared/hq";
+import { currentHqId, openFirstHq } from "./hq";
+import { useMe } from "./me";
 import SongsPage from "./pages/SongsPage";
 import SongFormPage from "./pages/SongFormPage";
 import SongPage from "./pages/SongPage";
@@ -13,7 +16,15 @@ import GigsPage from "./pages/GigsPage";
 import GigPage from "./pages/GigPage";
 import TracksPage from "./pages/TracksPage";
 import ToolsPage from "./pages/ToolsPage";
-import "./styles.css";
+import WelcomePage from "./pages/WelcomePage";
+import EmailLinkPage from "./pages/EmailLinkPage";
+import NamePage from "./pages/NamePage";
+import NoHqPage from "./pages/NoHqPage";
+import CreateHqPage from "./pages/CreateHqPage";
+import JoinPage from "./pages/JoinPage";
+import HqPage from "./pages/HqPage";
+import AccountPage from "./pages/AccountPage";
+import { DeletedHqPage, LostHqPage } from "./pages/LostHqPage";
 
 function Placeholder({ title }: { title: string }) {
   usePageTitle(title);
@@ -25,50 +36,103 @@ function Placeholder({ title }: { title: string }) {
   );
 }
 
+/** Nobody is known on this phone, and the site can't be asked who it is. */
+function CantReachSite({ onRetry }: { onRetry: () => Promise<void> }) {
+  const [trying, setTrying] = useState(false);
+  async function retry() {
+    setTrying(true);
+    await onRetry();
+    setTrying(false);
+  }
+  return (
+    <main className="page">
+      <p>Can't reach the site. Check your signal and try again.</p>
+      <button type="button" className="btn" disabled={trying} onClick={() => void retry()}>
+        Try again
+      </button>
+    </main>
+  );
+}
+
+/**
+ * The HQ this person has open: their first one when the page load began with none, null when they have none to open,
+ * and "lost" when the one that was open is no longer theirs.
+ */
+function hqOf(me: Me): HqSummary | "lost" | null {
+  if (currentHqId() === null) {
+    const [first] = otherHqs(me, null);
+    if (!first) return null;
+    openFirstHq(first.id);
+  }
+  return me.hqs.find((hq) => hq.id === currentHqId()) ?? "lost";
+}
+
+/** What an address shows when it has no page of its own, for whoever this is. */
+function otherwise(me: Me | null, hq: HqSummary | "lost" | null) {
+  // The address stays, so the page load after logging in lands there.
+  if (!me) return <WelcomePage />;
+  if (!me.displayName) return <NamePage me={me} />;
+  if (!hq) return <NoHqPage me={me} />;
+  if (hq === "lost") return <LostHqPage me={me} />;
+  return hq.deleted ? <DeletedHqPage me={me} hq={hq} /> : <Placeholder title="Not found" />;
+}
+
 export function AppRoutes() {
   const location = useLocation();
+  const { state, reload } = useMe();
+  if (useLeftAfterLoss()) return null;
+  // Tools needs neither a login nor the site.
+  const onTools = matchPath("/tools", location.pathname) !== null;
+  const waits = (state.is === "loading" || state.is === "unreachable") && !onTools;
+  const me = state.is === "in" ? state.me : null;
+  const named = !!me?.displayName;
+  const hq = me && named ? hqOf(me) : null;
+  // Every page and part that reads band data draws only with this.
+  const hqOpen = hq !== null && hq !== "lost" && !hq.deleted;
   return (
     // The Now playing card sits outside the routes, so a song keeps playing on every tab.
-    <NowPlayingProvider>
-      <header className="topbar">
-        <div className="topbar-brand">
-          <img className="topbar-logo" src="/logo-64.png" alt="Stereobloc" width={32} height={32} />
-          <span>{SITE_NAME}</span>
-        </div>
-        {/* One Main menu: a tab bar fixed to the bottom on phones, the top menu beside the logo on wide screens. */}
-        <nav className="bottom-nav" aria-label="Main">
-          <NavLink to="/" end>
-            <CalendarIcon />
-            <span>Gigs</span>
-          </NavLink>
-          <NavLink to="/songs">
-            <NoteIcon />
-            <span>Songs</span>
-          </NavLink>
-          <NavLink to="/tracks">
-            <DiscIcon />
-            <span className="nav-short">Originals</span>
-            <span className="nav-long">Original Songs</span>
-          </NavLink>
-          <NavLink to="/tools">
-            <SlidersIcon />
-            <span>Tools</span>
-          </NavLink>
-        </nav>
-      </header>
-      <NewAddressNotice address={import.meta.env.VITE_NEW_ADDRESS} />
+    <NowPlayingProvider hqOpen={hqOpen}>
+      <TopBar />
+      <AccessBar />
+      {hqOpen && <JoinedNote />}
       <ErrorBoundary resetKey={location.pathname}>
-        <Routes>
-          <Route path="/" element={<GigsPage />} />
-          <Route path="/gigs/:id" element={<GigPage />} />
-          <Route path="/songs" element={<SongsPage />} />
-          <Route path="/songs/new" element={<SongFormPage />} />
-          <Route path="/songs/:id/edit" element={<SongFormPage />} />
-          <Route path="/songs/:id" element={<SongPage />} />
-          <Route path="/tracks" element={<TracksPage />} />
-          <Route path="/tools" element={<ToolsPage />} />
-          <Route path="*" element={<Placeholder title="Not found" />} />
-        </Routes>
+        {waits ? (
+          state.is === "unreachable" && <CantReachSite onRetry={reload} />
+        ) : (
+          // One list, so a page that stays open (a name half typed at /hq/new) isn't drawn anew when more of them open.
+          <Routes>
+            <Route path="/tools" element={<ToolsPage />} />
+            {/* From a link in an email, which can belong to another login. */}
+            <Route path="/confirm" element={<EmailLinkPage />} />
+            <Route path="/new-password" element={<EmailLinkPage />} />
+            {!me && <Route path="/forgot" element={<WelcomePage />} />}
+            {(!me || named) && (
+              <>
+                <Route path="/join" element={<JoinPage />} />
+                <Route path="/join/:code" element={<JoinPage />} />
+              </>
+            )}
+            {named && (
+              <>
+                <Route path="/hq/new" element={<CreateHqPage />} />
+                <Route path="/account" element={<AccountPage />} />
+              </>
+            )}
+            {hqOpen && (
+              <>
+                <Route path="/" element={<GigsPage />} />
+                <Route path="/gigs/:id" element={<GigPage />} />
+                <Route path="/songs" element={<SongsPage />} />
+                <Route path="/songs/new" element={<SongFormPage />} />
+                <Route path="/songs/:id/edit" element={<SongFormPage />} />
+                <Route path="/songs/:id" element={<SongPage />} />
+                <Route path="/tracks" element={<TracksPage />} />
+                <Route path="/hq" element={<HqPage />} />
+              </>
+            )}
+            <Route path="*" element={otherwise(me, hq)} />
+          </Routes>
+        )}
       </ErrorBoundary>
     </NowPlayingProvider>
   );

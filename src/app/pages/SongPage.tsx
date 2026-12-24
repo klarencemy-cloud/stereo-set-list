@@ -34,6 +34,7 @@ import {
 import { usePageTitle } from "../components/usePageTitle";
 import { useFontSize } from "../components/useFontSize";
 import { useShownRecord } from "../components/useShownRecord";
+import { useOtherHq } from "../components/useOtherHq";
 import { usePanelFocus } from "../components/usePanelFocus";
 import { useSwipe } from "../components/useSwipe";
 import { useShowChords } from "../components/useShowChords";
@@ -61,6 +62,7 @@ export default function SongPage() {
     save: api.updateSong,
     remember: rememberSong,
     loadFailed: "Could not load this song.",
+    elsewhere: useOtherHq("songs"),
   });
   const song = shown.record;
   usePageTitle(song?.title ?? place?.title);

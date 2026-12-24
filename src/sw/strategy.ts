@@ -1,9 +1,10 @@
 // Caching rules for the service worker, kept free of worker globals so they can be tested in Node.
 
 export const SHELL_CACHE = "stereo-set-shell-v1";
-export const API_CACHE = "stereo-set-api-v1";
+/** The band's songs, gigs and cover photos. "-v2" since each HQ has its own addresses: copies under the old ones go. */
+export const API_CACHE = "stereo-set-api-v2";
 /** Pieces of streamed mp3s, so playing a song again doesn't fetch it again. */
-export const AUDIO_CACHE = "stereo-set-audio-v1";
+export const AUDIO_CACHE = "stereo-set-audio-v2";
 /**
  * The size of each stored piece of an mp3, as the server cuts its answers. A copy of CHUNK_SIZE in
  * src/shared/types.ts: this file can't import it (sw.js must stay one file), so a test pins the two.
@@ -25,41 +26,56 @@ export interface CacheLike {
   put(key: string, res: Response): Promise<void>;
 }
 
-export type Route = "asset" | "api" | "audio" | "cover" | "logo" | "mutate" | "navigate" | "pass";
+export type Route = "asset" | "api" | "audio" | "cover" | "logo" | "mutate" | "navigate" | "watch" | "pass";
 
 /** The band's logo in the top bar, and in place of a gig cover photo that can't load. */
 const LOGOS = ["/logo-64.png", "/logo-192.png"];
 
-const CACHED_API = /^\/api\/(songs|gigs)(\/[^/]+)?$/;
+/** An address in an HQ: the HQ's own part ("/api/hq/h1/"), and the rest ("songs/s1"). Both "" for any other address. */
+function inHq(path: string): { hq: string; rest: string } {
+  const m = /^(\/api\/hq\/[^/]+)(?:\/(.*))?$/.exec(path);
+  return m ? { hq: `${m[1]}/`, rest: m[2] ?? "" } : { hq: "", rest: "" };
+}
+
+// What is kept, by the `rest` of its address.
+const CACHED_API = /^(songs|gigs)(\/[^/]+)?$/;
 
 /** A gig cover photo. Its id changes whenever the photo does, so a saved copy never goes out of date. */
-const COVER = /^\/api\/covers\/[^/]+$/;
+const COVER = /^covers\/[^/]+$/;
 
 /** A track's streamed mp3. */
-const TRACK_AUDIO = /^\/api\/tracks\/[^/]+\/audio$/;
+const TRACK_AUDIO = /^tracks\/[^/]+\/audio$/;
 
 /** Changes to a recording: they also change its song page and the song list. */
-const TRACK_CHANGE = /^\/api\/tracks\/[^/]+(\/(song|parts\/\d+))?$/;
+const TRACK_CHANGE = /^tracks\/[^/]+(\/(song|parts\/\d+))?$/;
 
 export function routeFor(method: string, url: URL, isNavigation: boolean, origin: string): Route {
   if (url.origin !== origin) return "pass";
   // Songs and gigs are cached: tracks are large mp3s, and import goes to another site.
   // Changing a track still counts as a mutation, so the saved songs it touches are marked outdated.
-  const cachedApi = CACHED_API.test(url.pathname);
-  if (method !== "GET") return cachedApi || TRACK_CHANGE.test(url.pathname) ? "mutate" : "pass";
+  const { rest } = inHq(url.pathname);
+  const cachedApi = CACHED_API.test(rest);
+  // Any other answer is only looked at, as it can say that copies must go (`copiesToForget`). Not one opened in a tab:
+  // logging in with Google goes there and back that way, and is the browser's own business.
+  const isApi = url.pathname.startsWith("/api/");
+  const notKept = isApi && !isNavigation ? "watch" : "pass";
+  if (method !== "GET") return cachedApi || TRACK_CHANGE.test(rest) ? "mutate" : notKept;
   if (url.pathname.startsWith("/assets/")) return "asset";
   if (LOGOS.includes(url.pathname)) return "logo";
-  if (COVER.test(url.pathname)) return "cover";
-  if (TRACK_AUDIO.test(url.pathname)) return "audio";
+  if (COVER.test(rest)) return "cover";
+  if (TRACK_AUDIO.test(rest)) return "audio";
   if (cachedApi) return "api";
   // Other /api/ paths opened in a tab (an mp3 part, say) are not the app page.
-  return isNavigation && !url.pathname.startsWith("/api/") ? "navigate" : "pass";
+  return isNavigation && !isApi ? "navigate" : notKept;
 }
 
-/** A song, gig or list on its way from the server, and what a change has done to it since it was asked for. */
-interface Read {
+/**
+ * Something on its way from the server that may be saved, and what has happened to it since it was asked for: a change, or
+ * its copies being forgotten. Forgotten is final: it is never saved, whatever else happens.
+ */
+export interface Read {
   key: string;
-  overtaken?: "changed" | "deleted";
+  overtaken?: "changed" | "deleted" | "forgotten";
 }
 
 /**
@@ -67,6 +83,17 @@ interface Read {
  * stopped takes its reads with it, and a new version takes over only once this one has none left (`background` in readApi).
  */
 const reads = new Set<Read>();
+
+/** Does `work`, which loads and may save `key`, as one of the `reads`. */
+export async function underway<T>(key: string, work: (read: Read) => Promise<T>): Promise<T> {
+  const read: Read = { key };
+  reads.add(read);
+  try {
+    return await work(read);
+  } finally {
+    reads.delete(read);
+  }
+}
 
 let lastTurn: Promise<unknown> = Promise.resolve();
 
@@ -82,7 +109,8 @@ const arrived = (res: Response) => res.clone().arrayBuffer().catch(() => {});
 
 /**
  * Saves the answer to a read. One overtaken by a change is older than what the change left, so it never replaces a saved
- * copy. With none saved it is kept, marked outdated: it still opens the gig without signal. Unless the change deleted it.
+ * copy. With none saved it is kept, marked outdated: it still opens the gig without signal. Unless the change deleted it,
+ * or its copies were forgotten.
  */
 async function saveRead(read: Read, res: Response, cache: CacheLike, makeRoom?: () => Promise<boolean>): Promise<void> {
   await arrived(res);
@@ -98,7 +126,8 @@ async function saveRead(read: Read, res: Response, cache: CacheLike, makeRoom?: 
  * version isn't known or doesn't fit, the old copy is only marked outdated, as are the other copies the change touches
  * (`othersStaleAfter`). Marked, never dropped: without signal at the gig, an old list still opens the gig, and no list at
  * all doesn't. Reads still on their way that the change touches are told so (`saveRead`). `makeRoom` is asked to drop
- * something when storage is full.
+ * something when storage is full. `change` is the change itself as one of the `reads`: nothing of it is kept when the
+ * copies were forgotten before its answer came.
  */
 export async function afterChange(
   method: string,
@@ -106,11 +135,13 @@ export async function afterChange(
   res: Response,
   cache: AudioCacheLike,
   makeRoom?: () => Promise<boolean>,
+  change?: Read,
 ): Promise<void> {
   await arrived(res);
   await inTurn(async () => {
+    if (change?.overtaken === "forgotten") return;
     const saved = (await cache.keys()).map((r) => new URL(r.url).pathname);
-    const item = CACHED_API.exec(url.pathname)?.[2] ? url.pathname : null;
+    const item = CACHED_API.exec(inHq(url.pathname).rest)?.[2] ? url.pathname : null;
     const current = item && method === "PUT" ? await versionIn(res) : null;
     if (item && current && !(await store(cache, item, current, makeRoom))) {
       // No room beside the old copy, which mustn't pass for the new one: it goes, and may leave room enough.
@@ -122,6 +153,7 @@ export async function afterChange(
     const stale = new Set(await othersStaleAfter(method, url.pathname, res, [...saved, ...[...reads].map((read) => read.key)]));
     if (item && !current) stale.add(item);
     for (const read of reads) {
+      if (read.overtaken === "forgotten") continue;
       if (read.key === item && method === "DELETE") read.overtaken = "deleted";
       else if (read.key === item || stale.has(read.key)) read.overtaken ??= "changed";
     }
@@ -154,28 +186,30 @@ async function markOutdated(cache: CacheLike, key: string, makeRoom?: () => Prom
 
 /**
  * What a change makes out of date besides the song or gig it names: the paths of lists, songs and gigs. `answer` is the
- * server's to the change, `known` the paths this phone has copies of, or is reading now.
+ * server's to the change, `known` the paths this phone has copies of, or is reading now. Only ever in the change's own HQ.
  * The app has the same rule for its own copies (the `Change` each method of src/app/api.ts gives), which this file can't
  * import (sw.js must stay one file): tests/sw/changes.test.ts fails when the two disagree.
  */
 async function othersStaleAfter(method: string, path: string, answer: Response, known: string[]): Promise<string[]> {
-  if (path.startsWith("/api/gigs")) return ["/api/gigs"];
+  const { hq, rest } = inHq(path);
+  const [songs, gigs] = [`${hq}songs`, `${hq}gigs`];
+  if (rest.startsWith("gigs")) return [gigs];
   if (method === "DELETE") {
     // A deleted song leaves every setlist. A deleted recording takes its song along, and nothing here says which one.
-    const anySong = TRACK_CHANGE.test(path);
-    return ["/api/songs", ...known.filter((p) => p.startsWith("/api/gigs") || (anySong && p.startsWith("/api/songs")))];
+    const anySong = TRACK_CHANGE.test(rest);
+    return [songs, ...known.filter((p) => p.startsWith(gigs) || (anySong && p.startsWith(songs)))];
   }
-  return ["/api/songs", ...(await songsIn(path, answer)).map((id) => `/api/songs/${id}`)];
+  return [songs, ...(await songsIn(rest, answer)).map((id) => `${songs}/${id}`)];
 }
 
-/** The ids of the songs a change reached that its address doesn't name: an import's, or a recording's own. */
-async function songsIn(path: string, answer: Response): Promise<string[]> {
-  const isImport = path === "/api/songs/batch";
-  if (!isImport && !TRACK_CHANGE.test(path)) return [];
+/** The ids of the songs a change reached that its address (`rest`, within its HQ) doesn't name: an import's, or a recording's own. */
+async function songsIn(rest: string, answer: Response): Promise<string[]> {
+  const isImport = rest === "songs/batch";
+  if (!isImport && !TRACK_CHANGE.test(rest)) return [];
   // An uploaded part is answered with nothing at all.
   const body = await answer.clone().json().catch(() => null);
   if (isImport) return Array.isArray(body) ? body.map((song) => song.id) : [];
-  const id = path.endsWith("/song") ? body?.id : body?.songId;
+  const id = rest.endsWith("/song") ? body?.id : body?.songId;
   return id ? [id] : [];
 }
 
@@ -191,11 +225,67 @@ const keyOf = (entry: { url: string }) => {
   return u.pathname + u.search;
 };
 
+/**
+ * What an answer means for the saved copies: all of them go, one HQ's (its "/api/hq/<id>/" prefix), or none. By status and
+ * code together: a role that isn't enough is a 403 too, and an ended invite a 410. The app has the same rule for what it
+ * shows (accessLost in src/app/api.ts).
+ */
+export function copiesToForget(method: string, path: string, status: number, code: string | undefined): "all" | string | null {
+  const done = status >= 200 && status < 300;
+  if (status === 401 && code === "login") return "all";
+  if (done && ((method === "POST" && path === "/api/auth/logout") || (method === "DELETE" && path === "/api/me"))) return "all";
+  const { hq, rest } = inHq(path);
+  if (!hq) return null;
+  const refused = (status === 403 && code === "not-member") || (status === 410 && code === "deleted");
+  const ended = done && ((method === "POST" && rest === "leave") || (method === "DELETE" && rest === ""));
+  return refused || ended ? hq : null;
+}
+
+/** Opens one of the caches by its name. */
+type OpenCache = (name: string) => Promise<AudioCacheLike>;
+
+/**
+ * Deletes the saved copies that `goes` picks, and sees to it that nothing on its way is saved in their place. The reads are
+ * told first and at once: that needs no storage, so it holds when the caches can't be reached, and none slips by while they
+ * are listed. Never fails: a cache or a copy that is stuck doesn't keep the others. Not to be called from within a turn,
+ * which it would then wait for forever.
+ */
+async function forget(goes: (key: string) => boolean, open: OpenCache): Promise<void> {
+  for (const read of reads) if (goes(read.key)) read.overtaken = "forgotten";
+  const clear = async (name: string) => {
+    const cache = await open(name);
+    const keys = (await cache.keys()).map(keyOf).filter(goes);
+    await Promise.allSettled(keys.map((key) => cache.delete(key)));
+  };
+  await inTurn(() => Promise.allSettled([API_CACHE, AUDIO_CACHE].map(clear)));
+}
+
+/** Forgets every HQ's copies, or those of the one `copiesToForget` named. */
+export const forgetCopies = (which: "all" | string, open: OpenCache): Promise<void> =>
+  forget((key) => which === "all" || key.startsWith(which), open);
+
+/** Whether a request, once done, gives this person an HQ: one they made, joined or brought back. */
+export const gainsHq = (method: string, path: string): boolean =>
+  method === "POST" && (path === "/api/hq" || /^\/api\/invites\/[^/]+\/join$/.test(path) || inHq(path).rest === "restore");
+
+/**
+ * Forgets every HQ that `me`, the answer to GET /api/me, doesn't list, or lists as deleted: someone can be removed from an
+ * HQ they don't have open. An answer without a list says nothing.
+ */
+export async function forgetHqsNotIn(me: unknown, open: OpenCache): Promise<void> {
+  const hqs = (me as { hqs?: unknown } | null)?.hqs;
+  if (!Array.isArray(hqs)) return;
+  const mine = new Set(hqs.filter((hq) => !hq.deleted).map((hq) => `/api/hq/${encodeURIComponent(hq.id)}/`));
+  await forget((key) => {
+    const { hq } = inHq(key);
+    return hq !== "" && !mine.has(hq);
+  }, open);
+}
+
 /** The saved pieces a change to a track makes useless: all of a deleted track's. */
 export function savedAudioToDrop(method: string, url: URL, savedKeys: string[]): string[] {
-  const track = url.pathname.match(/^\/api\/tracks\/([^/]+)$/);
-  if (method !== "DELETE" || !track) return [];
-  return savedKeys.filter((k) => k.startsWith(`/api/tracks/${track[1]}/audio?`));
+  if (method !== "DELETE" || !/^tracks\/[^/]+$/.test(inHq(url.pathname).rest)) return [];
+  return savedKeys.filter((k) => k.startsWith(`${url.pathname}/audio?`));
 }
 
 /** "bytes 0-99/500" -> [0, 99, 500]. */
@@ -205,7 +295,7 @@ function contentRange(res: Response): [number, number, number] | null {
 }
 
 /**
- * A byte range of a track's mp3 (`path` is /api/tracks/:id/audio). From a saved piece when the
+ * A byte range of a track's mp3 (`path` is /api/hq/:hqId/tracks/:id/audio). From a saved piece when the
  * range starts in one; otherwise from the network, exactly as asked, and an answer that is one
  * whole piece is saved in the background (via `background`) so it never slows the player.
  * Requests with no start (no Range, or a range from the end) always go to the network.
@@ -235,12 +325,15 @@ export async function serveTrackAudio(
     return new Response(bytes, { status: 206, headers });
   }
 
-  const res = await load();
-  const got = res.status === 206 ? contentRange(res) : null;
-  const wholePiece =
-    got && got[0] === part * AUDIO_PART_SIZE && (got[1] - got[0] + 1 === AUDIO_PART_SIZE || got[1] === got[2] - 1);
-  if (wholePiece) background(saveAudioPiece(cache, key, res.clone()));
-  return res;
+  return underway(key, async (loading) => {
+    const res = await load();
+    const got = res.status === 206 ? contentRange(res) : null;
+    const wholePiece =
+      got && got[0] === part * AUDIO_PART_SIZE && (got[1] - got[0] + 1 === AUDIO_PART_SIZE || got[1] === got[2] - 1);
+    // The saving goes on after the player has its answer, so it is a read of its own.
+    if (wholePiece && loading.overtaken !== "forgotten") background(underway(key, (saving) => saveAudioPiece(cache, saving, res.clone())));
+    return res;
+  });
 }
 
 /** The song an audio key belongs to. */
@@ -265,13 +358,18 @@ export async function dropOldestTrack(cache: AudioCacheLike, keep?: string): Pro
   return true;
 }
 
-/** Saves one piece, then drops the songs saved longest ago beyond `MAX_SAVED_TRACKS`. */
-async function saveAudioPiece(cache: AudioCacheLike, key: string, res: Response): Promise<void> {
-  // The Cache API refuses partial (206) answers: save the same bytes and headers as a 200.
-  // Its Content-Range still says where the piece sits in the file.
-  await store(cache, key, new Response(res.body, { status: 200, headers: res.headers }), () => dropOldestTrack(cache, songOf(key)));
-  const { keys, songs } = await savedTracks(cache);
-  await dropTracks(cache, keys, songs.slice(0, Math.max(0, songs.length - MAX_SAVED_TRACKS)));
+/** Saves one piece, unless its copies were forgotten, then drops the songs saved longest ago beyond `MAX_SAVED_TRACKS`. */
+async function saveAudioPiece(cache: AudioCacheLike, read: Read, res: Response): Promise<void> {
+  await arrived(res);
+  await inTurn(async () => {
+    if (read.overtaken === "forgotten") return;
+    // The Cache API refuses partial (206) answers: save the same bytes and headers as a 200.
+    // Its Content-Range still says where the piece sits in the file.
+    const piece = new Response(res.body, { status: 200, headers: res.headers });
+    await store(cache, read.key, piece, () => dropOldestTrack(cache, songOf(read.key)));
+    const { keys, songs } = await savedTracks(cache);
+    await dropTracks(cache, keys, songs.slice(0, Math.max(0, songs.length - MAX_SAVED_TRACKS)));
+  });
 }
 
 /**
@@ -297,13 +395,23 @@ async function store(cache: CacheLike, key: string, res: Response, makeRoom?: ()
  */
 const isPage = (res: Response) => (res.headers.get("Content-Type") ?? "").includes("text/html");
 
-/** For files whose names change on every build: once saved, they never change. */
-export async function cacheFirst(key: string, cache: CacheLike, load: () => Promise<Response>): Promise<Response> {
+/** For files whose names change on every build: once saved, they never change. `save`, if given, stores one in its own way. */
+export async function cacheFirst(
+  key: string,
+  cache: CacheLike,
+  load: () => Promise<Response>,
+  save: (res: Response) => Promise<unknown> = (res) => store(cache, key, res),
+): Promise<Response> {
   const saved = await cache.match(key);
   if (saved && !isPage(saved)) return saved;
   const res = await load();
-  if (!isPage(res)) await store(cache, key, res);
+  if (!isPage(res)) await save(res);
   return res;
+}
+
+/** A cover photo: cacheFirst, but one of the `reads`, so it isn't saved after its copies were forgotten. */
+export function readCover(key: string, cache: CacheLike, load: () => Promise<Response>): Promise<Response> {
+  return underway(key, (read) => cacheFirst(key, cache, load, (res) => saveRead(read, res, cache)));
 }
 
 /**
@@ -375,9 +483,17 @@ export async function readApi(
 ): Promise<Response> {
   const read: Read = { key };
   reads.add(read);
+  // Looked at after the copy is found: the server may have refused this very request in the meantime.
+  const saved: CacheLike = {
+    match: async (k) => {
+      const copy = await cache.match(k);
+      return read.overtaken === "forgotten" ? undefined : copy;
+    },
+    put: (k, r) => cache.put(k, r),
+  };
   const res = await networkFirst(
     key,
-    cache,
+    saved,
     load,
     fresh ? Infinity : NETWORK_TIMEOUT_MS,
     (r) => saveRead(read, r, cache, makeRoom),
@@ -387,7 +503,7 @@ export async function readApi(
     },
   );
   if (res.status < 500 || fresh) return res;
-  return (await cache.match(key)) ?? res;
+  return (await saved.match(key)) ?? res;
 }
 
 /**

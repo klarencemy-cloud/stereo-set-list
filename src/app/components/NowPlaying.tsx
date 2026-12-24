@@ -27,15 +27,16 @@ export function useNowPlaying(): NowPlayingApi {
 
 /**
  * Band recordings started on Original Songs play here, in one card that floats over every page: it lives above the routes, so changing
- * tab doesn't stop the song. One song at a time; the X stops it.
+ * tab doesn't stop the song. One song at a time; the X stops it. Without an HQ open (`hqOpen`) there is no card: it plays
+ * band data.
  */
-export function NowPlayingProvider({ children }: { children: ReactNode }) {
+export function NowPlayingProvider({ hqOpen, children }: { hqOpen: boolean; children: ReactNode }) {
   const [now, setNow] = useState<NowPlayingTrack | null>(null);
   // Counts presses of Play: each one gets a fresh player, so playing the same song again starts it over.
   const [plays, setPlays] = useState(0);
 
   // Room under every page, so the card never covers the last row.
-  const showing = now !== null;
+  const showing = now !== null && hqOpen;
   useEffect(() => {
     if (!showing) return;
     document.body.classList.add("has-player");
@@ -59,7 +60,7 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
   return (
     <NowPlayingContext.Provider value={api}>
       {children}
-      {now && <NowPlayingCard key={plays} now={now} onClose={api.stop} />}
+      {showing && <NowPlayingCard key={plays} now={now} onClose={api.stop} />}
     </NowPlayingContext.Provider>
   );
 }

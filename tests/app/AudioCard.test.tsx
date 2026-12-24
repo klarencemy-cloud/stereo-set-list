@@ -61,7 +61,7 @@ describe("AudioCard when the recording couldn't be fetched", () => {
     const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     try {
-      render(<AudioCard label="Recording" url="/api/tracks/t1/audio" onClose={vi.fn()} />);
+      render(<AudioCard label="Recording" url="/api/hq/h1/tracks/t1/audio" onClose={vi.fn()} />);
       fireEvent.click(screen.getByRole("button", { name: "Resume" }));
       expect(load).not.toHaveBeenCalled();
       fireEvent.error(audio());
@@ -85,7 +85,7 @@ describe("AudioCard when the recording couldn't be fetched", () => {
     const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     try {
-      render(<AudioCard label="Recording" url="/api/tracks/t1/audio" onClose={vi.fn()} />);
+      render(<AudioCard label="Recording" url="/api/hq/h1/tracks/t1/audio" onClose={vi.fn()} />);
       Object.defineProperty(audio(), "currentTime", { configurable: true, writable: true, value: 42 });
       fireEvent.timeUpdate(audio());
       fireEvent.error(audio());
