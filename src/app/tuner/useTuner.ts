@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createAudioContext, setMicrophoneAudio } from "../audio";
+import { useHere } from "../components/useHere";
 import { analysisSize, detectPitch } from "./pitch";
 import { createSmoother } from "./smooth";
 
@@ -32,7 +33,8 @@ export function useTuner() {
   const [reading, setReading] = useState<{ freq: number | null; at: number }>({ freq: null, at: 0 });
   const [error, setError] = useState("");
   const running = useRef<Running | null>(null);
-  const alive = useRef(true);
+  // Before the effect that stops: by then this must already say no.
+  const here = useHere();
 
   const stop = useCallback(() => {
     const r = running.current;
@@ -43,20 +45,14 @@ export function useTuner() {
       r.ctx.close().catch(() => {});
       setMicrophoneAudio(false);
     }
-    if (alive.current) {
+    if (here.current) {
       setListening(false);
       setReading({ freq: null, at: Date.now() });
     }
   }, []);
 
   // Leaving the page turns the microphone off.
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      stop();
-    };
-  }, [stop]);
+  useEffect(() => stop, [stop]);
 
   async function start() {
     if (running.current || starting) return;
@@ -80,7 +76,7 @@ export function useTuner() {
       return;
     }
     const ctx = createAudioContext();
-    if (!alive.current || !ctx) {
+    if (!here.current || !ctx) {
       stream.getTracks().forEach((t) => t.stop());
       ctx?.close().catch(() => {});
       setMicrophoneAudio(false);

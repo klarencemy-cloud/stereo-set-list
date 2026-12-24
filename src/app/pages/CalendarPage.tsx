@@ -6,7 +6,7 @@ import { byDate, calendarItems, monthStart, type CalendarItem, type EventItem } 
 import { calendarPlace, type CalendarState } from "../calendarPlace";
 import { monthInSight, placeOf, stickPoint } from "../calendarScroll";
 import { formatMonth, todayISO } from "../formatDate";
-import { editList, useList } from "../listCache";
+import { useList } from "../listCache";
 import { ChangeLink, Dot, OfflineNote } from "../components/CalendarBits";
 import CalendarList from "../components/CalendarList";
 import CalendarMonth from "../components/CalendarMonth";
@@ -27,11 +27,13 @@ export default function CalendarPage() {
   // What the page that led here asked for, once.
   const [asked] = useState(() => location.state as CalendarState | null);
   const { list: gigs, error: gigsError } = useList("gigs");
-  const { list: events, setList: setEvents, error: eventsError } = useList("events");
+  const { list: events, edit: editEvents, error: eventsError } = useList("events");
   const { list: categories, error: categoriesError } = useList("categories");
   const [status, setStatus] = useState({ text: asked?.status ?? "" });
   const [asksFor, setSheet] = useState<Sheet | null>(null);
   const sending = useSend();
+  // A failure that came after the sheet it was about was closed.
+  const [lateError, setLateError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   // What the first sheet was opened from: a sheet can lead to another, whose own opener is then gone.
   const opener = useRef<HTMLElement | null>(null);
@@ -53,7 +55,7 @@ export default function CalendarPage() {
   // For what comes back after an await: by then another sheet can be open.
   const showing = useRef(sheet);
   showing.current = sheet;
-  const error = gigsError || eventsError || categoriesError || (sheet ? "" : sending.error);
+  const error = gigsError || eventsError || categoriesError || lateError;
 
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -64,7 +66,10 @@ export default function CalendarPage() {
   }, [sheet]);
 
   function open(next: Sheet) {
-    if (!sheet) opener.current = document.activeElement as HTMLElement | null;
+    if (!sheet) {
+      opener.current = document.activeElement as HTMLElement | null;
+      setLateError("");
+    }
     sending.refuse("");
     setSheet(next);
   }
@@ -86,9 +91,13 @@ export default function CalendarPage() {
           opener.current = null;
           close();
         }
-        editList("events", (rows) => rows.filter((row) => row.id !== id));
-        setEvents((rows) => rows && rows.filter((row) => row.id !== id));
+        editEvents((rows) => rows.filter((row) => row.id !== id));
         setStatus({ text: `Deleted "${title}".` });
+      },
+      late: (failure) => {
+        if (showing.current === sent) return false;
+        setLateError(`Could not delete "${title}". ${failure}`);
+        return true;
       },
     });
   }

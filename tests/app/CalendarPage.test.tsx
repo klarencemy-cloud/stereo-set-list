@@ -134,6 +134,19 @@ describe("an event", () => {
     expect(await day(/New set/)).toBeInTheDocument();
   });
 
+  it("says which delete failed on the page, not in a sheet opened meanwhile", async () => {
+    let refuse!: (e: unknown) => void;
+    mocked.deleteEvent.mockReturnValue(new Promise<void>((_, reject) => (refuse = reject)));
+    await openEvent();
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
+    fireEvent.click(sheet().getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await day(/^Thursday 31 December/));
+    await act(async () => refuse(new ApiError(500, "The server had a problem.")));
+    expect(sheet().queryByText(/The server had a problem/)).toBeNull();
+    expect(screen.getByText('Could not delete "New set". The server had a problem.')).toBeInTheDocument();
+  });
+
   it("leaves a sheet opened meanwhile alone when a slow delete arrives", async () => {
     let deleted!: () => void;
     mocked.deleteEvent.mockReturnValue(new Promise<void>((resolve) => (deleted = resolve)));

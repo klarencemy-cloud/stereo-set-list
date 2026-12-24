@@ -12,6 +12,10 @@ const wordOf = (colour: CategoryColour) => colour[0].toUpperCase() + colour.slic
 /** What styles.css colours an element and what is in it by; a gig has the site's own colour. */
 export const colourAs = (colour: CategoryColour | "gig") => ({ "data-colour": colour });
 
+export const coloursOf = (item: ItemLooks) => colourAs(item.kind === "gig" ? "gig" : item.category.colour);
+
+export const CHANGES_NEED_INTERNET = "Changes need internet.";
+
 /** "Friday 25 December (today)" */
 export const dayName = (date: string, today: string) => `${formatLongDate(date)}${date === today ? " (today)" : ""}`;
 
@@ -26,7 +30,7 @@ export function Dot({ colour }: { colour: CategoryColour }) {
 /** One gig or event in a day of the month. */
 export function ItemBar({ item }: { item: ItemLooks }) {
   return (
-    <span className="cal-bar" {...colourAs(item.kind === "gig" ? "gig" : item.category.colour)}>
+    <span className="cal-bar" {...coloursOf(item)}>
       {item.kind === "gig" && <TicketIcon size={12} />}
       {item.start && <span className="cal-bar-time">{item.start}</span>}
       <span className="cal-bar-name">{item.title}</span>
@@ -89,7 +93,7 @@ export function OfflineNote() {
   return (
     <div className="cal-note">
       <b>No internet</b>
-      This is what this phone last loaded. Changes need internet.
+      This is what this phone last loaded. {CHANGES_NEED_INTERNET}
     </div>
   );
 }

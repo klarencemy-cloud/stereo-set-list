@@ -10,6 +10,8 @@ export interface ToSend {
   says?: string;
   /** What to say about a failure: null when nothing (it was dealt with), undefined for the usual words. */
   explain?: (e: unknown) => string | null | undefined;
+  /** Takes the words of a failure that came after its sheet was closed, and says so with true: they aren't said here. */
+  late?: (failure: string) => boolean;
 }
 
 export interface Sending {
@@ -35,7 +37,7 @@ export function useSend(firstError = ""): Sending {
     setSaid(nextSaid);
   }
 
-  async function send({ toDo, work, says, explain }: ToSend) {
+  async function send({ toDo, work, says, explain, late }: ToSend) {
     if (underway.current) return;
     underway.current = true;
     setBusy(true);
@@ -45,7 +47,8 @@ export function useSend(firstError = ""): Sending {
       say("", says);
     } catch (e) {
       const words = explain?.(e);
-      say(words === undefined ? failureOf(e, toDo) : (words ?? ""));
+      const failure = words === undefined ? failureOf(e, toDo) : (words ?? "");
+      say(failure && late?.(failure) ? "" : failure);
     }
     underway.current = false;
     setBusy(false);

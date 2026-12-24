@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarItems, itemFacts, kindName, monthStart, monthWeeks, timeWords } from "../../src/app/calendarItems";
+import { calendarItems, itemFacts, categoryWord, monthStart, monthWeeks, timeWords } from "../../src/app/calendarItems";
 import { formatDateNear, formatDayMonth, formatFullDate, formatLongDate, formatMonth, formatShortDate, shortParts } from "../../src/app/formatDate";
 import { FIRST_CATEGORIES } from "../../src/shared/calendar";
 import type { CalendarEvent } from "../../src/shared/calendar";
@@ -22,7 +22,7 @@ describe("calendarItems", () => {
 
   it("gives an event its category, and calls a gig a gig", () => {
     const [aGig, anEvent] = calendarItems([gig("g", "2026-12-31")], [event("e", "2026-12-31", "", { categoryId: FIRST_CATEGORIES[1].id })], FIRST_CATEGORIES);
-    expect([aGig, anEvent].map(kindName)).toEqual(["Gig", "Recording"]);
+    expect([aGig, anEvent].map(categoryWord)).toEqual(["Gig", "Recording"]);
     expect(anEvent).toMatchObject({ category: { name: "Recording", colour: "orange" } });
   });
 

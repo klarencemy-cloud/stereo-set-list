@@ -2,6 +2,7 @@ import { addDays, categoryOf } from "../shared/calendar";
 import type { CalendarEvent, Category, CategoryInput } from "../shared/calendar";
 import type { Gig } from "../shared/types";
 import { gigSongIds, songCountText } from "./components/gigSongs";
+import { timePlaceOf } from "./timePlace";
 
 export interface GigItem {
   kind: "gig";
@@ -38,8 +39,7 @@ const gigItem = (gig: Gig): GigItem => ({
   kind: "gig",
   title: gig.name,
   date: gig.date,
-  start: gig.start ?? "",
-  location: gig.location ?? "",
+  ...timePlaceOf(gig),
   songs: songCountText(gigSongIds(gig).length),
 });
 
@@ -49,7 +49,7 @@ function eventItem(event: CalendarEvent, categories: readonly Category[]): Event
 }
 
 /** "Gig", or the name of an event's category. */
-export const kindName = (item: ItemLooks) => (item.kind === "gig" ? "Gig" : item.category.name);
+export const categoryWord = (item: ItemLooks) => (item.kind === "gig" ? "Gig" : item.category.name);
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -74,8 +74,8 @@ export const isNextDay = (start: string, end: string) => end !== "" && end < sta
 
 /** The small line under a title. The category's name is left out when the title already says it. */
 export function itemFacts(item: ItemLooks): string {
-  const kind = kindName(item);
-  return [kind === item.title ? "" : kind, timeWords(item), item.location, item.kind === "gig" ? item.songs : ""].filter(Boolean).join(" · ");
+  const category = categoryWord(item);
+  return [category === item.title ? "" : category, timeWords(item), item.location, item.kind === "gig" ? item.songs : ""].filter(Boolean).join(" · ");
 }
 
 /** The items of each date that has any. */

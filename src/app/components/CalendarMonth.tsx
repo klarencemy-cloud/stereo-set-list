@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { kindName, monthStart, monthWeeks, timeWords, type CalendarItem } from "../calendarItems";
+import { categoryWord, monthStart, monthWeeks, timeWords, type CalendarItem } from "../calendarItems";
 import { dayName, ItemBar } from "./CalendarBits";
 
 /** How many gigs and events a day has room for. */
@@ -7,7 +7,7 @@ const SHOWN = 2;
 
 
 function dayWords(date: string, today: string, items: readonly CalendarItem[]): string {
-  const on = items.map((item) => [`${kindName(item)}: ${item.title}`, timeWords(item)].filter(Boolean).join(", "));
+  const on = items.map((item) => [`${categoryWord(item)}: ${item.title}`, timeWords(item)].filter(Boolean).join(", "));
   return [dayName(date, today), ...(on.length ? on : ["nothing on"])].join(". ");
 }
 

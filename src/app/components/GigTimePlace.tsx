@@ -2,17 +2,10 @@ import { useState } from "react";
 import { FIRST_START } from "../../shared/calendar";
 import { LIMITS } from "../../shared/types";
 import type { Gig } from "../../shared/types";
+import { timePlaceOf, type TimePlace } from "../timePlace";
 import { ClockIcon, PinIcon } from "./Icons";
 import { TimePicker } from "./TimePicker";
 
-/** When and where a gig is; "" for what isn't known. */
-export type TimePlace = Required<Pick<Gig, "start" | "location">>;
-
-export const NO_TIME_PLACE: TimePlace = { start: "", location: "" };
-
-export const timePlaceOf = ({ start, location }: Gig): TimePlace => ({ start: start ?? "", location: location ?? "" });
-
-export const sameTimePlace = (a: TimePlace, b: TimePlace) => a.start === b.start && a.location === b.location;
 
 /** The start time and location of a gig in a form. */
 export function GigTimePlaceFields({ value, onChange }: { value: TimePlace; onChange: (value: TimePlace) => void }) {

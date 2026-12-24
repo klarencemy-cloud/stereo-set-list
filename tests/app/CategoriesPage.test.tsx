@@ -28,6 +28,12 @@ describe("CategoriesPage", () => {
     expect(await row("Recording")).toHaveTextContent("Not used yet");
   });
 
+  it("counts an event whose own category is unknown for the one it shows as", async () => {
+    mocked.listEvents.mockResolvedValue([anEvent({ categoryId: "gone" })]);
+    open();
+    expect(await row("Rehearsal")).toHaveTextContent("1 event");
+  });
+
   it("adds one, in a colour that is still free", async () => {
     mocked.createCategory.mockResolvedValue({ id: "c3", name: "Photos", colour: "purple", updatedAt: "x" });
     open();
@@ -98,6 +104,20 @@ describe("CategoriesPage", () => {
     await act(async () => refuse(new ApiError(409, "Someone else changed this category.", { ...REHEARSAL, updatedAt: "c1-v2" })));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText(/Someone else changed this category/)).toBeInTheDocument();
+  });
+
+  it("says which change failed on the page, not in a sheet opened meanwhile", async () => {
+    let refuse!: (e: unknown) => void;
+    mocked.updateCategory.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    typeName("Practice");
+    press("Save");
+    press("Cancel");
+    fireEvent.click(await row("Recording"));
+    await act(async () => refuse(new ApiError(500, "The server had a problem.")));
+    expect(sheet().queryByText(/The server had a problem/)).toBeNull();
+    expect(screen.getByText("Could not change Rehearsal. The server had a problem.")).toBeInTheDocument();
   });
 
   it("moves the events of a category in use before deleting it", async () => {

@@ -33,7 +33,7 @@ export default function EventFormPage() {
   const asked = (useLocation().state as CalendarState | null)?.show;
   // Looked at again when saving: the form can stay open past midnight.
   const [today, setToday] = useState(todayISO);
-  const { list: categories, setList: setCategories, error: categoriesError, reload: reloadCategories } = useList("categories");
+  const { list: categories, setList: setCategories, edit: editCategories, error: categoriesError, reload: reloadCategories } = useList("categories");
   const [form, setForm] = useState<EventForm | null>(() => (id ? null : newForm(asked && asked >= today ? asked : today)));
   const [start, setStart] = useState(form);
   const [loaded, setLoaded] = useState<CalendarEvent | null>(null);
@@ -169,8 +169,8 @@ export default function EventFormPage() {
 
   /** Resolves what to say about it. */
   async function store(boxes: EventForm): Promise<string | undefined> {
-    // One shown because the event's own is unknown was never chosen: saving something else must not change it.
-    const categoryId = loaded && category.id !== boxes.categoryId ? loaded.categoryId : category.id;
+    // Left alone, it stays the event's own, even one that is unknown and shows as another.
+    const categoryId = loaded && boxes.categoryId === loaded.categoryId ? loaded.categoryId : category.id;
     const input = inputOf(boxes, categoryId);
     if (loaded) {
       const changes = changesOf(input, loaded);
@@ -194,12 +194,15 @@ export default function EventFormPage() {
     heading.current?.focus({ preventScroll: true });
   }
 
-  function closeNew() {
-    setNewName(null);
+  function changeNewName(name: string | null) {
+    setNewName(name);
     setNewProblem("");
-    categoryButton.current?.focus();
   }
 
+  function closeNew() {
+    changeNewName(null);
+    categoryButton.current?.focus();
+  }
 
   return (
     <main className="page event-page" ref={page}>
@@ -235,22 +238,18 @@ export default function EventFormPage() {
             button={categoryButton}
             onChoose={(categoryId) => {
               change({ categoryId });
-              setNewName(null);
+              changeNewName(null);
             }}
-            onAdd={() => setNewName("")}
+            onAdd={() => changeNewName("")}
           />
           {newName !== null && (
             <NewCategory
               categories={categories}
               name={newName}
               problem={newProblem}
-              onName={(name) => {
-                setNewName(name);
-                setNewProblem("");
-              }}
+              onName={changeNewName}
               onAdded={(made, stillOpen) => {
-                setCategories((now) => withRow(now ?? [], made));
-                editList("categories", (rows) => withRow(rows, made));
+                editCategories((rows) => withRow(rows, made));
                 if (!stillOpen) return;
                 change({ categoryId: made.id });
                 closeNew();

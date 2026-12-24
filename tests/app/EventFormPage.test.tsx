@@ -250,6 +250,17 @@ describe("its category", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByLabelText("Name of the new category")).toBeNull();
   });
+
+  it("doesn't start the next new category with what was wrong with the last", async () => {
+    await open();
+    await type("Demo");
+    fireEvent.click((await openMenu()).getByRole("menuitem", { name: "Add a category" }));
+    save();
+    expect(screen.getByText("Add this category or cancel it first.")).toBeVisible();
+    fireEvent.click((await openMenu()).getByRole("menuitemradio", { name: "Recording" }));
+    fireEvent.click((await openMenu()).getByRole("menuitem", { name: "Add a category" }));
+    expect(screen.queryByText("Add this category or cancel it first.")).toBeNull();
+  });
 });
 
 describe("editing an event", () => {
@@ -296,6 +307,24 @@ describe("editing an event", () => {
     save();
     await calendar();
     expect(mocked.updateEvent).toHaveBeenCalledWith("e1", { title: "Old set" }, "e1-v1");
+  });
+
+  it("sends the category it shows once the chosen one turned out to be deleted", async () => {
+    const photos = { id: "c3", name: "Photos", colour: "purple" as const, updatedAt: "x" };
+    mocked.listEvents.mockResolvedValue([anEvent({ categoryId: "c2" })]);
+    mocked.listCategories.mockResolvedValue([REHEARSAL, RECORDING, photos]);
+    mocked.updateEvent.mockRejectedValueOnce(new ApiError(400, "That category was deleted. Choose another one."));
+    await edit();
+    const button = () => screen.findByRole("button", { name: /^Category/ });
+    fireEvent.click(await button());
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Photos" }));
+    mocked.listCategories.mockResolvedValue([REHEARSAL, RECORDING]);
+    save();
+    await waitFor(async () => expect(await button()).toHaveTextContent("Rehearsal"));
+    mocked.updateEvent.mockResolvedValue(anEvent());
+    save();
+    await calendar();
+    expect(mocked.updateEvent).toHaveBeenLastCalledWith("e1", { categoryId: "c1" }, "e1-v1");
   });
 
   it("asks the server itself for the event and the categories", async () => {

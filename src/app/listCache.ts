@@ -21,12 +21,12 @@ interface Lists {
 export type ListName = keyof Lists;
 
 const NAMES: ListName[] = ["songs", "gigs", "tracks", "events", "categories"];
-const fetchers: { [N in ListName]: () => Promise<Lists[N]> } = {
+const fetchers: { [N in ListName]: (opts?: { fresh?: boolean }) => Promise<Lists[N]> } = {
   songs: () => api.listSongs(),
   gigs: () => api.listGigs(),
   tracks: () => api.listTracks(),
-  events: () => api.listEvents(),
-  categories: () => api.listCategories(),
+  events: (opts) => api.listEvents(opts),
+  categories: (opts) => api.listCategories(opts),
 };
 const lists = createStore<ListName, Lists[ListName]>((name) => fetchers[name]());
 
@@ -83,11 +83,7 @@ export function refreshList<N extends ListName>(name: N): Promise<Lists[N]> {
  * to something asked before. Kept for the other pages.
  */
 export async function loadFresh<N extends "events" | "categories">(name: N): Promise<Lists[N]> {
-  const ask: { [F in "events" | "categories"]: () => Promise<Lists[F]> } = {
-    events: () => api.listEvents({ fresh: true }),
-    categories: () => api.listCategories({ fresh: true }),
-  };
-  const rows = await ask[name]();
+  const rows = await fetchers[name]({ fresh: true });
   lists.remember(name, rows);
   return rows;
 }
@@ -110,6 +106,8 @@ export interface ListState<T> {
   /** null until the first load arrives. */
   list: T | null;
   setList: Dispatch<SetStateAction<T | null>>;
+  /** Changes the rows, on this page and in the saved list. */
+  edit: (change: (rows: T) => T) => void;
   /** Why the list couldn't be loaded, when there is no list to show. */
   error: string;
   /** Asks the server again, e.g. after this page changed something. */
@@ -126,6 +124,14 @@ export function useList<N extends ListName>(name: N): ListState<Lists[N]> {
     changes.current++;
     setShown(next);
   }, []);
+
+  const edit = useCallback(
+    (change: (rows: Lists[N]) => Lists[N]) => {
+      setList((now) => now && change(now));
+      editList(name, change);
+    },
+    [name, setList],
+  );
 
   /** Shows an answer asked for now, unless the page changes its list before it comes: then it is from before the change. */
   const answers = useCallback(() => {
@@ -152,5 +158,5 @@ export function useList<N extends ListName>(name: N): ListState<Lists[N]> {
     [name, answers],
   );
 
-  return { list, setList, error, reload };
+  return { list, setList, edit, error, reload };
 }

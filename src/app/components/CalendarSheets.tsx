@@ -1,13 +1,13 @@
 import { timeWords, type CalendarItem, type EventItem } from "../calendarItems";
 import { formatFullDate } from "../formatDate";
 import ActionSheet from "./ActionSheet";
-import { ChangeLink, dayName, Dot } from "./CalendarBits";
+import { ChangeLink, CHANGES_NEED_INTERNET, dayName, Dot } from "./CalendarBits";
 import CalendarItemRow from "./CalendarItemRow";
 import { CalendarIcon, ClockIcon, ListIcon, PencilIcon, PinIcon, PlusIcon, TrashIcon } from "./Icons";
 import { useOnline } from "./useOnline";
 import type { Sending } from "./useSend";
 
-const NeedsInternet = () => (useOnline() ? null : <p className="cal-offline muted">Changes need internet.</p>);
+const NeedsInternet = () => (useOnline() ? null : <p className="cal-offline muted">{CHANGES_NEED_INTERNET}</p>);
 
 export function DaySheet({ date, today, items, sending, onEvent, onClose }: {
   date: string;
