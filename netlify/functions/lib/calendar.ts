@@ -110,18 +110,30 @@ export function calendarPart(kv: KV) {
     categoryId: categoryOf(event, categories).id,
   });
 
-  async function moveEvents(moves: (event: CalendarEvent) => boolean, to: string) {
-    const events = (await readAll<CalendarEvent>(kv, EVENTS)).filter(moves);
+  const allEvents = () => readAll<CalendarEvent>(kv, EVENTS);
+
+  /** The events that count for a category, also those it only shows for because their own is gone. */
+  async function eventsIn(id: string): Promise<CalendarEvent[]> {
+    const events = await allEvents();
+    // Read after them: a category added a moment ago would else seem gone.
+    const categories = await listCategories();
+    return events.filter((e) => categoryOf(e, categories).id === id);
+  }
+
+  /** Leaves alone an event whose category was changed since it was read. */
+  async function moveEvents(moves: readonly { id: string; from: string; to: string }[]) {
     await Promise.all(
-      events.map((e) =>
-        modify<CalendarEvent>(kv, eventKey(e.id), (cur) => (moves(cur) ? { ...cur, categoryId: to, updatedAt: nextStamp(cur.updatedAt) } : null)),
+      moves.map(({ id, from, to }) =>
+        modify<CalendarEvent>(kv, eventKey(id), (cur) =>
+          cur.categoryId === from ? { ...cur, categoryId: to, updatedAt: nextStamp(cur.updatedAt) } : null,
+        ),
       ),
     );
   }
 
   return {
     async listEvents(): Promise<CalendarEvent[]> {
-      const [events, categories] = await Promise.all([readAll<CalendarEvent>(kv, EVENTS), listCategories()]);
+      const [events, categories] = await Promise.all([allEvents(), listCategories()]);
       return events.map((e) => shown(e, categories)).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
     },
     /** One event for the date asked for and one for each further week. All of them, or none when a write fails. */
@@ -179,23 +191,28 @@ export function calendarPart(kv: KV) {
     async deleteCategory(id: string, moveTo?: string): Promise<void> {
       const categories = await listCategories();
       findCategory(categories, id);
-      // As it was before: an event whose own category is gone counts for the first one, and that can be this one.
-      const uses = (e: CalendarEvent) => categoryOf(e, categories).id === id;
-      if (moveTo ? moveTo === id : (await readAll<CalendarEvent>(kv, EVENTS)).some(uses)) {
-        throw new ValidationError("Choose another category for its events first.");
-      }
+      const events = await eventsIn(id);
+      if (moveTo ? moveTo === id : events.length > 0) throw new ValidationError("Choose another category for its events first.");
       if (moveTo) {
         assertCategoryExists(moveTo, categories);
-        await moveEvents(uses, moveTo);
+        await moveEvents(events.map((e) => ({ id: e.id, from: e.categoryId, to: moveTo })));
       }
-      await changeCategories((latest) => {
-        findCategory(latest, id);
-        const problem = cantDeleteCategory(latest);
-        if (problem) throw new ValidationError(problem);
-        return latest.filter((c) => c.id !== id);
-      });
-      // An event saved with the category in the meantime.
-      if (moveTo) await moveEvents(uses, moveTo);
+      try {
+        await changeCategories((latest) => {
+          findCategory(latest, id);
+          if (moveTo) assertCategoryExists(moveTo, latest);
+          const problem = cantDeleteCategory(latest);
+          if (problem) throw new ValidationError(problem);
+          return latest.filter((c) => c.id !== id);
+        });
+      } catch (e) {
+        // Refused, so this category stays: its events come back to it.
+        if (moveTo && e instanceof ValidationError) await moveEvents(events.map((event) => ({ id: event.id, from: moveTo, to: id })));
+        throw e;
+      }
+      if (!moveTo) return;
+      const late = (await allEvents()).filter((e) => e.categoryId === id);
+      await moveEvents(late.map((e) => ({ id: e.id, from: id, to: moveTo })));
     },
   };
 }

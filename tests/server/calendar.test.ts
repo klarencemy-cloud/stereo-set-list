@@ -172,6 +172,63 @@ describe("categories", () => {
     expect((await events())[0].categoryId).toBe(made.id);
   });
 
+  /** A store where `act` happens just before the next write to the categories. */
+  function interrupted() {
+    const kv = memoryKV();
+    const store = { ...kv, act: null as null | (() => Promise<unknown>) };
+    store.setTextIfMatch = async (k, v, etag) => {
+      if (k.startsWith("categories/") && store.act) {
+        const act = store.act;
+        store.act = null;
+        await act();
+      }
+      return kv.setTextIfMatch(k, v, etag);
+    };
+    return store;
+  }
+
+  it("leaves alone an event saved in a category added while the first one is being deleted", async () => {
+    const kv = interrupted();
+    const { call, events, event, input, rehearsal, recording } = await withRehearsal({}, kv);
+    // So that the categories are stored, and written over from here on.
+    await call("PUT", `categories/${rehearsal.id}`, { colour: "pink" });
+    let photos!: Category;
+    kv.act = async () => {
+      photos = (await call("POST", "categories", { name: "Photos", colour: "purple" })).body;
+      await call("POST", "events", { ...input, title: "Shoot", categoryId: photos.id });
+    };
+    expect((await call("DELETE", `categories/${rehearsal.id}?moveTo=${recording.id}`)).status).toBe(204);
+    const after = await events();
+    expect(after.find((e) => e.title === "Shoot")!.categoryId).toBe(photos.id);
+    expect(after.find((e) => e.id === event.id)!.categoryId).toBe(recording.id);
+  });
+
+  it("stays, with its events, when the one they go to is deleted meanwhile", async () => {
+    const kv = interrupted();
+    const { call, events, categories, rehearsal, recording } = await withRehearsal({}, kv);
+    const { body: photos } = await call("POST", "categories", { name: "Photos", colour: "purple" });
+    await call("PUT", `events/${(await events())[0].id}`, { categoryId: recording.id });
+    kv.act = () => call("DELETE", `categories/${photos.id}?moveTo=${rehearsal.id}`);
+    expect(await call("DELETE", `categories/${recording.id}?moveTo=${photos.id}`)).toMatchObject({
+      status: 400, body: { message: "That category was deleted. Choose another one." },
+    });
+    expect((await categories()).map((c) => c.name)).toEqual(["Rehearsal", "Recording"]);
+    // The other delete moved it first, so it stays where that put it.
+    expect((await events())[0].categoryId).toBe(rehearsal.id);
+  });
+
+  it("gets its events back when it can't be deleted after all", async () => {
+    const kv = interrupted();
+    const { call, events, rehearsal, recording } = await withRehearsal({}, kv);
+    await call("PUT", `categories/${rehearsal.id}`, { colour: "pink" });
+    const stored = async () => (await kv.getAllText("categories/"))[0];
+    const [key] = await kv.list("categories/");
+    kv.act = async () => kv.setText(key, JSON.stringify(JSON.parse(await stored()).filter((c: Category) => c.id !== recording.id)));
+    expect((await call("DELETE", `categories/${rehearsal.id}?moveTo=${recording.id}`)).status).toBe(400);
+    expect(JSON.parse((await kv.getAllText("events/"))[0]).categoryId).toBe(rehearsal.id);
+    expect((await events())[0].categoryId).toBe(rehearsal.id);
+  });
+
   it("deletes one no event uses, but never the last one", async () => {
     const { call, categories } = setup();
     const [first, second] = await categories();
