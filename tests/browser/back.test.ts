@@ -57,6 +57,12 @@ const keep = (me: Me | null) =>
 
 const open = (path: string) => page.goto(app.url + path);
 const press = (selector: string) => page.locator(selector).click();
+/** Presses what makes the app load a page, and waits for that page: the one that is left can show the same words first. */
+async function pressToLoad(selector: string) {
+  await page.evaluate(() => document.documentElement.setAttribute("data-left", ""));
+  await press(selector);
+  await page.waitForFunction(() => document.readyState === "complete" && !document.documentElement.hasAttribute("data-left"));
+}
 const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
 const path = () => new URL(page.url()).pathname;
 const shows = (words: string) => page.waitForSelector(`::-p-text(${words})`);
@@ -142,7 +148,7 @@ it.each([
   await open("/hq");
   await press(`::-p-xpath(//main//button[contains(., "${row}")])`);
   if (role === "owner") await page.locator(".action-sheet input").fill(mine.name);
-  await press(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${action}"])`);
+  await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${action}"])`);
   await shows(lands);
   await goBack();
   await shows(lands);
@@ -160,7 +166,7 @@ it.each([
   await phoneOf(PERSON);
   await open("/account");
   await press(`::-p-xpath(//main//button[contains(., "${opens}")])`);
-  await press(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${opens}"])`);
+  await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${opens}"])`);
   await shows("Continue with Google");
   await goBack();
   expect(await page.$(".account-page")).toBeNull();
