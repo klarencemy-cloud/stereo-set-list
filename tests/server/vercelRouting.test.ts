@@ -34,6 +34,10 @@ it("every function has a Vercel entry point, and the other way round", () => {
   expect(functionsIn("api")).toEqual(names);
 });
 
+it("there are no more functions than Vercel's free plan allows: one more and nothing is deployed", () => {
+  expect(functionsIn("api").length).toBeLessThanOrEqual(12);
+});
+
 it.each(names)("the entry point for %s hands over the same handler", async (name) => {
   const entry = await import(`../../api/${name}.ts`);
   const netlify = await import(`../../netlify/functions/${name}.ts`);
@@ -60,6 +64,8 @@ it("an HQ's own data goes to the function for it, everything else about an HQ to
   const HQ = "/api/hq/0b1c2d3e-0000-4000-8000-000000000000";
   expect(rewritten(`${HQ}/tracks/T/parts/2`)).toBe("/api/tracks");
   expect(rewritten(`${HQ}/songs`)).toBe("/api/songs");
+  expect(rewritten(`${HQ}/events/E`)).toBe("/api/calendar");
+  expect(rewritten(`${HQ}/categories`)).toBe("/api/calendar");
   expect(rewritten(`${HQ}/members/P`)).toBe("/api/hq");
   expect(rewritten(HQ)).toBe("/api/hq");
   expect(rewritten("/api/invites/K7QM-42XP/join")).toBe("/api/invites");

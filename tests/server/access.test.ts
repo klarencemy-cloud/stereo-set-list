@@ -8,6 +8,7 @@ import {
   type Handler,
   type Site,
 } from "../../netlify/functions/lib/access.js";
+import calendar, { config as calendarConfig } from "../../netlify/functions/calendar.js";
 import covers, { config as coversConfig } from "../../netlify/functions/covers.js";
 import gigs, { config as gigsConfig, makeGigsHandler } from "../../netlify/functions/gigs.js";
 import importLink from "../../netlify/functions/import.js";
@@ -37,7 +38,7 @@ const SONG = { title: "Made Up Song", artist: "Nobody", sourceUrl: null, origina
 
 const { logins } = fakeLogins();
 const live = siteOver(storeKV(), logins);
-const HANDLERS: Record<string, Handler> = { songs, gigs, tracks, covers };
+const HANDLERS: Record<string, Handler> = { songs, gigs, tracks, covers, events: calendar, categories: calendar };
 
 // The live site won't start without a login service. Nothing here calls it.
 beforeEach(() => {
@@ -79,14 +80,31 @@ async function band(site: Site = live) {
   const track = await repo.createTrack({ title: "Made Up Recording", size: 4 });
   await repo.putTrackPart(track.id, 0, new Uint8Array([1, 2, 3, 4]).buffer);
   const cover = await repo.saveCover(JPEG);
-  const ids: Record<string, string> = { songs: song.id, gigs: gig.id, tracks: track.id, covers: cover };
+  const category = await repo.createCategory({ name: "Made Up Category", colour: (await repo.listCategories())[0].colour });
+  const [event] = await repo.createEvents({ title: "Made Up Event", categoryId: category.id, date: "2099-01-01" } as never);
+  const ids: Record<string, string> = {
+    songs: song.id, gigs: gig.id, tracks: track.id, covers: cover, events: event.id, categories: category.id,
+  };
   return { id, owner, repo, ids };
 }
+
+it("one function answers for events and for categories, each at its own address", async () => {
+  const { id, owner, ids } = await band();
+  const read = async (what: string) => (await calendar(ask(`/api/hq/${id}/${what}`, owner))).json();
+  const idsOf = async (what: string) => (await read(what)).map((x: { id: string }) => x.id);
+  expect(await idsOf("events")).toEqual([ids.events]);
+  expect(await idsOf("categories")).toContain(ids.categories);
+  for (const kind of ["events", "categories"]) {
+    const res = await calendar(ask(`/api/hq/${id}/${kind}/${ids[kind]}`, { ...owner, method: "DELETE" }));
+    expect([kind, res.status]).toEqual([kind, 204]);
+    expect(await idsOf(kind)).not.toContain(ids[kind]);
+  }
+});
 
 const codeOf = async (res: Response) => [res.status, ((await res.json()) as { code?: string }).code];
 
 describe("a band's songs, gigs, recordings and photos", () => {
-  const PATHS = ["songs", "songs/x", "gigs", "gigs/x", "tracks", "tracks/x/audio", "covers/x"];
+  const PATHS = ["songs", "songs/x", "gigs", "gigs/x", "tracks", "tracks/x/audio", "covers/x", "events", "categories"];
 
   it.each(PATHS)("%s: 401 logged out, 403 for a stranger, 410 when deleted", async (path) => {
     const { id, owner, ids } = await band();
@@ -118,7 +136,9 @@ describe("a band's songs, gigs, recordings and photos", () => {
     const theirs = await band();
     for (const [kind, handler] of Object.entries(HANDLERS)) {
       const address = `/api/hq/${mine.id}/${kind}/${theirs.ids[kind]}`;
-      expect([kind, (await handler(ask(address, mine.owner))).status]).toEqual([kind, 404]);
+      // An event or a category has nothing to read at its own address, only to change.
+      const method = handler === calendar ? "DELETE" : "GET";
+      expect([kind, (await handler(ask(address, { ...mine.owner, method }))).status]).toEqual([kind, 404]);
     }
     const address = `/api/hq/${mine.id}/songs/${theirs.ids.songs}`;
     expect((await songs(ask(address, { ...mine.owner, method: "PUT", body: { capo: 3 } }))).status).toBe(404);
@@ -178,7 +198,7 @@ describe("a band's songs, gigs, recordings and photos", () => {
   });
 
   it("the old addresses no longer answer", async () => {
-    const paths = [songsConfig, gigsConfig, tracksConfig, coversConfig].flatMap((config) => [config.path].flat() as string[]);
+    const paths = [songsConfig, gigsConfig, tracksConfig, coversConfig, calendarConfig].flatMap((config) => [config.path].flat() as string[]);
     expect(paths.length).toBeGreaterThan(4);
     const answers = (address: string) => paths.some((path) => new RegExp(`^${path.replace(/:\w+/g, "[^/]+")}$`).test(address));
     expect(answers("/api/hq/x/tracks/x/audio")).toBe(true); // the check really reads the paths

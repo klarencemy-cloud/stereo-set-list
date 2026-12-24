@@ -21,8 +21,10 @@ it("every function is behind the login or membership check", () => {
 });
 
 it("a band's own data is found at its HQ's address", () => {
-  const resources = functions.filter(({ source }) => source.includes("export default inHq(")).map(({ name }) => name.replace(".ts", ""));
-  expect(resources).toContain("songs"); // the scan really found them
+  const resources = functions
+    .filter(({ source }) => source.includes("export default inHq("))
+    .flatMap(({ source }) => [...source.matchAll(/"\/api\/hq\/:hqId\/(\w+)/g)].map(([, resource]) => resource));
+  expect(resources).toEqual(expect.arrayContaining(["songs", "events", "categories"])); // the scan really found them
   for (const resource of resources) {
     const parts = routeParts(new Request(`https://band.test/api/hq/h1/${resource}/abc`));
     expect([resource, parts]).toEqual([resource, ["abc"]]);

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { makeCategoriesHandler } from "../../netlify/functions/categories";
-import { makeEventsHandler } from "../../netlify/functions/events";
+import { makeCategoriesHandler, makeEventsHandler } from "../../netlify/functions/calendar";
 import { makeGigsHandler } from "../../netlify/functions/gigs";
 import { memoryKV } from "../../netlify/functions/lib/kv";
 import { makeRepo } from "../../netlify/functions/lib/repo";

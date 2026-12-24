@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memoryKV, type KV } from "../../netlify/functions/lib/kv";
 import { makeRepo } from "../../netlify/functions/lib/repo";
-import { makeCategoriesHandler } from "../../netlify/functions/categories";
-import { makeEventsHandler } from "../../netlify/functions/events";
+import { makeCategoriesHandler, makeEventsHandler } from "../../netlify/functions/calendar";
 import { makeGigsHandler } from "../../netlify/functions/gigs";
 import type { CalendarEvent, Category } from "../../src/shared/calendar";
 
