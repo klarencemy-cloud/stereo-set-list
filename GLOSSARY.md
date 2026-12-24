@@ -75,6 +75,20 @@ _Avoid_: Gig photo, playlist photo, thumbnail, artwork
 Where a song sits in one gig's setlist: which song comes before it, which comes after, and its number, such as "2 of 3". Breaks aren't counted. A song has one place in a gig, and none when it is opened from the Songs list.
 _Avoid_: Neighbours, slot
 
+### Calendar
+
+**Calendar**:
+What an **HQ** has planned, by date: its gigs and its **events** together. A gig is on it by itself, never entered a second time.
+_Avoid_: Schedule, agenda, planner
+
+**Event**:
+Something the band plans for a date that isn't a gig, such as a rehearsal. Any **member** can add, change or delete one. A gig is never called an event.
+_Avoid_: Activity, appointment
+
+**Category**:
+What sort of **event** something is, such as Rehearsal or Recording: a name and a colour. Each **HQ** makes its own categories, and a gig has none.
+_Avoid_: Kind of event, event type, tag
+
 ### Editing
 
 **Conflict**:
