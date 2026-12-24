@@ -32,7 +32,6 @@ let answers: Record<string, Answer>;
 let fetched: string[];
 /** The page load that starts over: a real one can't happen here. */
 let load: ReturnType<typeof vi.fn>;
-/** The same page loaded anew. */
 let loadAgain: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {

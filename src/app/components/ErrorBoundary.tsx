@@ -11,7 +11,6 @@ interface State {
   failed: boolean;
 }
 
-/** Catches render errors so a broken page shows a message instead of a blank screen. */
 export default class ErrorBoundary extends Component<Props, State> {
   state: State = { failed: false };
 

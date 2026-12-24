@@ -3,7 +3,6 @@ import { createAudioContext, setMicrophoneAudio } from "../audio";
 import { analysisSize, detectPitch } from "./pitch";
 import { createSmoother } from "./smooth";
 
-/** How often the microphone is read. */
 export const READ_MS = 50;
 /** Keep showing the last note this long after the sound stops, so the display doesn't flicker. */
 const HOLD_MS = 1000;

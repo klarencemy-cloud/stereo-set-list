@@ -1,9 +1,3 @@
-/**
- * A song's reference videos on YouTube, each stored as its video id and a start time. Used by the
- * client (the edit form and the song page's player) and the server (validation), so both accept the
- * same links.
- */
-
 /** YouTube video ids are 11 characters of base-64 (letters, digits, - and _). */
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
@@ -13,7 +7,6 @@ export function isYoutubeVideoId(v: unknown): v is string {
 
 export interface YoutubeLink {
   videoId: string;
-  /** Seconds into the video to start at; 0 for the beginning. */
   start: number;
 }
 

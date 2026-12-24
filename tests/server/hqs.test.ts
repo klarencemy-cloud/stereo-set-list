@@ -40,7 +40,6 @@ beforeEach(async () => {
   for (const [id, displayName] of Object.entries(NAMES)) await people.ensure({ id, email: `${displayName}@example.com`, displayName });
 });
 
-/** The HQ as it is stored. */
 const stored = async (id: string) => JSON.parse((await kv.getText(`hqs/${id}`)) ?? "null") as HqRecord;
 const rolesIn = async (id: string) => Object.fromEntries((await stored(id)).members.map((m) => [m.id, m.role]));
 const person = async (id: string) => (await people.get(id)) as Person;

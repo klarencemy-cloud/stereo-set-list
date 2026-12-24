@@ -1,6 +1,5 @@
 import type { KV } from "./kv.js";
 
-/** Where every HQ's data is kept. */
 export const HQ_DATA = "hq-data/";
 
 export const hqDataPrefix = (hqId: string) => `${HQ_DATA}${hqId}/`;

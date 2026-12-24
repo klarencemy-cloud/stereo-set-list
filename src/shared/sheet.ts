@@ -120,17 +120,14 @@ export function plainOfParts(parts: SheetPart[]): string {
   return parts.map((p) => (p.type === "chord" ? p.chord : p.text)).join("");
 }
 
-/** A line as read aloud: its chords and words in order, the markup taken out. */
 export function plainOfLine(line: Line): string {
   return plainOfParts(line.parts);
 }
 
-/** Parts with at least one chord among them. */
 export function hasChordPart(parts: SheetPart[]): boolean {
   return parts.some((p) => p.type === "chord");
 }
 
-/** A line (not a section label) with at least one chord on it. */
 export function hasChord(line: SheetLine): boolean {
   return line.kind === "line" && hasChordPart(line.parts);
 }
@@ -144,12 +141,10 @@ function isTabRow(line: Line): boolean {
   return line.parts.every((p) => p.type === "text") && TAB_LINE_RE.test(plainOfLine(line));
 }
 
-/** An empty line, or one of spaces only. */
 export function isBlankLine(line: SheetLine): boolean {
   return line.kind === "line" && line.parts.every((p) => p.type === "text" && p.text.trim() === "");
 }
 
-/** The words of a line with chords, the chords taken out. */
 function wordsBesideChords(line: Line): string[] {
   const text = line.parts.map((p) => (p.type === "text" ? p.text : " ")).join("");
   return text.split(/\s+/).filter((w) => w.length > 0);

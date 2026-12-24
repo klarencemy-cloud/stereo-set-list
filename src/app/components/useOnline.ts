@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-/** Whether the browser thinks it has a connection, kept up to date as it comes and goes. */
 export function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine);
   useEffect(() => {

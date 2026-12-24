@@ -75,7 +75,6 @@ function accessLost(path: string, error: ApiError): AccessLost | null {
   return null;
 }
 
-/** The error a refusal stands for, with whatever its body says. */
 async function errorOf(res: Response): Promise<ApiError> {
   const body: unknown = await res.json().catch(() => null);
   const { message, current, code, ...details } = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
@@ -156,7 +155,6 @@ export function onChange(listener: (change: Change) => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Runs a change and then tells the listeners what it touched. */
 async function changing<T>(change: Change | ((result: T) => Change), run: () => Promise<T>): Promise<T> {
   let result: T;
   try {
@@ -199,7 +197,6 @@ export const api = {
       await hqRequest(`/songs/${id}`, { method: "DELETE" });
     }),
 
-  /** What YouTube says about a reference video: its title, and whether it plays in the page. */
   lookupVideo: (videoId: string) => json<VideoLookup>(`/api/video/${encodeURIComponent(videoId)}`),
 
   listGigs: () => hqJson<Gig[]>("/gigs"),

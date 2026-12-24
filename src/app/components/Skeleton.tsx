@@ -31,12 +31,10 @@ interface BoneProps {
   style?: CSSProperties;
 }
 
-/** One grey block, standing in for a line of text, a picture or a button. */
 function Bone({ w, h, className = "", style }: BoneProps) {
   return <span className={`${className} bone`} style={{ width: w, height: h, ...style }} />;
 }
 
-/** A title with a smaller line under it, as in the rows of a list. */
 function TwoLines({ w }: { w: string }) {
   return (
     <span className="grow">
@@ -51,7 +49,6 @@ function Chevron() {
   return <Bone w={8} h={14} style={{ margin: "0 6px" }} />;
 }
 
-/** A form field: its label, then its box. */
 function Field() {
   return (
     <div className="field">
@@ -65,7 +62,6 @@ function Field() {
 const TITLES = ["52%", "38%", "61%", "45%", "56%", "34%", "48%"];
 const LINES = ["22%", "48%", "72%", "40%", "66%", "", "20%", "52%", "78%", "44%", "70%"];
 
-/** The Gigs page: the next gig's card, then a few rows. */
 export function GigsSkeleton() {
   return (
     <Skeleton>
@@ -102,7 +98,6 @@ export function GigsSkeleton() {
   );
 }
 
-/** The Songs page's rows: title and artist, with the key and an arrow at the end. */
 export function SongsSkeleton() {
   return (
     <Skeleton className="list">
@@ -117,7 +112,6 @@ export function SongsSkeleton() {
   );
 }
 
-/** The Original Songs page's cards: the round play button, the title, then Download and More (Rename and Delete on wide screens). */
 export function TracksSkeleton() {
   return (
     <Skeleton className="track-list">
@@ -143,7 +137,6 @@ export function TracksSkeleton() {
   );
 }
 
-/** The gig page, under its back link: cover, name and date, the main buttons, the setlist, and the side column on wide screens. */
 export function GigSkeleton() {
   return (
     <Skeleton className="gig-skeleton">
@@ -188,7 +181,6 @@ export function GigSkeleton() {
   );
 }
 
-/** The song page, under its back link: title, artist, key and capo, the tool row, then the chord sheet's lines. */
 export function SongSkeleton() {
   return (
     <Skeleton>
@@ -216,7 +208,6 @@ export function SongSkeleton() {
   );
 }
 
-/** Edit song, under its Cancel / Save bar: the tabs and Details on phones, every panel on wide screens. */
 export function SongFormSkeleton() {
   return (
     <Skeleton>

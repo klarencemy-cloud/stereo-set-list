@@ -5,7 +5,6 @@ import { coverUrl, hqCoverUrl, shrinkPhoto } from "../cover";
 import { useOpenHq } from "../me";
 import { PhotoOrLetter } from "./HqPhoto";
 
-/** Where a gig's cover photo is shown from: its stored photo, or "" for none. */
 export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gig.cover) : "");
 
 /**

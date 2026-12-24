@@ -575,7 +575,6 @@ describe("StageView", () => {
       slideAreaIs(400, 300);
       renderStage({ content });
     };
-    /** Turns from the first slide to slide `n`. */
     const toSlide = (n: number) => {
       for (let i = 1; i < n; i++) key("ArrowRight");
     };

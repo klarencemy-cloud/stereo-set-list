@@ -6,7 +6,6 @@ interface Sentinel {
   addEventListener?: (type: "release", listener: () => void) => void;
 }
 
-/** Holds a screen wake lock while `active`, if the browser supports it. */
 export function useWakeLock(active: boolean): void {
   useEffect(() => {
     if (!active) return;

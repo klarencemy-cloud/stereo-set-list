@@ -110,7 +110,6 @@ export async function startApp() {
   let person: Me | null = PERSON;
   let hqChange: Partial<HqDetails> = {};
   let created = 0;
-  /** Lets the person logged in into an HQ, as the site does. */
   const letIn = (hq: HqSummary) => {
     if (person) person = { ...person, hqs: [...person.hqs.filter((h) => h.id !== hq.id), hq] };
     return Response.json({ ...hq, members: [], invite: null });
@@ -176,7 +175,6 @@ export async function startApp() {
     answerMe: (me: Me | null) => void (person = me),
     /** What is different about the HQ the HQ page shows, from now on. */
     answerHq: (change: Partial<HqDetails>) => void (hqChange = change),
-    /** How many HQs were created. */
     created: () => created,
     stop: () => {
       server.closeAllConnections();

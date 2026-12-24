@@ -1,4 +1,3 @@
-// Gig cover photos on the phone: shrinking a picked photo before it uploads, and where a cover is shown from.
 import { COULD_NOT_READ_PHOTO } from "../shared/types";
 import { addressIn, hqAddress } from "./hq";
 
@@ -23,7 +22,6 @@ export function fitWithin(width: number, height: number, max = COVER_PX): { widt
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-/** Opens a picture the browser can read, of any size. */
 async function decode(file: Blob): Promise<{ image: CanvasImageSource; width: number; height: number; done: () => void }> {
   if (typeof createImageBitmap === "function") {
     try {

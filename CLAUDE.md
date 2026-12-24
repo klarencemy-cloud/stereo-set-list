@@ -58,6 +58,7 @@ Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app
 - Give each rule one home. Before writing a check, a condition or a small calculation, search for one that already does it (`src/shared/` first) and call it; when a second place needs logic you just wrote, move it into one named helper and call it from both. A rule written twice drifts: past reviews found the same "sharps unless flats" check in four files and one "shown as written" rule coded two different ways.
 - Things of the same kind behave the same way across the site. Embedded players (the Spotify original recording, the YouTube reference video) share one look and one set of rules: the same "needs internet" line when offline, a link to open it on the service itself whenever the player is showing (the reference video bar starts closed, and its link opens with it), the same card spacing. When you add or change one, bring the others in line, or say why they differ.
 - On-screen words follow `GLOSSARY.md`: `tests/shared/glossary.test.ts` fails when text the app shows uses a word an entry's `_Avoid_:` line lists. Reword it to the glossary term, or, when the word means something else there, add that exact text to the test's `ALLOWED` list with the reason.
+- Comment only what the code can't show; don't restate the code or defend the solution.
 - Code-review findings: reproduce the claim first (a throwaway test is fine) before fixing; several past findings described a bug that couldn't actually happen.
 
 ## Environment quirks

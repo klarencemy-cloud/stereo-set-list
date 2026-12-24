@@ -138,7 +138,5 @@ export async function pick(label = "Add photo", read?: Promise<unknown>) {
   fireEvent.change(screen.getByLabelText(label), { target: { files: [new File(["x"], "band.png", { type: "image/png" })] } });
   await settle();
 }
-/** The HQ the next page load opens. */
 export const rememberedHq = () => localStorage.getItem("stereo-set:hq");
-/** What this phone keeps about who is logged in. */
 export const keptPerson = () => (JSON.parse(localStorage.getItem("stereo-set:me") ?? "null") as Me | null)?.displayName ?? null;

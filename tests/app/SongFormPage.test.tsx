@@ -175,8 +175,6 @@ describe("SongFormPage", () => {
     expect(mocked.getSong).toHaveBeenCalledWith("s1", { fresh: true });
   });
 
-  // Forgetting cached copies after a save or delete is api.ts's job now: see tests/app/api.test.ts.
-
   it("does nothing when the delete is not confirmed", async () => {
     mocked.getSong.mockResolvedValue(stored);
     vi.spyOn(window, "confirm").mockReturnValue(false);

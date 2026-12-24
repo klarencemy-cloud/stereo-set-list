@@ -19,10 +19,6 @@ import { NOTE_GAP, heightOf, rowLength, shownLength, wrapLine, wrapPair } from "
 export const STAGE_MODES = ["lyrics", "both", "chords"] as const;
 export type StageMode = (typeof STAGE_MODES)[number];
 
-/**
- * One line on a slide. `part` names the part it comes from; `sourceIndex` is the line's place in that part as the
- * sheet writes it (-1 for the part's label), so the same line can be found again whatever the mode or size.
- */
 /** A line of a song: its part, and its place in the part as the sheet writes it (-1 for the part's label). */
 export interface LineRef {
   part: string;
@@ -444,7 +440,6 @@ export function stageSlides(
     columnsOf: (part: string) => 1 | 2;
     /** How many characters fit across one column, for one or two columns; a longer line wraps. */
     widthOf?: (columns: 1 | 2) => number;
-    /** This device's stage notes on the song. */
     notes?: StageNote[];
     /**
      * The text size a two-column slide with these columns shows at, when it is fitted to the screen. Left out when the
@@ -519,7 +514,6 @@ export function stageSlides(
   return slides;
 }
 
-/** A line of the sheet on a slide, not a label or a blank. */
 function isSheetLine(row: StageRow): boolean {
   return row.sourceIndex >= 0 && row.line.kind === "line" && !isBlankLine(row.line);
 }

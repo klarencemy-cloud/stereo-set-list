@@ -64,7 +64,6 @@ const setlistRow = (text: string) => (own: string, el: Element | null) =>
   own.trim() === text ||
   (!!el?.classList.contains("setlist-line") && (el.textContent ?? "").replace(/\s+/g, " ").trim() === text);
 
-/** Saves the setlist being edited (the edit header's Save). */
 const saveSetlist = () => fireEvent.click(screen.getByRole("button", { name: "Save setlist" }));
 
 /** An edit-mode row (a song or a break), found through its drag handle. */
@@ -335,7 +334,6 @@ describe("GigPage print setlist", () => {
     fireEvent.click(within(editor()).getByRole("button", { name: "Close" }));
     fireEvent.click(within(editor()).getByRole("button", { name: "Throw away" }));
     expect(screen.queryByRole("dialog", { name: "Print editor" })).not.toBeInTheDocument();
-    // Nothing was saved to the gig.
     expect(mocked.updateGig).not.toHaveBeenCalled();
   });
 
@@ -367,7 +365,6 @@ describe("GigPage print setlist", () => {
     for (const name of aligns) {
       const button = within(tools).getByRole("button", { name });
       expect(button).toHaveAttribute("title", name);
-      // No words, only the symbol.
       expect(button.textContent).toBe("");
       expect(button.querySelector("svg")).not.toBeNull();
     }
@@ -616,8 +613,6 @@ describe("GigPage", () => {
     expect(screen.getByRole("button", { name: "Drag Alpha" })).toBeInTheDocument();
   });
 
-  // Forgetting the cached setlist after a save is api.ts's job now: see tests/app/api.test.ts.
-
   it("Remove drops the row", async () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
@@ -660,7 +655,6 @@ describe("GigPage", () => {
     expect(screen.getByText(setlistRow("4. Gamma — Key: E"))).toBeInTheDocument();
     saveSetlist();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s1", "s2", "s4", "s3") }, "v1"));
-    // Saved: back to the setlist view, in the new order.
     expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
     expect(screen.getByText(setlistRow("3. Delta — Key: D")).closest("a")).toHaveAttribute("href", "/songs/s4?gig=g1");
   });

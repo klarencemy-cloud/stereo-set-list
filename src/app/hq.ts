@@ -2,7 +2,6 @@ import { loadPage } from "./loadPage";
 
 // Which HQ this tab has open. Every address of band data is built from it, here and nowhere else.
 
-/** Where this phone remembers the HQ to open. */
 export const HQ_KEY = "stereo-set:hq";
 
 /**

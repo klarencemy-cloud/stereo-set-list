@@ -40,7 +40,6 @@ interface InvitePointer {
   expiresAt: string;
 }
 
-/** How many stored items of a deleted HQ are removed at the same time. */
 const DELETE_AT_ONCE = 10;
 
 const hqKey = (id: string) => `${HQS}${id}`;
@@ -62,7 +61,6 @@ function newCode(): string {
 
 const roleOf = (hq: HqRecord, personId: string) => hq.members.find((m) => m.id === personId)?.role;
 
-/** The role of the member a change is about. */
 function targetRole(hq: HqRecord, target: string): Role {
   const role = roleOf(hq, target);
   if (!role) throw new NotFoundError("That person isn't a member of this HQ.");
@@ -80,7 +78,6 @@ export function makeHqs(kv: KV, people: People, now: () => number = Date.now) {
   /** Deleted too long ago to be brought back: it counts as not there, whether or not it has been cleared yet. */
   const isGone = (hq: HqRecord) => hq.deletedAt !== undefined && now() >= restoreEnds(Date.parse(hq.deletedAt)).getTime();
   const isOver = (invite: { expiresAt: string }) => now() >= Date.parse(invite.expiresAt);
-  /** The HQ's invite, while it works. */
   const workingInvite = (hq: HqRecord) => (hq.invite && !hq.deletedAt && !isOver(hq.invite) ? hq.invite : null);
 
   /** The id is checked before a key is built from it. */
@@ -94,7 +91,6 @@ export function makeHqs(kv: KV, people: People, now: () => number = Date.now) {
     canRestore: can(role, "restore"),
   });
 
-  /** The person's role in an HQ that isn't deleted. */
   function roleInOpen(hq: HqRecord, personId: string): Role {
     const role = roleIn(hq, personId);
     if (!role) throw notMember();
@@ -113,7 +109,6 @@ export function makeHqs(kv: KV, people: People, now: () => number = Date.now) {
   const change = (id: string, by: string, apply: (hq: HqRecord, role: Role) => HqRecord | null) =>
     changeRecord(id, (hq) => apply(hq, roleInOpen(hq, by)));
 
-  /** The same, for a change only some roles may make. */
   const changeAs = (id: string, by: string, action: HqAction, apply: (hq: HqRecord) => HqRecord | null) =>
     change(id, by, (hq, role) => {
       if (!can(role, action)) throw wrongRole();
@@ -126,7 +121,6 @@ export function makeHqs(kv: KV, people: People, now: () => number = Date.now) {
     return { hq, role: roleInOpen(hq, personId) };
   }
 
-  /** The HQ a typed code lets people into now. */
   async function invitedTo(typed: string): Promise<{ hq: HqRecord; invite: NonNullable<HqRecord["invite"]> }> {
     const code = tidyInviteCode(typed);
     const pointer = code && (await readJson<InvitePointer>(kv, inviteKey(code)));
@@ -232,7 +226,6 @@ export function makeHqs(kv: KV, people: People, now: () => number = Date.now) {
       return change(id, by, (hq) => (hq.invite ? withoutInvite(hq) : null));
     },
 
-    /** What an invite shows before joining. */
     async findInvite(typed: string): Promise<InviteView & { cover: string }> {
       const { hq, invite } = await invitedTo(typed);
       return {

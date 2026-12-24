@@ -46,7 +46,6 @@ export interface Logins {
   remove(personId: string): Promise<void>;
 }
 
-/** Throws unless it can be a password. */
 export function checkPassword(password: string): void {
   if (!canBePassword(password)) throw new LoginError("password");
 }
@@ -96,7 +95,6 @@ function failure(doing: string, e: unknown): { status: number; code: string; err
 }
 
 type Failed = { error: unknown };
-/** What an answer holds when nothing went wrong. */
 type DataOf<A> = A extends { data: infer D; error: null } ? D : never;
 
 /** The answer's data, or throws: a LoginError when `problems` knows the code, else an error that is safe to log. */

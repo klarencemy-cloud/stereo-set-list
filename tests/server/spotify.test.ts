@@ -6,7 +6,6 @@ import { playlistHandler } from "../../netlify/functions/playlist";
 const fixture = readFileSync("tests/fixtures/spotify-embed.html", "utf8");
 const ID = "37i9dQZF1DX4UtSsGT1Sbe";
 
-/** The fixture's page data, for building variations of it. */
 function fixtureData() {
   const m = fixture.match(/<script id="__NEXT_DATA__" type="application\/json">(.*?)<\/script>/s)!;
   return JSON.parse(m[1]);

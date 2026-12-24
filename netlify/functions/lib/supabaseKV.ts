@@ -9,7 +9,6 @@ export interface SupabaseKVOptions {
   namespace: string;
   /** Rows per list request. PostgREST caps a response at 1000 rows by default. */
   pageSize?: number;
-  /** Reaches Supabase; tests pass a stand-in. */
   fetch?: typeof fetch;
 }
 

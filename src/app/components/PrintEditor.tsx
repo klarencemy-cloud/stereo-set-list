@@ -33,7 +33,6 @@ const FLOOR_FONTS: Font[] = [
   FONT.arialBlack, FONT.arial, FONT.impact, FONT.verdana, FONT.trebuchet, FONT.georgia, FONT.times, FONT.courier,
 ];
 const FLOOR_SIZES = [18, 24, 28, 34, 40, 48, 60, 72, 96];
-/** The floor sheet's titles start at this size. */
 const FLOOR_START = 34;
 /** Chords only line up over their words in a font whose letters are all the same width. */
 const CHORD_FONTS: Font[] = [FONT.standard, FONT.courier, FONT.consolas, FONT.menlo];

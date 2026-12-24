@@ -14,7 +14,6 @@ function shownWidth(chords: string, words: string): number {
   return Math.max(chords.trimEnd().length, words.trimEnd().length);
 }
 
-/** How wide a segment shows on its own. */
 function segmentWidth(seg: PairSegment): number {
   return shownWidth(plainOfParts(seg.chord), seg.lyric);
 }

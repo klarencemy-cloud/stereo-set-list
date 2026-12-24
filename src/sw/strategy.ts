@@ -43,7 +43,6 @@ const CACHED_API = /^(songs|gigs)(\/[^/]+)?$/;
 /** A gig cover photo. Its id changes whenever the photo does, so a saved copy never goes out of date. */
 const COVER = /^covers\/[^/]+$/;
 
-/** A track's streamed mp3. */
 const TRACK_AUDIO = /^tracks\/[^/]+\/audio$/;
 
 /** Changes to a recording: they also change its song page and the song list. */
@@ -241,7 +240,6 @@ export function copiesToForget(method: string, path: string, status: number, cod
   return refused || ended ? hq : null;
 }
 
-/** Opens one of the caches by its name. */
 type OpenCache = (name: string) => Promise<AudioCacheLike>;
 
 /**
@@ -336,7 +334,6 @@ export async function serveTrackAudio(
   });
 }
 
-/** The song an audio key belongs to. */
 const songOf = (key: string) => key.split("?")[0];
 
 /** The songs with saved audio, the one saved longest ago first: keys come back in the order they were saved. */

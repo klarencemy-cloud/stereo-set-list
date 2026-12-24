@@ -4,7 +4,6 @@ import { inHq } from "./lib/access.js";
 import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http.js";
 import type { Repo } from "./lib/repo.js";
 
-/** `fetchFn` copies Spotify playlist covers; tests pass a fake. */
 export function makeGigsHandler(repo: Repo, fetchFn: typeof fetch = fetch) {
   return guard(async (req) => {
     const [id, extra] = routeParts(req);

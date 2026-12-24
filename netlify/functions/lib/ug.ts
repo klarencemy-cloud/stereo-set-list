@@ -101,7 +101,6 @@ export async function importFromUg(url: string, fetchFn: typeof fetch = fetch): 
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
     } catch {
-      // Network failure, abort or timeout.
       throw new ImportError("blocked");
     }
     if (res.status >= 300 && res.status < 400) {

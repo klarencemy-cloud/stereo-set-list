@@ -31,7 +31,6 @@ export interface SongForm extends SongFormBoxes {
   readonly sheet: { readonly markup: string; readonly text: string };
 }
 
-/** An empty form, for a song that doesn't exist yet. */
 export function newForm(): SongForm {
   return {
     title: "", artist: "", link: "", spotify: "", originalKey: "", bandKey: "", capo: 0, bpm: "", beatsPerBar: "", chords: "",
@@ -41,7 +40,6 @@ export function newForm(): SongForm {
 
 const numberText = (n: number | null) => (n === null ? "" : String(n));
 
-/** The form for a stored song. */
 export function formOf(song: Song): SongForm {
   const { bpm, beatsPerBar, spotifyTrackId, referenceVideos } = fillMissingFields(song);
   const text = plainTextFromMarkup(song.content);
@@ -110,7 +108,6 @@ function parseSpotifyLink(text: string): string | undefined {
   return text.trim() ? spotifyTrackIdFrom(text) ?? undefined : "";
 }
 
-/** Whether the boxes hold anything that isn't saved. */
 export function isUnsaved(form: SongForm): boolean {
   return boxesOf(form) !== boxesOf(form.loaded ? formOf(form.loaded) : newForm());
 }

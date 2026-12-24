@@ -87,7 +87,6 @@ const codeOf = async (res: Response) => [res.status, ((await res.json()) as { co
 const cookieOf = (res: Response) => res.headers.getSetCookie().find((c) => c.startsWith(`${LOGIN_COOKIE}=`)) ?? "";
 const silent = () => vi.spyOn(console, "error").mockImplementation(() => {});
 
-/** A new person, logged in. */
 async function someone(displayName = "Sam"): Promise<Someone> {
   const id = crypto.randomUUID();
   const email = `${id}@example.com`;
@@ -95,7 +94,6 @@ async function someone(displayName = "Sam"): Promise<Someone> {
   return { id, email, cookie: await site.people.startSession(id) };
 }
 
-/** What is stored for an HQ's band. */
 const repoOf = (hqId: string) => makeRepo(scopedKV(kv, hqDataPrefix(hqId)));
 const cover = (hqId: string, n?: number) => repoOf(hqId).saveCover(jpeg(n));
 const newInvite = async (hqId: string, by: Someone) => (await site.hqs.newInvite(hqId, by.id)).invite!.code;
@@ -423,7 +421,6 @@ describe("/api/hq", () => {
 
 describe("the band cover photo", () => {
   const put = ({ address, admin }: Band, body: unknown) => ask(address, { as: admin, method: "PUT", body });
-  /** An HQ with a band cover photo. */
   async function covered() {
     const b = await band();
     const old = await cover(b.id);

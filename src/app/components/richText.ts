@@ -55,7 +55,6 @@ function wrapSelection(root: HTMLElement, set: (el: HTMLElement) => void, prop: 
   sel?.addRange(range);
 }
 
-/** Puts `style` on whatever is selected inside `root`. */
 export function applyStyle(root: HTMLElement, style: TextStyle) {
   switch (style.kind) {
     case "bold":
@@ -75,7 +74,6 @@ export function applyStyle(root: HTMLElement, style: TextStyle) {
   }
 }
 
-/** Selects everything inside `root`. */
 export function selectAll(root: HTMLElement) {
   root.focus({ preventScroll: true });
   const range = document.createRange();

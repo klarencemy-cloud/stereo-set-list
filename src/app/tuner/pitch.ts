@@ -1,5 +1,3 @@
-// Pitch detection for the tuner. Pure maths: no React, no browser APIs, so it can be tested with synthetic tones.
-
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 
 /** Reference pitch for A4 in Hz: the default, and the range the tuner lets you pick, in whole Hz. */

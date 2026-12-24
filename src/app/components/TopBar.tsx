@@ -51,7 +51,6 @@ function MainMenu() {
   );
 }
 
-/** Every HQ this person can open, and the ways to get into more. */
 function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummary; error: string; onChoose: (hq: HqSummary) => void; onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
   usePanelFocus(panel, true, onClose);
@@ -82,7 +81,6 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
   );
 }
 
-/** The open HQ's name, which opens the switcher. */
 function HqSwitcher({ me, hq }: { me: Me; hq: HqSummary }) {
   const [listOpen, setListOpen] = useState(false);
   const [error, setError] = useState("");

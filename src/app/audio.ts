@@ -1,7 +1,5 @@
 import { renderBar } from "./metronome/loop";
 
-// Small Web Audio helpers shared by the tuner and the metronome.
-
 type AudioContextCtor = typeof AudioContext;
 
 /** A new AudioContext, or null when the browser has none. Call it from a user tap so audio is allowed to start. */

@@ -54,7 +54,6 @@ function redirect(to: string, cookies: string[]): Response {
   return res;
 }
 
-/** Logs in the person `proof` is about, and returns the cookie for it. */
 async function startLogin({ people }: Site, proof: LoginProof, req: Request, { endOthers = false } = {}): Promise<string> {
   const { id } = await people.ensure(proof);
   // Tried twice: the password has changed by now and the link is used up, so the person can't simply do it again.
@@ -77,7 +76,6 @@ const withLink = (open: "confirm" | "resetPassword"): Action => async (site, req
   return loggedInWith(await startLogin(site, proof, req, { endOthers: true }));
 };
 
-/** What is asked for by a page of ours. */
 const POSTS = new Map<string, Action>([
   ["signup", async ({ logins }, req) => {
     const body = await readBody<Body>(req);
@@ -138,7 +136,6 @@ async function finishGoogle(site: () => Site, req: Request): Promise<Response> {
   }
 }
 
-/** /api/auth/<action>: everything that makes or ends a login. */
 export function makeAuthHandler(site: () => Site): Handler {
   return guard(async (req) => {
     const [name = "", ...rest] = routeParts(req);

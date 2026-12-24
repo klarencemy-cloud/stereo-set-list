@@ -11,7 +11,6 @@ async function meOf({ hqs }: Site, person: Person): Promise<Response> {
   return json(me);
 }
 
-/** /api/me: the person who is logged in. */
 export function makeMeHandler(site: () => Site): Handler {
   return guard(async (req) => {
     if (routeParts(req).length) return notFound();

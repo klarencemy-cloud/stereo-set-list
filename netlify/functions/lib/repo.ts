@@ -223,7 +223,6 @@ export const STORED_KEY_KINDS: Readonly<Record<string, "text" | "bytes">> = {
   [INVITES]: "text",
 };
 
-/** Whether the value at `key` is text or bytes; undefined for a key the site doesn't store. */
 export function kindOfKey(key: string): "text" | "bytes" | undefined {
   // Under an HQ's part (`hq-data/<id>/`) there is only band data.
   const slash = key.startsWith(HQ_DATA) ? key.indexOf("/", HQ_DATA.length) : -1;
@@ -254,7 +253,6 @@ function coverAfter(clean: Partial<GigInput>, current: string | undefined, playl
   return clean.cover ?? (current || playlist || "");
 }
 
-/** The Spotify playlist cover a save offers, checked; undefined when it offers none. */
 function checkSpotifyCover(input: unknown): string | undefined {
   const url = ((input ?? {}) as Record<string, unknown>).spotifyCover;
   if (url === undefined || url === null || url === "") return undefined;
@@ -324,7 +322,6 @@ function nextStamp(prev?: string): string {
   return new Date(Number.isFinite(p) && p >= now ? p + 1 : now).toISOString();
 }
 
-/** Checks a playlist's track list before anything is written. */
 function checkTracks(v: unknown): PlaylistTrack[] {
   if (!Array.isArray(v)) throw new ValidationError("tracks must be a list");
   if (v.length > LIMITS.gigSongs) throw new ValidationError(`a playlist import can hold at most ${LIMITS.gigSongs} songs`);
@@ -342,7 +339,6 @@ function checkTracks(v: unknown): PlaylistTrack[] {
   });
 }
 
-/** A new song nobody has filled in yet. */
 function blankSong({ id, title, artist, trackId, spotifyTrackId }: {
   id: string;
   title: string;
@@ -366,7 +362,6 @@ function blankSong({ id, title, artist, trackId, spotifyTrackId }: {
   });
 }
 
-/** How many songs a playlist import saves at the same time. */
 const IMPORT_AT_ONCE = 10;
 
 /** A song as stored; one saved before a field existed lacks it. */
@@ -470,7 +465,6 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
   const setTrackTitle = (id: string, title: string) => modify<Track>(kv, `tracks/${id}`, (latest) => ({ ...latest, title }));
   /** Every part has arrived: only then is a track listed, linked to a song, or played. */
   const isFinished = (t: Track) => t.uploadedParts === t.parts;
-  /** Where part `n` of a track's mp3 is stored. */
   const partKey = (id: string, n: number) => `audio/${id}/${n}`;
 
   /** Takes a song out of every setlist (the song record itself is deleted by the caller). */
@@ -622,7 +616,6 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
     },
     getGig,
     saveCover,
-    /** A stored cover photo and its picture type, or null. */
     async getCover(id: string): Promise<{ bytes: ArrayBuffer; type: string } | null> {
       if (!COVER_ID.test(id)) return null;
       const bytes = await kv.getBytes(coverKey(id));

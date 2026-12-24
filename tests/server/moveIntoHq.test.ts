@@ -46,7 +46,6 @@ beforeEach(async () => {
   hqId = (await site.hqs.create(ownerId, HQ_NAME)).id;
 });
 
-/** Everything stored, by key. */
 async function contents(store: KV = kv): Promise<Record<string, unknown>> {
   const all = await Promise.all((await store.list("")).map(async (k) => [k, (await store.getText(k)) ?? [...new Uint8Array((await store.getBytes(k))!)]]));
   return Object.fromEntries(all);

@@ -6,7 +6,6 @@ export interface PlaylistTrack {
   spotifyTrackId?: string;
 }
 
-/** What reading a Spotify playlist returns. */
 export interface PlaylistResult {
   name: string;
   tracks: PlaylistTrack[];
@@ -16,7 +15,6 @@ export interface PlaylistResult {
   cover: string;
 }
 
-/** Most tracks Spotify's public playlist page shows. */
 export const SPOTIFY_PAGE_TRACKS = 100;
 
 const normaliseForMatch = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();

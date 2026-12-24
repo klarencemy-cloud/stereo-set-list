@@ -20,7 +20,6 @@ const song = (over: Partial<SongInput> = {}): SongInput => ({
 
 const bytes = (n: number) => new Uint8Array(n).buffer as ArrayBuffer;
 
-/** A finished recording, linked to its song. */
 async function upload(repo: ReturnType<typeof makeRepo>, title = "Demo", size = 10) {
   const t = await repo.createTrack({ title, size });
   for (let n = 0; n < t.parts; n++) await repo.putTrackPart(t.id, n, bytes(Math.min(size, 3_145_728)));

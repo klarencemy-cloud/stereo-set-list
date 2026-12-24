@@ -29,7 +29,6 @@ export function approach(current: number, target: number, dtMs: number, tauMs: n
 export interface Smoother {
   /** Adds a reading (Hz, or null for nothing heard) taken at `nowMs`. Returns the steady pitch in Hz, or null. */
   push(freq: number | null, nowMs: number): number | null;
-  /** Forgets everything, as at the start. */
   reset(): void;
 }
 

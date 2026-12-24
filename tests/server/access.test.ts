@@ -63,7 +63,6 @@ function ask(path: string, { cookie, method = "GET", body, headers = {} }: Askin
   });
 }
 
-/** A new person, logged in. */
 async function someone(site: Site = live) {
   const id = crypto.randomUUID();
   await site.people.ensure({ id, email: `${id}@example.com`, displayName: "Sam" });

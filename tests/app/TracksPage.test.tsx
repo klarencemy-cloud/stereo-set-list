@@ -12,7 +12,6 @@ import TracksPage from "../../src/app/pages/TracksPage";
 import { clearLists } from "../../src/app/listCache";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 
-// The tab lists are kept between visits; each test starts with none.
 beforeEach(() => clearLists());
 import { downloadFileName } from "../../src/app/upload";
 
@@ -129,7 +128,6 @@ describe("TracksPage upload title", () => {
     Object.values(mocked).forEach((f) => f.mockReset());
     mocked.listTracks.mockResolvedValue([]);
   });
-  // The upload form opens from Upload recording.
   const openUpload = () => {
     if (!screen.queryByLabelText("mp3 file (max 25 MB)")) fireEvent.click(screen.getByRole("button", { name: "Upload recording" }));
   };

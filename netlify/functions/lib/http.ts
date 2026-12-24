@@ -87,7 +87,6 @@ export class HttpError extends Error {
   }
 }
 
-/** The response for an error thrown by a handler. */
 function errorResponse(e: unknown): Response {
   if (e instanceof HttpError) return json({ message: e.message, ...e.extra }, e.status);
   if (e instanceof ValidationError) return json({ message: e.message }, 400);
