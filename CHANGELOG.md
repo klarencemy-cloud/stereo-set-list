@@ -2,6 +2,19 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: A calendar for your band
+
+### Added
+
+- **A calendar in every HQ.** Rehearsals, recording days and anything else the band does, next to your gigs. Every member can add, change and delete events. Look at it as a month or as a list; tap a day to see everything on it.
+- **Your gigs show in it by themselves**, with a ticket, and open their own page. Nothing has to be entered twice.
+- **Events have** a title, a category, a date, a start and end time or all day, a location and notes. An event that goes on past midnight ends the next day.
+- **The same event every week.** Choose how many weeks to add it for, up to 12. Each one is an event of its own, so you can change or cancel just one.
+- **Categories with a colour.** Rehearsal and Recording are there to start with. Any member can add, rename, recolour and delete them.
+- **A start time and a location for gigs**, both optional. They show on the gig, on the Gigs page and in the calendar.
+- **A time wheel** for choosing times, in steps of five minutes.
+- **The calendar opens with no signal** and shows what your phone last loaded. Changing it needs internet.
+
 ## 2026-12-24: Accounts, and an HQ for your band
 
 ### Added
