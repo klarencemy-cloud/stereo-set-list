@@ -48,6 +48,12 @@ describe("events", () => {
     expect((await events()).map((e) => e.title).sort()).toEqual(["Friday rehearsal", "Moved", "Weekly"]);
   });
 
+  it("refuses weeks that run past the last year a date can have", async () => {
+    const { call, events, input } = await withRehearsal();
+    expect((await call("POST", "events", { ...input, date: "9999-12-25", weeks: 1 })).status).toBe(400);
+    expect(await events()).toHaveLength(1);
+  });
+
   it("adds none of the weeks when one can't be stored", async () => {
     const kv = memoryKV();
     const { call, events, input } = await withRehearsal({}, kv);
@@ -156,6 +162,16 @@ describe("categories", () => {
     expect((await categories()).map((c) => c.name)).toEqual(["Recording"]);
   });
 
+  it("counts and moves the events it only shows, whose own category is gone", async () => {
+    const kv = memoryKV();
+    const { call, events, event, rehearsal } = await withRehearsal({}, kv);
+    const { body: made } = await call("POST", "categories", { name: "Photos", colour: "pink" });
+    await kv.setText(`events/${event.id}`, JSON.stringify({ ...event, categoryId: "gone" }));
+    expect((await call("DELETE", `categories/${rehearsal.id}`)).status).toBe(400);
+    expect((await call("DELETE", `categories/${rehearsal.id}?moveTo=${made.id}`)).status).toBe(204);
+    expect((await events())[0].categoryId).toBe(made.id);
+  });
+
   it("deletes one no event uses, but never the last one", async () => {
     const { call, categories } = setup();
     const [first, second] = await categories();
@@ -167,8 +183,8 @@ describe("categories", () => {
   it("shows an event saved with a category that was being deleted as the first one, in every answer", async () => {
     const kv = memoryKV();
     const { call, events, event, recording } = await withRehearsal({}, kv);
+    await call("DELETE", `categories/${event.categoryId}?moveTo=${recording.id}`);
     await kv.setText(`events/${event.id}`, JSON.stringify({ ...event, categoryId: "gone" }));
-    await call("DELETE", `categories/${event.categoryId}`);
     expect((await events())[0].categoryId).toBe(recording.id);
     expect((await call("PUT", `events/${event.id}`, { title: "New" })).body.categoryId).toBe(recording.id);
   });

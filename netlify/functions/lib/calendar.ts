@@ -1,8 +1,10 @@
 import {
+  cantDeleteCategory,
   CATEGORY_COLOURS,
   categoryNameProblem,
   categoryOf,
   FIRST_CATEGORIES,
+  isDate,
   MAX_CATEGORIES,
   MAX_MORE_WEEKS,
   timesProblem,
@@ -108,13 +110,11 @@ export function calendarPart(kv: KV) {
     categoryId: categoryOf(event, categories).id,
   });
 
-  async function moveEvents(from: string, to: string) {
-    const events = (await readAll<CalendarEvent>(kv, EVENTS)).filter((e) => e.categoryId === from);
+  async function moveEvents(moves: (event: CalendarEvent) => boolean, to: string) {
+    const events = (await readAll<CalendarEvent>(kv, EVENTS)).filter(moves);
     await Promise.all(
       events.map((e) =>
-        modify<CalendarEvent>(kv, eventKey(e.id), (cur) =>
-          cur.categoryId === from ? { ...cur, categoryId: to, updatedAt: nextStamp(cur.updatedAt) } : null,
-        ),
+        modify<CalendarEvent>(kv, eventKey(e.id), (cur) => (moves(cur) ? { ...cur, categoryId: to, updatedAt: nextStamp(cur.updatedAt) } : null)),
       ),
     );
   }
@@ -128,6 +128,7 @@ export function calendarPart(kv: KV) {
     async createEvents(input: NewEvents): Promise<CalendarEvent[]> {
       const clean = cleanEvent(input, MAY_BE_LEFT_OUT);
       const dates = weeklyDates(clean.date, checkWeeks(input));
+      if (!dates.every(isDate)) throw new ValidationError("The last of these dates is too far away.");
       assertCategoryExists(clean.categoryId, await listCategories());
       const updatedAt = nextStamp();
       const events = dates.map((date) => ({ id: crypto.randomUUID(), ...clean, date, updatedAt }));
@@ -178,19 +179,23 @@ export function calendarPart(kv: KV) {
     async deleteCategory(id: string, moveTo?: string): Promise<void> {
       const categories = await listCategories();
       findCategory(categories, id);
-      if (moveTo === id) throw new ValidationError("Choose another category for its events first.");
-      if (moveTo) assertCategoryExists(moveTo, categories);
-      if (!moveTo && (await readAll<CalendarEvent>(kv, EVENTS)).some((e) => e.categoryId === id)) {
+      // As it was before: an event whose own category is gone counts for the first one, and that can be this one.
+      const uses = (e: CalendarEvent) => categoryOf(e, categories).id === id;
+      if (moveTo ? moveTo === id : (await readAll<CalendarEvent>(kv, EVENTS)).some(uses)) {
         throw new ValidationError("Choose another category for its events first.");
       }
-      if (moveTo) await moveEvents(id, moveTo);
+      if (moveTo) {
+        assertCategoryExists(moveTo, categories);
+        await moveEvents(uses, moveTo);
+      }
       await changeCategories((latest) => {
         findCategory(latest, id);
-        if (latest.length === 1) throw new ValidationError("This is the only category, so it can't be deleted.");
+        const problem = cantDeleteCategory(latest);
+        if (problem) throw new ValidationError(problem);
         return latest.filter((c) => c.id !== id);
       });
       // An event saved with the category in the meantime.
-      if (moveTo) await moveEvents(id, moveTo);
+      if (moveTo) await moveEvents(uses, moveTo);
     },
   };
 }

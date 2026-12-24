@@ -9,7 +9,7 @@ import { mirrorStore, type MirrorReport, type MirrorSource } from "./mirror";
 
 const START_AGAIN = "The originals are untouched: create a new HQ and move into that";
 
-const WHAT: Record<string, string> = { "songs/": "a song", "gigs/": "a gig", "tracks/": "a recording", "covers/": "a cover photo", "audio/": "part of a recording" };
+const WHAT: Record<string, string> = { "songs/": "a song", "gigs/": "a gig", "tracks/": "a recording", "covers/": "a cover photo", "audio/": "part of a recording", "events/": "an event", "categories/": "the categories" };
 
 /**
  * Copies the data of the band that used the site before it had HQs (at the top of the store) into the HQ `hqId`, ids and

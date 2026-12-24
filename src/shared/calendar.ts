@@ -52,6 +52,9 @@ export function isTime(v: unknown): v is string {
   return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 }
 
+/** Where the time of a new event or gig starts. */
+export const FIRST_START = "19:00";
+
 /** The dates of an event and of the same event for the next `moreWeeks` weeks. */
 export function weeklyDates(date: string, moreWeeks: number): string[] {
   return Array.from({ length: moreWeeks + 1 }, (_, week) => addDays(date, week * 7));
@@ -73,6 +76,10 @@ export function categoryNameProblem(name: string, categories: readonly Category[
   const taken = categories.find((c) => c.id !== own && sameName(c.name, name));
   return taken ? `The band already has "${taken.name}". Choose another name.` : null;
 }
+
+/** Why no category can be deleted, to show; null when one can. */
+export const cantDeleteCategory = (categories: readonly Category[]): string | null =>
+  categories.length > 1 ? null : "This is the only category, so it can't be deleted.";
 
 /** An event's category. One that is gone was deleted while the event was being saved: then the first one. */
 export function categoryOf(event: Pick<CalendarEvent, "categoryId">, categories: readonly Category[]): Category {

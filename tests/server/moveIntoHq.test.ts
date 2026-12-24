@@ -155,6 +155,15 @@ describe("moveIntoHq", () => {
     for (const dryRun of [true, false]) await refused(() => move(dryRun), new RegExp(`songs/${song.id}`));
   });
 
+  it("says what an event and the categories in the HQ are", async () => {
+    await originalBand();
+    const repo = makeRepo(inTheHq());
+    const { id: categoryId } = await repo.createCategory({ name: "Photos", colour: "pink" });
+    const [event] = await repo.createEvents({ title: "Shoot", categoryId, date: "2026-12-25", start: "", end: "", location: "", notes: "" });
+    await refused(move, new RegExp(`events/${event.id} \\(an event\\)`));
+    await refused(move, /categories\/all \(the categories\)/);
+  });
+
   it("refuses when the HQ was given a band cover photo first, and says that is what it is", async () => {
     await originalBand();
     const photo = await makeRepo(inTheHq()).saveCover(jpeg(2));

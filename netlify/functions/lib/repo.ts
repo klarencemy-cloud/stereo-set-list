@@ -145,7 +145,7 @@ function checkSetlist(v: unknown): SetlistItem[] {
   return out;
 }
 
-function checkGigField(field: "name" | "date" | "start" | "location", v: unknown): string {
+function checkGigField(field: (typeof GIG_FIELDS)[number], v: unknown): string {
   switch (field) {
     case "name":
       if (typeof v === "string" && !v.trim()) throw new ValidationError("name is required");
@@ -241,6 +241,10 @@ export function coverTypeOf(bytes: ArrayBuffer): string | null {
   return null;
 }
 
+const GIG_FIELDS = ["name", "date", "start", "location"] as const;
+/** The ones a new gig may leave out: a gig from before the calendar has none either. */
+const OPTIONAL_GIG_FIELDS: readonly (typeof GIG_FIELDS)[number][] = ["start", "location"];
+
 /**
  * Copies only known gig fields, validating each. With `partial`, missing fields are skipped.
  * A write with `songIds` instead of `setlist` (an old client) rebuilds the setlist from `current`.
@@ -248,9 +252,9 @@ export function coverTypeOf(bytes: ArrayBuffer): string | null {
 function cleanGig(input: unknown, partial: boolean, current: SetlistItem[] = []): Partial<GigInput> {
   const src = (input ?? {}) as Record<string, unknown>;
   const out: Partial<GigInput> = {};
-  for (const f of ["name", "date", "start", "location"] as const) {
+  for (const f of GIG_FIELDS) {
     if (!(f in src)) {
-      if (partial || f === "start" || f === "location") continue;
+      if (partial || OPTIONAL_GIG_FIELDS.includes(f)) continue;
       throw new ValidationError(`${f} is required`);
     }
     out[f] = checkGigField(f, src[f]);
