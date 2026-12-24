@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memoryKV } from "../../netlify/functions/lib/kv";
-import { ConflictError, makeRepo, NotFoundError, ValidationError } from "../../netlify/functions/lib/repo";
+import { ConflictError, NotFoundError, ValidationError } from "../../netlify/functions/lib/checks";
+import { makeRepo } from "../../netlify/functions/lib/repo";
 import { LIMITS } from "../../src/shared/types";
 import type { SongInput } from "../../src/shared/types";
 import { songMatchKey, songsByMatchKey } from "../../src/shared/playlist";
@@ -172,7 +173,7 @@ describe("gigs", () => {
       await expect(repo.updateGig(g.id, over as never)).rejects.toBeInstanceOf(ValidationError);
     }
     const u = await repo.updateGig(g.id, { name: "Club", junk: 2 } as never);
-    expect(u).toEqual({ id: g.id, name: "Club", date: "2026-12-01", setlist: [], songIds: [], cover: "", updatedAt: expect.any(String) });
+    expect(u).toEqual({ id: g.id, name: "Club", date: "2026-12-01", start: "", location: "", setlist: [], songIds: [], cover: "", updatedAt: expect.any(String) });
   });
 
   it("lists newest date first", async () => {

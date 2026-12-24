@@ -49,6 +49,9 @@ export interface Gig {
   id: string;
   name: string;
   date: string; // YYYY-MM-DD
+  /** When it starts, "19:00"; "" when nobody has said. Optional, as `location` is, for the same reason as `cover`. */
+  start?: string;
+  location?: string;
   setlist: SetlistItem[];
   /** Derived from `setlist`, read-only. Kept so offline copies and older clients keep working. */
   songIds: string[];
@@ -63,6 +66,8 @@ export interface Gig {
 export interface GigInput {
   name: string;
   date: string;
+  start?: string;
+  location?: string;
   setlist?: SetlistItem[];
   /** An uploaded photo's id (POST /api/hq/:hqId/covers), or "" to remove the cover photo. */
   cover?: string;
@@ -108,6 +113,10 @@ export const LIMITS = {
   sourceUrl: 500,
   content: 100_000,
   gigName: 200,
+  eventTitle: 100,
+  location: 200,
+  eventNotes: 2000,
+  categoryName: 30,
   gigSongs: 100,
   setlistItems: 150,
   note: 200,

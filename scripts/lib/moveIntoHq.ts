@@ -2,7 +2,8 @@ import type { HqRecord } from "../../netlify/functions/lib/hqs";
 import type { KV } from "../../netlify/functions/lib/kv";
 import { HQS } from "../../netlify/functions/lib/keys";
 import { readJson } from "../../netlify/functions/lib/records";
-import { BAND_PREFIXES, kindOfKey, UUID } from "../../netlify/functions/lib/repo";
+import { UUID } from "../../netlify/functions/lib/checks";
+import { BAND_PREFIXES, kindOfKey } from "../../netlify/functions/lib/repo";
 import { hqDataPrefix, scopedKV } from "../../netlify/functions/lib/scopedKV";
 import { mirrorStore, type MirrorReport, type MirrorSource } from "./mirror";
 

@@ -199,6 +199,6 @@ describe("kindOfKey", () => {
   ])("kindOfKey(%s) is %s", (key, kind) => expect(kindOfKey(key)).toBe(kind));
 
   it("names the band's own data", () => {
-    expect([...BAND_PREFIXES].sort()).toEqual(["audio/", "covers/", "gigs/", "songs/", "tracks/"]);
+    expect([...BAND_PREFIXES].sort()).toEqual(["audio/", "categories/", "covers/", "events/", "gigs/", "songs/", "tracks/"]);
   });
 });

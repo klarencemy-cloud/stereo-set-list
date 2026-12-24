@@ -18,7 +18,7 @@ import { HQS, INVITES } from "./keys.js";
 import type { KV } from "./kv.js";
 import type { People, Person } from "./people.js";
 import { modify, readAll, readJson, writeJson } from "./records.js";
-import { checkName, NotFoundError, UUID, ValidationError } from "./repo.js";
+import { checkName, NotFoundError, UUID, ValidationError } from "./checks.js";
 import { hqDataPrefix } from "./scopedKV.js";
 
 export interface HqRecord {

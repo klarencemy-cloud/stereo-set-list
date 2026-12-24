@@ -4,7 +4,7 @@ import { makeHqs, type HqRecord } from "../../netlify/functions/lib/hqs.js";
 import { memoryKV, type KV } from "../../netlify/functions/lib/kv.js";
 import { makePeople, type People, type Person } from "../../netlify/functions/lib/people.js";
 import { waiting } from "../../netlify/functions/lib/records.js";
-import { NotFoundError, ValidationError } from "../../netlify/functions/lib/repo.js";
+import { NotFoundError, ValidationError } from "../../netlify/functions/lib/checks.js";
 import { hqDataPrefix } from "../../netlify/functions/lib/scopedKV.js";
 import { CODE_LETTERS, type Role } from "../../src/shared/hq.js";
 import { LIMITS } from "../../src/shared/types.js";

@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { Config } from "@netlify/functions";
 import { bandRepo, liveSite, requireLogin, type Handler, type Site } from "./lib/access.js";
 import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http.js";
-import { UUID, ValidationError } from "./lib/repo.js";
+import { UUID, ValidationError } from "./lib/checks.js";
 import { setting } from "./lib/settings.js";
 
 type Body = Record<string, unknown>;

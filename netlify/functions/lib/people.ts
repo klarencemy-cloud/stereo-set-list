@@ -3,7 +3,7 @@ import { LIMITS } from "../../../src/shared/types.js";
 import { PEOPLE, SESSIONS } from "./keys.js";
 import type { KV } from "./kv.js";
 import { modify, readAll, readJson, writeJson } from "./records.js";
-import { checkName, NotFoundError, UUID, ValidationError } from "./repo.js";
+import { checkName, NotFoundError, UUID, ValidationError } from "./checks.js";
 
 /** What a login proves about someone. `id` is their Supabase user id. */
 export interface LoginProof {

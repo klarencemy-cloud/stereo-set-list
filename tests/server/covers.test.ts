@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryKV } from "../../netlify/functions/lib/kv";
-import { makeRepo, ValidationError } from "../../netlify/functions/lib/repo";
+import { ValidationError } from "../../netlify/functions/lib/checks";
+import { makeRepo } from "../../netlify/functions/lib/repo";
 import { makeGigsHandler } from "../../netlify/functions/gigs";
 import { makeCoversHandler } from "../../netlify/functions/covers";
 import { COULD_NOT_READ_PHOTO, MAX_COVER_BYTES } from "../../src/shared/types";

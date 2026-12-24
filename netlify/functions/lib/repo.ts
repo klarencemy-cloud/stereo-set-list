@@ -7,36 +7,14 @@ import { BEATS_PER_BAR, isTempo, MAX_BPM, MIN_BPM } from "../../../src/shared/me
 import { songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from "../../../src/shared/playlist.js";
 import { isSpotifyTrackId } from "../../../src/shared/spotify.js";
 import { isYoutubeVideoId, MAX_START } from "../../../src/shared/youtube.js";
+import { calendarPart, CATEGORIES, EVENTS } from "./calendar.js";
+import { checkBaseVersion, checkDate, checkLocation, checkString, checkTime, checkVersion, ConflictError, nextStamp, NotFoundError, UUID, ValidationError } from "./checks.js";
 import { HQS, INVITES, PEOPLE, SESSIONS } from "./keys.js";
 import type { KV } from "./kv.js";
 import { partSlice, type ByteSpan } from "./range.js";
 import { modify, readAll, readJson, writeJson } from "./records.js";
 import { HQ_DATA } from "./scopedKV.js";
 import { fetchSpotifyCover, isSpotifyImageUrl } from "./spotify.js";
-
-export class ValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ValidationError";
-  }
-}
-
-export class NotFoundError extends Error {
-  constructor(message = "not found") {
-    super(message);
-    this.name = "NotFoundError";
-  }
-}
-
-/** The record changed since the client loaded it. `current` is what is stored now. */
-export class ConflictError extends Error {
-  current: unknown;
-  constructor(message: string, current: unknown) {
-    super(message);
-    this.name = "ConflictError";
-    this.current = current;
-  }
-}
 
 /** Song fields an older client may leave out of a create, and what they are stored as (unknown). */
 const OPTIONAL_SONG_FIELDS: Partial<SongInput> = fillMissingFields({});
@@ -59,19 +37,6 @@ function checkReferenceVideos(v: unknown): ReferenceVideo[] {
     }
     return { videoId, start, title: checkString("video title", title, LIMITS.videoTitle).trim() };
   });
-}
-
-function checkString(field: string, v: unknown, max: number): string {
-  if (typeof v !== "string") throw new ValidationError(`${field} must be text`);
-  if (v.length > max) throw new ValidationError(`${field} is too long (max ${max} characters)`);
-  return v;
-}
-
-/** A name that must be there: trimmed, 1 to `max` characters. */
-export function checkName(field: string, v: unknown, max: number): string {
-  const name = checkString(field, typeof v === "string" ? v.trim() : v, max);
-  if (!name) throw new ValidationError(`${field} is required`);
-  return name;
 }
 
 function checkSongField(field: keyof SongInput, v: unknown): unknown {
@@ -180,21 +145,19 @@ function checkSetlist(v: unknown): SetlistItem[] {
   return out;
 }
 
-function checkGigField(field: "name" | "date", v: unknown): string {
+function checkGigField(field: "name" | "date" | "start" | "location", v: unknown): string {
   switch (field) {
     case "name":
       if (typeof v === "string" && !v.trim()) throw new ValidationError("name is required");
       return checkString(field, v, LIMITS.gigName);
     case "date":
-      if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) {
-        throw new ValidationError("date must be YYYY-MM-DD");
-      }
-      return v;
+      return checkDate(field, v);
+    case "start":
+      return checkTime(field, v);
+    case "location":
+      return checkLocation(v);
   }
 }
-
-/** A random id as `crypto.randomUUID` and Supabase write them: nothing in it can reach another key. */
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Gig cover photos are stored under random ids, so a cover id is also a safe storage key. */
 const COVER_ID = UUID;
@@ -206,6 +169,8 @@ const BAND_KINDS: Readonly<Record<string, "text" | "bytes">> = {
   "songs/": "text",
   "gigs/": "text",
   "tracks/": "text",
+  [EVENTS]: "text",
+  [CATEGORIES]: "text",
   [COVERS]: "bytes",
   "audio/": "bytes",
 };
@@ -283,9 +248,9 @@ export function coverTypeOf(bytes: ArrayBuffer): string | null {
 function cleanGig(input: unknown, partial: boolean, current: SetlistItem[] = []): Partial<GigInput> {
   const src = (input ?? {}) as Record<string, unknown>;
   const out: Partial<GigInput> = {};
-  for (const f of ["name", "date"] as const) {
+  for (const f of ["name", "date", "start", "location"] as const) {
     if (!(f in src)) {
-      if (partial) continue;
+      if (partial || f === "start" || f === "location") continue;
       throw new ValidationError(`${f} is required`);
     }
     out[f] = checkGigField(f, src[f]);
@@ -295,31 +260,6 @@ function cleanGig(input: unknown, partial: boolean, current: SetlistItem[] = [])
   else if ("songIds" in src) out.setlist = fromSongIds(checkSongIds(src.songIds), current);
   else if (!partial) out.setlist = [];
   return out;
-}
-
-/** The version the client loaded (its `updatedAt`), if it sent one. Empty means it doesn't know one. */
-function checkBaseVersion(input: unknown): string | undefined {
-  const v = ((input ?? {}) as Record<string, unknown>).baseVersion;
-  if (v === undefined || v === null || v === "") return undefined;
-  if (typeof v !== "string") throw new ValidationError("baseVersion must be text");
-  return v;
-}
-
-/**
- * Stops a save made from an out-of-date copy. A record stored before versions existed has no
- * version yet, so any base matches it; a client that sends no base skips the check (older clients).
- */
-function checkVersion(stored: string | undefined, base: string | undefined, what: string, current: unknown) {
-  if (base !== undefined && stored && stored !== base) {
-    throw new ConflictError(`Someone else changed this ${what}. Reload to see their changes.`, current);
-  }
-}
-
-/** A new updatedAt, always later than `prev`, so two saves in the same millisecond still differ. */
-function nextStamp(prev?: string): string {
-  const now = Date.now();
-  const p = prev ? Date.parse(prev) : NaN;
-  return new Date(Number.isFinite(p) && p >= now ? p + 1 : now).toISOString();
 }
 
 function checkTracks(v: unknown): PlaylistTrack[] {
@@ -378,6 +318,9 @@ type StoredGig = {
   date: string;
   setlist?: SetlistItem[];
   songIds?: string[];
+  /** Missing on gigs saved before the calendar existed. */
+  start?: string;
+  location?: string;
   /** Missing on gigs saved before cover photos existed. */
   cover?: string;
   /** Missing on gigs saved before versions existed. */
@@ -390,6 +333,8 @@ function toGig(stored: StoredGig): Gig {
     id: stored.id,
     name: stored.name,
     date: stored.date,
+    start: stored.start ?? "",
+    location: stored.location ?? "",
     setlist,
     songIds: songIdsOf(setlist),
     cover: stored.cover ?? "",
@@ -608,6 +553,7 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
       await deleteSongAndTrack(id, t && t.songId === id ? t.id : null, "song");
     },
 
+    ...calendarPart(kv),
     async listGigs(): Promise<Gig[]> {
       const [stored, exists] = await Promise.all([readAll<StoredGig>(kv, "gigs/"), songExists()]);
       return stored
@@ -651,6 +597,8 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
           id: crypto.randomUUID(),
           name: clean.name!,
           date: clean.date!,
+          start: clean.start ?? "",
+          location: clean.location ?? "",
           setlist: clean.setlist!,
           cover: coverAfter(clean, "", fromPlaylist),
           updatedAt: nextStamp(),
@@ -696,6 +644,8 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
             id,
             name: clean.name ?? cur.name,
             date: clean.date ?? cur.date,
+            start: clean.start ?? cur.start ?? "",
+            location: clean.location ?? cur.location ?? "",
             setlist: clean.setlist ?? setlistOf(cur),
             cover: coverAfter(clean, cur.cover, fromPlaylist),
             updatedAt: nextStamp(cur.updatedAt),

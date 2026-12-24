@@ -3,7 +3,7 @@ import { isYoutubeVideoId } from "../../src/shared/youtube.js";
 import { loggedIn } from "./lib/access.js";
 import { lookupVideo } from "./lib/youtube.js";
 import { guard, json, methodNotAllowed, routeParts } from "./lib/http.js";
-import { ValidationError } from "./lib/repo.js";
+import { ValidationError } from "./lib/checks.js";
 
 /** GET /api/video/:videoId — what YouTube says about a reference video: its title, and whether it plays in the page. */
 export function makeVideoHandler(fetchFn: typeof fetch = fetch) {

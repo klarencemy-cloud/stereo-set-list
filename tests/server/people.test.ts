@@ -1,6 +1,6 @@
 import { memoryKV, type KV } from "../../netlify/functions/lib/kv.js";
 import { makePeople, SESSION_MS, type People } from "../../netlify/functions/lib/people.js";
-import { NotFoundError, ValidationError } from "../../netlify/functions/lib/repo.js";
+import { NotFoundError, ValidationError } from "../../netlify/functions/lib/checks.js";
 import { LIMITS } from "../../src/shared/types.js";
 
 const ID = "11111111-1111-4111-8111-111111111111";

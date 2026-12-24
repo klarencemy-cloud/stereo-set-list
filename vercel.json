@@ -6,7 +6,7 @@
   "regions": ["sin1"],
   "crons": [{ "path": "/api/hq/clean-up", "schedule": "0 19 * * *" }],
   "rewrites": [
-    { "source": "/api/hq/([^/]+)/(songs|gigs|tracks|covers)(.*)", "destination": "/api/$2" },
+    { "source": "/api/hq/([^/]+)/(songs|gigs|tracks|covers|events|categories)(.*)", "destination": "/api/$2" },
     { "source": "/api/(auth|hq|invites|video)/(.*)", "destination": "/api/$1" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],

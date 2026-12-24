@@ -124,7 +124,7 @@ describe("moveIntoHq", () => {
       delete: () => Promise.reject(new Error("deleted")),
     };
     await moveIntoHq(watched, hqId, { dryRun: false });
-    const own = new RegExp(`^(songs|gigs|tracks|covers|audio)/|^${hqDataPrefix(hqId)}`);
+    const own = new RegExp(`^(songs|gigs|tracks|events|categories|covers|audio)/|^${hqDataPrefix(hqId)}`);
     expect(touched.filter((k) => !own.test(k))).toEqual([`hqs/${hqId}`]);
   });
 
