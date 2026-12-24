@@ -2,7 +2,7 @@
 
 What's new on Stereo Set, newest first.
 
-## Unreleased: Accounts, and an HQ for your band
+## 2026-12-24: Accounts, and an HQ for your band
 
 ### Added
 
