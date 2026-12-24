@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HqDetails, InviteView, Me } from "../../src/shared/hq";
-import { ALEX, INVITE_ENDED, LOGGED_OUT, NO_SIGNAL, SERVER_FAILED, box, expectScreen, fillStorage, loginSite, loseHq, lossShown, press, rememberedHq, send, settle, title, type, type Answer } from "./loginSite";
+import { ALEX, INVITE_ENDED, LOGGED_OUT, NO_SIGNAL, SERVER_FAILED, beaLogsIn, box, expectScreen, fillStorage, keptPerson, loggedOutShown, loginSite, loseHq, lossShown, press, rememberedHq, send, settle, title, type, type Answer } from "./loginSite";
 
 const CODE = "K7QM-42XP";
 const LOOK = `/api/invites/${CODE}`;
@@ -155,6 +155,31 @@ describe("logged in", () => {
     site.answers[JOIN] = [200, JOINED];
     await press("Join Night Shift");
     expect(loads).toEqual(["/"]);
+  });
+
+  it("someone else logged in here in another tab: nothing is sent with their login, however often it is pressed", async () => {
+    const { loads } = await openInvite();
+    beaLogsIn(site);
+    await press("Join Night Shift");
+    await press("Join Night Shift");
+    expect(joins()).toBe(0);
+    expect(loggedOutShown()).toBe(true);
+    expect(loads).toEqual([]);
+  });
+
+  it("the page load after that joins as them", async () => {
+    beaLogsIn(site);
+    const { loads } = await site.open(`/join/${CODE}`);
+    await press("Join Night Shift");
+    expect(joins()).toBe(1);
+    expect(loads).toEqual(["/"]);
+    expect(keptPerson()).toBe("Bea");
+  });
+
+  it("names nobody when the site doesn't know who invited them", async () => {
+    site.answers[LOOK] = [200, { ...INVITE, invitedBy: "" }];
+    await openInvite();
+    expect(document.querySelector(".invited-by b")).toHaveTextContent(/^You're invited$/);
   });
 
   it("logged out meanwhile: shows how to log in and join", async () => {

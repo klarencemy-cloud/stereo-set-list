@@ -6,16 +6,17 @@ import ActionSheet from "../components/ActionSheet";
 import { ChoiceButton } from "../components/ChoiceLink";
 import { InfoIcon } from "../components/Icons";
 import { Field, SendForm, TextButton } from "../components/LoginParts";
+import { LOG_OUT_HERE } from "../components/logOutHere";
 import Outcome from "../components/Outcome";
 import PrivacyLink from "../components/PrivacyLink";
 import { useBoxes } from "../components/useBoxes";
 import { usePageTitle } from "../components/usePageTitle";
 import { usePageSend } from "../components/usePageSend";
 import type { Sending } from "../components/useSend";
-import { Told, asUs, explain, lookAtMe, useSure } from "../components/useSure";
+import { asUs, explain, lookAtMe, useSure } from "../components/useSure";
 import { CANT_SWITCH, goToHq } from "../hq";
 import { loadPage } from "../loadPage";
-import { LOG_OUT_FAILED, logOut, loginIsOurs, nameChanged, setPerson, useMe } from "../me";
+import { loginIsOurs, nameChanged, setPerson, useMe } from "../me";
 
 type Owned = { id: string; name: string };
 /** The part of the page an action belongs to: how it went is said there. */
@@ -122,17 +123,6 @@ export default function AccountPage() {
   if (state.is !== "in") return null;
   const { me } = state;
 
-  const doLogOut = () =>
-    void send("phone", {
-      toDo: "log out",
-      work: async () => {
-        if (!(await asUs(logOut))) throw new Told(LOG_OUT_FAILED);
-        loadPage("/", "replace");
-        return "leaving";
-      },
-      explain,
-    });
-
   async function deleteAccount(): Promise<void | "leaving"> {
     try {
       await sure(
@@ -196,7 +186,7 @@ export default function AccountPage() {
         </TextButton>
       </span>
       <Outcome sending={at("account")} />
-      {sheet === "logout" && <LogOutSheet sending={sending} onLogOut={doLogOut} onClose={closeSheet} />}
+      {sheet === "logout" && <LogOutSheet sending={sending} onLogOut={() => void send("phone", LOG_OUT_HERE)} onClose={closeSheet} />}
       {sheet === "delete" && (
         <DeleteAccountSheet
           owned={said ?? me.hqs.filter((hq) => hq.role === "owner" && !hq.deleted)}

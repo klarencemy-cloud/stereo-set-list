@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { failureOf } from "../noSignal";
 
-interface ToSend {
+export interface ToSend {
   /** What it is, after "You need a connection to": "log in". */
   toDo: string;
   /** Resolves "leaving" once another page is on its way. */

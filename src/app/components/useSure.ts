@@ -29,9 +29,10 @@ export async function lookAtMe(): Promise<Me> {
 /**
  * For changes that must not be said to have failed, nor be asked for twice, while they may have worked: when no answer
  * came, `look` asks the site how things are now, and gives what came of the change, or null when it didn't happen. When
- * that can't be told either, the next try looks first.
+ * that can't be told either, the next try looks first. `cantTell` and `notDone` are the words for those two, where the
+ * usual ones say too little.
  */
-export function useSure() {
+export function useSure({ cantTell = CANT_TELL, notDone }: { cantTell?: string; notDone?: string } = {}) {
   const unsure = useRef(false);
   return useCallback(async <T>(work: () => Promise<T>, look: () => Promise<T | null>): Promise<T> => {
     async function lookNow(): Promise<T | null> {
@@ -41,7 +42,7 @@ export function useSure() {
         found = await look();
       } catch (e) {
         // A refusal is an answer, with its own words.
-        throw e instanceof Told || !mayHaveWorked(e) ? e : new Told(CANT_TELL);
+        throw e instanceof Told || !mayHaveWorked(e) ? e : new Told(cantTell);
       }
       // It may have been someone else who was answered.
       if (!loginIsOurs()) throw new Told(LOGGED_OUT);
@@ -61,7 +62,7 @@ export function useSure() {
       if (noSignal || e instanceof Told || !mayHaveWorked(e)) throw e;
       const found = await lookNow();
       if (found !== null) return found;
-      throw e;
+      throw notDone === undefined ? e : new Told(notDone);
     }
-  }, []);
+  }, [cantTell, notDone]);
 }

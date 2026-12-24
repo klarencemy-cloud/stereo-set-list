@@ -90,7 +90,7 @@ The site used to be on Netlify. Until the launch, that old address still runs th
 
 These commands work on the Supabase project named in `.env`.
 
-Copy everything in one namespace into a new, empty folder outside the repository, and compare every item:
+Copy everything in one namespace into a new, empty folder outside the repository, and compare every item. Run it at a quiet moment, when nobody is editing, and don't paste what it prints anywhere:
 
 ```bash
 node --env-file=.env --import tsx scripts/backup-store.ts --namespace prod --to <folder>
@@ -98,7 +98,7 @@ node --env-file=.env --import tsx scripts/backup-store.ts --namespace prod --to 
 
 The folder then holds everything: the bands' songs and mp3s, people's names and emails, login records and invite codes that still work. Keep it private, and not in a synced folder such as OneDrive or Google Drive.
 
-Copy the songs, gigs, recordings and photos from before HQs into an HQ. `--dry-run` only shows what would be copied; leave it out to copy. The original stays as it is:
+Copy the songs, gigs, recordings and photos from before HQs into an HQ. `--dry-run` only shows what would be copied; leave it out to copy. The HQ must be new, with nothing in it yet, also no band cover photo. The original stays as it is:
 
 ```bash
 node --env-file=.env --import tsx scripts/move-into-hq.ts --namespace prod --hq <id> --dry-run

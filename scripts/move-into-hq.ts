@@ -7,7 +7,8 @@ import { moveIntoHq } from "./lib/moveIntoHq";
 const USAGE =
   "usage: move-into-hq --namespace <ns> --hq <id> [--dry-run]\n" +
   "  --namespace (prod, dev, …) is the Supabase side and has no default.\n" +
-  "  --hq is the id in the HQ's own address. The HQ must be new: anything added or edited in it stops the move.";
+  "  --hq is the id in the HQ's own address. The HQ must be new: anything added or edited in it stops the move,\n" +
+  "  also a band cover photo.";
 
 runCommand("move", USAGE, (argv) => {
   const flags = readFlags(argv, ["namespace", "hq"], ["dry-run"]);

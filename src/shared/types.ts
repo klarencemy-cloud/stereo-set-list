@@ -115,6 +115,7 @@ export const LIMITS = {
   videoTitle: 200,
   displayName: 40,
   hqName: 60,
+  email: 255,
 } as const;
 
 /** How long a password may be: at least `min` letters, at most `max` bytes (a plain letter is one). */

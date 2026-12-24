@@ -4,7 +4,7 @@ import {
   canRemove,
   CODE_LETTERS,
   INVITE_MS,
-  RESTORE_MS,
+  restoreEnds,
   tidyInviteCode,
   type HqAction,
   type HqDetails,
@@ -77,9 +77,8 @@ const withoutMember = (hq: HqRecord, personId: string): HqRecord => ({ ...hq, me
 const withoutInvite = ({ invite: _, ...hq }: HqRecord): HqRecord => hq;
 
 export function makeHqs(kv: KV, people: People, now: () => number = Date.now) {
-  const restoreEnds = (deletedAt: string) => Date.parse(deletedAt) + RESTORE_MS;
   /** Deleted too long ago to be brought back: it counts as not there, whether or not it has been cleared yet. */
-  const isGone = (hq: HqRecord) => hq.deletedAt !== undefined && now() >= restoreEnds(hq.deletedAt);
+  const isGone = (hq: HqRecord) => hq.deletedAt !== undefined && now() >= restoreEnds(Date.parse(hq.deletedAt)).getTime();
   const isOver = (invite: { expiresAt: string }) => now() >= Date.parse(invite.expiresAt);
   /** The HQ's invite, while it works. */
   const workingInvite = (hq: HqRecord) => (hq.invite && !hq.deletedAt && !isOver(hq.invite) ? hq.invite : null);
@@ -91,7 +90,7 @@ export function makeHqs(kv: KV, people: People, now: () => number = Date.now) {
   const roleIn = (hq: HqRecord | null, personId: string) => (hq && !isGone(hq) ? roleOf(hq, personId) : undefined);
 
   const deletedInfo = (deletedAt: string, role: Role) => ({
-    until: new Date(restoreEnds(deletedAt)).toISOString(),
+    until: restoreEnds(Date.parse(deletedAt)).toISOString(),
     canRestore: can(role, "restore"),
   });
 

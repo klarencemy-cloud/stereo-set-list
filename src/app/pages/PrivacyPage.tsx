@@ -1,3 +1,4 @@
+import { RESTORE_TIME } from "../../shared/hq";
 import { usePageTitle } from "../components/usePageTitle";
 import { CONTACT_EMAIL, SITE_NAME } from "../config";
 
@@ -46,13 +47,14 @@ export default function PrivacyPage() {
         <li><b>Gmail</b> sends the emails for signing up and for a new password.</li>
         <li><b>Google</b> logs you in, if you choose it.</li>
         <li><b>Spotify and YouTube</b> players on a song come from them, and their own privacy rules apply there.</li>
+        <li><b>Ultimate Guitar, Spotify and YouTube</b> are also asked by our server about a link you paste, to fill in the song. Nothing about you is sent to them.</li>
       </ul>
 
       <h2>Deleting it</h2>
       <ul>
         <li><b>Your account:</b> open Account and tap Delete account. Your email address, name and logins are deleted right away. If you own an HQ, hand it over or delete it first.</li>
         <li><b>What you added to an HQ</b> stays with the band, without your name on it.</li>
-        <li><b>An HQ:</b> its owner or an admin can delete it. It can be brought back for 30 days. After that, everything in it is deleted for good.</li>
+        <li><b>An HQ:</b> its owner or an admin can delete it. It can be brought back for {RESTORE_TIME}. After that, everything in it is deleted for good.</li>
         <li>Backups made before then, and emails we already sent you, can still hold a copy. Write to us if you want those removed too.</li>
       </ul>
 

@@ -4,7 +4,7 @@ import { act, render, screen, fireEvent, waitFor } from "@testing-library/react"
 import { MemoryRouter, RouterProvider, createMemoryRouter } from "react-router-dom";
 import type { HqSummary, Me } from "../../src/shared/hq";
 import { fakeLocation } from "./fakeLocation";
-import { fillStorage } from "./loginSite";
+import { fillStorage, loggedOutShown } from "./loginSite";
 
 vi.mock("../../src/app/pages/SongsPage", () => ({
   default: () => {
@@ -359,7 +359,7 @@ describe("which page opens", () => {
     });
 
     it.each<[string, Answer, string]>([
-      ["no signal", "no signal", "Can't reach the server. Check your connection."],
+      ["no signal", "no signal", "You need a connection to bring it back."],
       ["a refusal", [403, { message: "Only the owner or an admin can do that." }], "Only the owner or an admin can do that."],
     ])("%s says so, and it can be tried again", async (_what, answer, message) => {
       await visit("/", alex(deleted(h1)), "h1");
@@ -369,6 +369,17 @@ describe("which page opens", () => {
       expect(screen.getByRole("button", { name: "Bring it back" })).toBeEnabled();
       expect(loads).toEqual([]);
       expect(goTo()).toBeNull();
+    });
+
+    it("isn't brought back with the login of someone who logged in here in another tab", async () => {
+      await visit("/", alex(deleted(h1)), "h1");
+      asked.length = 0;
+      localStorage.setItem("stereo-set:me", JSON.stringify({ ...alex(h1), id: "B", displayName: "Bea" }));
+      localStorage.setItem("stereo-set:login", JSON.stringify("another"));
+      await press("Bring it back");
+      expect(asked).toEqual([]);
+      expect(loggedOutShown()).toBe(true);
+      expect(loads).toEqual([]);
     });
 
     it("doesn't tell someone who can't that they can", async () => {
@@ -444,6 +455,21 @@ describe("which page opens", () => {
       answers["/api/hq/h2/songs/s1"] = [200, song];
       await visit("/songs/s1?gig=g1#chorus", alex(h1, h2), "h1");
       expect(loads).toEqual(["/songs/s1?gig=g1#chorus"]);
+    });
+
+    it("so does a link to edit a song", async () => {
+      answers["/api/hq/h2/songs/s1"] = [200, song];
+      await visit("/songs/s1/edit?gig=g1", alex(h1, h2), "h1");
+      expect(remembered()).toBe("h2");
+      expect(loads).toEqual(["/songs/s1/edit?gig=g1"]);
+      expect(screen.queryByText("Not found")).toBeNull();
+    });
+
+    it("a song to edit in none of my HQs says it wasn't found", async () => {
+      await visit("/songs/s1/edit", alex(h1, h2), "h1");
+      expect(asked).toContain("/api/hq/h2/songs/s1");
+      expect(document.body).toHaveTextContent("Not found");
+      expect(loads).toEqual([]);
     });
 
     it("a gig in none of my HQs says it wasn't found, as today", async () => {

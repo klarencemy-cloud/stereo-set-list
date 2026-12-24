@@ -6,6 +6,8 @@ import { BAND_PREFIXES, kindOfKey, UUID } from "../../netlify/functions/lib/repo
 import { hqDataPrefix, scopedKV } from "../../netlify/functions/lib/scopedKV";
 import { mirrorStore, type MirrorReport, type MirrorSource } from "./mirror";
 
+const START_AGAIN = "The originals are untouched: create a new HQ and move into that";
+
 /** What a key holds, for someone reading a refusal. */
 const WHAT: Record<string, string> = { "songs/": "a song", "gigs/": "a gig", "tracks/": "a recording", "covers/": "a cover photo", "audio/": "part of a recording" };
 
@@ -49,7 +51,7 @@ export async function moveIntoHq(kv: KV, hqId: string, opts: { dryRun: boolean; 
     if (kindOfKey(k) === "text" && (await kv.getText(k)) !== (await inHq.getText(k))) edited.push(k);
   }
   if (edited.length > 0) {
-    throw new Error(`edited since an earlier run, in the HQ or in the original, nothing changed: ${edited.join(", ")}`);
+    throw new Error(`edited since an earlier run, in the HQ or in the original, nothing changed: ${edited.join(", ")}. ${START_AGAIN}`);
   }
 
   // onlyAdd: should someone edit an item in the HQ while this runs, their edit stays, and the check reports it.
@@ -58,7 +60,7 @@ export async function moveIntoHq(kv: KV, hqId: string, opts: { dryRun: boolean; 
     allowDelete: false,
     onlyAdd: true,
     // A photo or recording the HQ has is never written again, so running the move again wouldn't put it right.
-    advice: { added: "Run the move again", bytesDiffer: "The originals are untouched: create a new HQ and move into that" },
+    advice: { added: "Run the move again", bytesDiffer: START_AGAIN },
     log: opts.log,
   });
 }

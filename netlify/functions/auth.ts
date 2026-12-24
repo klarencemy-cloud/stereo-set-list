@@ -1,5 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { tidyInviteCode } from "../../src/shared/hq.js";
+import { LIMITS } from "../../src/shared/types.js";
 import {
   liveSite,
   loggedOut,
@@ -27,11 +28,10 @@ const googleCookie = (value: string, req: Request) =>
   setCookie(GOOGLE_COOKIE, value, req, { path: "/api/auth", seconds: value ? GOOGLE_SECONDS : 0 });
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_EMAIL = 255;
 
 function emailIn({ email }: Body): string {
   const tidy = typeof email === "string" ? email.trim() : "";
-  if (tidy.length > MAX_EMAIL || !EMAIL.test(tidy)) throw new LoginError("email");
+  if (tidy.length > LIMITS.email || !EMAIL.test(tidy)) throw new LoginError("email");
   return tidy;
 }
 

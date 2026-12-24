@@ -1,5 +1,5 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
-import { PASSWORD } from "../../shared/types";
+import { LIMITS, PASSWORD } from "../../shared/types";
 import { api } from "../api";
 import BoxPage from "./BoxPage";
 import FieldError from "./FieldError";
@@ -39,7 +39,7 @@ export function Field({ boxes, name, label, hint, ...input }: FieldProps) {
 
 /** "username": what a password manager keeps the password under. */
 export function EmailField({ boxes }: { boxes: Boxes }) {
-  return <Field boxes={boxes} name="email" label="Email" type="email" autoComplete="username" />;
+  return <Field boxes={boxes} name="email" label="Email" type="email" autoComplete="username" maxLength={LIMITS.email} />;
 }
 
 export function NewPasswordField({ boxes, label = "Password" }: { boxes: Boxes; label?: string }) {

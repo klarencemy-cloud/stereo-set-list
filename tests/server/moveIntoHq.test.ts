@@ -167,7 +167,7 @@ describe("moveIntoHq", () => {
     const { one } = await originalBand();
     await move();
     await makeRepo(inTheHq()).updateSong(one.id, { title: "Edited in the HQ" });
-    for (const dryRun of [true, false]) await refused(() => move(dryRun), new RegExp(`songs/${one.id}`));
+    for (const dryRun of [true, false]) await refused(() => move(dryRun), new RegExp(`songs/${one.id}.*create a new HQ and move into that`));
   });
 
   it("refuses when the original was edited since an earlier run, which would undo what the HQ has", async () => {

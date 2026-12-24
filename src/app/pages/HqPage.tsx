@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ROLE_NAMES, can, canRemove, type HqAction, type HqDetails, type Role } from "../../shared/hq";
+import { INVITE_TIME, RESTORE_TIME, ROLE_NAMES, can, canRemove, type HqAction, type HqDetails, type Role } from "../../shared/hq";
 import { LIMITS } from "../../shared/types";
 import { ApiError, api } from "../api";
 import ActionSheet from "../components/ActionSheet";
@@ -101,7 +101,7 @@ function InviteCard({ invite, now, sending, onSend, onNew, onCancel, children }:
   if (!invite) {
     return (
       <div className="card">
-        <p>An invite is a link and a code that work for one day.</p>
+        <p>An invite is a link and a code that work for {INVITE_TIME}.</p>
         <button type="button" className="btn primary" disabled={sending.busy} onClick={onNew}>
           Create an invite
         </button>
@@ -188,7 +188,7 @@ function DeleteSheet({ hq, sending, onDelete, onClose }: { hq: HqDetails; sendin
   const who = hq.members.length > 1 ? `All ${hq.members.length} members lose` : "You lose";
   return (
     <ActionSheet title={`Delete ${hq.name}?`} sending={sending} action={{ label: "Delete HQ", danger: true, waits: !same, onSend: onDelete }} onClose={onClose}>
-      <p>{who} its gigs, songs and recordings. The owner or an admin can bring it back for 30 days.</p>
+      <p>{who} its gigs, songs and recordings. The owner or an admin can bring it back for {RESTORE_TIME}.</p>
       <Field boxes={boxes} name="hqName" label={`Type ${hq.name} to delete it`} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
     </ActionSheet>
   );
@@ -496,7 +496,7 @@ export default function HqPage() {
               {allowed("rename") && <ChoiceButton title="Rename HQ" disabled={sending.busy} line={hq.name} onClick={() => ask("hq", { asks: "rename" })} />}
               {allowed("handOver") && <ChoiceButton title="Hand over" disabled={sending.busy} line="Make another member the owner" onClick={() => ask("hq", { asks: "handOver" })} />}
               {hq.role !== "owner" && <ChoiceButton danger title="Leave this HQ" disabled={sending.busy} line="What you added stays with the band" onClick={() => ask("hq", { asks: "leave" })} />}
-              {allowed("delete") && <ChoiceButton danger title="Delete HQ" disabled={sending.busy} line="You can bring it back for 30 days" onClick={() => ask("hq", { asks: "delete" })} />}
+              {allowed("delete") && <ChoiceButton danger title="Delete HQ" disabled={sending.busy} line={`You can bring it back for ${RESTORE_TIME}`} onClick={() => ask("hq", { asks: "delete" })} />}
               {outcome("hq")}
             </div>
           </section>

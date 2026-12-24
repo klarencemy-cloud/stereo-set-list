@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LIMITS } from "../../src/shared/types";
 import type { HqDetails, Me } from "../../src/shared/hq";
-import { ALEX, NO_SIGNAL, PHOTO, SERVER_FAILED, box, expectScreen, fillStorage, loginSite, loseHq, lossShown, pick, press, rememberedHq, send, sendButton, settle, title, type, type Answer } from "./loginSite";
+import { ALEX, NO_SIGNAL, PHOTO, SERVER_FAILED, beaLogsIn, box, expectScreen, fillStorage, keptPerson, later, loggedOutShown, loginSite, loseHq, lossShown, pick, press, rememberedHq, send, sendButton, settle, title, type, type Answer } from "./loginSite";
 
 const NEW_HQ: HqDetails = { id: "h9", name: "Night Shift", cover: "", role: "owner", members: [], invite: null };
 const NOBODYS: Me = { ...ALEX, hqs: [] };
@@ -229,6 +229,45 @@ describe.each<[string, Answer]>([["no answer came", NO_SIGNAL], ["the site faile
     site.answers["/api/hq"] = lost;
     await send();
     expect(problem()).toMatch(/wasn't created/);
+  });
+});
+
+describe("someone else logged in on this phone in another tab", () => {
+  it("creates nothing with their login", async () => {
+    const { loads } = await openPage();
+    type("HQ name", "Night Shift");
+    beaLogsIn(site);
+    await send();
+    expect(site.requests).toEqual([]);
+    expect(loggedOutShown()).toBe(true);
+    expect(loads).toEqual([]);
+    expect(keptPerson()).toBe("Bea");
+  });
+
+  it("theirs says nothing about a try whose answer was lost", async () => {
+    const { loads } = await openPage();
+    type("HQ name", "Night Shift");
+    site.answers["/api/hq"] = NO_SIGNAL;
+    beaLogsIn(site, { stored: false });
+    await send();
+    expect(document.querySelector("form [role=alert]")?.textContent).toBe("You've been logged out.");
+    expect(loggedOutShown()).toBe(true);
+    await send();
+    expect(created()).toBe(1);
+    expect(loads).toEqual([]);
+  });
+
+  it("while it was being created: its photo isn't sent with their login", async () => {
+    const answer = later();
+    site.answers["/api/hq"] = answer.waits;
+    await openPage();
+    type("HQ name", "Night Shift");
+    await pick();
+    await send();
+    beaLogsIn(site);
+    await answer.answer(201, NEW_HQ);
+    expect(site.requests).toEqual(["POST /api/hq"]);
+    expect(loggedOutShown()).toBe(true);
   });
 });
 

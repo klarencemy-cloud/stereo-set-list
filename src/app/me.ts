@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { RESTORE_MS, type HqSummary, type Me } from "../shared/hq";
+import { restoreEnds, type HqSummary, type Me } from "../shared/hq";
 import { type AccessLost, api, onAccessLost, saysLoggedOut } from "./api";
 import { readSetting, removeSetting, writeSetting } from "./components/deviceSetting";
 import { randomId } from "./device";
@@ -91,6 +91,12 @@ export function memoryMe(): Me | null {
   return state.is === "in" ? state.me : null;
 }
 
+/** The same, once an announced loss is applied. */
+const latestMe = (): Me | null => (loss ? loss.next : memoryMe());
+
+const markDeleted = (hqs: HqSummary[], hqId: string, deleted: HqSummary["deleted"]) =>
+  hqs.map((hq) => (hq.id === hqId ? { ...hq, deleted } : hq));
+
 /** The HQ this tab has open, or null: none, or it is deleted or no longer theirs. */
 const openHqOf = (me: Me | null): HqSummary | null => me?.hqs.find((hq) => hq.id === currentHqId() && !hq.deleted) ?? null;
 
@@ -107,7 +113,7 @@ export function setPerson(me: Me | null): void {
  * for that HQ (`leaving`).
  */
 export function addHq({ id, name, cover, role }: HqSummary, { leaving = false } = {}): "kept" | "not kept" | "not-theirs" {
-  const me = loss ? loss.next : memoryMe();
+  const me = latestMe();
   if (!me || changedElsewhere()) return "not-theirs";
   const hq: HqSummary = { id, name, cover, role };
   const had = me.hqs.some((h) => h.id === id);
@@ -126,7 +132,7 @@ export function addHq({ id, name, cover, role }: HqSummary, { leaving = false } 
  * announced loss stays announced, and the change goes to what comes after it.
  */
 function update(change: (me: Me) => Me): void {
-  const me = loss ? loss.next : memoryMe();
+  const me = latestMe();
   if (!me || changedElsewhere()) return;
   if (!loss) return setPerson(change(me));
   heardUpTo = asked;
@@ -169,13 +175,13 @@ export function hqChanged({ id, name, cover, role }: HqSummary): void {
  * or the deleted HQ, where it can be brought back. Nothing is said to be lost.
  */
 export function hqEnded(hqId: string, how: "left" | "deleted"): void {
-  const me = loss ? loss.next : memoryMe();
+  const me = latestMe();
   const theirs = me !== null && !changedElsewhere();
   if (theirs) {
     // First, as an HQ that is remembered and then missing from the list was lost.
     if (how === "left") forgetHq();
-    const deleted = { until: new Date(Date.now() + RESTORE_MS).toISOString(), canRestore: true };
-    const hqs = how === "left" ? me.hqs.filter((hq) => hq.id !== hqId) : me.hqs.map((hq) => (hq.id === hqId ? { ...hq, deleted } : hq));
+    const deleted = { until: restoreEnds(Date.now()).toISOString(), canRestore: true };
+    const hqs = how === "left" ? me.hqs.filter((hq) => hq.id !== hqId) : markDeleted(me.hqs, hqId, deleted);
     setPerson({ ...me, hqs });
     if (keptMe()?.hqs.some((hq) => hq.id === hqId && !hq.deleted)) {
       // Storage is full, so it still has the list from before: without one, the next page asks the site.
@@ -297,7 +303,7 @@ function refused(lost: AccessLost): void {
     const hqs =
       lost.why === "not-member"
         ? from.hqs.filter((hq) => hq.id !== lost.hqId)
-        : from.hqs.map((hq) => (hq.id === lost.hqId ? { ...hq, deleted: { until: lost.until, canRestore: lost.canRestore } } : hq));
+        : markDeleted(from.hqs, lost.hqId, { until: lost.until, canRestore: lost.canRestore });
     heardUpTo = asked;
     void heard({ ...from, hqs });
   }

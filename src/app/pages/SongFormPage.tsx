@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, conflictOf } from "../api";
+import { api, conflictOf, saysNotFound } from "../api";
 import {
   changesOf, contentOf, formOf, inputOf, isUnsaved, newForm, problemsOf, withImport, withOriginalKey,
   type SongForm, type SongFormBoxes,
 } from "../songForm";
 import { gigIdFrom, songPath } from "../components/songInGig";
 import { usePageTitle } from "../components/usePageTitle";
+import { useOtherHq } from "../components/useOtherHq";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
 import ChordSheet from "../components/ChordSheet";
@@ -50,16 +51,22 @@ export default function SongFormPage() {
   const [conflict, setConflict] = useState<Song | null>(null);
   // Raised by Try again, to load the song once more.
   const [attempt, setAttempt] = useState(0);
+  const elsewhere = useOtherHq("songs");
 
   useEffect(() => {
     setForm(id ? null : newForm());
     if (!id) return;
     setMessage("");
     let alive = true;
+    async function failed(songId: string, e: Error) {
+      // The link may be from another HQ of theirs: then it opens there.
+      const open = saysNotFound(e) ? await elsewhere(songId) : null;
+      if (alive && !open?.()) setMessage(e.message);
+    }
     // Fresh, not a saved offline copy: Save compares against it and sends its version.
     api.getSong(id, { fresh: true }).then(
       (s) => alive && setForm(formOf(s)),
-      (e: Error) => alive && setMessage(e.message),
+      (e: Error) => void failed(id, e),
     );
     return () => {
       alive = false;

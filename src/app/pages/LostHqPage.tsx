@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { otherHqs, type HqSummary, type Me } from "../../shared/hq";
-import { api, messageOf } from "../api";
+import { api } from "../api";
 import BoxPage from "../components/BoxPage";
+import { useSend } from "../components/useSend";
+import { Told, asUs, explain } from "../components/useSure";
 import { formatDay } from "../formatDate";
 import { CANT_SWITCH, currentHqId, goToHq } from "../hq";
 import { lostHq, useMe } from "../me";
@@ -55,34 +57,29 @@ function whatNow({ until, canRestore }: NonNullable<HqSummary["deleted"]>): stri
 /** The HQ this phone had open was deleted, and can still be brought back. */
 export function DeletedHqPage({ me, hq }: { me: Me; hq: HqSummary }) {
   const { reload } = useMe();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const sending = useSend();
   const canRestore = hq.deleted?.canRestore === true;
 
-  async function bringBack() {
-    setBusy(true);
-    setError("");
-    try {
-      await api.hq.restore(hq.id);
-    } catch (e) {
-      setError(messageOf(e, "Could not bring it back."));
-      setBusy(false);
-      return;
-    }
-    // This phone's list first, or the page that loads would still say it is deleted.
-    await reload();
-    if (goToHq(hq.id)) return;
-    setError(CANT_SWITCH);
-    setBusy(false);
-  }
+  const bringBack = () =>
+    void sending.send({
+      toDo: "bring it back",
+      work: async () => {
+        await asUs(() => api.hq.restore(hq.id));
+        // This phone's list first, or the page that loads would still say it is deleted.
+        await reload();
+        if (goToHq(hq.id)) return "leaving";
+        throw new Told(CANT_SWITCH);
+      },
+      explain,
+    });
 
   return (
     <BoxPage title={`${hq.name} was deleted`}>
       {hq.deleted && <p>{whatNow(hq.deleted)}</p>}
-      {error && <p role="alert" className="error">{error}</p>}
+      {sending.error && <p role="alert" className="error">{sending.error}</p>}
       <div className="actions">
         {canRestore && (
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void bringBack()}>
+          <button type="button" className="btn primary" disabled={sending.busy} onClick={bringBack}>
             Bring it back
           </button>
         )}

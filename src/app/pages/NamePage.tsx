@@ -1,33 +1,29 @@
 import { LIMITS } from "../../shared/types";
 import type { Me } from "../../shared/hq";
 import { api } from "../api";
-import { loadPage } from "../loadPage";
-import { LOG_OUT_FAILED, logOut, setPerson } from "../me";
+import { LOGGED_OUT, loginIsOurs, nameChanged } from "../me";
 import BoxPage from "../components/BoxPage";
 import { Field, SendForm, TextButton } from "../components/LoginParts";
+import { LOG_OUT_HERE } from "../components/logOutHere";
 import { useBoxes } from "../components/useBoxes";
 import { useSend } from "../components/useSend";
+import { Told, asUs, explain } from "../components/useSure";
 
 /** Someone logged in with no display name yet. The address stays, so an invite they opened comes after. */
 export default function NamePage({ me }: { me: Me }) {
   const boxes = useBoxes({ displayName: me.suggestedName });
   const sending = useSend();
 
-  function save(form: HTMLFormElement) {
-    const { displayName } = boxes.read(form);
-    void sending.send({ toDo: "save your name", work: async () => setPerson(await api.saveMe(displayName)) });
+  async function saveName(typed: string) {
+    const { displayName } = await asUs(() => api.saveMe(typed));
+    // Someone else can have logged in here while it was on its way.
+    if (!loginIsOurs()) throw new Told(LOGGED_OUT);
+    nameChanged(displayName);
   }
 
-  function leave() {
-    void sending.send({
-      toDo: "log out",
-      work: async () => {
-        if (!(await logOut())) throw new Error(LOG_OUT_FAILED);
-        loadPage("/", "replace");
-        return "leaving";
-      },
-      explain: () => LOG_OUT_FAILED,
-    });
+  function save(form: HTMLFormElement) {
+    const { displayName } = boxes.read(form);
+    void sending.send({ toDo: "save your name", work: () => saveName(displayName), explain });
   }
 
   return (
@@ -46,7 +42,7 @@ export default function NamePage({ me }: { me: Me }) {
           maxLength={LIMITS.displayName}
         />
       </SendForm>
-      <TextButton disabled={sending.busy} onClick={leave}>Log out</TextButton>
+      <TextButton disabled={sending.busy} onClick={() => void sending.send(LOG_OUT_HERE)}>Log out</TextButton>
     </BoxPage>
   );
 }

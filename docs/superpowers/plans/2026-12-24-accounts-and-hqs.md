@@ -761,7 +761,7 @@ The site is empty for the band from step 18.3 until 18.5 is done. Tell them befo
 - [ ] **18.2 New key.** The user makes a new Supabase secret key and puts it in Vercel (Production and Preview) and in the local `.env`. The old key still works.
 - [ ] **18.3 Go live.** Merge. Expected: the live site shows the welcome page and `/api/songs` no longer answers.
 - [ ] **18.4 Close the old doors.** The user deletes the **old** secret key. Expected: the live site still works, and an older Vercel deployment and the Netlify site can no longer read any data. From here no version can change the original data.
-- [ ] **18.5 Move the data.** The user signs up, creates Stereobloc HQ and gives the agent its id. Dry run, show the counts, then the real run. Expected: 0 mismatches. The user opens a gig, plays a recording, opens a song on their phone, and invites the band.
+- [ ] **18.5 Move the data.** The user signs up, creates Stereobloc HQ without a band cover photo, adds nothing to it until the move is done (either would stop the move), and gives the agent its id. Dry run, show the counts, then the real run. Expected: 0 mismatches. The user opens a gig, plays a recording, opens a song on their phone, and invites the band.
 - [ ] **18.6 Old address.** The user turns Netlify's builds on for one deploy of `main`, removes the Supabase settings there, and turns builds off again. Expected: any address there shows "Stereo Set has a new address". The user then deletes the older Netlify deploys, because those from before 2026-12-19 read Netlify's own storage. Check that old Vercel deployment links show no data.
 - [ ] **18.7 Next day.** Check that the clean-up ran (Vercel's cron log) and that no errors show. Update `CHANGELOG.md` and the project notes.
 

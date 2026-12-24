@@ -11,7 +11,7 @@ import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
 import { usePickedPhoto } from "../components/usePickedPhoto";
 import { useSend } from "../components/useSend";
-import { Told, explain, mayHaveWorked } from "../components/useSure";
+import { Told, asUs, explain, lookAtMe, useSure } from "../components/useSure";
 import { enterHq } from "../enterHq";
 import { CANT_SWITCH } from "../hq";
 import { addHq, memoryMe } from "../me";
@@ -26,8 +26,9 @@ export default function CreateHqPage() {
   const sending = useSend();
   /** The HQ, once the site has it: it is never asked for a second one. */
   const [made, setMade] = useState<HqSummary | null>(null);
-  /** A try whose answer never came: the name it had, and the HQs this person was in before it. */
-  const lost = useRef<{ name: string; before: string[] } | null>(null);
+  const sure = useSure({ cantTell: CANT_TELL, notDone: NOT_CREATED });
+  /** The last try: the name it had, and the HQs this person was in before it. */
+  const tried = useRef<{ name: string; before: string[] } | null>(null);
   const [cantTell, setCantTell] = useState(false);
   const here = useRef(true);
   useEffect(() => {
@@ -36,41 +37,26 @@ export default function CreateHqPage() {
   }, []);
   useNewViewFocus(made ? "made" : "form");
 
-  /** The HQ that the lost try made after all, or null when it made none. */
-  async function findLost(): Promise<HqSummary | null> {
-    const { name, before } = lost.current!;
+  /** The HQ that the last try made after all, or null when it made none. */
+  async function findTried(): Promise<HqSummary | null> {
     try {
-      const me = await api.me();
+      const { hqs } = await lookAtMe();
       setCantTell(false);
-      return me.hqs.find((hq) => hq.name === name && hq.role === "owner" && !hq.deleted && !before.includes(hq.id)) ?? null;
-    } catch {
+      const { name, before } = tried.current!;
+      return hqs.find((hq) => hq.name === name && hq.role === "owner" && !hq.deleted && !before.includes(hq.id)) ?? null;
+    } catch (e) {
       setCantTell(true);
-      throw new Told(CANT_TELL);
+      throw e;
     }
   }
 
-  async function create(name: string): Promise<HqSummary> {
-    if (lost.current) {
-      const found = await findLost();
-      if (found) return found;
+  const create = (name: string): Promise<HqSummary> =>
+    sure(async () => {
       // "Check again" only looks.
       if (cantTell) throw new Told(NOT_CREATED);
-    }
-    const before = memoryMe()?.hqs.map((hq) => hq.id) ?? [];
-    // Then nothing leaves the phone.
-    const noSignal = !navigator.onLine;
-    try {
-      const hq = await api.hq.create(name);
-      lost.current = null;
-      return hq;
-    } catch (e) {
-      if (noSignal || !mayHaveWorked(e)) throw e;
-      lost.current = { name, before };
-      const found = await findLost();
-      if (found) return found;
-      throw new Told(NOT_CREATED);
-    }
-  }
+      tried.current = { name, before: memoryMe()?.hqs.map((hq) => hq.id) ?? [] };
+      return api.hq.create(name);
+    }, findTried);
 
   function open(hq: HqSummary): "leaving" {
     // Whoever left this page meanwhile stays where they are.
@@ -85,12 +71,13 @@ export default function CreateHqPage() {
 
   async function addPhoto(hq: HqSummary, blob: Blob): Promise<HqSummary> {
     try {
-      const withPhoto = await api.hq.update(hq.id, { cover: await api.uploadCover(blob, hq.id) });
+      const cover = await asUs(() => api.uploadCover(blob, hq.id));
+      const withPhoto = await asUs(() => api.hq.update(hq.id, { cover }));
       setMade((was) => was && withPhoto);
       return withPhoto;
-    } catch {
+    } catch (e) {
       setMade(hq);
-      throw new Told("Your HQ was created, but its photo couldn't be added.");
+      throw e instanceof Told ? e : new Told("Your HQ was created, but its photo couldn't be added.");
     }
   }
 

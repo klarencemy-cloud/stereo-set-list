@@ -251,6 +251,7 @@ describe("signing up", () => {
     await site.open("/");
     expect(box("Email")).toHaveAttribute("autocomplete", "username");
     expect(box("Password")).toHaveAttribute("autocomplete", "current-password");
+    expect(box("Email")).toHaveAttribute("maxlength", String(LIMITS.email));
     await press("Sign up");
     expect(box("Email")).toHaveAttribute("autocomplete", "username");
     expect(box("Password")).toHaveAttribute("autocomplete", "new-password");

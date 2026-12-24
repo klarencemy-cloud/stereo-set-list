@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { tidyInviteCode, type HqSummary, type InviteView } from "../../shared/hq";
+import { INVITE_TIME, tidyInviteCode, type HqSummary, type InviteView } from "../../shared/hq";
 import { ApiError, api, saysLoggedOut } from "../api";
 import BoxPage from "../components/BoxPage";
 import HqPhoto from "../components/HqPhoto";
@@ -9,6 +9,7 @@ import { Field, SendForm } from "../components/LoginParts";
 import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
 import { useSend } from "../components/useSend";
+import { asUs, explain } from "../components/useSure";
 import { invitePhotoUrl } from "../cover";
 import { enterHq } from "../enterHq";
 import { CANT_SWITCH, currentHqId } from "../hq";
@@ -27,7 +28,7 @@ function EnterCode() {
   }
   return (
     <BoxPage title="Enter your invite code">
-      <p className="muted">Ask anyone in the band for it. Codes last one day.</p>
+      <p className="muted">Ask anyone in the band for it. Codes last {INVITE_TIME}.</p>
       <SendForm sending={sending} action="Continue" onSend={send}>
         <Field boxes={boxes} name="code" label="Invite code" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
       </SendForm>
@@ -107,7 +108,7 @@ function Invite({ code }: { code: string | null }) {
       work: async () => {
         going.current = true;
         try {
-          const hq = await api.invites.join(code!);
+          const hq = await asUs(() => api.invites.join(code!));
           // Whoever left this page meanwhile stays where they are.
           if (looking.current === null) return void addHq(hq);
           if (open(hq, true)) return "leaving";
@@ -118,7 +119,7 @@ function Invite({ code }: { code: string | null }) {
       },
       explain: (e) => {
         if (saysEnded(e)) setFound({ is: "ended" });
-        return saysEnded(e) || saysLoggedOut(e) ? null : undefined;
+        return saysEnded(e) || saysLoggedOut(e) ? null : explain(e);
       },
     });
   }
@@ -138,7 +139,7 @@ function Invite({ code }: { code: string | null }) {
   if (found.is === "ended") {
     return (
       <BoxPage title="This invite has ended">
-        <p>Invites last one day. Ask someone in the band to send you a new one.</p>
+        <p>Invites last {INVITE_TIME}. Ask someone in the band to send you a new one.</p>
         <div className="actions">
           <Link className="btn primary" to="/join">
             Enter another code
@@ -170,7 +171,7 @@ function Invite({ code }: { code: string | null }) {
     <BoxPage title={`Join ${invite.hqName}?`}>
       <HqPhoto hq={{ name: invite.hqName, cover: "" }} shape="banner" src={invite.hasCover ? invitePhotoUrl(code!) : ""} />
       <p className="invited-by">
-        <b>{invite.invitedBy} invited you</b>
+        <b>{invite.invitedBy ? `${invite.invitedBy} invited you` : "You're invited"}</b>
         <small className="muted">{invite.members === 1 ? "1 member" : `${invite.members} members`}</small>
       </p>
       <p>You'll see the band's gigs, songs and recordings, and can add your own.</p>
