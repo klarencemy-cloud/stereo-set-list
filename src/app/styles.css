@@ -1596,7 +1596,7 @@ button.cal-day { cursor: pointer; }
 .cal-num { display: inline-flex; align-items: center; justify-content: center; align-self: center; min-width: 24px; height: 24px; border-radius: 12px; font-size: 13px; font-weight: 600; }
 .cal-day.out .cal-num { color: var(--muted); font-weight: 400; }
 .cal-day.today .cal-num { background: var(--text); color: var(--bg); font-weight: 800; }
-.cal-more { padding-left: 3px; color: var(--muted); font-size: 10px; font-weight: 700; text-align: left; }
+.cal-more { padding-left: 3px; color: var(--muted); font-size: 10px; font-weight: 700; line-height: 12px; letter-spacing: -.02em; white-space: nowrap; text-align: left; }
 @media (max-width: 599px) {
   .cal-weekdays, .cal-weeks { margin-inline: -16px; }
   .cal-weeks { border-left: 0; }
@@ -1618,7 +1618,7 @@ button.cal-day { cursor: pointer; }
   .cal-bar { gap: 0 4px; padding: 3px 5px; font-size: 13px; line-height: 18px; letter-spacing: 0; }
   .cal-bar .icon { flex: none; width: 14px; height: 14px; }
   .cal-bar-name { display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
-  .cal-more { font-size: 12px; }
+  .cal-more { font-size: 12px; line-height: 17px; letter-spacing: 0; }
 }
 @media (min-width: 900px) {
   .cal-weeks { --head: 230px; --least: 108px; --tabbar-h: 0px; }
@@ -1737,6 +1737,7 @@ select.event-pill option { background: var(--surface); color: var(--text); }
   .named .colour-face { width: 24px; height: 24px; }
 }
 
+.category-head { flex-wrap: wrap; }
 .category-rows { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
 .category-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .category-row:disabled { cursor: default; }

@@ -68,7 +68,7 @@ export default function CategoriesPage() {
           Calendar
         </Link>
       </div>
-      <div className="row">
+      <div className="row category-head">
         <h1>Categories</h1>
         <button type="button" className="btn primary" disabled={!online || !categories} onClick={() => open({ asks: "add" })}>
           <PlusIcon size={18} />
