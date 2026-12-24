@@ -34,8 +34,9 @@ The live site runs on **Supabase** since 2026-12-19: project `stereo-set-list` (
   - `store.ts`: `storeKV(env)` picks the backend from `STORAGE_BACKEND` (unset/`blobs` or `supabase`) and throws on a typo or a missing `SUPABASE_URL`/`SUPABASE_SECRET_KEY`/`STORAGE_NAMESPACE`, never falling back. The functions reach it through `liveSite()` in `access.ts`.
   - Every `KV` must pass `tests/server/kvContract.ts`; a new implementation runs it.
   - `scopedKV.ts`: the view of a `KV` that sees only one prefix; `inHq` uses it for an HQ's part.
-  - `repo.ts`: all validation (`ValidationError`/`NotFoundError`) and persistence logic over a `KV`. Add field validation here; the limits it checks (`LIMITS`) are in `src/shared/types.ts`, where a text box can use the same number for its `maxLength`.
-  - `calendar.ts`: the same for events and categories; `repo.ts` includes it. Checks both use are in `checks.ts`. A gig is never stored as an event (`docs/adr/0007-a-gig-is-not-an-event.md`), and weekly events are separate events (`docs/adr/0008-weekly-events-are-separate-events.md`).
+  - `checks.ts`: the error classes (`ValidationError`/`NotFoundError`) and the field checks that `repo.ts` and `calendar.ts` share.
+  - `repo.ts`: validation and persistence logic over a `KV` for songs, gigs and tracks. Add their field validation here; the limits it checks (`LIMITS`) are in `src/shared/types.ts`, where a text box can use the same number for its `maxLength`.
+  - `calendar.ts`: the same for events and categories; `repo.ts` includes it. A gig is never stored as an event (`docs/adr/0007-a-gig-is-not-an-event.md`), and weekly events are separate events (`docs/adr/0008-weekly-events-are-separate-events.md`).
   - `http.ts`: `guard`, `json`, `routeParts`, etc.
   - `ug.ts`: Ultimate Guitar chord-page scraper (fixture in `tests/fixtures/ug-chords.html`); UG may block the host, so the UI falls back to pasting chords.
   - `youtube.ts`: asks YouTube's oEmbed for a reference video's title and whether it may play in other sites (the browser can't: no CORS). Served by `video.ts` (`GET /api/video/:videoId`), which stores nothing, so it exports `makeVideoHandler(fetchFn)` instead of taking a repo. The edit form calls it once per pasted link; the song page never does.

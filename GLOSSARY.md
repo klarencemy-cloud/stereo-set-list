@@ -92,7 +92,7 @@ _Avoid_: Kind of event, event type, tag
 ### Editing
 
 **Conflict**:
-A bandmate saved this song or gig after you opened it, so your change was not saved. Nothing is merged: you keep what you had until you reload or cancel your change.
+A bandmate saved this song, gig, event or category after you opened it, so your change was not saved. Nothing is merged: you keep what you had until you reload or cancel your change.
 _Avoid_: Clash, merge error, stale write
 
 **Reload**:

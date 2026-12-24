@@ -26,18 +26,18 @@ Each **HQ** has a **calendar**. Bands plan their rehearsals and other **events**
 - Needed: a title (at most 100 characters), a **category** and a date. Optional: a start, an end, a location (at most 200) and notes (at most 2000).
 - An event without a start is all day.
 - An end earlier than the start is after midnight, shown as "the next day". An end equal to the start is refused: "The end is the same as the start.". An event has one date, no end date and no time zone.
-- A new event can't be in the past: "The date can't be in the past.". Past events can still be corrected and deleted.
+- A new event can't be in the past: "The date can't be in the past.". The phone checks this when saving; the server doesn't, since it can't know the band's time zone. Past events can still be corrected and deleted.
 - "Also add for the next N weeks" (at most 12) is only on New event. It makes separate events; after that each is on its own.
 - A new event starts at 19:00, with no end and the first category. Moving the start keeps the length.
 - Tapping an event shows its details, with Edit and Delete. Delete asks first: `Delete "…"?`, with the date and "This cannot be undone.".
 - Leaving a changed form asks first. A failed save keeps everything that was typed.
-- After a change the calendar shows that event's month and says what happened: "Added on …", "Added 5 events, up to 22 January.", "Saved.", `Deleted "…".`
+- After a change the calendar shows that event's month and says what happened: "Added on …", "Added 5 events, up to 22 January.", "Saved.", `Deleted "…".` Deleting is the exception: the event is gone, so the calendar stays where it was.
 
 ### Choosing a time
 
 - The time opens as a wheel under its row, as on an iPhone: hours and minutes, minutes in steps of five, both going round. Only one wheel is open at a time.
 - Ends, when empty, opens one hour after the start, and has "No end". A gig's start time uses the same wheel, opens at 19:00 and has "Remove time".
-- It also works with the arrow keys, by typing digits, by clicking and with the mouse wheel. Escape closes it.
+- It also works with the arrow keys, by typing digits, by clicking and with the mouse wheel. Escape closes the wheel.
 
 ### Categories
 
