@@ -90,6 +90,13 @@ describe("colours", () => {
       for (const ground of ["--bg", "--surface"]) expect(contrast(of("--outline"), of(ground)), ground).toBeGreaterThanOrEqual(3);
     });
 
+    it("Stage's chosen option can be told from the others (3:1), and read", () => {
+      const chosen = styleOf('.stage-panel .pill-split button[aria-pressed="true"]');
+      const named = (value: string) => of(value.slice("var(".length, -1));
+      expect(contrast(named(chosen.background), of("--surface"))).toBeGreaterThanOrEqual(3);
+      expect(contrast(named(chosen.background), named(chosen.color))).toBeGreaterThanOrEqual(4.5);
+    });
+
     it("the browser's own bar has the page's colour", () => {
       const tag = readFileSync("index.html", "utf8").match(new RegExp(`<meta name="theme-color" content="(#[0-9a-f]{6})" media="\\(prefers-color-scheme: ${mode}\\)"`));
       expect(tag?.[1]).toBe(of("--bg"));

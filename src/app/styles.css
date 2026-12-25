@@ -601,6 +601,7 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
   background: #fff; color: #000; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   outline: none; overflow-wrap: anywhere; line-height: 1.4;
 }
+.pe-page :is(b, strong) { font-weight: bolder; }
 .pe-active-page { box-shadow: 0 0 0 4px var(--brand-yellow), 0 0 0 6px var(--accent-text), 0 2px 10px rgba(0, 0, 0, 0.35); }
 /* Floor sheet: as it always printed, song titles huge, black on white. */
 .pe-floor { font: 900 34pt/1.15 "Arial Black", Arial, Helvetica, sans-serif; }
@@ -671,8 +672,8 @@ li.setlist-break {
 }
 
 /* Add several songs at once */
-.add-songs-heading { margin: 0.5rem 0 0.5rem; font-size: var(--size-text); }
-.add-songs-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-small); background: var(--surface); }
+.add-songs-heading { margin: 0.5rem 0 0.5rem; }
+.add-songs-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--surface); }
 .add-songs-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 12px; cursor: pointer; }
 .add-songs-row input { width: 22px; height: 22px; flex: none; }
 
@@ -774,13 +775,13 @@ body.stage { padding-bottom: 0; }
   font-weight: 600;
   color: var(--text);
   background: color-mix(in srgb, var(--surface) 80%, transparent);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-ctl);
   line-height: 32px;
 }
 .stage-toolbar .pill-split button[aria-pressed="true"],
 .stage-panel .pill-split button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--text);
+  color: var(--bg);
 }
 .stage-idle { cursor: none; }
 .stage-idle .stage-toolbar { opacity: 0; }
@@ -800,7 +801,7 @@ body.stage { padding-bottom: 0; }
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-ctl);
+  border-radius: var(--radius-card);
   user-select: text;
   -webkit-user-select: text;
 }
@@ -873,7 +874,7 @@ body.stage { padding-bottom: 0; }
 }
 
 /* Tools: tuner and metronome */
-.tool { margin: 8px 0 24px; padding: 12px 16px 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-ctl); }
+.tool { margin: 8px 0 24px; padding: 12px 16px 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
 .tool h2 { margin-top: 4px; }
 .tool-note { font-size: var(--size-small); }
 
@@ -890,7 +891,7 @@ body.stage { padding-bottom: 0; }
   display: flex; align-items: center; justify-content: center; height: 104px; margin-top: 8px;
   font-size: 96px; font-weight: 600; line-height: 1;
 }
-.tuner-note.idle { font-size: 64px; font-weight: 600; color: var(--muted); }
+.tuner-note.idle { font-size: 64px; color: var(--muted); }
 .tuner-octave { position: relative; top: 24px; margin-left: 2px; font-size: 36px; font-weight: 600; }
 .tuner-cents { min-height: 24px; text-align: center; font-weight: 500; color: var(--muted); }
 .tuner-cents strong { color: var(--text); }
@@ -954,8 +955,10 @@ body.stage { padding-bottom: 0; }
 .metro-flash.on.accent { animation-name: metro-flash-accent; }
 @keyframes metro-flash { from { background: var(--brand-blue); color: var(--accent-text); } }
 @keyframes metro-flash-accent { from { background: var(--brand-yellow); color: var(--accent-text); } }
+.metro-flash.on .metro-unit { animation: metro-flash-unit 0.18s ease-out; }
+@keyframes metro-flash-unit { from { color: var(--accent-text); } }
 @media (prefers-reduced-motion: reduce) {
-  .metro-flash.on { animation: none; }
+  .metro-flash.on, .metro-flash.on .metro-unit { animation: none; }
 }
 .metro-bpm { font-size: 64px; font-weight: 600; line-height: 1; }
 .metro-unit { font-weight: 600; color: var(--muted); }
@@ -1180,13 +1183,12 @@ body.stage { padding-bottom: 0; }
 
 /* Setlist editing */
 .setlist-head.editing { display: grid; grid-template-columns: 1fr auto 1fr; }
-.setlist-head.editing h2 { font-size: var(--size-text); font-weight: 600; text-align: center; }
+.setlist-head.editing h2 { font-size: var(--size-text); text-align: center; }
 .setlist-head.editing > :first-child { justify-self: start; }
 .setlist-head.editing > :last-child { justify-self: end; }
 .btn.quiet { background: none; border-color: transparent; }
 .edit-hint { margin: 8px 4px; font-size: var(--size-note); }
 .add-songs-heading { font-size: var(--size-tiny); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.add-songs-list { border-radius: var(--radius-ctl); }
 .add-songs-row { border-bottom: 1px solid var(--raised); }
 .add-songs-row input { accent-color: var(--accent-ink); }
 .list-row.editing { gap: 6px; min-height: 52px; padding: 4px 0; border-bottom-color: var(--raised); }
@@ -1361,7 +1363,7 @@ body.stage { padding-bottom: 0; }
 
 @media (min-width: 900px) {
   .song-form { max-width: 1280px; }
-  .form-bar h1 { font-size: var(--size-heading); font-weight: 600; }
+  .form-bar h1 { font-size: var(--size-heading); }
   .form-tabs { display: none; }
   .song-form-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 20px; align-items: start; }
   .form-panel, .form-panel.active { display: block; }
@@ -1516,13 +1518,11 @@ body.stage .now-playing { display: none; }
 .tool-tabs button[aria-selected="true"] { background: var(--border); color: var(--text); font-weight: 600; }
 .tool-panel { display: none; }
 .tool-panel.active { display: block; }
-.tool { border-radius: var(--radius-card); }
 .metro-flash { border-radius: var(--radius-card); background: var(--raised); border: 1px solid var(--border); }
 .tools-sign-up { max-width: 420px; margin: 24px auto 0; padding: 16px; }
 .tools-sign-up p { margin: 0 0 4px; }
 .tools-sign-up .btn { width: 100%; margin-top: 8px; }
 .metro-tempo .btn { min-width: 48px; min-height: 48px; border-radius: var(--radius-ctl); }
-.metro-slider { accent-color: var(--accent-ink); }
 .tools-page .seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .tools-page .seg button { min-height: 46px; font-weight: 600; }
 .tools-page .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1544,13 +1544,11 @@ body.stage .now-playing { display: none; }
 .stage-panel .pill-split { padding: 3px; }
 .stage-toolbar .pill-split button,
 .stage-panel .pill-split button { min-height: 38px; border-radius: var(--radius-small); }
-.stage-toolbar > .stage-count { border-radius: var(--radius-ctl); }
-.stage-panel { border-radius: var(--radius-card); }
 
 /* Every button in the main action's yellow. Here, after the rules that give each its shape and plain colours. */
 .btn.primary, .round-btn.save, .bar-play, .audio-card-toggle, .track-card.playing .track-play,
-.seg button.active, .pill-yellow, .tool-yellow, .reference-video-chips .pill[aria-pressed="true"],
-.stage-toolbar .pill.pill-yellow, .stage-panel .pill.pill-yellow {
+.seg button.active, .tool-yellow, .reference-video-chips .pill[aria-pressed="true"],
+.stage-panel .pill.pill-yellow {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent-line);

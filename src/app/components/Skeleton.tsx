@@ -101,7 +101,7 @@ export function GigsSkeleton() {
 export function CalendarSkeleton() {
   return (
     <Skeleton>
-      <Bone w="100%" h={54} style={{ margin: "10px 0 14px", borderRadius: "var(--radius-ctl)" }} />
+      <Bone w="100%" h={54} style={{ margin: "10px 0 14px", borderRadius: "var(--radius-medium)" }} />
       <Bone w={170} h={22} style={{ margin: "0 0 20px" }} />
       <div className="cal-weeks" style={{ "--rows": 5 } as CSSProperties}>
         {Array.from({ length: 35 }, (_, i) => (
