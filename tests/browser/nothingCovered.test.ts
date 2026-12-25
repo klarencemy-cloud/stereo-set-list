@@ -1,7 +1,8 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
-import { logIn, newPhone, openChrome } from "./chrome";
+import { findBadButtons } from "./buttons";
+import { button, logIn, newPhone, openChrome, settled } from "./chrome";
 import { findCovered } from "./covered";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, startApp } from "./server";
 
@@ -48,30 +49,14 @@ afterEach(() => {
 
 const open = (path: string) => page.goto(app.url + path);
 const press = (selector: string) => page.locator(selector).click();
-const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
-
-/** Waits until nothing on the page has moved for a few frames: sizes are measured and used after things are drawn. */
-const settled = () =>
-  page.evaluate(async () => {
-    const places = () => JSON.stringify([...document.querySelectorAll("body *")].map((e) => Object.values(e.getBoundingClientRect().toJSON())));
-    let last = "";
-    for (let still = 0, frames = 0; still < 10; frames++) {
-      if (frames > 300) throw new Error("the page keeps moving");
-      await new Promise(requestAnimationFrame);
-      const now = places();
-      still = now === last && document.getAnimations().length === 0 ? still + 1 : 0;
-      last = now;
-    }
-  });
 
 async function look(within?: string) {
-  await settled();
+  await settled(page);
   return page.evaluate(findCovered, within);
 }
 
-/** The buttons in `within` whose words are wider than they are: a name someone else chose can be long. */
-const spilling = (within: string) =>
-  page.evaluate((within) => [...document.querySelectorAll(`${within} .btn`)].filter((btn) => btn.scrollWidth > btn.clientWidth).map((btn) => btn.textContent), within);
+/** A name someone else chose can be too long for a button. */
+const badButtons = (within: string) => page.evaluate(findBadButtons, within);
 
 /** How far the page can be moved sideways, which it never should. */
 const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -238,7 +223,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(problems).toEqual([]);
     expect(checked).toEqual(expect.arrayContaining(shows));
     expect(await sideways()).toBe(0);
-    expect(await spilling("main")).toEqual([]);
+    expect(await badButtons("main")).toEqual([]);
     const small = await page.evaluate(
       () => [...document.querySelectorAll('main form input:not([type="file"])')].filter((input) => parseFloat(getComputedStyle(input).fontSize) < 16).length,
     );
@@ -311,7 +296,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(problems).toEqual([]);
     for (const name of shows) expect(checked.join("\n")).toContain(name);
     expect(await sideways()).toBe(0);
-    expect(await spilling(inside)).toEqual([]);
+    expect(await badButtons(inside)).toEqual([]);
     expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
   });
 
@@ -387,7 +372,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(problems).toEqual([]);
     for (const name of shows) expect(checked.join("\n")).toContain(name);
     expect(await sideways()).toBe(0);
-    expect(await spilling(inside)).toEqual([]);
+    expect(await badButtons(inside)).toEqual([]);
     // A sheet can be moved up and down, but nothing in it reaches past its side.
     expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
   });
@@ -447,16 +432,16 @@ describe("the calendar's list", () => {
   it("is where it was left after opening a gig and coming back", async () => {
     await press(button("Show past"));
     await scrollBy(120);
-    await settled();
+    await settled(page);
     const left = await scrolled();
     expect(left).toBeGreaterThan(0);
     // Not with a press by Puppeteer, which may scroll first.
     await page.$eval('a.cal-item[href^="/gigs/"]', (row) => (row as HTMLElement).click());
     await page.waitForFunction(() => location.pathname.startsWith("/gigs/"));
-    await settled();
+    await settled(page);
     await page.goBack();
     await page.waitForSelector(".cal-list");
-    await settled();
+    await settled(page);
     expect(await scrolled()).toBe(left);
   });
 
@@ -464,7 +449,7 @@ describe("the calendar's list", () => {
     const months = await page.$$eval("[data-month] h2", (all) => all.map((h) => h.textContent));
     expect(months.length).toBeGreaterThan(2);
     await page.$$eval("[data-month]", (all) => window.scrollTo(0, all[1].getBoundingClientRect().top + scrollY - 60));
-    await settled();
+    await settled(page);
     expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(0);
     await page.$$eval(".cal-switch button", (all) => (all[0] as HTMLElement).click());
     await page.waitForSelector(".cal-month");
@@ -478,7 +463,7 @@ describe("the calendar's list", () => {
     const month = await shownMonth();
     await press(button("List"));
     await page.waitForSelector(".cal-list");
-    await settled();
+    await settled(page);
     const top = await page.evaluate((month) => {
       const heading = [...document.querySelectorAll("[data-month] h2")].find((h) => h.textContent === month)!;
       return heading.getBoundingClientRect().top - document.querySelector(".cal-tools")!.getBoundingClientRect().bottom;
