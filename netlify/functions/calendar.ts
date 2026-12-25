@@ -42,7 +42,6 @@ export function makeCategoriesHandler(repo: Repo) {
   });
 }
 
-/** One function for both: Vercel's free plan allows twelve. */
 export function makeCalendarHandler(repo: Repo) {
   const events = makeEventsHandler(repo);
   const categories = makeCategoriesHandler(repo);

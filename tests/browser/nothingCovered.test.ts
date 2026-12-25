@@ -336,7 +336,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(cut).toEqual([]);
   });
 
-  // A phone on its side has no room for the days, those words and Now playing. They let taps through, and go by themselves.
+  // A phone on its side has no room for the days, those words and Now playing.
   const saysOver = [{ over: "the calendar", plays: false }, ...(height > 500 ? [{ over: "the calendar and Now playing", plays: true }] : [])];
   it.each(saysOver)("$over, while it says what was just done", async ({ plays }) => {
     if (plays) await playRecording();
