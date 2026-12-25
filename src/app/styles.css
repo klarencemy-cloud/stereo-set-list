@@ -1008,7 +1008,7 @@ body.stage { padding-bottom: 0; }
 .next-gig-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px 0; }
 .next-gig-text h3 { margin: 0; font-size: 22px; font-weight: 800; overflow-wrap: anywhere; }
 .when-chip { min-width: 0; padding: 3px 10px; border-radius: 999px; font-family: inherit; font-size: 12px; font-weight: 600; }
-.next-gig-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; padding: 14px 16px 16px; }
+.next-gig-actions { padding: 14px 16px 16px; }
 .gig-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .gig-row {
   display: flex;
@@ -1091,8 +1091,10 @@ body.stage { padding-bottom: 0; }
 .gig-page .gig-head h1 { font-size: 24px; }
 /* Side by side while each button's words fit, else under each other. The buttons stretch, so their padding is only the
    least room beside the words: at 18px they would already part on a phone 360px wide. */
-.gig-primary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
-.gig-primary .btn { flex: 1 1 140px; padding-inline: 10px; }
+.gig-primary, .next-gig-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.gig-primary { margin-bottom: 16px; }
+:is(.gig-primary, .next-gig-actions) > .btn, .skeleton :is(.gig-primary, .next-gig-actions) > .bone { flex: 1 1 140px; }
+:is(.gig-primary, .next-gig-actions) > .btn { padding-inline: 10px; }
 .setlist-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .setlist-head h2 { margin: 0; font-size: 18px; font-weight: 800; }
 .gig-page .list { margin-top: 0; }
@@ -1483,6 +1485,9 @@ body.stage .now-playing { display: none; }
 }
 .btn { white-space: nowrap; }
 .tracks-page h1 { font-size: 1.5rem; }
+/* The button goes under the heading only where it doesn't fit beside it, even with the heading on two lines. */
+.tracks-page > .row { flex-wrap: wrap; }
+.tracks-page > .row h1 { flex: 1 1 100px; }
 @media (min-width: 900px) { .tracks-page h1 { font-size: 1.75rem; } }
 
 /* Tools: Tuner / Metronome tabs on phones (both mounted), side by side on wide screens. */

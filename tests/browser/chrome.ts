@@ -32,3 +32,20 @@ export const logIn = (page: Page) =>
     localStorage.setItem("stereo-set:hq", id);
     localStorage.setItem("stereo-set:me", me);
   }, HQ_ID, JSON.stringify(PERSON));
+
+/** Finds a button by the name a screen reader says. */
+export const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
+
+/** Waits until nothing on the page has moved for a few frames: sizes are measured and used after things are drawn. */
+export const settled = (page: Page) =>
+  page.evaluate(async () => {
+    const places = () => JSON.stringify([...document.querySelectorAll("body *")].map((e) => Object.values(e.getBoundingClientRect().toJSON())));
+    let last = "";
+    for (let still = 0, frames = 0; still < 10; frames++) {
+      if (frames > 300) throw new Error("the page keeps moving");
+      await new Promise(requestAnimationFrame);
+      const now = places();
+      still = now === last && document.getAnimations().length === 0 ? still + 1 : 0;
+      last = now;
+    }
+  });

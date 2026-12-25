@@ -1,0 +1,115 @@
+import type { Browser, BrowserContext, Page } from "puppeteer-core";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { findBadButtons } from "./buttons";
+import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+import { startApp } from "./server";
+
+// A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
+// service worker stays on here, unlike in nothingCovered: without one the gig page has no Save for offline.
+
+let app: Awaited<ReturnType<typeof startApp>>;
+let browser: Browser;
+let context: BrowserContext;
+let page: Page;
+
+beforeAll(async () => {
+  app = await startApp();
+  browser = await openChrome();
+});
+afterAll(async () => {
+  await browser?.close();
+  app?.stop();
+});
+beforeEach(async () => {
+  ({ context, page } = await newPhone(browser));
+  await logIn(page);
+  await setWidth(360);
+});
+afterEach(() => context.close());
+
+const setWidth = (width: number) => page.setViewport({ width, height: 667, isMobile: true, hasTouch: true });
+const press = (name: string) => page.locator(button(name)).click();
+const pressTab = (name: string) => page.locator(`::-p-aria([name="${name}"][role="tab"])`).click();
+
+/** Phones and computers differ in how wide the site's font is. Space between the letters stands in for a wide one. */
+const FONTS = { "this computer's font": "normal", "a wide font": "0.15em" };
+
+async function badButtons() {
+  const bad: string[] = [];
+  for (const width of [360, 375]) {
+    await setWidth(width);
+    for (const [font, spacing] of Object.entries(FONTS)) {
+      await page.evaluate((spacing) => document.body.style.setProperty("--test-spacing", spacing), spacing);
+      await settled(page);
+      bad.push(...(await page.evaluate(findBadButtons)).map((line) => `${line} (${width} px, ${font})`));
+    }
+  }
+  return bad;
+}
+
+async function open(path: string) {
+  await page.goto(app.url + path);
+  await page.addStyleTag({ content: "button, .btn { letter-spacing: var(--test-spacing); }" });
+}
+
+const song = () => `/songs/${app.songIds[0]}`;
+const gig = () => `/gigs/${app.gigId}`;
+
+// `shows`: a button that is there once the page is, so nothing passes on a page that is still empty.
+it.each<{ what: string; path: () => string; opens?: () => Promise<void>; shows: string }>([
+  { what: "Gigs", path: () => "/", shows: "Show past gigs" },
+  { what: "a new gig", path: () => "/", opens: () => press("New gig"), shows: "Create gig" },
+  { what: "a gig", path: gig, shows: "Save for offline" },
+  { what: "a gig's menu", path: gig, opens: () => press("More actions"), shows: "Delete gig" },
+  { what: "a gig's setlist being edited", path: gig, opens: () => press("Edit setlist"), shows: "Save setlist" },
+  { what: "the calendar's month", path: () => "/calendar", shows: "Next month" },
+  { what: "the calendar's list", path: () => "/calendar", opens: () => press("List"), shows: "Show past" },
+  { what: "a new event", path: () => "/calendar/new", shows: "Save event" },
+  { what: "an event being edited", path: () => `/calendar/events/${app.eventId}`, shows: "Save event" },
+  { what: "Categories", path: () => "/calendar/categories", shows: "Add a category" },
+  { what: "Songs", path: () => "/songs", shows: "No chords" },
+  { what: "a new song's details", path: () => "/songs/new", shows: "Save" },
+  { what: "a song's details", path: () => `${song()}/edit`, shows: "Delete song" },
+  { what: "a song's chords in the form", path: () => `${song()}/edit`, opens: () => pressTab("Chords"), shows: "Import" },
+  { what: "a song's links in the form", path: () => `${song()}/edit`, opens: () => pressTab("Links"), shows: "Save" },
+  { what: "a song", path: song, shows: "Print lyrics" },
+  { what: "a gig's song", path: () => `${song()}?gig=${app.gigId}`, shows: "Autoscroll" },
+  { what: "a song on stage", path: song, opens: () => press("Stage"), shows: "Notes" },
+  { what: "Original Songs", path: () => "/tracks", shows: "Upload recording" },
+  { what: "a recording playing", path: () => "/tracks", opens: () => press("Play Made Up Recording 1"), shows: "Mute" },
+  { what: "the tuner", path: () => "/tools", shows: "Start tuner" },
+  { what: "the metronome", path: () => "/tools", opens: () => pressTab("Metronome"), shows: "Start" },
+  { what: "the HQ page", path: () => "/hq", shows: "New invite" },
+  { what: "Account", path: () => "/account", shows: "Delete account" },
+])("every button holds its icon and words on a phone, on $what", async ({ path, opens, shows }) => {
+  await open(path());
+  await opens?.();
+  await page.waitForSelector(button(shows));
+  expect(await badButtons()).toEqual([]);
+});
+
+it.each([
+  { what: "Gigs", path: () => "/", row: ".next-gig-actions" },
+  { what: "a gig", path: gig, row: ".gig-primary" },
+])("the buttons of $what are side by side while it loads too, so they don't jump", async ({ path, row }) => {
+  // The band's data never comes.
+  await page.setRequestInterception(true);
+  page.on("request", (request) => void (request.url().includes("/api/hq/") || request.continue()));
+  await open(path());
+  await page.waitForSelector(row);
+  const tops = await page.$$eval(`${row} > *`, (all) => all.map((one) => one.getBoundingClientRect().top));
+  expect(tops).toHaveLength(2);
+  expect(tops[0]).toBe(tops[1]);
+});
+
+// So the check of every page can't pass just because something isn't noticed.
+it.each([
+  { what: "an icon that shrinks", css: ".btn .icon { flex: 0 1 auto; } .btn { max-width: 120px; }", line: `"Save for offline" squashes its icon (360 px, this computer's font)` },
+  { what: "words that don't fit in a wide font", css: ".gig-primary { display: grid; grid-template-columns: 1fr 1fr; } .gig-primary .btn { min-width: 0; }", line: `"Save for offline" is too narrow for its words (360 px, a wide font)` },
+  { what: "a button too wide for the screen", css: ".gig-primary .btn { flex-shrink: 0; min-width: 400px; }", line: `"Save for offline" reaches past the side of the screen (360 px, this computer's font)` },
+])("notices $what", async ({ css, line }) => {
+  await open(gig());
+  await page.waitForSelector(button("Save for offline"));
+  await page.addStyleTag({ content: css });
+  expect(await badButtons()).toContain(line);
+});
