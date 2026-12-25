@@ -932,12 +932,6 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
-  it("says so when the song to edit was deleted", async () => {
-    mocked.getSong.mockRejectedValue(new ApiError(404, "Not found"));
-    renderEdit();
-    expect(await screen.findByRole("alert")).toHaveTextContent(/^This song was deleted\.$/);
-  });
-
   it("doesn't call a song deleted that was never added", async () => {
     renderForm();
     press("Paste chords");

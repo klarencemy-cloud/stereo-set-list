@@ -75,7 +75,7 @@ function SongFormFor({ id }: {
     async function failed(songId: string, e: unknown) {
       // The link may be from another HQ of theirs: then it opens there.
       const open = saysNotFound(e) ? await elsewhere(songId) : null;
-      if (alive && !open?.()) setLoadError(saysNotFound(e) ? DELETED : failureOf(e, "change a song"));
+      if (alive && !open?.()) setLoadError(failureOf(e, "change a song"));
     }
     // Fresh, not a saved offline copy: Save compares against it and sends its version.
     api.getSong(id, { fresh: true }).then(

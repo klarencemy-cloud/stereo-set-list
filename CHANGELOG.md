@@ -7,7 +7,7 @@ What's new on Stereo Set, newest first.
 ### Fixed
 
 - **Leaving a song's form while it saves or deletes no longer pulls you off the page you went to.** The song is still saved or deleted.
-- **The form says what went wrong in plain words** when a song can't be saved, deleted or loaded, or when a bandmate deleted it first.
+- **The form says what went wrong in plain words** when a song can't be saved, deleted or loaded, or when a bandmate deleted it while you were editing.
 - **When a bandmate saved the song first, Reload stays** until you use it or save again. Importing chords no longer takes it away.
 
 ## Unreleased: A calendar for your band
