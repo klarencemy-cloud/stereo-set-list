@@ -14,7 +14,7 @@ export const colourAs = (colour: CategoryColour | "gig") => ({ "data-colour": co
 
 export const coloursOf = (item: ItemLooks) => colourAs(item.kind === "gig" ? "gig" : item.category.colour);
 
-export const CHANGES_NEED_INTERNET = "Changes need internet.";
+const CHANGES_NEED_INTERNET = "Changes need internet.";
 
 /** "Friday 25 December (today)" */
 export const dayName = (date: string, today: string) => `${formatLongDate(date)}${date === today ? " (today)" : ""}`;
@@ -87,6 +87,9 @@ export function ChangeLink({ to, state, primary, children }: { to: string; state
     </button>
   );
 }
+
+/** Shown while the phone has no internet, in a sheet of the calendar that changes something. */
+export const NeedsInternet = () => (useOnline() ? null : <p className="cal-offline muted">{CHANGES_NEED_INTERNET}</p>);
 
 /** Shown while the phone has no internet, on the pages of the calendar. */
 export function OfflineNote() {

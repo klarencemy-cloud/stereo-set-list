@@ -4,7 +4,7 @@ import { cantDeleteCategory, categoryNameProblem, categoryOf, FIRST_START, type 
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import type { ItemLooks } from "../calendarItems";
 import ActionSheet from "../components/ActionSheet";
-import { colourAs, Dot, freeColour, ItemBar, ItemFace, OfflineNote } from "../components/CalendarBits";
+import { colourAs, Dot, freeColour, ItemBar, ItemFace, NeedsInternet, OfflineNote } from "../components/CalendarBits";
 import CategoryFields from "../components/CategoryFields";
 import ConflictNotice from "../components/ConflictNotice";
 import { ChevronLeftIcon, PencilIcon, PlusIcon } from "../components/Icons";
@@ -155,6 +155,7 @@ function EditSheet({ category, categories, sending, onSaved, onLate, onOutdated,
   const [fields, setFields] = useState<CategoryInput>({ name: category?.name ?? "", colour: category?.colour ?? freeColour(categories) });
   const [conflict, setConflict] = useState<{ message: string; theirs: Category } | null>(null);
   const here = useHere();
+  const online = useOnline();
   const box = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -213,13 +214,13 @@ function EditSheet({ category, categories, sending, onSaved, onLate, onOutdated,
     <ActionSheet
       title={base ? "Edit category" : "Add a category"}
       sending={sending}
-      action={{ label: base ? "Save" : "Add category", onSend: save }}
+      action={{ label: base ? "Save" : "Add category", waits: !online, onSend: save }}
       more={
         base &&
         (only ? (
           <p className="muted">{only} Every event needs one. Add another first.</p>
         ) : (
-          <button type="button" className="btn danger" disabled={sending.busy} onClick={() => onDelete(base)}>
+          <button type="button" className="btn danger" disabled={sending.busy || !online} onClick={() => onDelete(base)}>
             Delete category
           </button>
         ))
@@ -244,6 +245,7 @@ function EditSheet({ category, categories, sending, onSaved, onLate, onOutdated,
           <ItemFace item={looks} />
         </span>
       </div>
+      <NeedsInternet />
     </ActionSheet>
   );
 }
@@ -264,6 +266,7 @@ function DeleteSheet({ category, others, used, sending, onDeleted, onLate, onOut
   const [moveTo, setMoveTo] = useState("");
   const group = useId();
   const here = useHere();
+  const online = useOnline();
   const target = others.find((c) => c.id === moveTo);
   const [events, them] = used === 1 ? ["event", "it"] : ["events", "them"];
 
@@ -292,7 +295,7 @@ function DeleteSheet({ category, others, used, sending, onDeleted, onLate, onOut
     <ActionSheet
       title={`Delete ${category.name}?`}
       sending={sending}
-      action={{ label: used ? `Move ${events} and delete` : "Delete category", danger: true, onSend: remove }}
+      action={{ label: used ? `Move ${events} and delete` : "Delete category", danger: true, waits: !online, onSend: remove }}
       onClose={onClose}
     >
       {used ? (
@@ -322,6 +325,7 @@ function DeleteSheet({ category, others, used, sending, onDeleted, onLate, onOut
       ) : (
         <p>No events use it. This cannot be undone.</p>
       )}
+      <NeedsInternet />
     </ActionSheet>
   );
 }

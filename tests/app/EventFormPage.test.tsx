@@ -360,6 +360,15 @@ describe("editing an event", () => {
     expect(mocked.updateEvent).toHaveBeenLastCalledWith("e1", { title: "My set" }, "e1-v2");
   });
 
+  it("says so when it was deleted meanwhile, and keeps what was typed", async () => {
+    mocked.updateEvent.mockRejectedValueOnce(new ApiError(404, "event not found"));
+    await edit();
+    await type("My set");
+    save();
+    expect(await screen.findByText("This event was deleted.")).toBeVisible();
+    expect(await title()).toHaveValue("My set");
+  });
+
   it("says so when it was deleted", async () => {
     mocked.listEvents.mockResolvedValue([]);
     await edit();

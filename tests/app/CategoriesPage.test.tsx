@@ -9,7 +9,7 @@ vi.mock("../../src/app/api", async () => ({
 
 import { api, ApiError } from "../../src/app/api";
 import CategoriesPage from "../../src/app/pages/CategoriesPage";
-import { anEvent, RECORDING, REHEARSAL, setOnline, startCalendar } from "./calendarBand";
+import { anEvent, RECORDING, REHEARSAL, loseInternet, setOnline, startCalendar } from "./calendarBand";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 beforeEach(() => startCalendar(mocked, { events: [anEvent(), anEvent({ id: "e2" })] }));
@@ -159,5 +159,25 @@ describe("CategoriesPage", () => {
     expect(await row("Rehearsal")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add a category" })).toBeDisabled();
     expect(screen.getByText("No internet")).toBeInTheDocument();
+  });
+
+  it("can't change or delete one once the internet goes while its sheet is open", async () => {
+    open();
+    fireEvent.click(await row("Recording"));
+    typeName("Studio");
+    loseInternet();
+    expect(sheet().getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(sheet().getByRole("button", { name: "Delete category" })).toBeDisabled();
+    expect(sheet().getByText("Changes need internet.")).toBeInTheDocument();
+    expect(sheet().getByLabelText("Name")).toHaveValue("Studio");
+  });
+
+  it("can't delete one once the internet goes while it asks", async () => {
+    open();
+    fireEvent.click(await row("Recording"));
+    press("Delete category");
+    loseInternet();
+    expect(sheet().getByRole("button", { name: "Delete category" })).toBeDisabled();
+    expect(sheet().getByText("Changes need internet.")).toBeInTheDocument();
   });
 });

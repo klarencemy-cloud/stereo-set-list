@@ -1,13 +1,12 @@
 import { timeWords, type CalendarItem, type EventItem } from "../calendarItems";
 import { formatFullDate } from "../formatDate";
 import ActionSheet from "./ActionSheet";
-import { ChangeLink, CHANGES_NEED_INTERNET, dayName, Dot } from "./CalendarBits";
+import { ChangeLink, dayName, Dot, NeedsInternet } from "./CalendarBits";
 import CalendarItemRow from "./CalendarItemRow";
 import { CalendarIcon, ClockIcon, ListIcon, PencilIcon, PinIcon, PlusIcon, TrashIcon } from "./Icons";
 import { useOnline } from "./useOnline";
 import type { Sending } from "./useSend";
 
-const NeedsInternet = () => (useOnline() ? null : <p className="cal-offline muted">{CHANGES_NEED_INTERNET}</p>);
 
 export function DaySheet({ date, today, items, sending, onEvent, onClose }: {
   date: string;
@@ -103,9 +102,16 @@ export function EventSheet({ event, sending, onDelete, onClose }: { event: Event
 }
 
 export function DeleteEventSheet({ event, sending, onDelete, onClose }: { event: EventItem; sending: Sending; onDelete: () => void; onClose: () => void }) {
+  const online = useOnline();
   return (
-    <ActionSheet title={`Delete "${event.title}"?`} sending={sending} action={{ label: "Delete", danger: true, onSend: onDelete }} onClose={onClose}>
+    <ActionSheet
+      title={`Delete "${event.title}"?`}
+      sending={sending}
+      action={{ label: "Delete", danger: true, waits: !online, onSend: onDelete }}
+      onClose={onClose}
+    >
       <p>{formatFullDate(event.date)}. This cannot be undone.</p>
+      <NeedsInternet />
     </ActionSheet>
   );
 }

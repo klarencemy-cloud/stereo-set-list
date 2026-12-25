@@ -1,3 +1,4 @@
+import { fireEvent } from "@testing-library/react";
 import { vi } from "vitest";
 import type { CalendarEvent, Category } from "../../src/shared/calendar";
 import type { Gig } from "../../src/shared/types";
@@ -33,4 +34,10 @@ export function startCalendar(mocked: Mocked, { gigs = [] as Gig[], events = [] 
 
 export function setOnline(online: boolean) {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+}
+
+/** While something is already on the screen. */
+export function loseInternet() {
+  setOnline(false);
+  fireEvent(window, new Event("offline"));
 }
