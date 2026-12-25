@@ -115,7 +115,7 @@ function parseSpotifyLink(text: string): string | undefined {
  */
 function chordsLinkOf({ link, loaded }: SongForm): string | null | undefined {
   // Without the spaces around it: a link box drops them itself once it is typed in.
-  if (loaded && link.trim() === (loaded.sourceUrl ?? "").trim()) return loaded.sourceUrl;
+  if (loaded && link.trim() === (loaded.sourceUrl ?? "").trim()) return loaded.sourceUrl ?? null;
   return webLinkFrom(link);
 }
 

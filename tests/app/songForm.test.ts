@@ -90,6 +90,11 @@ describe("what Save sends", () => {
     },
   );
 
+  it("doesn't ask for a chords link on a song stored without the field", () => {
+    const { sourceUrl: _none, ...withoutLink } = song;
+    expect(problemsOf(formOf(withoutLink as Song))).toEqual([]);
+  });
+
   it("sends a Spotify share link as the track it points to", () => {
     const spotify = "https://open.spotify.com/intl-de/track/0000000000000000000009?si=abc123";
     expect(changesOf({ ...formOf(song), spotify })).toEqual({ spotifyTrackId: "0000000000000000000009" });
