@@ -88,7 +88,21 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; shows: 
   expect(await badButtons()).toEqual([]);
 });
 
-// So the check above can't pass just because something isn't noticed.
+it.each([
+  { what: "Gigs", path: () => "/", row: ".next-gig-actions" },
+  { what: "a gig", path: gig, row: ".gig-primary" },
+])("the buttons of $what are side by side while it loads too, so they don't jump", async ({ path, row }) => {
+  // The band's data never comes.
+  await page.setRequestInterception(true);
+  page.on("request", (request) => void (request.url().includes("/api/hq/") || request.continue()));
+  await open(path());
+  await page.waitForSelector(row);
+  const tops = await page.$$eval(`${row} > *`, (all) => all.map((one) => one.getBoundingClientRect().top));
+  expect(tops).toHaveLength(2);
+  expect(tops[0]).toBe(tops[1]);
+});
+
+// So the check of every page can't pass just because something isn't noticed.
 it.each([
   { what: "an icon that shrinks", css: ".btn .icon { flex: 0 1 auto; } .btn { max-width: 120px; }", line: `"Save for offline" squashes its icon (360 px, this computer's font)` },
   { what: "words that don't fit in a wide font", css: ".gig-primary { display: grid; grid-template-columns: 1fr 1fr; } .gig-primary .btn { min-width: 0; }", line: `"Save for offline" is too narrow for its words (360 px, a wide font)` },
