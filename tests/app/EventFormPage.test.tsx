@@ -30,6 +30,7 @@ async function open(path = "/calendar/new", show?: string) {
   );
   render(<RouterProvider router={router} />);
   await screen.findByRole("heading", { level: 1 });
+  return router;
 }
 const title = () => screen.findByRole("textbox", { name: "Title" });
 const type = async (text: string) => fireEvent.change(await title(), { target: { value: text } });
@@ -376,6 +377,22 @@ describe("editing an event", () => {
     save();
     await calendar();
     expect(mocked.updateEvent).toHaveBeenLastCalledWith("e1", { title: "My set" }, "e1-v2");
+  });
+
+  it("keeps one event's answers off another event's form", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocked.listEvents.mockResolvedValue([anEvent(), anEvent({ id: "e2", title: "Second", updatedAt: "e2-v1" })]);
+    let refuse!: (e: unknown) => void;
+    mocked.updateEvent.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    const router = await edit();
+    await type("My set");
+    save();
+    await act(() => router.navigate("/calendar/events/e2"));
+    await waitFor(async () => expect(await title()).toHaveValue("Second"));
+    expect(screen.getByRole("button", { name: "Save event" })).toBeEnabled();
+    await act(async () => refuse(new ApiError(409, "Someone else changed this event.", anEvent({ title: "Their set", updatedAt: "e1-v2" }))));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(await title()).toHaveValue("Second");
   });
 
   it("says so when it was deleted meanwhile, and keeps what was typed", async () => {

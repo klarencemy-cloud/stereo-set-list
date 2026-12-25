@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { categoryNameProblem, categoryOf, isDate, MAX_MORE_WEEKS, type CalendarEvent, type Category } from "../../shared/calendar";
 import { LIMITS } from "../../shared/types";
-import { api, conflictOf, saysNotFound } from "../api";
+import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import { isNextDay } from "../calendarItems";
 import type { CalendarState } from "../calendarPlace";
 import { changesOf, endProblem, firstEnd, formOf, inputOf, lastDate, newForm, withStart, type EventForm } from "../eventForm";
@@ -27,8 +27,16 @@ type Problem = "title" | "date" | "end" | "newCategory";
 
 const DELETED = "This event was deleted.";
 
+/** One form for each event: an answer about the event before never lands on the next one's. */
 export default function EventFormPage() {
   const { id } = useParams();
+  return <EventFormFor key={id} id={id} />;
+}
+
+function EventFormFor({ id }: {
+  /** Undefined adds one. */
+  id: string | undefined;
+}) {
   const title = id ? "Edit event" : "New event";
   usePageTitle(title);
   const navigate = useNavigate();
@@ -41,9 +49,9 @@ export default function EventFormPage() {
   const [loaded, setLoaded] = useState<CalendarEvent | null>(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [conflict, setConflict] = useState<CalendarEvent | null>(null);
+  const sending = useSend();
+  // A bandmate saved the event first: `theirs` is what is stored now, loaded into the form on Reload.
+  const [conflict, setConflict] = useState<{ message: string; theirs: CalendarEvent } | null>(null);
   const [titleMissing, setTitleMissing] = useState(false);
   const [wheel, setWheel] = useState<"start" | "end" | null>(null);
   // The name of the category being added; null while none is.
@@ -137,8 +145,8 @@ export default function EventFormPage() {
     return wrongEnd ? "end" : null;
   }
 
-  async function save(boxes: EventForm) {
-    if (saving) return;
+  function save(boxes: EventForm) {
+    if (sending.busy) return;
     const now = todayISO();
     setToday(now);
     const problem = firstProblem(boxes, now);
@@ -148,23 +156,29 @@ export default function EventFormPage() {
       page.current?.querySelector<HTMLElement>(`[data-box="${problem}"] :is(input, button)`)?.focus();
       return;
     }
-    setSaving(true);
-    setError("");
     setConflict(null);
-    try {
-      const status = await store(boxes);
-      if (!here.current) return;
-      allowNavigation();
-      goBack({ show: boxes.date, status });
-    } catch (e) {
-      if (!here.current) return;
-      setConflict(conflictOf<CalendarEvent>(e));
-      setError(loaded && saysNotFound(e) ? DELETED : failureOf(e, "save an event"));
-      setSaving(false);
-      // Its category may have been deleted meanwhile.
-      void reloadCategories();
-      window.scrollTo(0, 0);
-    }
+    void sending.send({
+      toDo: "save an event",
+      work: async () => {
+        const status = await store(boxes);
+        if (!here.current) return;
+        allowNavigation();
+        goBack({ show: boxes.date, status });
+        return "leaving";
+      },
+      explain,
+    });
+  }
+
+  function explain(e: unknown): string | null | undefined {
+    if (!here.current) return null;
+    // Its category may have been deleted meanwhile.
+    void reloadCategories();
+    window.scrollTo(0, 0);
+    const theirs = conflictOf<CalendarEvent>(e);
+    if (!theirs) return loaded && saysNotFound(e) ? DELETED : undefined;
+    setConflict({ message: messageOf(e, ""), theirs });
+    return null;
   }
 
   /** Resolves what to say about it. */
@@ -190,7 +204,7 @@ export default function EventFormPage() {
   function takeTheirs(theirs: CalendarEvent) {
     show(theirs);
     setConflict(null);
-    setError("");
+    sending.refuse("");
     setTitleMissing(false);
     setWheel(null);
     heading.current?.focus({ preventScroll: true });
@@ -209,11 +223,15 @@ export default function EventFormPage() {
   return (
     <main className="page event-page" ref={page}>
       {bar(
-        <button type="button" className="round-btn save" aria-label="Save event" disabled={saving} onClick={() => void save(form)}>
+        <button type="button" className="round-btn save" aria-label="Save event" disabled={sending.busy} onClick={() => save(form)}>
           <CheckIcon />
         </button>,
       )}
-      <SaveNotice error={error} conflict={conflict} onReload={() => conflict && takeTheirs(conflict)} />
+      <SaveNotice
+        error={conflict?.message ?? sending.error}
+        conflict={conflict}
+        onReload={() => conflict && takeTheirs(conflict.theirs)}
+      />
       <div className="event-main" {...colourAs(category.colour)}>
         <div className="event-card" data-box="title">
           <input
