@@ -258,7 +258,7 @@ export default function SongPage() {
         </p>
       )}
       <p className="song-info">
-        <span className="key-chip info-chip">Key: <strong>{shownKey}</strong></span>
+        <span className={shownKey === "?" ? "key-chip unknown" : "key-chip"}>Key: <strong>{shownKey}</strong></span>
         <span className="info-chip">{song.capo > 0 ? `Capo: ${song.capo}` : "No capo"}</span>
         {source && <ExternalLink href={source}>Source</ExternalLink>}
       </p>

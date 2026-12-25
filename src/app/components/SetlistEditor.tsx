@@ -177,7 +177,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                   <span className="grow setlist-line">
                     <span className="setlist-num">{`${songNumber}.`}</span>{" "}
                     <span className="setlist-title">{song.title}</span>
-                    <KeyChip song={song} before=" — Key: " />
+                    <KeyChip song={song} />
                   </span>
                   {buttons}
                   <span className="setlist-note-edit">

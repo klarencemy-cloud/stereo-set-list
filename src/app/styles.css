@@ -346,7 +346,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn .icon { flex: none; }
-.btn.big { min-height: 52px; border-radius: 26px; font-size: var(--size-large); }
+.btn.big { min-height: 52px; border-radius: var(--radius-pill); font-size: var(--size-large); }
 .btn.danger { color: var(--error); border-color: var(--error); }
 /* The last yes to deleting something. */
 .btn.danger.full { background: var(--error); color: var(--error-text); }
@@ -377,7 +377,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
   min-height: 44px;
   padding: 0 12px;
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
   background: none;
   color: inherit;
   font: inherit;
@@ -388,6 +388,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 
 /* Rows in one white card. */
 .list { list-style: none; margin: 12px 0; padding: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.list:empty { display: none; }
 .list > * + * { border-top: 1px solid var(--border); }
 .list-row {
   display: flex;
@@ -1241,8 +1242,8 @@ body.stage { padding-bottom: 0; }
 .song-place { position: absolute; left: 50%; transform: translateX(-50%); font-size: var(--size-note); font-weight: 500; }
 .song-page .song-title { font-size: 26px; margin-top: 4px; }
 .song-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.info-chip { display: inline-block; padding: 4px 10px; border-radius: var(--radius-small); background: var(--raised); font-size: var(--size-note); }
-.song-info .key-chip { min-width: 0; padding: 4px 10px; font-weight: 500; background: var(--key-bg); }
+.info-chip { display: inline-block; padding: 4px 10px; border-radius: var(--radius-medium); background: var(--raised); font-size: var(--size-small); }
+.song-info .key-chip { font-weight: 500; }
 .song-info .key-chip strong { font-weight: 600; }
 .transpose-note { margin: 2px 0 8px; font-size: var(--size-tiny); }
 
@@ -1448,8 +1449,8 @@ body.stage { padding-bottom: 0; }
   cursor: pointer;
 }
 .track-play:disabled { cursor: progress; }
-.track-loading { font-size: 9px; font-weight: 600; }
 .track-title { min-width: 0; overflow-wrap: anywhere; }
+.track-title small { display: block; color: var(--muted); font-size: var(--size-note); }
 .track-card > .icon-btn { color: var(--muted); }
 .rename-form { display: flex; flex-wrap: wrap; gap: 8px; }
 .rename-form > .input { flex-basis: 100%; }

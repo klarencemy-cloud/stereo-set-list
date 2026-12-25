@@ -147,7 +147,7 @@ export default function GigsPage() {
           {next && (
             <section className="gigs-section" aria-labelledby="gigs-next">
               <h2 id="gigs-next" className="section-label">Next up</h2>
-              <NextGigCard gig={next} today={today} quiet={creating} />
+              <NextGigCard gig={next} today={today} primary={!creating} />
             </section>
           )}
           {(!next || later.length > 0) && (
@@ -190,8 +190,8 @@ function whenLabel(date: string, today: string): string {
   return days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
 }
 
-/** `quiet` while the page's main action is somewhere else. */
-function NextGigCard({ gig, today, quiet }: { gig: Gig; today: string; quiet: boolean }) {
+/** `primary` unless the page's main action is somewhere else. */
+function NextGigCard({ gig, today, primary }: { gig: Gig; today: string; primary: boolean }) {
   const stage = stageEntry(gig);
   return (
     <article className="card next-gig">
@@ -205,7 +205,7 @@ function NextGigCard({ gig, today, quiet }: { gig: Gig; today: string; quiet: bo
         </span>
       </Link>
       <div className="next-gig-actions">
-        <Link className={quiet ? "btn" : "btn primary"} to={`/gigs/${gig.id}`}>Open setlist</Link>
+        <Link className={primary ? "btn primary" : "btn"} to={`/gigs/${gig.id}`}>Open setlist</Link>
         {stage && (
           <Link className="btn" to={stage.to} state={stage.state}>
             <MonitorIcon size={18} />

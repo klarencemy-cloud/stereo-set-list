@@ -691,8 +691,8 @@ describe("GigPage", () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Delta — D" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — E" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Delta — Key: D" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: E" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
     expect(await screen.findByText(setlistRow("3. Delta — Key: D"))).toBeInTheDocument();
     expect(screen.getByText(setlistRow("4. Gamma — Key: E"))).toBeInTheDocument();
@@ -707,7 +707,7 @@ describe("GigPage", () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — E" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: E" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
     saveSetlist();
     expect(await screen.findByRole("alert")).toHaveTextContent("too many");
@@ -872,7 +872,7 @@ describe("GigPage setlist items", () => {
     expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     expect(within(rowOf("Drag Beta")).getByText(setlistRow("2. Beta — Key: ?"))).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Gamma — ?" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: ?" })).toBeInTheDocument();
   });
 
   it("still lists the songs of a legacy gig that only has songIds", async () => {

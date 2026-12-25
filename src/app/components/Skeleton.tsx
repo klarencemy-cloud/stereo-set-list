@@ -53,7 +53,7 @@ function Field() {
   return (
     <div className="field">
       <Bone w={84} h={15} style={{ margin: "4px 0 8px" }} />
-      <Bone w="100%" h={44} />
+      <Bone w="100%" h={48} />
     </div>
   );
 }
@@ -66,7 +66,7 @@ export function GigsSkeleton() {
   return (
     <Skeleton>
       <div className="gigs-section">
-        <Bone w={64} h={12} style={{ marginBottom: 12 }} />
+        <Bone w={78} h={18} style={{ margin: "4px 0 14px" }} />
         <div className="card next-gig">
           <div className="next-gig-main">
             <Bone w="100%" h={140} className="gig-cover wide" />
@@ -83,7 +83,7 @@ export function GigsSkeleton() {
         </div>
       </div>
       <div className="gigs-section">
-        <Bone w={78} h={12} style={{ marginBottom: 12 }} />
+        <Bone w={96} h={18} style={{ margin: "4px 0 14px" }} />
         <div className="list">
           {TITLES.slice(0, 3).map((w) => (
             <div key={w} className="list-row">

@@ -52,7 +52,7 @@ export default function AddSongsPicker({ songs, setlist, busy, onAdd }: Props) {
             <label className="list-row add-songs-row">
               <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
               <span className="grow">{s.title}</span>
-              <KeyChip song={s} before=" — " />
+              <KeyChip song={s} />
               {s.hasChords === false && <span className="badge missing">No chords yet</span>}
             </label>
           </li>

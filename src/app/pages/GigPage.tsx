@@ -380,7 +380,7 @@ export default function GigPage() {
         {editing ? (
           <button
             type="button"
-            className="btn primary"
+            className={editingDetails ? "btn" : "btn primary"}
             aria-label="Save setlist"
             disabled={shown.saving}
             onClick={() => void saveSetlist()}
@@ -482,7 +482,7 @@ export default function GigPage() {
                         <span className="setlist-line">
                           <span className="setlist-num">{`${n}.`}</span>{" "}
                           <span className="setlist-title">{s.title}</span>
-                          <KeyChip song={s} before=" — Key: " />
+                          <KeyChip song={s} />
                         </span>
                         {item.note && <span className="setlist-note muted block">{item.note}</span>}
                       </span>

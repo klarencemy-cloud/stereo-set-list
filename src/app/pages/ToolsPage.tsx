@@ -53,7 +53,7 @@ export default function ToolsPage() {
             <strong>Playing in a band?</strong>
           </p>
           <p className="muted">Log in to see your gigs, songs and recordings.</p>
-          <Link className="btn primary" to="/?login=signup">
+          <Link className="btn" to="/?login=signup">
             Sign up
           </Link>
         </section>

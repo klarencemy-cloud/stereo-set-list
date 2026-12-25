@@ -318,8 +318,12 @@ describe("TracksPage redesign", () => {
     // Streamed: the player starts on the first few hundred KB; nothing is downloaded first.
     expect(player.querySelector("audio")).toHaveAttribute("src", "/api/hq/h1/tracks/t1/audio");
     expect(mocked.getTrackPart).not.toHaveBeenCalled();
+    const row = (name: string) => screen.getByRole("button", { name }).closest("li");
+    expect(row("Play Demo Song")).toHaveTextContent("Now playing");
     fireEvent.click(screen.getByRole("button", { name: "Play Second" }));
     await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second"));
+    expect(row("Play Second")).toHaveTextContent("Now playing");
+    expect(row("Play Demo Song")).not.toHaveTextContent("Now playing");
     expect(document.querySelectorAll("audio")).toHaveLength(1);
     expect(document.querySelector("audio")).toHaveAttribute("src", "/api/hq/h1/tracks/t2/audio");
   });

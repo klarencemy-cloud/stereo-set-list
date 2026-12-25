@@ -175,7 +175,7 @@ export default function TracksPage() {
               disabled={loadingId === t.id}
               aria-label={`Play ${t.title}`}
             >
-              {loadingId === t.id ? <span className="track-loading">Loading…</span> : <PlayIcon size={18} />}
+              <PlayIcon size={18} />
             </button>
             {renamingId === t.id ? (
               <form
@@ -209,6 +209,7 @@ export default function TracksPage() {
                     <strong>{t.title}</strong>
                   </button>
                 )}
+                {loadingId === t.id ? <small role="status">Loading…</small> : player.now?.trackId === t.id && <small>Now playing</small>}
               </span>
             )}
             <button

@@ -60,7 +60,7 @@ export function findSecondYellow(): string[] {
   return [...document.querySelectorAll(".btn.primary, .round-btn.save, .tool-yellow, .bar-play")]
     .filter((button) => button.checkVisibility())
     .filter((button) => {
-      const place = button.closest('[role="dialog"], [role="alertdialog"], .print-choice');
+      const place = button.closest('[role="dialog"], [role="alertdialog"]');
       const second = places.has(place);
       places.add(place);
       return second;

@@ -51,10 +51,13 @@ export function MetronomeControls({
   tempo,
   onChange,
   metro,
+  quiet = false,
 }: {
   tempo: Tempo;
   onChange: (next: Partial<Tempo>) => void;
   metro: ReturnType<typeof useMetronome>;
+  /** Start isn't the main action of the page it is on. */
+  quiet?: boolean;
 }) {
   const taps = useRef<number[]>([]);
   const { bpm, beatsPerBar } = tempo;
@@ -105,7 +108,7 @@ export function MetronomeControls({
         {metro.running ? (
           <button type="button" className="btn" onClick={metro.stop}>Stop</button>
         ) : (
-          <button type="button" className="btn primary" onClick={metro.start}>Start</button>
+          <button type="button" className={quiet ? "btn" : "btn primary"} onClick={metro.start}>Start</button>
         )}
       </p>
       <p className="muted tool-note">
