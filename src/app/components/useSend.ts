@@ -10,8 +10,6 @@ export interface ToSend {
   says?: string;
   /** What to say about a failure: null when nothing (it was dealt with), undefined for the usual words. */
   explain?: (e: unknown) => string | null | undefined;
-  /** Takes the words of a failure that came after its sheet was closed, and says so with true: they aren't said here. */
-  late?: (failure: string) => boolean;
 }
 
 export interface Sending {
@@ -24,35 +22,52 @@ export interface Sending {
   send: (what: ToSend) => Promise<void>;
 }
 
-/** Sending a form to the site, one at a time, and what to say about it. */
-export function useSend(firstError = ""): Sending {
+/** Does the work of `what`, and resolves how it went, in words. */
+export async function howItWent({ toDo, work, says = "", explain }: ToSend): Promise<"leaving" | { worked: boolean; error: string; said: string }> {
+  try {
+    if ((await work()) === "leaving") return "leaving";
+    return { worked: true, error: "", said: says };
+  } catch (e) {
+    const words = explain?.(e);
+    return { worked: false, error: words === undefined ? failureOf(e, toDo) : (words ?? ""), said: "" };
+  }
+}
+
+/** One at a time: `run` does nothing while an earlier one is underway, or once the page is being left. */
+export function useOneAtATime() {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(firstError);
-  const [said, setSaid] = useState("");
   // Two presses can come before the button is drawn disabled.
   const underway = useRef(false);
+
+  async function run(work: () => Promise<void | "leaving">): Promise<void> {
+    if (underway.current) return;
+    underway.current = true;
+    setBusy(true);
+    if ((await work()) === "leaving") return;
+    underway.current = false;
+    setBusy(false);
+  }
+  return { busy, run };
+}
+
+/** Sending a form to the site, one at a time, and what to say about it. */
+export function useSend(firstError = ""): Sending {
+  const { busy, run } = useOneAtATime();
+  const [error, setError] = useState(firstError);
+  const [said, setSaid] = useState("");
 
   function say(nextError: string, nextSaid = "") {
     setError(nextError);
     setSaid(nextSaid);
   }
 
-  async function send({ toDo, work, says, explain, late }: ToSend) {
-    if (underway.current) return;
-    underway.current = true;
-    setBusy(true);
-    say("");
-    try {
-      if ((await work()) === "leaving") return;
-      say("", says);
-    } catch (e) {
-      const words = explain?.(e);
-      const failure = words === undefined ? failureOf(e, toDo) : (words ?? "");
-      say(failure && late?.(failure) ? "" : failure);
-    }
-    underway.current = false;
-    setBusy(false);
-  }
+  const send = (what: ToSend) =>
+    run(async () => {
+      say("");
+      const how = await howItWent(what);
+      if (how === "leaving") return how;
+      say(how.error, how.said);
+    });
 
-  return { busy, error, said, refuse: say, send };
+  return { busy, error, said, refuse: (problem) => say(problem), send };
 }

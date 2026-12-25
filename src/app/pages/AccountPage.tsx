@@ -116,7 +116,7 @@ export default function AccountPage() {
   usePageTitle("Account");
   const { state, reload } = useMe();
   // Kept here and not in the sheets, so closing one forgets nothing of what it sent.
-  const { sending, send, at, sheet, ask, closeSheet, sheetOpen, heading } = usePageSend<Part, "logout" | "delete">();
+  const { sending, send, at, sheet, ask, closeSheet, heading } = usePageSend<Part, "logout" | "delete">();
   const sure = useSure();
   /** What the site said they own, which this phone may not know yet. */
   const [said, setSaid] = useState<Owned[] | null>(null);
@@ -139,9 +139,7 @@ export default function AccountPage() {
       setSaid(hqs);
       // The page of one of them opens only once this phone knows it is theirs.
       await reload();
-      // The sheet shows them; once it is closed, the page says why nothing was deleted.
-      if (!sheetOpen.current) throw e;
-      return;
+      throw e;
     }
     // Whoever logged in in another tab meanwhile stays.
     if (loginIsOurs()) setPerson(null);
@@ -191,7 +189,14 @@ export default function AccountPage() {
         <DeleteAccountSheet
           owned={said ?? me.hqs.filter((hq) => hq.role === "owner" && !hq.deleted)}
           sending={sending}
-          onDelete={() => void send("account", { toDo: "delete your account", work: deleteAccount, explain })}
+          onDelete={() =>
+            void send("account", {
+              toDo: "delete your account",
+              work: deleteAccount,
+              // The sheet shows the HQs they own; once it is closed, the page says why nothing was deleted.
+              explain: (e, stillOpen) => (ownedIn(e) && stillOpen ? null : explain(e)),
+            })
+          }
           onClose={closeSheet}
         />
       )}
