@@ -18,6 +18,7 @@ import SongFormPage from "../../src/app/pages/SongFormPage";
 import { UNSAVED_MESSAGE } from "../../src/app/components/useUnsavedChanges";
 import { clearSongCache } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
+import { later } from "./later";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -725,7 +726,7 @@ describe("SongFormPage before the song has loaded", () => {
   it("when the song can't load, says so and tries again, never offering a blank form over the song", async () => {
     mocked.getSong.mockRejectedValueOnce(new ApiError(0, "Can't reach the server. Check your connection."));
     renderEdit();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("You need a connection to change a song.");
     expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     mocked.getSong.mockResolvedValue(stored);
@@ -871,5 +872,134 @@ describe("SongFormPage chords from an import", () => {
   it("offers a stored key that isn't in the usual list", async () => {
     await edit({ originalKey: "Cb", bandKey: "Cb" });
     expect(screen.getByLabelText("Original key")).toHaveValue("Cb");
+  });
+});
+
+describe("SongFormPage when an answer comes late, or not at all", () => {
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const theirs = { ...stored, title: "Their title", updatedAt: "y" };
+  const conflict = () => new ApiError(409, "Someone else changed this song. Reload to see their changes.", theirs);
+
+  async function edit() {
+    mocked.getSong.mockImplementation(async (id: string) => ({ ...stored, id, title: id === "s1" ? "Stored" : "Second" }));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const router = renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    return router;
+  }
+
+  it("leaves the page the band member went to alone when a save is done late", async () => {
+    const saved = later();
+    mocked.updateSong.mockReturnValue(saved.promise);
+    const router = await edit();
+    type("Title", "Mine");
+    press("Save");
+    await act(() => router.navigate("/tracks"));
+    await saved.answer(stored);
+    expect(router.state.location.pathname).toBe("/tracks");
+  });
+
+  it("leaves it alone when a new song is added late", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const made = later();
+    mocked.createSong.mockReturnValue(made.promise);
+    const router = renderForm();
+    type("Title", "Mine");
+    press("Save");
+    await act(() => router.navigate("/tracks"));
+    await made.answer(stored);
+    expect(router.state.location.pathname).toBe("/tracks");
+  });
+
+  it("leaves it alone when a delete is done late", async () => {
+    const deleted = later();
+    mocked.deleteSong.mockReturnValue(deleted.promise);
+    const router = await edit();
+    press("Delete song");
+    await act(() => router.navigate("/tracks"));
+    await deleted.answer(undefined);
+    expect(router.state.location.pathname).toBe("/tracks");
+  });
+
+  it("can't be saved while it is being deleted", async () => {
+    const deleted = later();
+    mocked.deleteSong.mockReturnValue(deleted.promise);
+    await edit();
+    press("Delete song");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await deleted.fail(new ApiError(500, "Could not delete"));
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("doesn't call a song deleted that was never added", async () => {
+    renderForm();
+    press("Paste chords");
+    type("Title", "New one");
+    mocked.createSong.mockRejectedValue(new ApiError(404, "Not found"));
+    press("Save");
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("deleted");
+  });
+
+  it.each([
+    ["without signal", new ApiError(0, "Can't reach the server. Check your connection."), "You need a connection to save a song."],
+    ["when the answer can't be read", new SyntaxError("Unexpected token '<'"), "Something went wrong. Try again."],
+    ["when it was deleted meanwhile", new ApiError(404, "song not found"), "This song was deleted."],
+  ])("says why a save failed %s, and keeps what was typed", async (_when, error, words) => {
+    mocked.updateSong.mockRejectedValue(error);
+    await edit();
+    type("Title", "Mine");
+    press("Save");
+    expect((await screen.findByRole("alert")).textContent).toBe(words);
+    expect(screen.getByLabelText("Title")).toHaveValue("Mine");
+  });
+
+  it("keeps a conflict and its Reload apart from an import and a delete that fail after it", async () => {
+    mocked.updateSong.mockRejectedValue(conflict());
+    mocked.importSong.mockRejectedValue(new ApiError(422, "Couldn't read that page."));
+    mocked.deleteSong.mockRejectedValue(new ApiError(500, "Could not delete"));
+    await edit();
+    type("Title", "Mine");
+    press("Save");
+    await screen.findByText(/Someone else changed this song/);
+    type("Link", "https://x");
+    press("Import");
+    expect((await screen.findByText("Couldn't read that page.")).querySelector("button")).toBeNull();
+    press("Delete song");
+    expect((await screen.findByText("Could not delete")).querySelector("button")).toBeNull();
+    expect(screen.getByText(/Someone else changed this song/)).toBeInTheDocument();
+    press("Reload");
+    expect(screen.getByLabelText("Title")).toHaveValue("Their title");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("holds Reload back while an import is on its way, and Save not", async () => {
+    const found = later();
+    mocked.updateSong.mockRejectedValue(conflict());
+    mocked.importSong.mockReturnValue(found.promise);
+    await edit();
+    type("Title", "Mine");
+    press("Save");
+    await screen.findByRole("button", { name: "Reload" });
+    type("Link", "https://x");
+    press("Import");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    await found.answer({ title: "", artist: "", originalKey: "", capo: 0, content: "", sourceUrl: "https://x" });
+    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+  });
+
+  it("keeps one song's answers off another song's form", async () => {
+    const saved = later();
+    mocked.updateSong.mockReturnValue(saved.promise);
+    const router = await edit();
+    type("Title", "Mine");
+    press("Save");
+    await act(() => router.navigate("/songs/s2/edit"));
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Second"));
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    await saved.fail(conflict());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Title")).toHaveValue("Second");
   });
 });

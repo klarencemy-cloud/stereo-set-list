@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, conflictOf, saysNotFound } from "../api";
+import { api, conflictOf, messageOf, saysNotFound } from "../api";
+import { failureOf } from "../noSignal";
 import {
   changesOf, contentOf, formOf, inputOf, isUnsaved, newForm, problemsOf, withImport, withOriginalKey,
   type SongForm, type SongFormBoxes,
 } from "../songForm";
 import { gigIdFrom, songPath } from "../components/songInGig";
+import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useOtherHq } from "../components/useOtherHq";
+import { useSend } from "../components/useSend";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
 import ChordSheet from "../components/ChordSheet";
@@ -26,8 +29,18 @@ const SPOTIFY_SHORT_LINK_HELP =
   "Short spotify.link links can't be read here. Open the song on open.spotify.com or in Spotify on a computer, " +
   "then Share, then Copy Song Link, and paste that.";
 
+const DELETED = "This song was deleted.";
+
+/** One form for each song: an answer about the song before never lands on the next one's. */
 export default function SongFormPage() {
   const { id } = useParams();
+  return <SongFormFor key={id} id={id} />;
+}
+
+function SongFormFor({ id }: {
+  /** Undefined adds one. */
+  id: string | undefined;
+}) {
   const navigate = useNavigate();
   const editing = Boolean(id);
   usePageTitle(editing ? "Edit song" : "Add song");
@@ -38,35 +51,36 @@ export default function SongFormPage() {
   const [mode, setMode] = useState<"link" | "paste">(editing ? "paste" : "link");
   // What the boxes hold and what they started from (see songForm.ts); null until the song to edit is here.
   const [form, setForm] = useState<SongForm | null>(() => (id ? null : newForm()));
-  const [importing, setImporting] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  // Save and Delete: never both at once. An import holds neither up.
+  const sending = useSend();
+  const importing = useSend();
   const [deleting, setDeleting] = useState(false);
-  const [message, setMessage] = useState("");
   // Phones show one tab of the form at a time (all stay mounted); wide screens show all three columns.
   const [tab, setTab] = useState<"details" | "chords" | "links">("details");
   const [chordsView, setChordsView] = useState<"write" | "preview">("write");
   // The chords box's text size, for this visit only. It starts at 16: under that, an iPhone zooms in on the box.
   const [editorSize, setEditorSize] = useState(16);
-  // A bandmate saved the song first: what is stored now, loaded into the form on Reload.
-  const [conflict, setConflict] = useState<Song | null>(null);
+  // A bandmate saved the song first: `theirs` is what is stored now, loaded into the form on Reload.
+  const [conflict, setConflict] = useState<{ message: string; theirs: Song } | null>(null);
   // Raised by Try again, to load the song once more.
   const [attempt, setAttempt] = useState(0);
   const elsewhere = useOtherHq("songs");
+  const here = useHere();
 
   useEffect(() => {
-    setForm(id ? null : newForm());
     if (!id) return;
-    setMessage("");
+    setLoadError("");
     let alive = true;
-    async function failed(songId: string, e: Error) {
+    async function failed(songId: string, e: unknown) {
       // The link may be from another HQ of theirs: then it opens there.
       const open = saysNotFound(e) ? await elsewhere(songId) : null;
-      if (alive && !open?.()) setMessage(e.message);
+      if (alive && !open?.()) setLoadError(failureOf(e, "change a song"));
     }
     // Fresh, not a saved offline copy: Save compares against it and sends its version.
     api.getSong(id, { fresh: true }).then(
       (s) => alive && setForm(formOf(s)),
-      (e: Error) => void failed(id, e),
+      (e) => void failed(id, e),
     );
     return () => {
       alive = false;
@@ -77,20 +91,21 @@ export default function SongFormPage() {
   // between the two, and would be lost.
   const change = (boxes: Partial<SongFormBoxes>) => setForm((now) => now && { ...now, ...boxes });
 
-  async function doImport() {
+  function doImport() {
     if (!form) return;
-    setImporting(true);
-    setMessage("");
-    try {
-      const found = await api.importSong(form.link.trim());
-      // Nothing is stored until Save.
-      setForm((now) => now && withImport(now, found, form));
-    } catch (e) {
-      setMessage((e as Error).message);
-      if (!editing) setMode("paste");
-    } finally {
-      setImporting(false);
-    }
+    sending.refuse("");
+    void importing.send({
+      toDo: "import chords",
+      work: async () => {
+        const found = await api.importSong(form.link.trim());
+        // Nothing is stored until Save.
+        setForm((now) => now && withImport(now, found, form));
+      },
+      explain: () => {
+        if (!editing) setMode("paste");
+        return undefined;
+      },
+    });
   }
 
   const dirty = form !== null && isUnsaved(form);
@@ -100,48 +115,63 @@ export default function SongFormPage() {
   const wrongTempo = problems.includes("tempo");
   const wrongSpotify = problems.includes("spotify");
   const videoLinkLeft = problems.includes("videoLink");
-  const canSave = form !== null && problems.length === 0 && !saving;
+  const canSave = form !== null && problems.length === 0 && !sending.busy;
 
-  async function save() {
+  /** Goes on to `path`, unless the form was left meanwhile. */
+  function goOn(path: string): "leaving" | void {
+    if (!here.current) return;
+    allowNavigation();
+    navigate(path);
+    return "leaving";
+  }
+
+  function explain(e: unknown): string | null | undefined {
+    const theirs = conflictOf<Song>(e);
+    if (!theirs) return id && saysNotFound(e) ? DELETED : undefined;
+    // Everything typed stays in the form; Reload is the user's choice.
+    setConflict({ message: messageOf(e, ""), theirs });
+    return null;
+  }
+
+  function save() {
     if (!form) return;
-    setSaving(true);
-    setMessage("");
-    setConflict(null);
     const changes = changesOf(form);
     if (id && Object.keys(changes).length === 0) {
       // Nothing changed: nothing to save (and nothing that could clash with a bandmate's edit).
-      allowNavigation();
-      navigate(songPath(id, gigId));
+      goOn(songPath(id, gigId));
       return;
     }
-    try {
-      const song = id ? await api.updateSong(id, changes, form.loaded?.updatedAt) : await api.createSong(inputOf(form));
-      allowNavigation();
-      navigate(songPath(song.id, gigId));
-    } catch (e) {
-      // Everything typed stays in the form; Reload is the user's choice.
-      setConflict(conflictOf<Song>(e));
-      setMessage((e as Error).message);
-      setSaving(false);
-    }
+    setConflict(null);
+    importing.refuse("");
+    void sending.send({
+      toDo: "save a song",
+      work: async () => {
+        const song = id ? await api.updateSong(id, changes, form.loaded?.updatedAt) : await api.createSong(inputOf(form));
+        return goOn(songPath(song.id, gigId));
+      },
+      explain,
+    });
   }
 
-  async function removeSong() {
+  function removeSong() {
     if (!id || !form) return;
     const isOriginal = Boolean(form.loaded?.trackId);
     if (!window.confirm(
         `Delete "${form.title || "this song"}"?${isOriginal ? " This also deletes its recording." : ""} This cannot be undone.`,
       )) return;
     setDeleting(true);
-    setMessage("");
-    try {
-      await api.deleteSong(id);
-      allowNavigation();
-      navigate(isOriginal ? "/tracks" : "/songs");
-    } catch (e) {
-      setMessage((e as Error).message);
-      setDeleting(false);
-    }
+    importing.refuse("");
+    void sending.send({
+      toDo: "delete a song",
+      work: async () => {
+        await api.deleteSong(id);
+        return goOn(isOriginal ? "/tracks" : "/songs");
+      },
+      explain: (e) => {
+        setDeleting(false);
+        return explain(e);
+      },
+    });
   }
 
   const TABS = [
@@ -177,9 +207,9 @@ export default function SongFormPage() {
     return (
       <main className="page song-form">
         {formBar}
-        {message ? (
+        {loadError ? (
           <>
-            <p className="error" role="alert">{message}</p>
+            <p className="error" role="alert">{loadError}</p>
             <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
               Try again
             </button>
@@ -199,18 +229,21 @@ export default function SongFormPage() {
       {dirty && <p className="unsaved-note">Not saved yet</p>}
       {needsTitle && <p id="song-needs-title" className="muted">To save, give the song a title.</p>}
 
-      {message && conflict ? (
+      {conflict && (
         <ConflictNotice
-          message={`${message} Reloading replaces what you typed here.`}
+          message={`${conflict.message} Reloading replaces what you typed here.`}
+          // An import would land on their version.
+          busy={sending.busy || importing.busy}
           onReload={() => {
-            setForm(formOf(conflict));
+            setForm(formOf(conflict.theirs));
             setConflict(null);
-            setMessage("");
+            sending.refuse("");
+            importing.refuse("");
           }}
         />
-      ) : (
-        message && <p className="error" role="alert">{message}</p>
       )}
+      {sending.error && <p className="error" role="alert">{sending.error}</p>}
+      {importing.error && <p className="error" role="alert">{importing.error}</p>}
       {videoLinkLeft && (
         <p className="muted">To save, clear the YouTube link box, or fix the link so its video is added.</p>
       )}
@@ -308,7 +341,7 @@ export default function SongFormPage() {
           )}
           {editing && (
             <p className="danger-zone">
-              <button type="button" className="btn danger" disabled={deleting || saving} onClick={removeSong}>
+              <button type="button" className="btn danger" disabled={sending.busy} onClick={removeSong}>
                 {deleting ? "Deleting..." : "Delete song"}
               </button>
             </p>
@@ -365,8 +398,8 @@ export default function SongFormPage() {
                 />
               </label>
               {(mode === "link" || editing) && (
-                <button type="button" className="btn" onClick={doImport} disabled={!form.link.trim() || importing}>
-                  {importing ? "Importing..." : "Import"}
+                <button type="button" className="btn" onClick={doImport} disabled={!form.link.trim() || importing.busy}>
+                  {importing.busy ? "Importing..." : "Import"}
                 </button>
               )}
             </div>

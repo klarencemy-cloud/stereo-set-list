@@ -77,6 +77,12 @@ describe("CategoriesPage", () => {
     press("Save");
     fireEvent.click(await sheet().findByRole("button", { name: "Reload" }));
     expect(sheet().getByLabelText("Name")).toHaveValue("Band night");
+    // Saving again sends the version it reloaded.
+    mocked.updateCategory.mockResolvedValue({ ...theirs, name: "Practice" });
+    typeName("Practice");
+    press("Save");
+    expect(await screen.findByText("Band night is now called Practice.")).toBeInTheDocument();
+    expect(mocked.updateCategory).toHaveBeenLastCalledWith("c1", { name: "Practice", colour: "green" }, "c1-v2");
   });
 
   it("leaves a sheet opened meanwhile alone when a slow save arrives", async () => {
