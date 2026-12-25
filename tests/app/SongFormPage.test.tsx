@@ -954,6 +954,28 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("Mine");
   });
 
+  it.each([
+    ["without signal", new ApiError(0, "Can't reach the server. Check your connection."), "You need a connection to delete a song."],
+    ["when the answer can't be read", new SyntaxError("Unexpected token '<'"), "Something went wrong. Try again."],
+    ["when it was deleted meanwhile", new ApiError(404, "song not found"), "This song was deleted."],
+  ])("says why a delete failed %s", async (_when, error, words) => {
+    mocked.deleteSong.mockRejectedValue(error);
+    await edit();
+    press("Delete song");
+    expect((await screen.findByRole("alert")).textContent).toBe(words);
+  });
+
+  it.each([
+    ["without signal", new ApiError(0, "Can't reach the server. Check your connection."), "You need a connection to import chords."],
+    ["when the answer can't be read", new SyntaxError("Unexpected token '<'"), "Something went wrong. Try again."],
+  ])("says why an import failed %s", async (_when, error, words) => {
+    mocked.importSong.mockRejectedValue(error);
+    await edit();
+    type("Link", "https://x");
+    press("Import");
+    expect((await screen.findByRole("alert")).textContent).toBe(words);
+  });
+
   it("keeps a conflict and its Reload apart from an import and a delete that fail after it", async () => {
     mocked.updateSong.mockRejectedValue(conflict());
     mocked.importSong.mockRejectedValue(new ApiError(422, "Couldn't read that page."));
@@ -986,6 +1008,20 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     await found.answer({ title: "", artist: "", originalKey: "", capo: 0, content: "", sourceUrl: "https://x" });
+    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+  });
+
+  it("holds Reload back while a delete is on its way", async () => {
+    const deleted = later();
+    mocked.updateSong.mockRejectedValue(conflict());
+    mocked.deleteSong.mockReturnValue(deleted.promise);
+    await edit();
+    type("Title", "Mine");
+    press("Save");
+    await screen.findByRole("button", { name: "Reload" });
+    press("Delete song");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+    await deleted.fail(new ApiError(500, "Could not delete"));
     expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
   });
 
