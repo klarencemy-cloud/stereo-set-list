@@ -46,6 +46,8 @@
   --backdrop: rgba(6, 18, 24, 0.55);
   --shadow-float: 0 12px 30px rgba(0, 0, 0, 0.35);
   --font: Rubik, "Segoe UI", sans-serif;
+  /* The device's own letters, for what Stage's PDF shows too: its pictures are made without the site's font. */
+  --device-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --size-title: 31px;
   --size-heading: 20px;
   --size-subheading: 18px;
@@ -766,12 +768,14 @@ body.stage { padding-bottom: 0; }
   transition: opacity 0.3s;
 }
 .stage-toolbar > * { pointer-events: auto; }
-.stage-toolbar > .pill:not(.pill-split) { padding: 0 14px; }
-.stage-toolbar .pill-split button { min-width: 44px; padding: 0 10px; }
+/* Narrow sides: one more row of controls would take room from the lines while Notes is on, and cut the song into other slides. */
+.stage-toolbar > .pill:not(.pill-split) { padding: 0 12px; }
+.stage-toolbar .pill-split button { min-width: 44px; padding: 0 9px; }
 /* The counter is no control: a tap on it reaches the slide. */
 .stage-toolbar > .stage-count {
   pointer-events: none;
   padding: 0 10px;
+  font-family: var(--device-font);
   font-weight: 600;
   color: var(--text);
   background: color-mix(in srgb, var(--surface) 80%, transparent);
@@ -826,7 +830,7 @@ body.stage { padding-bottom: 0; }
 .stage-chords-only .stage-row > span:not(.stage-chord):not(.stage-note) { opacity: 0.45; }
 .stage-label { font-weight: 700; }
 /* A stage note: part of its line, in the chord colour, told apart by its plain italic letters. */
-.stage-note { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-style: italic; font-weight: 700; }
+.stage-note { font-family: var(--device-font); font-style: italic; font-weight: 700; }
 .stage-writing-notes .stage-row { cursor: pointer; }
 /* min-height: as tall with its hint as with its box, so opening a note doesn't move the lines. */
 .stage-note-panel { flex-wrap: nowrap; min-height: 70px; width: min(640px, calc(100vw - 16px)); width: min(640px, calc(100cqw - 16px)); }
@@ -837,7 +841,7 @@ body.stage { padding-bottom: 0; }
 .stage-note-panel input { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; font: inherit; font-size: var(--size-text); border: 1px solid var(--outline); border-radius: var(--radius-small); background: var(--bg); color: var(--text); }
 .stage-break {
   margin: auto;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--device-font);
   font-weight: 800;
   text-align: center;
 }
@@ -948,8 +952,8 @@ body.stage { padding-bottom: 0; }
 
 .metro-flash {
   display: flex; align-items: baseline; justify-content: center; gap: 8px;
-  padding: 18px 0; margin: 4px 0 8px; border-radius: var(--radius-ctl);
-  background: var(--bg); border: 1px solid var(--border);
+  padding: 18px 0; margin: 4px 0 8px; border-radius: var(--radius-card);
+  background: var(--raised); border: 1px solid var(--border);
 }
 .metro-flash.on { animation: metro-flash 0.18s ease-out; }
 .metro-flash.on.accent { animation-name: metro-flash-accent; }
@@ -1178,7 +1182,7 @@ body.stage { padding-bottom: 0; }
   .action-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 12px 16px; }
   .action-group + .action-group { margin-top: 0; padding-top: 12px; border-top: 1px solid var(--border); }
 }
-/* The wide-screen side column must not turn the printed setlist into a grid. */
+/* The wide-screen side column must not turn the floor sheet into a grid. */
 @media print { .gig-page:has(> .print-setlist) { display: block; } }
 
 /* Setlist editing */
@@ -1209,7 +1213,7 @@ body.stage { padding-bottom: 0; }
 .song-page .song-title { font-size: 26px; margin-top: 4px; }
 .song-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .info-chip { display: inline-block; padding: 4px 10px; border-radius: var(--radius-small); background: var(--raised); font-size: var(--size-note); }
-.song-info .key-chip { min-width: 0; padding: 4px 10px; font-weight: 500; }
+.song-info .key-chip { min-width: 0; padding: 4px 10px; font-weight: 500; background: var(--key-bg); }
 .song-info .key-chip strong { font-weight: 600; }
 .transpose-note { margin: 2px 0 8px; font-size: var(--size-tiny); }
 
@@ -1457,14 +1461,14 @@ body.stage { padding-bottom: 0; }
   flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer;
 }
-.audio-card-close:hover { color: var(--text); background: var(--raised); }
+.audio-card-close:hover { color: var(--text); background: var(--border); }
 .audio-card-row { display: flex; align-items: center; gap: 10px; }
 .audio-card-volume { flex: none; display: flex; align-items: center; gap: 4px; }
 .audio-card-mute {
   flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer;
 }
-.audio-card-mute:hover { background: var(--raised); }
+.audio-card-mute:hover { background: var(--border); }
 .audio-card-seek.audio-card-level { flex: none; width: 88px; }
 /* Phones: the seek bar keeps the width it needs; the volume moves to its own line under it. */
 @media (max-width: 599px) {
@@ -1518,7 +1522,6 @@ body.stage .now-playing { display: none; }
 .tool-tabs button[aria-selected="true"] { background: var(--border); color: var(--text); font-weight: 600; }
 .tool-panel { display: none; }
 .tool-panel.active { display: block; }
-.metro-flash { border-radius: var(--radius-card); background: var(--raised); border: 1px solid var(--border); }
 .tools-sign-up { max-width: 420px; margin: 24px auto 0; padding: 16px; }
 .tools-sign-up p { margin: 0 0 4px; }
 .tools-sign-up .btn { width: 100%; margin-top: 8px; }

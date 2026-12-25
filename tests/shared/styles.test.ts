@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { allRules, styleOf } from "./stylesheet";
+import { allRules, styleOf, valueOf } from "./stylesheet";
 
 const px = (v: string | undefined) => {
   expect(v).toMatch(/^[\d.]+px$/);
@@ -16,8 +16,7 @@ describe("the floating song bar", () => {
 describe("boxes to type in", () => {
   // An iPhone zooms the page in on a box whose text is under 16px, and stays zoomed.
   it.each([".list-row.editing .setlist-note-edit .input", ".tuner-ref-input", ".stage-note-panel input"])("%s has text of 16px or more", (selector) => {
-    const size = styleOf(selector)["font-size"];
-    expect(px(styleOf(":root")[size.match(/^var\((--[\w-]+)\)$/)?.[1] ?? ""] ?? size)).toBeGreaterThanOrEqual(16);
+    expect(px(valueOf(styleOf(selector)["font-size"]))).toBeGreaterThanOrEqual(16);
   });
 });
 
@@ -51,14 +50,6 @@ describe("colours", () => {
   const DARK = "(prefers-color-scheme: dark)";
   const MODES = [["light", {}], ["dark", styleOf(":root", DARK)]] as const;
 
-  /** A variable's colour in this mode, following a variable that names another one. */
-  function colour(vars: Record<string, string>, name: string): string {
-    const value = vars[name];
-    const other = value?.match(/^var\((--[\w-]+)\)$/)?.[1];
-    if (other) return colour(vars, other);
-    expect(value, name).toMatch(/^#[0-9a-f]{6}$/);
-    return value;
-  }
   function luminance(hex: string): number {
     const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const [r, g, b] = rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
@@ -71,7 +62,13 @@ describe("colours", () => {
 
   describe.each(MODES)("in %s mode", (mode, changed) => {
     const vars = { ...styleOf(":root"), ...changed };
-    const of = (name: string) => colour(vars, name);
+    /** The colour this mode gives a value of the stylesheet, such as "var(--text)". */
+    function shown(value: string): string {
+      const colour = valueOf(value, vars);
+      expect(colour, value).toMatch(/^#[0-9a-f]{6}$/);
+      return colour;
+    }
+    const of = (name: string) => shown(`var(${name})`);
     const GROUNDS = ["--bg", "--surface", "--raised"];
 
     it.each(["--text", "--muted", "--accent-ink", "--error", "--good"])("%s can be read as text (4.5:1) on every background", (name) => {
@@ -92,9 +89,12 @@ describe("colours", () => {
 
     it("Stage's chosen option can be told from the others (3:1), and read", () => {
       const chosen = styleOf('.stage-panel .pill-split button[aria-pressed="true"]');
-      const named = (value: string) => of(value.slice("var(".length, -1));
-      expect(contrast(named(chosen.background), of("--surface"))).toBeGreaterThanOrEqual(3);
-      expect(contrast(named(chosen.background), named(chosen.color))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(shown(chosen.background), of("--surface"))).toBeGreaterThanOrEqual(3);
+      expect(contrast(shown(chosen.background), shown(chosen.color))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each([".audio-card-close", ".audio-card-mute"])("%s changes colour under a mouse", (selector) => {
+      expect(shown(styleOf(`${selector}:hover`).background)).not.toBe(shown(styleOf(".audio-card").background));
     });
 
     it("the browser's own bar has the page's colour", () => {
@@ -110,6 +110,14 @@ describe("colours", () => {
       .filter((r) => Object.values(r.declarations).some((v) => /#[0-9a-f]{3,8}\b|rgba?\(/i.test(v)))
       .map((r) => r.selectors.join(", "));
     expect(own).toEqual([]);
+  });
+
+  it.each(["confirm-sign-up", "reset-password"])("are the main button's in the email %s too, which can't use variables", (name) => {
+    const button = readFileSync(`supabase/templates/${name}.html`, "utf8").match(/<td [^>]*bgcolor="([^"]*)" style="([^"]*)">\s*<a [^>]*style="([^"]*)"/);
+    const yellow = valueOf("var(--accent)");
+    expect(button?.[1]).toBe(yellow);
+    expect(button?.[2]).toContain(`background-color:${yellow};border:1px solid ${valueOf("var(--accent-line)")};`);
+    expect(button?.[3]).toContain(`color:${valueOf("var(--accent-text)")};`);
   });
 
   it("are the same for text of the same size: 12 to 20px is a variable too", () => {
