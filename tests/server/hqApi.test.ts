@@ -464,6 +464,23 @@ describe("the band cover photo", () => {
     expect(await repoOf(b.id).getCover(old)).not.toBeNull();
   });
 
+  it("a change of only the name keeps the photo", async () => {
+    const { b, old } = await covered();
+    expect(await (await put(b, { name: "New Name" })).json()).toMatchObject({ name: "New Name", cover: old });
+    expect(await repoOf(b.id).getCover(old)).not.toBeNull();
+  });
+
+  it("keeps the old photo when saving the new one fails", async () => {
+    const { b, old } = await covered();
+    const next = await cover(b.id, 2);
+    silent();
+    const failing = vi.spyOn(kv, "setTextIfMatch").mockRejectedValue(new Error("storage is down"));
+    expect((await put(b, { cover: next })).status).toBe(500);
+    expect(failing).toHaveBeenCalled();
+    expect((await hqNow(b.id)).cover).toBe(old);
+    expect(await repoOf(b.id).getCover(old)).not.toBeNull();
+  });
+
   it("a replaced photo that a gig uses is kept", async () => {
     const { b, old } = await covered();
     await repoOf(b.id).createGig({ ...GIG, cover: old });

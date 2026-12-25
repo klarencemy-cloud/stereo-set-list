@@ -572,16 +572,17 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
       const type = bytes && coverTypeOf(bytes);
       return bytes && type ? { bytes, type } : null;
     },
-    /** The band cover photo a save asks for, checked: "" for none, or the id of a photo stored in this HQ. */
-    async checkBandCover(v: unknown): Promise<string> {
-      const id = checkCover(v);
+    /**
+     * Changes the band cover photo from `before` to `asked`: "" for none, or the id of a photo stored in this HQ.
+     * `save` runs only once `asked` is checked. After it, `before` is deleted unless a gig uses it, which never fails
+     * the change; when `save` throws, `before` stays.
+     */
+    async changeBandCover(asked: unknown, before: string, save: (id: string) => Promise<void>): Promise<void> {
+      const id = checkCover(asked);
       await assertCoverExists(id);
-      return id;
-    },
-    /** Deletes the photo that was the band cover, unless a gig uses it. Never fails the change that replaced it. */
-    async dropReplacedBandCover(id: string): Promise<void> {
-      const gigs = id ? await readAll<StoredGig>(kv, "gigs/").catch(() => null) : null;
-      if (gigs && !gigs.some((g) => g.cover === id)) await dropCover(id);
+      await save(id);
+      const gigs = before ? await readAll<StoredGig>(kv, "gigs/").catch(() => null) : null;
+      if (gigs && !gigs.some((g) => g.cover === before)) await dropCover(before);
     },
     /**
      * `spotifyCover` is copied from Spotify (with `fetchFn`) only when no photo was added. A photo the gig doesn't
