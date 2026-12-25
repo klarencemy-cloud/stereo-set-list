@@ -30,6 +30,8 @@ const SPOTIFY_SHORT_LINK_HELP =
   "then Share, then Copy Song Link, and paste that.";
 
 const DELETED = "This song was deleted.";
+// Not "deleted" for sure: a link to a song in an HQ they aren't in gets the same answer.
+const NOT_FOUND = "This song wasn't found. It may have been deleted, or be in another HQ.";
 
 /** One form for each song: an answer about the song before never lands on the next one's. */
 export default function SongFormPage() {
@@ -75,7 +77,7 @@ function SongFormFor({ id }: {
     async function failed(songId: string, e: unknown) {
       // The link may be from another HQ of theirs: then it opens there.
       const open = saysNotFound(e) ? await elsewhere(songId) : null;
-      if (alive && !open?.()) setLoadError(failureOf(e, "change a song"));
+      if (alive && !open?.()) setLoadError(saysNotFound(e) ? NOT_FOUND : failureOf(e, "change a song"));
     }
     // Fresh, not a saved offline copy: Save compares against it and sends its version.
     api.getSong(id, { fresh: true }).then(

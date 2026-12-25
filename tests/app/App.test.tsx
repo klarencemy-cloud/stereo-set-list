@@ -468,7 +468,7 @@ describe("which page opens", () => {
     it("a song to edit in none of my HQs says it wasn't found", async () => {
       await visit("/songs/s1/edit", alex(h1, h2), "h1");
       expect(asked).toContain("/api/hq/h2/songs/s1");
-      expect(document.body).toHaveTextContent("Not found");
+      expect(document.body).toHaveTextContent("This song wasn't found. It may have been deleted, or be in another HQ.");
       expect(loads).toEqual([]);
     });
 
