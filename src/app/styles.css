@@ -432,7 +432,8 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .ring small { font-size: var(--size-tiny); }
 .deep .ring > svg { filter: var(--edge); }
 .deep .ring-line { stroke: var(--brand-yellow); }
-.deep .ring-track { stroke: color-mix(in srgb, var(--accent-text) 28%, transparent); }
+/* Not see-through: the edge would show through it. */
+.deep .ring-track { stroke: color-mix(in srgb, var(--accent-text) 28%, var(--brand-blue)); }
 @media (prefers-reduced-motion: no-preference) { .ring-fill { transition: stroke-dasharray 0.3s; } }
 
 /* Main menu. Phones: a tab bar fixed to the bottom (it sits inside the top bar in the page, but fixed
