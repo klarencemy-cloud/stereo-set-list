@@ -36,12 +36,15 @@ const edit: Action = async ({ site, req, by, id }) => {
   if (name === undefined && cover === undefined) throw new ValidationError("name or cover is required");
   const { hq } = await site.hqs.open(id, by);
   const repo = bandRepo(site, hq.id, by);
-  // Before the name is saved, so a refused photo leaves nothing half done. A refused name stops here too.
-  const coverId = cover === undefined ? undefined : await repo.checkBandCover(cover);
-  if (name !== undefined) await site.hqs.rename(id, by, name);
-  if (coverId === undefined) return;
-  await site.hqs.setCover(id, by, coverId);
-  await repo.dropReplacedBandCover(hq.cover);
+  const saveName = async () => {
+    if (name !== undefined) await site.hqs.rename(id, by, name);
+  };
+  if (cover === undefined) return saveName();
+  // The name is saved only once the photo is checked, and before the photo, so a refused one of either changes nothing.
+  await repo.changeBandCover(cover, hq.cover, async (coverId) => {
+    await saveName();
+    await site.hqs.setCover(id, by, coverId);
+  });
 };
 
 const handOver: Action = async ({ site, req, by, id }) => {
