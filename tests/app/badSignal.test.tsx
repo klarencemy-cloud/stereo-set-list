@@ -191,6 +191,28 @@ describe.each(actions)("$toDo, at $at", ({ toDo, at, request, start, reads = "js
   });
 });
 
+describe("an upload that failed", () => {
+  it("keeps the title and the file, so Retry upload sends them again", async () => {
+    const request = "POST /api/hq/h1/tracks";
+    answers[request] = noSignal;
+    open("/tracks");
+    await pick(new File(["abc"], "new.mp3", { type: "audio/mpeg" }));
+    const retry = await screen.findByRole("button", { name: "Retry upload" });
+    expect(screen.getByLabelText("Title")).toHaveValue("New one");
+
+    const made = { ...recording, id: "t2", title: "New one" };
+    answers[request] = ok({ ...made, uploadedParts: 0 });
+    answers["PUT /api/hq/h1/tracks/t2/parts/0"] = ok({});
+    answers["GET /api/hq/h1/tracks"] = ok([recording, made]);
+    fireEvent.click(retry);
+    expect(await screen.findByRole("button", { name: "Open New one" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Title")).toHaveValue("");
+    const sent = vi.mocked(fetch).mock.calls.filter(([path, init]) => `${init?.method} ${path}` === request);
+    expect(sent).toHaveLength(2);
+    expect(sent[1][1]?.body).toBe(sent[0][1]?.body);
+  });
+});
+
 describe("a recording the site won't take", () => {
   it.each([
     { file: new File(["abc"], "a.wav", { type: "audio/wav" }), says: "Only mp3 files" },

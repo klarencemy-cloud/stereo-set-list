@@ -173,7 +173,7 @@ export function useList<N extends ListName>(name: N): ListState<Lists[N]> {
     return () => void openPages[name].delete(page);
   }, [name, ask]);
 
-  const fail = useCallback((e: unknown) => setError(failureOf(e, toSee[name])), [name]);
+  const fail = (e: unknown) => setError(failureOf(e, toSee[name]));
 
   const reload = useCallback(() => {
     const show = ask();
