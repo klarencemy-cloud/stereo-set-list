@@ -4,6 +4,7 @@ import { api } from "../api";
 import { changeList, useList, withRowIfThere, withoutRow } from "../listCache";
 import { downloadTrack, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
+import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useNowPlaying } from "../components/NowPlaying";
 import { TracksSkeleton } from "../components/Skeleton";
@@ -26,6 +27,7 @@ export default function TracksPage() {
   const [showUpload, setShowUpload] = useState(false);
   const [menuId, setMenuId] = useState("");
   const navigate = useNavigate();
+  const here = useHere();
   const player = useNowPlaying();
   const fileInput = useRef<HTMLInputElement>(null);
   // The title we filled in from a file name; only that (or an empty title) may be replaced by a later pick.
@@ -91,7 +93,7 @@ export default function TracksPage() {
     setOpeningId(t.id);
     try {
       const song = await api.linkTrackSong(t.id);
-      navigate(`/songs/${song.id}`);
+      if (here.current) navigate(`/songs/${song.id}`);
     } catch (err) {
       setError((err as Error).message);
       setOpeningId("");

@@ -21,6 +21,7 @@ import { loadGigAndSongs, loadSong, peekGig, peekGigAndSongs, rememberGig } from
 import { peekList, refreshList } from "../listCache";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
 import { usePanelFocus } from "../components/usePanelFocus";
+import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useShownRecord } from "../components/useShownRecord";
@@ -38,6 +39,7 @@ import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../compone
 export default function GigPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const here = useHere();
   const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
   // Importing, deleting, or a details form left blank. Load and save errors (and any conflict) are shown's own.
   const [error, setError] = useState("");
@@ -284,6 +286,7 @@ export default function GigPage() {
     if (!gig || !window.confirm(`Delete "${gig.name}"? This cannot be undone.`)) return;
     try {
       await api.deleteGig(gig.id);
+      if (!here.current) return;
       allowNavigation();
       navigate(backTo);
     } catch (e) {
