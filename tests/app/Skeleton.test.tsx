@@ -205,7 +205,7 @@ describe("Edit song", () => {
     mocked.getSong.mockRejectedValue(new ApiError(404, "Song not found"));
     renderAt("/songs/s1/edit");
     await wait(0);
-    expect(screen.getByRole("alert")).toHaveTextContent("Song not found");
+    expect(screen.getByRole("alert")).toHaveTextContent("This song wasn't found. It may have been deleted, or be in another HQ.");
     expect(screen.queryByLabelText("Title")).toBeNull();
   });
 

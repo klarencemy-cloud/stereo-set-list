@@ -9,6 +9,7 @@ vi.mock("../../src/app/api", async () => {
 import { api, ApiError } from "../../src/app/api";
 import { changeList, clearLists, loadFresh, loadList, peekList, useList, withRow, withRowIfThere } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
+import { later } from "./later";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const summary = (id: string) => ({
@@ -136,13 +137,6 @@ describe("useList", () => {
     await waitFor(() => expect(songs.result.current.list).toEqual([summary("s1")]));
   });
 });
-
-/** An answer that comes when the test says so. */
-function later() {
-  let answer!: (rows: unknown) => void;
-  const promise = new Promise((resolve) => (answer = resolve));
-  return { promise, answer: (rows: unknown) => act(async () => answer(rows)) };
-}
 
 describe("changeList", () => {
   const renamed = { ...summary("s1"), title: "New" };
