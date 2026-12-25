@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit setlist</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.page{padding-bottom:calc(var(--tab) + var(--safe) + 100px)}
+.lead{display:flex;align-items:center;gap:14px;margin-bottom:12px}.lead p{color:var(--so);font-size:15px;margin-top:4px;overflow-wrap:anywhere}
+.lead h1{font-size:27px}.pic{width:60px;height:60px;border-radius:14px;overflow:hidden;flex:none}
+/* phone: Cancel and Save, and what went wrong, stay at the bottom of the screen */
+.dock{position:fixed;left:0;right:0;bottom:calc(var(--tab) + var(--safe));z-index:12;background:var(--bg);border-top:1px solid var(--li);padding:10px 16px;display:grid;gap:10px}
+.dock .btns{display:grid;grid-template-columns:1fr 2fr;gap:10px}.dock .note{padding:10px 14px}
+body.told .page{padding-bottom:calc(var(--tab) + var(--safe) + 230px)}
+/* what gets the focus stays clear of the message at the bottom */
+html:has(body.told){scroll-padding-bottom:310px}
+/* the rows */
+#rows{overflow:visible}#rows>:first-child{border-radius:17px 17px 0 0}#rows>:last-child{border-radius:0 0 17px 17px}#rows>:only-child{border-radius:17px}
+.r{position:relative;background:var(--pa);display:grid;grid-template-columns:44px 24px minmax(0,1fr) auto 44px;grid-template-areas:"g n t k x" "g o o o o";align-items:center;column-gap:4px;padding:6px 6px 10px 4px}
+.r.plain{grid-template-areas:"g n t t x";padding-block:10px}
+.r.brk{grid-template-areas:"g o o o x";background:var(--ra);padding-block:10px}
+.r .grip{grid-area:g;align-self:stretch;height:auto;min-height:44px;border-radius:12px;touch-action:none;cursor:grab;color:var(--so)}
+.r .grip:active{cursor:grabbing}.r .n{grid-area:n;color:var(--so);font-variant-numeric:tabular-nums}
+.r .t{grid-area:t;font-weight:500;overflow-wrap:anywhere;line-height:1.25}.r .key{grid-area:k}.r .x{grid-area:x;color:var(--so)}
+.r input.o{grid-area:o;min-height:44px;padding:8px 12px;margin-right:6px;width:auto;background:var(--bg);border-color:var(--li)}
+.r input.o:hover{border-color:var(--ln)}.r.brk input.o{font-weight:600;background:var(--pa);border-color:var(--ln);margin-right:0}
+.r.near{transition:transform .18s ease-out}
+.r.up{z-index:5;border-radius:14px!important;box-shadow:0 0 0 2px var(--ch),0 14px 30px rgba(0,0,0,.35);border-top-color:transparent}
+.r.fresh{animation:fresh 1.6s ease-out}@keyframes fresh{from{background:var(--chb)}}
+.brkb{border-style:dashed;margin-top:12px}
+/* finding songs: a sheet on a phone, beside the setlist on desktop */
+.pick{display:flex;flex-direction:column;gap:12px;min-height:0}
+.pick ul{overflow:auto;overscroll-behavior:contain}
+.pick label{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;cursor:pointer}.pick label:hover{background:var(--ra)}
+.pick label .t{flex:1;font-weight:500;line-height:1.25;overflow-wrap:anywhere}.pick label:has(:checked){background:var(--chb)}.pick label:has(:checked) .key{background:var(--pa)}
+.find{position:relative}.find svg{position:absolute;left:14px;top:14px;color:var(--so)}.find input{padding-left:42px!important}
+.pick .nomatch{padding:16px 14px;color:var(--so)}
+#add[open]{display:flex;flex-direction:column;overflow:hidden}
+#add .pick ul{flex:0 1 auto;min-height:min(44dvh,calc(var(--n)*57px))}
+/* a very narrow screen or very large text: the key goes beside the note, "No chords yet" under the title */
+@media(max-width:340px){.r{grid-template-columns:44px 24px minmax(0,1fr) minmax(44px,auto);grid-template-areas:"g n t x" "g o o k"}.r .key{justify-self:center}.r.plain{grid-template-areas:"g n t x"}.r.brk{grid-template-areas:"g o o x"}
+.pick label{flex-wrap:wrap}.pick label .t{flex-basis:calc(100% - 90px)}.pick .tag{order:1;margin:-6px 0 4px 36px}}
+/* a phone on its side: the list gives way, the button stays whole */
+@media(max-height:560px){#add .pick ul{min-height:0}}
+.btn.ink{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn.ink:hover:not(:disabled){background:var(--ink)}
+@media(min-width:900px){html:has(body.told){scroll-padding-bottom:160px}
+.page,body.told .page{padding-top:12px;padding-bottom:56px}
+.bar{position:sticky;top:var(--top);z-index:11;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:8px 0 16px}
+.lead{flex:1;margin:0}.lead h1{font-size:36px}.pic{width:72px;height:72px}
+.dock{display:contents}.dock .btns{display:flex;order:1}.dock .btns .btn{min-width:110px}#msg{order:2;flex:1 0 100%}#msg:empty{display:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:32px;align-items:start}
+.side{position:sticky;top:176px;max-height:calc(100dvh - 236px);padding:16px;display:flex;flex-direction:column;gap:12px}
+body.told .side{top:248px;max-height:calc(100dvh - 272px)}
+.r{padding-right:8px;padding-left:6px;column-gap:8px}}
+/* the note beside the title once there is room for both; under it until then */
+@media(min-width:1180px){.r{grid-template-columns:44px 26px minmax(0,1.15fr) 52px minmax(0,1fr) 44px;grid-template-areas:"g n t k o x";padding-block:7px;min-height:60px}
+.r.plain{grid-template-areas:"g n t t t x"}.r.brk{grid-template-areas:"g o o o o x"}.r input.o{margin:0}}
+@media(prefers-reduced-motion:reduce){.r.near{transition:none}.r.fresh{animation:none}}
+</style>
+</head>
+<body data-tab="gigs">
+<main class="page">
+  <div class="row"><a class="back" href="gigs.html"><i data-i="chevronLeft"></i>All gigs</a><button type="button" class="ib end" data-open="more" aria-label="More actions" aria-haspopup="dialog"><i data-i="more"></i></button></div>
+  <div class="bar">
+    <div class="lead"><span class="pic" id="pic"></span><div class="grow"><h1>Edit setlist</h1><p id="sub"></p></div></div>
+    <div class="dock"><div id="msg"></div><div class="btns"><button type="button" class="btn" id="cancel" aria-label="Cancel setlist changes">Cancel</button><button type="button" class="btn y" id="save" aria-label="Save setlist">Save</button></div></div>
+  </div>
+  <div class="two">
+    <section aria-label="Setlist">
+      <p class="hint" style="margin-bottom:12px">Drag the handle to reorder. Nothing changes until Save works.</p>
+      <button type="button" class="btn wide phone" id="addb" data-open="add" aria-haspopup="dialog" style="margin-bottom:12px"><i data-i="plus" data-s="18"></i>Add songs</button>
+      <ul class="list" id="rows"></ul><p class="empty so" id="nothing" hidden>No songs in the setlist yet.</p>
+      <button type="button" class="btn wide brkb" id="brk"><i data-i="plus" data-s="18"></i>Add set break</button>
+    </section>
+    <aside class="side card desktop" id="side"><h2>Add songs</h2></aside>
+  </div>
+</main>
+<p class="sr" role="status" aria-live="assertive" id="say"></p>
+<p class="sr" id="how">To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the item. Press space again to drop the item in its new position, or press escape to cancel.</p>
+
+<dialog class="sheet" id="add" aria-label="Add songs"><div class="row title"><h2>Add songs</h2><button type="button" class="ib" data-close aria-label="Close"><i data-i="close"></i></button></div></dialog>
+
+<dialog class="sheet" id="more" aria-label="More actions">
+  <div class="row title"><h2>Gig</h2><button type="button" class="ib" data-close aria-label="Close"><i data-i="close"></i></button></div>
+  <div class="choices"><a class="choice" href="gig.html#state=details"><i data-i="pencil"></i><span class="t"><b>Edit details</b></span></a>
+  <label class="choice" style="cursor:pointer"><i data-i="image"></i><span class="t"><b id="photo">Change photo</b></span><input type="file" class="sr" accept="image/*" id="file"></label>
+  <button type="button" class="choice" id="nophoto" data-close><i data-i="close"></i><span class="t"><b>Remove photo</b></span></button><div class="rule"></div>
+  <button type="button" class="choice bad" data-close data-open="delete"><i data-i="trash"></i><span class="t"><b>Delete gig</b></span></button></div>
+</dialog>
+<dialog class="sheet" id="delete" aria-label="Delete gig"><h2>Delete "Lantern Room NYE"?</h2><p>This cannot be undone.</p><div class="row"><button type="button" class="btn grow" data-close>Cancel</button><a class="btn fullbad grow" href="gigs.html" data-sure>Delete gig</a></div></dialog>
+<dialog class="sheet" id="throw" aria-label="Throw away your changes?"><h2>Throw away your changes to the setlist?</h2><div class="row"><button type="button" class="btn grow" data-close>Keep editing</button><a class="btn fullbad grow" href="gig.html" data-sure>Throw away</a></div></dialog>
+<dialog class="sheet" id="leave" aria-label="Leave without saving?"><h2>Leave without saving?</h2><p>You have unsaved changes.</p><button type="button" class="btn y wide" data-close>Keep editing</button><a class="btn bad wide" id="go" href="gigs.html" data-sure>Leave without saving</a></dialog>
+
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),g=D.gigs[0],esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`);
+let uid=0;const song=(t,note='')=>({id:++uid,title:t,note}),brk=label=>({id:++uid,label});
+const start=()=>D.setlist.map(x=>x.break?brk(x.break):song(x.title,x.note));
+let items=STATE=='empty'?[]:start();
+if(STATE=='not-loaded')items.splice(3,0,{id:++uid,unknown:true});
+if(STATE=='all-in')items.push(...D.songs.filter(s=>!items.some(x=>x.title==s.title)).map(s=>song(s.title)));
+const same=()=>JSON.stringify(items);let base=same(),busy=false,fails=STATE=='conflict'?'conflict':STATE=='failed'?'failed':'';
+const keyOf=t=>D.songs.find(s=>s.title==t)?.key;
+const chip=k=>`<span class="key ${k?'':'none'}"><span class="sr">Key: </span>${k||'?'}</span>`;
+const say=t=>{$('say').textContent=t};
+$('pic').innerHTML=ART.lamps;$('sub').innerHTML=`${g.name}<br class="phone"><span class="desktop"> · </span>${g.date} · ${STATE=='empty'?'No songs yet':g.songs+' songs'}<span class="desktop"> · ${g.time} · ${g.place}</span>`;
+
+/* ---- the rows ---- */
+const names=()=>{let n=0;return items.map(x=>x.label??(n++,x.title||`song ${n}`))};
+const draw=(fresh=[])=>{let n=0;const N=names(),off=busy?' disabled':'';
+$('rows').innerHTML=items.map((x,i)=>{const nm=esc(N[i]),is=x.label!=null?'brk':x.unknown?'plain':'';if(!(x.label!=null))n++;
+return`<li class="r ${is}${fresh.includes(x.id)?' fresh':''}" data-id="${x.id}"><button type="button" class="ib grip" aria-label="Drag ${nm}" aria-describedby="how" aria-roledescription="sortable"${off}>${I('grip',22)}</button>${
+x.label!=null?`<input class="o" aria-label="Label for ${nm}" maxlength="100" value="${esc(x.label)}"${off}>`
+:x.unknown?`<span class="n">${n}.</span><span class="t so">A song not loaded on this phone yet</span>`
+:`<span class="n">${n}.</span><span class="t">${nm}</span>${chip(keyOf(x.title))}<input class="o" aria-label="Note for ${nm}" maxlength="200" placeholder="Note (optional)" value="${esc(x.note)}"${off}>`
+}<button type="button" class="ib x" aria-label="Remove ${nm}"${off}>${I('close',18)}</button></li>`}).join('');$('rows').hidden=!items.length;$('nothing').hidden=!!items.length;for(const b of['brk','cancel','save'])$(b).disabled=busy;pick()};
+const at=e=>items.findIndex(x=>x.id==e.closest('.r')?.dataset.id);
+$('rows').addEventListener('click',e=>{const b=e.target.closest('.x');if(!b)return;const i=at(b);items.splice(i,1);draw();($('rows').children[Math.min(i,items.length-1)]?.querySelector('.x')||$('brk')).focus()});
+/* a note or a label counts once its box is left; an empty label goes back to what it was */
+$('rows').addEventListener('focusout',e=>{if(!e.target.matches('input.o'))return;const x=items[at(e.target)],t=e.target.value.trim();if(!x)return;if(x.label!=null)x.label=t||x.label;else x.note=t;e.target.value=x.label??x.note;
+const N=names()[items.indexOf(x)],li=e.target.closest('.r');li.querySelector('.grip').ariaLabel='Drag '+N;li.querySelector('.x').ariaLabel='Remove '+N;if(x.label!=null)e.target.ariaLabel='Label for '+N});
+$('rows').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches('input'))e.target.blur()});
+$('brk').onclick=()=>{const b=brk(`Set ${items.filter(x=>x.label!=null).length+2}`);items.push(b);draw([b.id]);$('brk').scrollIntoView({block:'center'})};
+
+/* ---- moving a row: by its handle with a finger or mouse, or with Space or Enter and the arrow keys ---- */
+let m=null;
+const place=i=>`${i+1} of ${items.length}`;
+const lift=(i,key)=>{const li=[...$('rows').children];m={key,i,to:i,li,top:li.map(e=>e.offsetTop),h:li.map(e=>e.offsetHeight),nm:names()[i]};li.forEach((e,j)=>e.classList.add(j==i?'up':'near'));say(`Picked up ${m.nm}, ${place(i)}.`)};
+const shift=(to,dy)=>{const{i,li,h,nm}=m;li.forEach((e,j)=>{e.style.transform=j==i?`translateY(${dy}px)`:j>i&&j<=to?`translateY(${-h[i]}px)`:j<i&&j>=to?`translateY(${h[i]}px)`:''});if(to!=m.to){m.to=to;say(`${nm}, ${place(to)}.`)}};
+const drop=(keep,quiet)=>{if(!m)return;const{i,to,nm}=m,go=keep?to:i;m=null;if(go!=i)items.splice(go,0,items.splice(i,1)[0]);draw();$('rows').children[go]?.querySelector('.grip').focus({preventScroll:true});say(keep?`Dropped ${nm}, ${place(go)}.`:`${nm} is back where it was, ${place(i)}.`)};
+const step=d=>{const to=Math.max(0,Math.min(items.length-1,m.to+d)),{i,top,h}=m;shift(to,to>i?top[to]+h[to]-h[i]-top[i]:top[to]-top[i]);m.li[i].scrollIntoView({block:'nearest'})};
+$('rows').addEventListener('keydown',e=>{if(!e.target.matches('.grip')||m&&!m.key)return;if(e.key==' '||e.key=='Enter'){e.preventDefault();m?drop(true):lift(at(e.target),true)}else if(m){if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();step(e.key=='ArrowDown'?1:-1)}else if(e.key=='Tab'){e.preventDefault();drop(true)}}});
+addEventListener('keydown',e=>{if(e.key=='Escape'&&m){e.preventDefault();drop(false)}});
+$('rows').addEventListener('focusout',e=>{if(m?.key&&e.relatedTarget)drop(false)});
+let p=null;
+$('rows').addEventListener('pointerdown',e=>{const b=e.target.closest('.grip');if(!b||b.disabled||e.button||m)return;p={i:at(b),y:e.pageY,cy:e.clientY,id:e.pointerId,b};b.setPointerCapture(e.pointerId)});
+const drag=()=>{const{i,top,h}=m,end=top.at(-1)+h.at(-1)-h[i]-top[i],dy=Math.max(top[0]-top[i],Math.min(end,p.cy+scrollY-p.y)),mid=top[i]+dy+h[i]/2;let to=i,best=1e9;top.forEach((t,j)=>{const d=Math.abs(t+h[j]/2-mid);if(d<best){best=d;to=j}});shift(to,dy)};
+/* near the top or bottom of the screen the page moves along */
+const edge=()=>{if(!p||!m)return;const small=innerWidth<900,hi=small?130:230,lo=small?document.querySelector('.dock').getBoundingClientRect().top-50:innerHeight-90,v=p.cy<hi?(p.cy-hi)/6:p.cy>lo?(p.cy-lo)/6:0;if(v){scrollBy(0,Math.max(-14,Math.min(14,v)));drag()}requestAnimationFrame(edge)};
+addEventListener('pointermove',e=>{if(!p||e.pointerId!=p.id)return;p.cy=e.clientY;if(!m){if(Math.abs(e.pageY-p.y)<4)return;lift(p.i);edge()}if(m)drag()});
+addEventListener('pointerup',()=>{p=null;if(m&&!m.key)drop(true)});addEventListener('pointercancel',()=>{p=null;if(m&&!m.key)drop(false)});
+
+/* ---- finding songs to add ---- */
+let ticked=[],find='';const P=document.createElement('div');P.className='pick';
+const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const left=()=>D.songs.filter(s=>!items.some(x=>x.title==s.title));
+const pick=()=>{const L=left();ticked=ticked.filter(t=>L.some(s=>s.title==t));
+if(!L.length){P.innerHTML='<p class="so">Every song is already in the setlist.</p>';return}
+if(!P.querySelector('input[type=search]'))P.innerHTML=`<div class="find">${I('search')}<input type="search" aria-label="Find songs to add" placeholder="Find songs to add"></div><ul class="list"></ul><button type="button" class="btn wide" data-add></button>`;
+P.querySelector('input[type=search]').value=find;const f=plain(find.trim()),shown=L.filter(s=>plain(s.title).includes(f)||plain(s.artist).includes(f));
+P.style.setProperty('--n',L.length);P.querySelector('ul').innerHTML=shown.map(s=>`<li><label><input type="checkbox" value="${s.title}"${ticked.includes(s.title)?' checked':''}><span class="t">${s.title}</span>${s.chords?'':'<span class="tag">No chords yet</span>'}${chip(s.key)}</label></li>`).join('')||'<li class="nomatch">No matches.</li>';count()};
+const count=()=>{const n=ticked.length,b=P.querySelector('[data-add]');b.textContent=n?`Add ${n} ${n==1?'song':'songs'}`:'Add songs';b.disabled=!n||busy;b.className='btn wide '+(P.closest('dialog')?'y big':n?'ink':'')};
+P.addEventListener('input',e=>{if(e.target.type=='search'){find=e.target.value;pick()}});
+P.addEventListener('change',e=>{if(e.target.type!='checkbox')return;const t=e.target.value;ticked=e.target.checked?[...ticked,t]:ticked.filter(x=>x!=t);count()});
+P.addEventListener('click',e=>{if(!e.target.closest('[data-add]')||busy)return;const add=ticked.map(t=>song(t));items.push(...add);ticked=[];find='';$('add').close();draw(add.map(x=>x.id));$('rows').lastElementChild.scrollIntoView({block:'center'})});
+const wideMq=matchMedia('(min-width:900px)'),seat=()=>{if(wideMq.matches)$('add').close();$(wideMq.matches?'side':'add').append(P);if(P.querySelector('[data-add]'))count()};
+wideMq.addEventListener('change',seat);
+
+/* ---- Save, Cancel, leaving ---- */
+const changed=()=>same()!=base;
+const tell2=k=>{$('msg').innerHTML=k=='conflict'?`<div class="note bad" role="alert">${I('warn')}<p>Someone else changed this gig. Reload to see their changes.</p><button type="button" class="btn" id="reload">Reload</button></div>`:k=='failed'?`<div class="note bad" role="alert">${I('warn')}<p>Can't reach the server. Check your connection.</p></div>`:'';document.body.classList.toggle('told',!!k)};
+const saving=o=>{busy=o;draw()};
+$('save').onclick=()=>{if(!changed())return go('gig.html');tell2('');saving(true);setTimeout(()=>{if(!fails){base=same();return go('gig.html')}saving(false);tell2(fails);if(fails=='failed')fails=''},700)};
+$('cancel').onclick=()=>changed()?openSheet('throw'):go('gig.html');
+/* Reload: the bandmate's setlist takes the place of the one being edited */
+$('msg').addEventListener('click',e=>{if(!e.target.closest('#reload'))return;items=start();items.splice(1,0,items.splice(4,1)[0]);items.find(x=>x.label).label='Break, 15 minutes';base=same();fails='';tell2('');draw()});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||'sure'in a.dataset||!changed()||!/\.html/.test(a.getAttribute('href')))return;e.preventDefault();e.stopPropagation();a.closest('dialog')?.close();$('go').setAttribute('href',a.getAttribute('href'));openSheet('leave')},true);
+document.querySelector('[data-open=delete]').addEventListener('click',()=>$('more').close());
+/* the gig's photo */
+const photo=has=>{$('pic').innerHTML=has?ART.lamps:ART.rooftop;$('photo').textContent=has?'Change photo':'Add photo';$('nophoto').hidden=!has};
+$('nophoto').onclick=()=>photo(false);$('file').onchange=()=>{photo(true);$('more').close()};
+
+/* ---- the states ---- */
+seat();draw();
+const edit=()=>{items.push(...items.splice(4,1))};
+if(['throw','leave','conflict','failed','saving'].includes(STATE)){edit();draw()}
+if(STATE=='saving')saving(true);
+if(STATE=='conflict'||STATE=='failed'){tell2(STATE);if(STATE=='failed')fails=''}
+if(STATE=='throw'||STATE=='leave'||STATE=='more'||STATE=='delete')openSheet(STATE);
+if(STATE=='add'||STATE=='no-match'){if(STATE=='add')ticked=['Paper Boats','Yellow Coat'];else find='lantern';pick();if(!wideMq.matches)openSheet('add')}
+if(STATE=='all-in'&&!wideMq.matches)openSheet('add');
+if(STATE=='moving'){lift(1,true);shift(1,34);say('')}
+if(STATE=='moving')shift(2,m.h[2]*.72);
+}
+</script>
+</body>
+</html>

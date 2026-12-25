@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>No longer in this HQ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+main.split{--sc:206px}.boxp p{text-wrap:balance}
+.days b.l{font-size:calc(var(--z)*.42)}.days b{margin:3px 0 2px}.days span{font-size:max(13px,calc(var(--z)*.11));min-height:0}
+</style>
+</head>
+<body data-shell="none">
+<header class="top"><span class="brand"><span class="ph" data-bolt></span>Stereo Set</span><a class="me" href="account.html#state=no-hq" aria-label="Account"><span id="me"></span></a></header>
+<main class="split"><div class="boxp" id="box"></div><div class="scene" aria-hidden="true"><div id="blue" style="position:relative"></div></div></main>
+<script src="kit.js"></script>
+<script>
+{
+document.querySelector('[data-bolt]').innerHTML=bolt(23);document.getElementById('me').textContent=D.me.name[0];
+const mine=['deleted','failed','mine-only'].includes(STATE),deleted=mine||STATE.startsWith('deleted-'),alone=['only','deleted-only','mine-only'].includes(STATE),noDay=STATE=='deleted-no-day';
+const name=STATE=='only'?'that HQ':STATE.startsWith('deleted-')?'Low Tide Trio':'The Paper Lanterns';
+const err={failed:'You need a connection to bring it back.','cant-open':"This phone couldn't switch HQ. Free some storage and try again."}[STATE];
+/* a deleted HQ: the last day it can come back, inside the ring. One they are no longer in: its letter */
+const ring=z=>`<div class="days" style="--z:${z}px"><svg viewBox="38 38 438 438">${RING}</svg><div>${deleted&&!noDay?'<span>until</span><b>24</b><span>January</span>':`<b class="l">${name=='that HQ'?'?':name[0]}</b>`}</div></div>`;
+const draw=()=>{const z=innerWidth>=900?250:118;document.getElementById('blue').innerHTML=name=='that HQ'?mark(z):ring(z)};draw();addEventListener('resize',draw);
+document.title=deleted?`${name} was deleted`:`You're no longer in ${name}`;
+document.getElementById('box').innerHTML=`<h1 tabindex="-1">${document.title}</h1>
+<p>${deleted?`${mine?'You':'Its owner or an admin'} ${noDay?'can still bring it back.':'can bring it back until 24 January. After that, its gigs, songs and recordings are gone for good.'}`:'Its gigs, songs and recordings were taken off this phone. Everything you added stays with the band.'}</p>
+<div class="stack">${err?`<div class="note bad">${I('warn')}<p role="alert">${err}</p></div>`:''}${mine?'<button type="button" class="btn y big wide" id="back">Bring it back</button>':''}${alone?'':`<a class="btn big wide ${mine?'':'y'}" href="gigs.html">Go to another HQ</a>`}${!deleted||alone?`<a class="btn big wide ${alone&&!mine?'y':''}" href="join-code.html">Join with a code</a>`:''}</div>`;
+const b=document.getElementById('back');if(b)b.onclick=()=>{b.disabled=true;setTimeout(()=>go('gigs.html'),450)};
+}
+</script>
+</body>
+</html>

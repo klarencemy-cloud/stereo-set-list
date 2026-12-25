@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Categories</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.list .item{border-top:0}@media(max-width:374px){.head h1{font-size:26px}}
+.lead{color:var(--so);max-width:60ch;margin-bottom:16px}.msgs{display:grid;gap:12px}.msgs>*{margin-bottom:16px}
+.tile{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--cat) 16%,var(--pa));color:var(--cat)}
+.colours{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.colour{position:relative;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 10px;border:1px solid var(--li);border-radius:14px;font-size:15px;font-weight:500;cursor:pointer}
+.colour:hover{background:var(--ra)}.colour input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.colour span{width:26px;height:26px;border-radius:50%;background:var(--cat);color:light-dark(var(--on-cat),var(--on));display:grid;place-items:center;flex:none}
+.colour svg{visibility:hidden}.colour:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.colour :checked~span svg{visibility:visible}
+.colour:has(:focus-visible){outline:3px solid var(--ch);outline-offset:2px}
+.looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:12px;background:var(--bg);border:1px solid var(--li);border-radius:var(--r);padding:12px}
+.bar{justify-self:start;max-width:100%;background:var(--cat);color:light-dark(var(--on-cat),var(--on));border-radius:9px;padding:4px 10px;font-size:14px;font-weight:500}.bar time{font-weight:400}
+.looks .item{padding:4px 0;min-height:0}.choice{cursor:pointer}
+@media(min-width:900px){.list{display:grid;grid-template-columns:1fr 1fr}.list .item{min-height:84px;padding:14px 22px;gap:16px;border-top:0}.list li{border:0!important}.list li:nth-child(n+3){border-top:1px solid var(--li)!important}.list li:nth-child(odd){border-right:1px solid var(--li)!important}.list b{font-size:18px}}
+#sheet:focus,h1:focus{outline:0}
+</style>
+</head>
+<body data-tab="calendar">
+<main class="page" id="page"></main>
+<dialog class="sheet" id="sheet" tabindex="-1"></dialog>
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),ST=STATE,off=ST=='offline';
+const COL={green:['#1a7a50','#4cc38a'],orange:['#b34612','#ff9463'],purple:['#6d4fc0','#b8a3f5'],pink:['#b3206b','#ff8cc0'],brown:['#7a5a2e','#cdaa78'],grey:['#5c5c63','#b4b4bb']};
+const css=c=>`--cat:light-dark(${COL[c]})`,h=s=>String(s).replace(/[&<"]/g,c=>({'&':'&amp;','<':'&lt;','"':'&quot;'}[c]));
+let cats=D.categories.map(c=>({name:c.name,n:c.n,colour:Object.keys(COL).find(k=>COL[k][0]==c.c[0])})),said='';
+if(ST=='only')cats=cats.slice(0,1);
+if(ST=='done'){cats=cats.filter(c=>c.name!='Photos');cats[1].n=4;said='Deleted Photos. 1 event moved to Recording.'}
+const many=n=>n==1?'1 event':n+' events';
+const draw=()=>{$('page').innerHTML=`<a class="back" href="calendar.html">${I('chevronLeft')}Calendar</a>
+<div class="head"><h1 tabindex="-1">Categories</h1><button type="button" class="btn y" data-add${off||['loading','error'].includes(ST)?' disabled':''}>${I('plus',18)}Add a category</button></div>
+<p class="lead">Every event has a category. Any member can change them. Gigs don't need one.</p>
+<div class="msgs">${off?`<div class="note">${I('offline')}<p><b>No internet</b><br>This is what this phone last loaded. Changes need internet.</p></div>`:''}${ST=='error'?`<div class="note bad" role="alert">${I('warn')}<p>You need a connection to see the categories.</p></div>`:''}${said?`<div class="note good" role="status">${I('check')}<p>${h(said)}</p></div>`:''}</div>
+${ST=='error'?'':`<ul class="list">${ST=='loading'?[52,38].map(w=>`<li class="item"><span class="bone" style="width:42px;height:42px;border-radius:50%"></span><span class="grow"><span class="bone" style="width:${w}%"></span><span class="bone" style="width:32%;height:13px;margin-top:8px"></span></span></li>`).join('')
+:cats.map((c,i)=>`<li><button type="button" class="item" data-edit="${i}"${off?' disabled':''}><span class="tile" style="${css(c.colour)}">${I('dot',24)}</span><span class="t"><b>${h(c.name)}</b><small>${c.n?many(c.n):'Not used yet'}</small></span><span class="sr">Edit</span>${I('pencil')}</button></li>`).join('')}</ul>`}`};
+
+const S=$('sheet');let own=null,f=null;
+/* after a change the focus goes to the row it was about */
+const toRow=c=>($('page').querySelector(`[data-edit="${cats.indexOf(c)}"]`)??$('page').querySelector('h1')).focus({preventScroll:true});
+const sheet=(name,html)=>{S.ariaLabel=name;S.innerHTML=html;openSheet('sheet');S.focus()};
+const err=t=>{const e=S.querySelector('.err');e.textContent=t;e.hidden=!t};
+const looks=()=>{const n=h(f.name.trim()||'Name');S.querySelector('.looks').innerHTML=`<span class="bar el" style="${css(f.colour)}"><time>19:00</time> ${n}</span><span class="item"><span class="tile" style="${css(f.colour)}">${I('dot',22)}</span><span class="t"><b>${n}</b><small>19:00</small></span></span>`};
+const edit=(c,note='')=>{own=c;f=c?{name:c.name,colour:c.colour}:{name:'',colour:Object.keys(COL).find(k=>!cats.some(x=>x.colour==k))??'green'};
+sheet(c?'Edit category':'Add a category',`<h2>${c?'Edit category':'Add a category'}</h2>${note}
+<div class="field"><label for="name">Name</label><input id="name" maxlength="30" autocomplete="off" value="${h(f.name)}"><p class="err" role="alert" hidden></p></div>
+<fieldset><legend class="label" style="margin-bottom:6px">Colour</legend><div class="colours">${Object.keys(COL).map(k=>`<label class="colour" style="${css(k)}"><input type="radio" name="colour" value="${k}"${k==f.colour?' checked':''}><span>${I('check',18)}</span>${k[0].toUpperCase()+k.slice(1)}</label>`).join('')}</div></fieldset>
+<p class="label">How its events look</p><div class="looks" aria-hidden="true"></div>
+<button type="button" class="btn y wide" data-save>${c?'Save':'Add category'}</button>
+${c?cats.length>1?'<button type="button" class="btn bad wide" data-ask>Delete category</button>':"<p class=\"hint\">This is the only category, so it can't be deleted. Every event needs one. Add another first.</p>":''}
+<button type="button" class="btn wide" data-close>Cancel</button>`);looks();if(!c)$('name').focus()};
+const ask=c=>{own=c;const[ev,them]=c.n==1?['event','it']:['events','them'];sheet(`Delete ${c.name}?`,`<h2>Delete ${h(c.name)}?</h2>
+${c.n?`<p>${many(c.n)} ${c.n==1?'uses':'use'} ${h(c.name)}. Choose another category for ${them}. No event is deleted.</p><div role="radiogroup" aria-label="Move ${them} to"><p class="label" aria-hidden="true">Move ${them} to</p><div class="choices">${cats.map((o,i)=>o==c?'':`<label class="choice"><span class="dot" style="${css(o.colour)}"></span><span class="t">${h(o.name)}</span><input type="radio" name="to" value="${i}"></label>`).join('')}</div></div>`:'<p>No events use it. This cannot be undone.</p>'}
+<p class="err" role="alert" hidden></p><button type="button" class="btn fullbad wide" data-remove>${c.n?`Move ${ev} and delete`:'Delete category'}</button><button type="button" class="btn wide" data-close>Cancel</button>`)};
+const same=(a,b)=>a.trim().toLowerCase()==b.trim().toLowerCase();
+const wrong=n=>{if(!n)return'Give the category a name.';if(same(n,'Gig')||same(n,'Gigs'))return'Gigs are already on the calendar. Choose another name.';const t=cats.find(c=>c!=own&&same(c.name,n));return t?`The band already has "${t.name}". Choose another name.`:''};
+const save=()=>{const name=f.name.trim(),w=wrong(name);if(w){err(w);$('name').focus();return}
+if(!own){cats.push({name,colour:f.colour,n:0});said=`Added ${name}.`}
+else if(own.name!=name)said=`${own.name} is now called ${name}.`;else if(own.colour!=f.colour)said=`${name} is now ${f.colour}.`;else return S.close();
+if(own)Object.assign(own,{name,colour:f.colour});S.close();draw();toRow(own??cats.at(-1))};
+S.addEventListener('input',e=>{if(e.target.id=='name')f.name=e.target.value;if(e.target.name=='colour')f.colour=e.target.value;err('');if(e.target.name!='to')looks()});
+S.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='name')save()});
+addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
+if(q('[data-add]'))edit(null);else if(b=q('[data-edit]'))edit(cats[b.dataset.edit]);else if(q('[data-save]'))save();else if(q('[data-ask]'))ask(own);
+else if(q('[data-reload]')){Object.assign(own,{name:'Studio',colour:'pink'});edit(own);draw()}
+else if(q('[data-remove]')){const to=S.querySelector('[name=to]:checked');if(own.n&&!to)return err('Choose a category first.');const t=to&&cats[to.value];if(t)t.n+=own.n;said=`Deleted ${own.name}.${t?` ${many(own.n)} moved to ${t.name}.`:''}`;cats=cats.filter(c=>c!=own);S.close();draw();toRow(t||cats[0])}});
+draw();
+const by=n=>cats.find(c=>c.name==n);
+if(ST=='add')edit(null);if(ST=='edit'||ST=='only')edit(cats[0]);
+if(ST=='taken'){edit(null);$('name').value=f.name='recording';looks();save()}
+if(ST=='conflict'){edit(by('Recording'),`<div class="note bad" role="alert">${I('warn')}<p>Someone else changed this category. Reload to see their changes.</p><button type="button" class="btn" data-reload>Reload</button></div>`);$('name').value=f.name='Studio day';looks()}
+if(ST=='gone'){edit(by('Photos'));$('name').value=f.name='Photo shoot';looks();err('Someone else deleted this category.')}
+if(ST=='delete'){ask(cats[0]);S.querySelector('[name=to]').checked=true}if(ST=='delete-unused')ask(by('Band meeting'));
+}
+</script>
+</body>
+</html>

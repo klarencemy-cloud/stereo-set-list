@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.page{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.page>h1,.nav h2{min-width:min-content;overflow-wrap:normal}.page>h1{flex:1}.page>.note,.page>.w{flex:0 0 100%}
+.tools{flex:0 0 100%;display:grid;gap:10px;background:var(--bg)}
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:2px}.nav h2{flex:1}.nav .btn{padding-inline:14px;margin-right:4px}
+/* what a gig or event looks like: a gig is yellow, an event has its category's colour */
+.bar{display:block;background:var(--cat);color:light-dark(var(--on-cat),var(--on));border-radius:7px;font-weight:500;overflow:hidden}
+.bar.gig{background:var(--ye);color:var(--on)}.bar svg{display:inline-block;vertical-align:-1px}
+.tile{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--cat) 16%,var(--pa));color:var(--cat)}
+.tile.gig{border-radius:12px;background:var(--ye);color:var(--on)}
+/* the month */
+.month{margin:-4px -16px 0;flex-basis:calc(100% + 32px)!important;--least:max(82px,calc((100dvh - 412px)/var(--rows)))}
+.names,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.names span{text-align:center;font-size:13px;font-weight:500;color:var(--so);padding-bottom:6px}
+.grid{grid-auto-rows:minmax(var(--least),auto)}
+.day{border:0;border-top:1px solid var(--li);background:none;padding:4px 1px 6px;display:flex;flex-direction:column;gap:3px;font-size:14px;text-align:center}
+button.day:hover{background:var(--ra)}.day:focus-visible{outline-offset:-3px}
+.day .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;align-self:center;font-weight:500}
+.out .n{color:var(--so);font-weight:400}.today .n{background:var(--ink);color:var(--bg);font-weight:600}
+.day .bar{font-size:12px;line-height:14px;letter-spacing:-.025em;padding:3px 2px 4px}
+.day .bar time{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;font-weight:400}
+.day .bar span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.day .bar:only-of-type span,.one .bar span{-webkit-line-clamp:3}
+.more{font-size:12px;line-height:16px;font-weight:600;letter-spacing:-.02em;overflow-wrap:anywhere}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;font-size:15px}
+.legend ul{flex:1 1 220px;display:flex;flex-wrap:wrap;gap:8px 16px}.legend li{display:flex;align-items:center;gap:7px}
+.legend .tk{background:var(--ye);color:var(--on);border-radius:7px;padding:3px 5px}
+/* the list */
+.months{display:grid;gap:22px}
+.months h2{padding:8px 0 10px;background:var(--bg)}
+.ld{display:grid;grid-template-columns:58px minmax(0,1fr)}
+.when{text-align:center;font-size:13px;font-weight:500;line-height:1.25;color:var(--so);padding:10px 0 10px 8px}
+.when b{display:grid;place-items:center;height:34px;font-size:25px;color:var(--ink)}
+.now .when b{width:38px;height:38px;margin:1px auto;border-radius:50%;background:var(--ink);color:var(--bg);font-size:19px}
+.its{align-self:center}.its .item{padding-left:10px;border-top:0}.its .item+.item{border-top:1px solid var(--li)}
+.none{padding:10px}
+.facts{display:grid;gap:12px}.facts p{display:flex;gap:12px;align-items:flex-start;white-space:pre-line}.facts svg{color:var(--so);margin-top:2px}.facts .dot{margin:6px 4px 0}
+#sheet h2,.facts p{min-width:0;overflow-wrap:anywhere}.facts span:not(.dot){min-width:0}
+.said{position:fixed;z-index:30;left:50%;translate:-50% 0;bottom:calc(var(--tab) + var(--safe) + 16px);width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:16px;background:var(--ink);color:var(--bg);font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.3);pointer-events:none;overflow-wrap:anywhere}
+@media(max-width:899.9px){
+/* in the list the switch and the month's name stay in sight */
+.aslist .tools{position:sticky;top:var(--top);z-index:5;margin-inline:-16px;padding:6px 16px;flex-basis:calc(100% + 32px)}
+.months h2{position:sticky;top:calc(var(--top) + 64px);z-index:4}}
+@media(max-width:299.9px){.nav h2{flex-basis:100%}}
+@media(max-width:374px){.nav h2{font-size:18px}.nav .btn{padding-inline:10px}.day .bar{letter-spacing:-.05em;padding-inline:1px}}
+@media(min-width:900px){
+.page{gap:14px 24px}.tools{display:flex;align-items:center;gap:24px;order:1}.page>.w,.page>.note{order:2}
+.tools .seg{flex:0 0 230px}.nav{flex:1;gap:4px}.nav h2{font-size:24px}
+.month{margin:0;flex-basis:100%!important;border:1px solid var(--li);border-radius:var(--r);overflow:hidden;background:var(--pa);--least:max(100px,calc((100dvh - 268px)/var(--rows)))}
+.names{background:var(--bg)}.names span{padding:7px 12px;text-align:left}
+.day{padding:6px 6px 8px;text-align:left;gap:4px}.day:not(:nth-child(7n)){border-right:1px solid var(--li)}.out{background:var(--bg)}
+.day .n{align-self:flex-start;font-size:15px}
+.day .bar{font-size:14px;line-height:18px;letter-spacing:0;padding:3px 8px 4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;border-radius:9px;overflow-wrap:anywhere;padding-bottom:0;border-bottom:4px solid transparent;background-clip:border-box}
+.day .bar time,.day .bar span{display:inline;hyphens:none}.day .bar time::after{content:" "}.day .bar svg{margin-right:4px}
+.more{font-size:13px;padding-left:8px}
+.months{grid-template-columns:1fr 1fr;gap:28px 32px;align-items:start}
+.ld{grid-template-columns:76px minmax(0,1fr)}
+.pastb{width:auto!important}}
+@media(min-width:900px) and (max-width:1099.9px){.day .bar{-webkit-line-clamp:3}}
+@media(min-width:1100px){.page>h1{flex:none;line-height:52px}.page>.new{margin-left:auto}.tools{flex:1;order:0}.page>.new{order:1}}
+#sheet:focus,h1:focus{outline:0}
+</style>
+</head>
+<body data-tab="calendar">
+<main class="page" id="page"></main>
+<dialog class="sheet" id="sheet" tabindex="-1"></dialog>
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),T='2026-12-25',ST=STATE,off=ST=='offline';
+/* dates, all counted in UTC */
+const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],MO=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const utc=d=>new Date(d+'T00:00:00Z'),iso=t=>t.toISOString().slice(0,10),add=(d,n)=>iso(new Date(+utc(d)+n*864e5)),first=(d,n=0)=>{const[y,m]=d.split('-');return iso(new Date(Date.UTC(y,m-1+n,1)))};
+const wd=d=>WD[utc(d).getUTCDay()],num=d=>+d.slice(8),mon=d=>MO[d.slice(5,7)-1],yr=d=>d.slice(0,4);
+const long=d=>`${wd(d)} ${num(d)} ${mon(d)}`,dayName=d=>long(d)+(d==T?' (today)':''),month=d=>`${mon(d)} ${yr(d)}`;
+/* what is on */
+const C=D.categories,ev=(date,title,c,start,end,place,notes='')=>({id:date+title,kind:'event',date,title,cat:C[c],start,end,place,notes});
+const gig=g=>{const[,n,m,y]=g.date.split(' ');return{kind:'gig',date:`${y}-${String(MO.findIndex(x=>x.startsWith(m))+1).padStart(2,'0')}-${n.padStart(2,'0')}`,title:g.name,start:g.time,place:g.place,songs:g.songs+'\u00a0songs'}};
+const practice=d=>ev(d,'Practice',0,'19:00','22:00','Unit 6',d=='2026-12-30'?'Run the whole New Year set twice.\nBring your own cables.':'');
+let all=ST=='empty'?[]:[...D.gigs,...D.past].map(gig).concat(['2026-11-11','2026-11-18','2026-11-25','2026-12-02','2026-12-09','2026-12-16','2026-12-23','2026-12-30','2027-01-06','2027-01-13','2027-01-20','2027-01-27'].map(practice),
+ev('2026-12-12','Photos',2,'14:00','16:00','Pier 4'),ev('2026-12-20','Warm-up',0,'11:00','12:30','Red Door Studio'),ev('2026-12-20','Record guitars',1,'13:00','17:00','Red Door Studio'),ev('2026-12-20','Record vocals',1,'18:00','','Red Door Studio','Only Nadia and Mia'),
+ev('2027-01-15','Record drums',1,'21:00','01:00','Red Door Studio'),ev('2027-01-16','Practice weekend',0,'','','Unit 6'));
+/* what the form just saved comes along in the address */
+let come=at().ev?JSON.parse(at().ev):ST=='added'?{title:'Practice',cat:C[0],start:'19:00',end:'22:00',place:'Unit 6',notes:'',dates:[0,7,14,21].map(n=>add('2027-02-03',n))}:null;
+if(come){if(come.id)all=all.filter(e=>e.id!=come.id);all.push(...come.dates.map(date=>({...come,id:date+come.title,kind:'event',date})))}
+const said=come?at().said??'Added 4 events, up to 24 February.':'';
+const cmp=(a,b)=>a<b?-1:a>b?1:0,on=d=>all.filter(e=>e.date==d).sort((a,b)=>cmp(a.start,b.start)||cmp(b.kind,a.kind)||cmp(a.title,b.title));
+const word=e=>e.kind=='gig'?'Gig':e.cat.name,times=e=>e.kind=='gig'?e.start:!e.start?'All day':!e.end?e.start:`${e.start} to ${e.end}${e.end<e.start?' the next day':''}`;
+const facts=e=>[word(e)==e.title?'':word(e),times(e),e.place,e.songs].filter(Boolean).join(' · ');
+const h=s=>String(s).replace(/[&<"]/g,c=>({'&':'&amp;','<':'&lt;','"':'&quot;'}[c]));
+const col=e=>e.kind=='gig'?'':` style="--cat:light-dark(${e.cat.c})"`;
+/* where a long word may break in a narrow day: between two consonants, nearest its middle (Ses-sions, Sound-check), and never inside sh, ch, th, ph or wr (Photo-shoot) */
+const soft=w=>{let at=0;const pair=i=>/^([cpst]h|wr)/i.test(w.slice(i));for(let i=3;i<w.length-2;i++)if((pair(i)||!/[aeiouy]/i.test(w[i-1]+w[i]))&&!pair(i-1)&&Math.abs(i-w.length/2)<Math.abs(at-w.length/2))at=i;return at?w.slice(0,at)+'\u00ad'+w.slice(at):w};
+const bar=e=>`<span class="bar ${e.kind}"${col(e)}>${e.start||e.kind=='gig'?`<time>${e.kind=='gig'?I('ticket',13):''}${e.start}</time>`:''}<span>${h(e.title.replace(/[a-z]{8,}/gi,soft))}</span></span>`;
+const row=(e,more='')=>{const f=`<span class="tile ${e.kind}"${col(e)}>${I(e.kind=='gig'?'ticket':'dot',22)}</span><span class="t"><b>${h(e.title)}</b><small>${h(facts(e))}</small>${more&&e.kind=='gig'?`<small>${more}</small>`:''}</span>${I('chevronRight')}`;return e.kind=='gig'?`<a class="item" href="gig.html#state=calendar">${f}</a>`:`<button type="button" class="item" data-event="${h(e.id)}">${f}</button>`};
+
+/* where the calendar is */
+let view=['list','past'].includes(ST)?'list':'month',m=first(come?come.dates[0]:at().show??T),past=ST=='past';
+const change=(to,words,cls='btn')=>off?`<button type="button" class="${cls}" disabled>${words}</button>`:`<a class="${cls}" href="${h(to)}">${words}</a>`;
+const monthly=()=>{const f=first(m),end=first(m,1),days=[];let d=add(f,-((utc(f).getUTCDay()+6)%7));while(d<end)for(let i=0;i<7;i++){days.push(d);d=add(d,1)}
+return`<div class="month w" style="--rows:${days.length/7}"><div class="names" aria-hidden="true">${[1,2,3,4,5,6,0].map(i=>`<span>${WD[i].slice(0,3)}</span>`).join('')}</div><div class="grid">${days.map(d=>{const its=on(d);
+return`<button type="button" class="day${first(d)==f?'':' out'}${d==T?' today':''}${its.length==1?' one':''}" data-day="${d}"${d==T?' aria-current="date"':''} aria-label="${h([dayName(d),...(its.length?its.map(e=>[`${word(e)}: ${e.title}`,times(e)].filter(Boolean).join(', ')):['nothing on'])].join('. '))}"><span class="n">${num(d)}</span>${its.slice(0,2).map(bar).join('')}${its.length>2?`<span class="more">+${its.length-2} more</span>`:''}</button>`}).join('')}</div></div>`};
+const listed=()=>{if(!all.length)return'';const days=[...new Set([T,...all.map(e=>e.date)])].sort(),shown=days.filter(d=>past||d>=T);
+return`${days[0]<T?`<div class="w"><button type="button" class="btn wide pastb" data-past aria-expanded="${past}">${past?'Hide past':'Show past'}</button></div>`:''}<div class="months w">${[...new Set(shown.map(d=>first(d)))].map(f=>`<section data-month="${f}"><h2>${month(f)}</h2><div class="list">${shown.filter(d=>first(d)==f).map(d=>`<div class="ld${d==T?' now':''}" data-date="${d}"><h3 class="sr">${dayName(d)}</h3><span class="when" aria-hidden="true">${wd(d).slice(0,3)}<b>${num(d)}</b>${mon(d).slice(0,3)}</span><div class="its">${on(d).length?(d==T?'<p class="none" aria-hidden="true"><b>Today</b></p>':'')+on(d).map(e=>row(e)).join(''):'<p class="none"><b aria-hidden="true">Today</b><br><span class="so">Nothing on today</span></p>'}</div></div>`).join('')}</div></section>`).join('')}</div>`};
+const legend=()=>`<div class="legend w"><ul aria-label="What the colours mean"><li><span class="tk">${I('ticket',15)}</span>Gig</li>${C.map((c,i)=>`<li><span class="dot" style="${cat(i)}"></span>${c.name}</li>`).join('')}</ul>${change('categories.html','Edit categories')}</div>`;
+const page=$('page');
+const draw=()=>{const bones=ST=='loading',err=ST=='error',seg=(is,name,i)=>`<button type="button" aria-pressed="${view==is}" data-view="${is}">${I(i,18)}${name}</button>`;
+page.classList.toggle('aslist',view=='list');
+page.innerHTML=`<h1 tabindex="-1">Calendar</h1>${change('event.html',I('plus',18)+'New event','btn y new')}
+${off?`<div class="note">${I('offline')}<p><b>No internet</b><br>This is what this phone last loaded. Changes need internet.</p></div>`:''}${err?`<div class="note bad" role="alert">${I('warn')}<p>You need a connection to see the events.</p></div>`:''}
+${bones?`<div class="w" style="display:grid;gap:14px"><span class="bone" style="height:52px;border-radius:26px"></span><span class="bone" style="width:170px;height:24px"></span></div><div class="month w" style="--rows:5"><div class="grid">${Array(35).fill('<span class="day"><span class="bone n" style="width:20px;height:16px;margin:6px"></span></span>').join('')}</div></div>`
+:err?'':`<div class="tools"><div class="seg" role="group" aria-label="Show as">${seg('month','Month','calendar')}${seg('list','List','list')}</div>${view=='month'?`<div class="nav"><h2 aria-live="polite">${month(m)}</h2><button type="button" class="btn" data-go="0">Today</button><button type="button" class="ib" data-go="-1" aria-label="Previous month">${I('chevronLeft',24)}</button><button type="button" class="ib" data-go="1" aria-label="Next month">${I('chevronRight',24)}</button></div>`:''}</div>
+${all.length?'':`<div class="note">${I('calendar')}<p><b>Nothing planned yet</b><br>Add your first event with New event. Your gigs appear here by themselves.</p></div>`}${view=='month'?monthly():listed()}${legend()}`}`};
+
+/* the list opens at the month that showed, and the other way round */
+const cover=()=>innerWidth>=900?80:56+64+44;
+/* left where it opened, the list still shows the month it was opened for */
+let landed=0;const toDay=d=>{const all=[...page.querySelectorAll('[data-date]')],e=all.find(x=>x.dataset.date>=d)??all.at(-1);scrollTo(0,!e||e==all[0]?0:e.getBoundingClientRect().top+scrollY-cover());landed=scrollY};
+const inSight=()=>{let best=[m,-1e9];for(const s of page.querySelectorAll('[data-month]')){const r=s.getBoundingClientRect(),seen=Math.min(r.bottom,innerHeight)-Math.max(r.top,cover());if(seen>best[1])best=[s.dataset.month,seen]}return best[0]};
+const say=t=>{document.querySelector('.said')?.remove();if(!t)return;const p=Object.assign(document.createElement('p'),{className:'said',role:'status',textContent:t});document.body.append(p);if(ST!='added'||at().ev)setTimeout(()=>p.remove(),6000)};
+
+/* sheets */
+const S=$('sheet'),X=`<button type="button" class="ib" data-close aria-label="Close">${I('close')}</button>`;
+const sheet=(name,html)=>{S.ariaLabel=name;S.innerHTML=html;openSheet('sheet');S.focus();S.scrollTop=0};
+const need=off?'<p class="hint">Changes need internet.</p>':'';
+const daySheet=d=>{const its=on(d);sheet(dayName(d),`<div class="row title"><h2>${dayName(d)}</h2>${X}</div>${its.length?`<div class="list">${its.map(e=>row(e,'Open gig')).join('')}</div>`:'<p class="so">Nothing on this day.</p>'}${d>=T?need+change('event.html#date='+d,I('plus',18)+'New event on this day','btn wide'):''}`)};
+const eventSheet=e=>sheet(e.title,`<div class="row title"><h2>${h(e.title)}</h2>${X}</div><div class="facts"><p><span class="dot"${col(e)}></span>${h(e.cat.name)}</p><p>${I('calendar')}${long(e.date)} ${yr(e.date)}</p><p>${I('clock')}${times(e)}</p>${e.place?`<p>${I('pin')}${h(e.place)}</p>`:''}${e.notes?`<p>${I('list')}<span>${h(e.notes)}</span></p>`:''}</div>${need}<div class="row">${change('event.html#state=edit&ev='+encodeURIComponent(JSON.stringify(e)),I('pencil',18)+'Edit','btn grow')}<button type="button" class="btn bad grow" data-ask="${h(e.id)}"${off?' disabled':''}>${I('trash',18)}Delete</button></div>`);
+const askSheet=(e,err='')=>sheet(`Delete "${e.title}"?`,`<h2>Delete "${h(e.title)}"?</h2><p>${long(e.date)} ${yr(e.date)}. This cannot be undone.</p>${err?`<p class="err" role="alert">${err}</p>`:''}<button type="button" class="btn fullbad wide" data-remove="${h(e.id)}">Delete</button><button type="button" class="btn wide" data-close>Cancel</button>`);
+const find=id=>all.find(e=>e.id==id);
+
+addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
+if(b=q('[data-go]')){m=+b.dataset.go?first(m,+b.dataset.go):first(T);const g=b.dataset.go;draw();page.querySelector(`[data-go="${g}"]`).focus()}
+else if(b=q('[data-view]')){const to=b.dataset.view;if(to!=view){if(view=='list'&&all.length&&Math.abs(scrollY-landed)>4)m=inSight();view=to;if(to=='list'&&m<first(T))past=true;draw();to=='list'?toDay(m==first(T)?T:m):scrollTo(0,0);page.querySelector(`[data-view=${to}]`).focus({preventScroll:true})}}
+else if(q('[data-past]')){past=!past;landed=-9;draw();page.querySelector('[data-past]').focus()}
+else if(b=q('[data-day]'))daySheet(b.dataset.day);
+else if(b=q('[data-event]'))eventSheet(find(b.dataset.event));
+else if(b=q('[data-ask]'))askSheet(find(b.dataset.ask));
+else if(b=q('[data-remove]')){const x=find(b.dataset.remove);if(ST=='delete-failed')return askSheet(x,'You need a connection to delete an event.');all=all.filter(o=>o!=x);S.close();draw();page.querySelector('h1').focus({preventScroll:true});say(`Deleted "${x.title}".`)}});
+
+draw();say(said);
+const next=find('2026-12-30Practice');
+if(ST=='day')daySheet('2026-12-20');if(ST=='free')daySheet('2026-12-28');if(ST=='event')eventSheet(next);if(ST=='delete')askSheet(next);if(ST=='delete-failed')askSheet(next,'You need a connection to delete an event.');
+}
+</script>
+</body>
+</html>

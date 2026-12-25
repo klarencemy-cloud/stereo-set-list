@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Name your HQ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.page{max-width:560px}
+.page h1{font-size:30px}
+.box{display:grid;gap:14px}.box h1:focus{outline:none}
+.pic{display:grid;gap:8px}
+.frame{position:relative;border-radius:var(--r);overflow:hidden;min-height:104px;border:2px dashed var(--ln);display:flex;align-items:center;gap:10px;padding:14px;font-size:15px;color:var(--so)}
+.frame.has{border:0;padding:0;height:180px;background:var(--ra);display:grid;place-items:center}
+.frame .back{position:absolute;inset:-30px;filter:blur(16px) brightness(.7)}.frame .whole{position:relative;height:100%;aspect-ratio:3/2;max-width:100%}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.told:empty{display:none}
+@media(min-width:900px){.page{max-width:1040px;padding-top:40px}.page h1{font-size:36px}
+.box{grid-template-columns:1.1fr 1fr;grid-template-rows:auto auto auto auto auto auto auto 1fr;gap:16px 40px;background:var(--pa);border:1px solid var(--li);border-radius:var(--r);padding:28px 32px 28px 28px}
+.box>*{grid-column:2}.box>.pic{grid-column:1;grid-row:1/-1;grid-template-rows:auto 1fr auto auto}
+.frame{min-height:300px;flex-direction:column;justify-content:center;text-align:center}.frame .grow{flex:none;font-size:16px}.frame.has{justify-content:stretch;height:auto;min-height:300px}.frame.has .whole{height:auto;width:100%}
+.box.bare{grid-template-columns:1fr;max-width:480px;margin:0 auto;padding:32px}.box.bare>*{grid-column:1}
+.box.made{grid-template-rows:auto auto auto 1fr}.box.made>:nth-child(2){align-self:end}}
+</style>
+</head>
+<body data-tab="">
+<script>/* nobody's HQ is open: no HQ and no menu in the bar */if(/state=no-hq/.test(location.hash))document.body.dataset.shell='none'</script>
+<main class="page" id="main"></main>
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const NEW='The Tin Umbrellas',none=STATE=='no-hq';
+if(none)document.body.insertAdjacentHTML('afterbegin',`<header class="top"><span class="brand"><span class="ph">${bolt(23)}</span>Stereo Set</span><a class="me" href="account.html#state=no-hq" aria-label="Account"><span>${D.me.name[0]}</span></a></header>`);
+const withPhoto=['photo','waiting','photo-failed'].includes(STATE);
+let typed=['','no-hq','no-name','photo-unreadable'].includes(STATE)?'':NEW,art=withPhoto?'lamps':'',busy=STATE=='waiting',check=STATE=='cant-tell',made=STATE=='photo-failed'||STATE=='cant-open',missing=STATE=='photo-failed';
+let err={'no-name':'Enter a name for your HQ.','cant-tell':"We can't tell if your HQ was created. Check again when you have a connection.",'not-created':"Your HQ wasn't created. Try again.",'photo-failed':"Your HQ was created, but its photo couldn't be added.",'cant-open':"This phone couldn't switch HQ. Free some storage and try again."}[STATE]||'';
+let photoErr=STATE=='photo-unreadable'?"Couldn't read that photo. Try a JPEG or PNG.":'';
+const note=t=>t?`<div class="note bad" id="err">${I('warn')}<p role="alert">${t}</p></div>`:'';
+const off=x=>busy||x?' disabled':'';
+const frame=()=>art?`<div class="frame has"><div class="back">${ART[art]}</div><div class="whole">${ART[art]}</div></div>`:'';
+/* drawn anew at every change, so the keyboard goes back to what was pressed, or to what took its place */
+let last='';const back=()=>{if(last&&!busy&&document.activeElement==document.body)((last&&$('main').querySelector(last+':not(:disabled)'))||$('main').querySelector('[data-do=photo]:not(:disabled)')||$('h1')).focus({preventScroll:true})};
+const draw=()=>{document.title=made?`${typed} is ready`:'Name your HQ';
+$('main').innerHTML=made?`<div class="box made ${art?'':'bare'}"><h1 tabindex="-1" id="h1">${esc(typed)} is ready</h1>${art?`<div class="pic">${frame()}</div>`:''}${note(err)}<div class="stack">${missing?`<button type="button" class="btn y big wide" data-do="again"${off()}>Try the photo again</button>`:''}<button type="button" class="btn big wide ${missing?'':'y'}" data-do="open"${off()}>Open ${esc(typed)}</button></div></div>`
+:`<form class="box" id="f" novalidate><h1 tabindex="-1" id="h1">Name your HQ</h1><p class="so">Usually your band's name. You can change it later.</p>
+<div class="field"><label for="nm">HQ name</label><input id="nm" value="${esc(typed)}" maxlength="60" autocomplete="off"${STATE=='no-name'&&err?' aria-invalid="true" aria-describedby="err"':''}></div>
+<div class="pic" role="group" aria-labelledby="pl"><span class="label" id="pl">Band cover photo (optional)</span>${frame()||`<div class="frame">${I('image',26)}<span class="grow">A photo of your band</span><button type="button" class="btn" data-do="photo"${off()}>Add photo</button></div>`}${art?`<div class="btns"><button type="button" class="btn" data-do="photo"${off()}>Change photo</button><button type="button" class="btn" data-do="noPhoto"${off()}>Remove photo</button></div>`:''}${note(photoErr)}</div>
+<small class="so">You'll be its owner. Invite the others next.</small>${note(err)}
+<button class="btn y big wide"${off()}>${check?'Check again':'Create HQ'}</button><a class="btn wide" href="${none?'no-hq.html':'gigs.html'}">Cancel</a></form>`;
+if($('f'))$('f').onsubmit=e=>{e.preventDefault();last='button.y';typed=$('nm').value.trim();if(!typed){err='Enter a name for your HQ.';draw();$('nm').focus();return}wait(()=>{if(check){check=false;err="Your HQ wasn't created. Try again.";return draw()}go('gigs.html')})};back()};
+const wait=then=>{if(busy)return;busy=true;err='';draw();setTimeout(()=>{busy=false;then()},500)};
+const does={photo:()=>{const a=Object.keys(ART);art=a[(a.indexOf(art)+1)%a.length];photoErr='';draw()},noPhoto:()=>{art='';draw()},again:()=>wait(()=>go('gigs.html')),open:()=>wait(()=>go('gigs.html'))};
+addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled){if($('nm'))typed=$('nm').value;last=`[data-do="${b.dataset.do}"]`;does[b.dataset.do]()}});
+draw();
+}
+</script>
+</body>
+</html>

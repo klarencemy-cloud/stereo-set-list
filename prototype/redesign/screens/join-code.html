@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Enter your invite code</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+#code{min-height:64px;font:600 26px/1 Consolas,"DejaVu Sans Mono",Menlo,monospace;letter-spacing:.08em;text-align:center;text-transform:uppercase}
+</style>
+</head>
+<body data-shell="in">
+<main class="split"><div class="boxp" id="box"><h1>Enter your invite code</h1><p class="so">Ask anyone in the band for it. Codes last one day.</p>
+<form><div class="field"><label for="code">Invite code</label><input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required></div><div role="alert"></div><div role="status"></div><button type="submit" class="btn y wide big">Continue</button></form></div><div class="scene " id="scene"><div class="ring" id="ring"></div></div></main>
+<script>/* before kit.js draws the top bar: who this state is for */
+if(["logged-out"].includes(new URLSearchParams(location.hash.slice(1)).get('state')||''))document.body.dataset.shell='out'</script>
+<script src="kit.js"></script>
+<script>
+{
+/* what stands in the ring: the logo's bolt, an icon, or a letter */
+const inRing=x=>{document.getElementById('ring').innerHTML=x=='bolt'?mark():`<svg viewBox="38 38 438 438" aria-hidden="true">${RING}</svg>${ICONS[x]?I(x):`<span aria-hidden="true">${x}</span>`}`};
+/* a form's one button: waits a moment, then does its work; told() says how it went, above the button */
+const told=(bad,good='')=>{const f=document.querySelector('.boxp form');f.querySelector('[role=alert]').innerHTML=bad&&`<div class="note bad">${I('warn')}<p>${bad}</p></div>`;f.querySelector('[role=status]').innerHTML=good&&`<div class="note good">${I('check')}<p>${good}</p></div>`;if(bad||good)f.querySelector('[type=submit]').scrollIntoView({block:'nearest'})};
+const wait=o=>{for(const e of document.querySelectorAll('.boxp button'))e.disabled=o};
+const send=work=>{told('');wait(true);setTimeout(()=>{wait(false);work()},700)};
+const box=document.getElementById('code'),NOT="That isn't an invite code. A code is 8 letters and numbers, like K7QM-42XP.";inRing('ticket');
+/* case, spaces and dashes don't matter; no letter or number that looks like another is in a code */
+document.querySelector('form').onsubmit=e=>{e.preventDefault();if(!/^[2-9A-HJKMNP-Z]{8}$/.test(box.value.replace(/[\s-]/g,'').toUpperCase()))return told(NOT);go(STATE=='logged-out'?'join.html':'join.html#state=logged-in')};
+if(STATE=='wrong'){box.value='K7QM-42';told(NOT)}
+}
+</script>
+</body>
+</html>

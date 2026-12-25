@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Original Songs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.msgs{margin-bottom:14px}.msgs:empty{display:none}
+.rec{gap:4px;padding:8px 6px 8px 10px;min-height:66px}
+.rec .t{padding:0 8px}
+.rec .t>a,.rec .t>button{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:500;text-align:left;text-decoration:none;background:none;border:0;padding:0;overflow-wrap:anywhere;line-height:1.25}
+.rec .t>a:hover,.rec .t>button:hover{text-decoration:underline}
+.rec .t small{font-size:13px;position:relative;pointer-events:none}.rec .t:has(small)>:is(a,button){padding:10px 0 18px;margin-bottom:-18px}
+.sheet h2{overflow-wrap:anywhere;min-width:0}
+.rec .go{background:var(--ra)}.rec .go:hover:not(:disabled){background:var(--li)}
+.rec.on{background:var(--chb)}.rec.on .go{background:var(--ye);color:var(--on)}
+.rec.on .t small{color:var(--ink)}
+/* uploading */
+.up{padding:16px;display:grid;gap:14px;align-content:start}
+.up .pickb span{flex:1}.up .pickb .btn{min-height:32px;padding:4px 12px;pointer-events:none;flex:none}
+.send{display:flex;align-items:center;gap:14px;padding:14px}
+.send .t b{display:block;overflow-wrap:anywhere}.send .t small{overflow-wrap:anywhere;display:block}
+.send .pc{position:relative;width:76px;height:76px;flex:none;display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums}
+.send .pc svg{position:absolute;inset:0;width:100%;height:100%}.send .pc .dn{color:var(--on)}
+@media(max-width:300px){.rec .t{padding:0 2px}}
+@media(max-width:899.9px){.up{margin-bottom:16px}.head .btn{width:100%;min-height:48px}}
+@media(min-width:900px){
+.two-col{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;align-items:start}
+.up{position:sticky;top:88px;padding:20px}
+.rec{padding:10px 12px 10px 14px;gap:6px;min-height:72px}.rec .t{padding:0 10px}.rec .t>a,.rec .t>button{font-size:17px}}
+.player .r1 a{line-height:44px}
+.fail{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.35;border-top:1px solid var(--rule);margin-top:6px;padding:10px 0 4px}
+</style>
+</head>
+<body data-tab="originals">
+<main class="page">
+  <div class="head"><h1>Original Songs</h1><button type="button" class="btn y phone" id="opens" aria-expanded="false" aria-controls="up"><i data-i="upload" data-s="18"></i>Upload recording</button></div>
+  <div class="two-col"><section aria-label="Band recordings"><div class="msgs" id="msgs"></div><div id="rows"></div></section>
+  <form class="card up" id="up" aria-labelledby="uph" novalidate></form></div>
+</main>
+
+<dialog class="sheet" id="more" aria-labelledby="mt">
+  <div class="row title"><h2 id="mt"></h2><button type="button" class="ib" data-close aria-label="Close"><i data-i="close"></i></button></div>
+  <div class="choices"><button type="button" class="choice" data-do="rename"><i data-i="pencil"></i><span class="t"><b>Rename</b></span></button><button type="button" class="choice bad" data-do="delete"><i data-i="trash"></i><span class="t"><b>Delete</b></span></button></div>
+</dialog>
+<dialog class="sheet" id="rename" aria-labelledby="rt">
+  <h2 id="rt">Rename</h2>
+  <form class="stack" id="rform" novalidate><div class="field"><label for="rname">Title</label><input id="rname" autocomplete="off" aria-describedby="rerr"></div><p class="err" id="rerr" role="alert" hidden>Enter a title.</p>
+  <div class="row"><button type="button" class="btn grow" data-close>Cancel</button><button type="submit" class="btn y grow">Save</button></div></form>
+</dialog>
+<dialog class="sheet" id="sure" aria-labelledby="st">
+  <h2 id="st"></h2><p>This also deletes its song page, lyrics and chords.</p>
+  <button type="button" class="btn fullbad wide" id="yes">Delete</button><button type="button" class="btn wide" data-close autofocus>Cancel</button>
+</dialog>
+
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),wideNow=()=>innerWidth>=900;
+let rows=STATE=='empty'?[]:D.recordings.map(r=>({...r})),now=null,busy=null,pick=null;
+const SONG='song.html#state=recording',NEW={title:'Paper Kites rough mix',file:'Paper_Kites_rough_mix.mp3',len:'3:05'};
+const esc=t=>t.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`);
+const bad=t=>`<div class="note bad" role="alert">${I('warn')}<p>${t}</p></div>`;
+const say=t=>{$('msgs').innerHTML=t?bad(t):''};
+
+/* ---- the list ---- */
+const row=(r,i)=>{const t=esc(r.title);return`<div class="item rec${r==now?' on':''}"><button type="button" class="ib go" data-do="play" data-n="${i}" aria-label="Play ${t}"${r==busy?' disabled':''}>${I('play')}</button>
+<span class="t">${r.loose?`<button type="button" data-do="open" data-n="${i}" aria-label="Open ${t}">${t}</button>`:`<a href="${SONG}">${t}</a>`}${r==busy?'<small role="status">Loading…</small>':r==now?'<small>Now playing</small>':''}</span>
+<button type="button" class="ib" data-do="download" data-n="${i}" aria-label="Download ${t}"${r==busy?' disabled':''}>${I('download')}</button>
+<button type="button" class="ib phone" data-do="more" data-n="${i}" aria-label="More for ${t}" aria-haspopup="dialog">${I('more')}</button>
+<button type="button" class="btn text desktop" data-do="rename" data-n="${i}" aria-label="Rename ${t}">Rename</button><button type="button" class="btn text desktop" style="color:var(--bad)" data-do="delete" data-n="${i}" aria-label="Delete ${t}">Delete</button></div>`};
+/* drawing the rows again keeps the keyboard on the same button */
+const draw=()=>{const w=['52%','38%','61%','45%','56%'],{do:d,n}=$('rows').contains(document.activeElement)?document.activeElement.dataset:{};
+$('rows').innerHTML=STATE=='loading'?`<div class="list" aria-hidden="true">${w.map(x=>`<div class="item rec"><span class="bone" style="width:44px;height:44px;border-radius:50%;flex:none"></span><span class="t"><span class="bone" style="width:${x}"></span></span><span class="bone" style="width:20px;height:20px;margin:0 12px;flex:none"></span><span class="bone phone" style="width:20px;height:20px;margin:0 12px;flex:none"></span><span class="bone desktop" style="width:130px;flex:none"></span></div>`).join('')}</div>`
+:STATE=='load-failed'?'':rows.length?`<div class="list">${rows.map(row).join('')}</div>`:`<div class="empty">${I('disc',44)}<p>No songs yet. Upload the first one.</p></div>`;
+if(d)at0(d,n)};
+const at0=(d,n)=>document.querySelector(`#rows [data-do=${d}][data-n="${n}"]`)?.focus();
+
+/* ---- playing: the clock runs, nothing sounds ---- */
+const secs=t=>{const[m,s]=t.split(':');return m*60+ +s},clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+let at=0;
+const card=()=>document.querySelector('.player.float');
+const place=()=>{const c=card();if(!c)return;c.querySelector('.tm').textContent=clock(at);c.querySelector('[aria-label=Position]').value=at/secs(now.len)*100};
+const play=(r,from=0,failed=false)=>{card()?.remove();say('');now=r;at=from;document.body.classList.add('playing');
+document.body.insertAdjacentHTML('beforeend',player(esc(r.title),r.len,{float:true,href:r.loose?'':SONG}));
+if(failed){const c=card();c.querySelector('[data-toggle]').click();c.querySelectorAll('.tm')[1].textContent='0:00';c.insertAdjacentHTML('beforeend',`<p class="fail" role="alert">${I('warn')}Couldn't play the recording. Check the connection and try again.</p>`)}
+card().addEventListener('click',e=>{if(e.target.closest('[data-stop]')){now=null;draw()}if(e.target.closest('[data-toggle]')){const f=card().querySelector('.fail');if(f){f.remove();card().querySelectorAll('.tm')[1].textContent=now.len}}});
+card().querySelector('[aria-label=Position]').addEventListener('input',e=>{at=e.target.value/100*secs(now.len);card().querySelector('.tm').textContent=clock(at)});
+place();draw()};
+setInterval(()=>{const c=card();if(!c||!now)return;const b=c.querySelector('[data-toggle]');if(b.ariaLabel!='Pause')return;at=Math.min(at+1,secs(now.len));place();if(at==secs(now.len))b.click()},1000);
+
+/* ---- what the buttons of a row do ---- */
+const acts={play:r=>play(r),
+open:(r,b)=>{b.disabled=true;setTimeout(()=>go(SONG),500)},
+download:(r,b)=>{say('');busy=r;draw();setTimeout(()=>{busy=null;draw();if(document.activeElement==document.body)at0('download',b.dataset.n)},1400)},
+more:r=>{pick=r;$('mt').textContent=r.title;openSheet('more')},
+rename:r=>{pick=r;$('more').close();$('rname').value=r.title;wrong(false);openSheet('rename');$('rname').select()},
+delete:r=>{pick=r;$('more').close();$('st').textContent=`Delete "${r.title}"?`;openSheet('sure')}};
+addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b)acts[b.dataset.do](b.dataset.n?rows[b.dataset.n]:pick,b)});
+const wrong=(o,t='Enter a title.')=>{$('rerr').hidden=!o;$('rerr').textContent=t;$('rname').ariaInvalid=o&&t=='Enter a title.'};
+$('rform').onsubmit=e=>{e.preventDefault();const t=$('rname').value.trim();if(!t){wrong(true);return $('rname').focus()}pick.title=t;$('rename').close();draw();const n=card()?.querySelector('.r1 a,.r1 b');if(n&&now==pick)n.textContent=t};
+$('yes').onclick=()=>{const n=rows.indexOf(pick);rows=rows.filter(r=>r!=pick);if(now==pick){now=null;card()?.remove();document.body.classList.remove('playing')}$('sure').close();draw();/* on to the row that took its place */const d=wideNow()?'delete':'more';if(rows.length)at0(d,Math.min(n,rows.length-1));else(wideNow()?$('file'):$('opens')).focus()};
+
+/* ---- uploading. On desktop the form is always there, beside the list; on a phone the button opens it ---- */
+let up={open:false,title:'',file:'',error:'',done:null},auto='',job;
+const arcs=p=>{/* the logo's broken ring, filling up */const c='M50 8A42 42 0 0 1 50 92A42 42 0 0 1 50 8';return`<svg viewBox="0 0 100 100" fill="none" stroke-width="9" aria-hidden="true"><g transform="rotate(20 50 50)"><path d="${c}" pathLength="100" stroke="var(--rule)" stroke-dasharray="44 6"/><path class="dn" d="${c}" pathLength="100" stroke="currentColor" stroke-dasharray="${p<=50?`${p*.88} 200`:`44 6 ${(p-50)*.88} 200`}"/></g></svg>`};
+const form=()=>{const go=up.done!==null,f=$('up');f.hidden=!(up.open||go||up.error||wideNow());$('opens').hidden=!f.hidden;const two=f.parentElement;wideNow()?two.append(f):two.prepend(f);
+f.innerHTML=`<div class="row" style="min-height:44px"><h2 class="grow" id="uph">Upload recording</h2>${go?'':`<button type="button" class="ib phone" id="shut" aria-label="Close">${I('close')}</button>`}</div>
+<div class="field"><span class="label" id="fl">mp3 file (max 25 MB)</span><button type="button" class="pickb" id="file" aria-labelledby="fl fn"${go?' disabled':''}>${I(up.file?'note':'upload')}<span id="fn" style="overflow-wrap:anywhere">${up.file||'Choose file'}</span></button></div>
+<div class="field"><label for="title">Title</label><input id="title" autocomplete="off"${go?' disabled':''}></div>
+${go?`<div class="send deep"><div class="pc" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${up.done}">${arcs(up.done)}<span>${up.done}%</span></div><span class="t grow"><b>Uploading…</b><small>${up.file}</small></span></div>`
+:`${up.error?bad(up.error):''}<button type="submit" class="btn y wide big"${up.file&&up.title.trim()?'':' disabled'}>${up.error?'Retry upload':'Upload'}</button>`}`;
+$('title').value=up.title;
+$('title').oninput=e=>{up.title=e.target.value;f.querySelector('[type=submit]').disabled=!(up.file&&up.title.trim())};
+$('file').onclick=()=>{up.file=NEW.file;if(!up.title.trim()||up.title==auto)up.title=auto=NEW.title;up.error='';form();$('file').focus()};
+const s=$('shut');if(s)s.onclick=()=>{up.open=false;up.error='';form();$('opens').focus()}};
+const send=from=>{up.error='';up.done=from;form();clearInterval(job);job=setInterval(()=>{up.done+=4;if(up.done<100)return form();clearInterval(job);rows=[{title:up.title.trim(),len:NEW.len},...rows];up={open:true,title:'',file:'',error:'',done:null};auto='';form();draw();if(document.activeElement==document.body)$('file').focus()},180)};
+$('up').onsubmit=e=>{e.preventDefault();if(up.file&&up.title.trim()&&up.done===null)send(0)};
+$('opens').onclick=()=>{up.open=$('up').hidden;up.error='';form();if(up.open)$('file').focus()};
+let was=wideNow();addEventListener('resize',()=>{if(was!=wideNow()){was=!was;form()}});
+
+/* ---- states ---- */
+const filled={open:true,title:NEW.title,file:NEW.file,error:'',done:null};
+if(STATE=='upload'){up=filled;auto=NEW.title}
+if(STATE=='upload-failed')up={...filled,error:'You need a connection to upload a recording.'};
+if(STATE=='too-big')up={...filled,title:'Whole practice, 16 December',file:'Whole_practice.mp3',error:'That file is over 25 MB'};
+form();draw();
+if(STATE=='uploading'){up=filled;up.done=64;form()}
+if(STATE=='playing')play(rows[1],72);
+if(STATE=='no-play')play(rows[1],0,true);
+if(STATE=='more')wideNow()?0:acts.more(rows[0]);
+if(STATE=='rename')acts.rename(rows[4]);
+if(STATE=='no-title'){acts.rename(rows[4]);$('rname').value='';$('rform').requestSubmit()}
+if(STATE=='rename-failed'){acts.rename(rows[4]);$('rname').value='Lantern Song';wrong(true,'You need a connection to rename a song.')}
+if(STATE=='delete')acts.delete(rows[4]);
+if(STATE=='failed')say('You need a connection to download a recording.');
+if(STATE=='load-failed')say('You need a connection to see the original songs.');
+}
+</script>
+</body>
+</html>

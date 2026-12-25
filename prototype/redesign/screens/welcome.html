@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log in</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+main.split{--sc:234px;--rg:78px;--cr:66px}@media(max-width:899.9px){.scene{padding-bottom:70px}}@media(max-width:899.9px) and (max-height:760px){main.split{--sc:196px;--rg:54px;--cr:60px}.scene{padding-bottom:60px}}
+/* the kit's chosen half is darker than its ground in dark, which reads as switched off */
+.seg>[aria-pressed=true]{background:light-dark(var(--pa),color-mix(in srgb,var(--pa),var(--ink) 22%))}
+.or{display:flex;align-items:center;gap:12px;color:var(--so);font-size:14px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--li)}
+.boxp{overflow-wrap:anywhere}.boxp .forgot{justify-self:start;margin:-8px 0 -8px -10px}.note .ph{align-self:center}
+@media(max-width:899.9px){.boxp{gap:14px}.boxp .last{margin-top:-8px}}
+@media(min-width:900px){.split .boxp{padding-block:20px;gap:14px}}
+</style>
+</head>
+<body data-shell="out">
+<main class="split"><div class="boxp" id="box"></div><div class="scene " id="scene"><div class="ring" id="ring"></div><p id="line">Your band's gigs, songs and recordings in one place.</p></div></main>
+<script src="kit.js"></script>
+<script>
+{
+/* what stands in the ring: the logo's bolt, an icon, or a letter */
+const inRing=x=>{document.getElementById('ring').innerHTML=x=='bolt'?mark():`<svg viewBox="38 38 438 438" aria-hidden="true">${RING}</svg>${ICONS[x]?I(x):`<span aria-hidden="true">${x}</span>`}`};
+/* a form's one button: waits a moment, then does its work; told() says how it went, above the button */
+const told=(bad,good='')=>{const f=document.querySelector('.boxp form');f.querySelector('[role=alert]').innerHTML=bad&&`<div class="note bad">${I('warn')}<p>${bad}</p></div>`;f.querySelector('[role=status]').innerHTML=good&&`<div class="note good">${I('check')}<p>${good}</p></div>`;if(bad||good)f.querySelector('[type=submit]').scrollIntoView({block:'nearest'})};
+const wait=o=>{for(const e of document.querySelectorAll('.boxp button'))e.disabled=o};
+const send=work=>{told('');wait(true);setTimeout(()=>{wait(false);work()},700)};
+const $=i=>document.getElementById(i),typed={email:at().email||'',password:'',displayName:''},invited=STATE.startsWith('invited');
+const SAYS={wrong:"That email and password don't match. Try again.",'google-failed':"Google login didn't work. Try again, or use your email.",password:'Use 8 to 72 characters.',offline:'You need a connection to log in.','signup-offline':'You need a connection to sign up.','too-many':'Too many tries. Wait a few minutes and try again.'};
+const keep=()=>{for(const e of document.querySelectorAll('#box input'))typed[e.name]=e.value};
+const fill=()=>{for(const e of document.querySelectorAll('#box input')){e.value=typed[e.name];e.oninput=keep}};
+const inside=()=>go(invited?'join.html#state=logged-in':'gigs.html');
+function form(view){
+ const up=view=='signup',name=up?'Sign up':'Log in';
+ document.title=name;inRing('bolt');$('line').hidden=false;$('scene').parentElement.style.removeProperty('--sc');
+ $('box').innerHTML=`<h1 class="sr" tabindex="-1">${name}</h1>${invited?`<div class="note">${hqPhoto(D.hqs[0])}<p>You're joining <b>${D.hqs[0].name}</b>. Log in or sign up and you're in.</p></div>`:''}
+<div class="seg" role="group" aria-label="Log in or sign up"><button type="button" aria-pressed="${!up}" data-v="login">Log in</button><button type="button" aria-pressed="${up}" data-v="signup">Sign up</button></div>
+<button type="button" class="btn wide big" id="google">${GOOGLE}Continue with Google</button><div class="or">or</div>
+<form>${up?`<div class="field"><label for="displayName">Display name</label><input id="displayName" name="displayName" type="text" autocomplete="nickname" required aria-describedby="displayName-hint" maxlength="40"><small class="hint" id="displayName-hint">Your bandmates see this name, never your email.</small></div>`:''}
+<div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="255"></div>
+${up?`<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-hint"><small class="hint" id="password-hint">At least 8 characters.</small></div>`:`<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button type="button" class="btn text forgot" id="forgot">Forgot password?</button>`}
+<div role="alert"></div><div role="status"></div><button type="submit" class="btn y wide big">${name}</button></form><div class="last"><a class="btn text" href="privacy.html">Privacy</a></div>`;
+ fill();
+ document.querySelector('.seg').onclick=e=>{const v=e.target.dataset.v;if(v){keep();shown(v)}};
+ $('google').onclick=()=>up&&!invited?go('name.html'):inside();
+ if(!up)$('forgot').onclick=()=>go('forgot.html'+(typed.email?'#'+new URLSearchParams({email:typed.email}):''));
+ document.querySelector('form').onsubmit=e=>{e.preventDefault();keep();if(up&&(typed.password.length<8||typed.password.length>72))return told(SAYS.password);send(up?check:inside)};
+}
+/* another view in place of this one: the focus goes to its heading, so it is read out */
+function shown(view){form(view);document.querySelector('h1').focus({preventScroll:true})}
+function check(){
+ document.title='Check your email';inRing('mail');$('line').hidden=true;$('scene').parentElement.style.setProperty('--sc','156px');
+ $('box').innerHTML=`<h1 tabindex="-1">Check your email</h1><p>We sent a link to <b id="to"></b>. Open it to finish signing up.</p><div class="note">${I('mail')}<p>Nothing there? Look in Spam, or send it again.</p></div>
+<form><div role="alert"></div><div role="status"></div><button type="submit" class="btn wide big">Send it again</button></form><div class="last"><button type="button" class="btn text" id="other">Use a different email</button><p class="row wrap" style="justify-content:center;gap:0">Already have an account? <button type="button" class="btn text" id="have">Log in</button></p></div>`;
+ $('to').textContent=typed.email||D.me.email;document.querySelector('h1').focus();
+ document.querySelector('form').onsubmit=e=>{e.preventDefault();send(()=>told('','Sent again.'))};
+ $('other').onclick=()=>shown('signup');$('have').onclick=()=>shown('login');
+}
+if(['wrong','waiting','offline','too-many'].includes(STATE))typed.email=D.me.email,typed.password='x'.repeat(10);
+if(['password','signup-offline'].includes(STATE))typed.email='sol@example.com',typed.password='x'.repeat(STATE=='password'?5:10),typed.displayName='Sol';
+if(['check','sent-again'].includes(STATE))check();else form(['signup','signup-offline','password','invited'].includes(STATE)?'signup':'login');
+if(SAYS[STATE])told(SAYS[STATE]);
+if(STATE=='sent-again')told('','Sent again.');
+if(STATE=='waiting')wait(true);
+}
+</script>
+</body>
+</html>

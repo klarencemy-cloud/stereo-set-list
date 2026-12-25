@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.page{max-width:1000px}
+.hi{display:flex;align-items:center;gap:14px;margin-bottom:18px}.hi h1:focus{outline:none}
+.hi .ph{width:56px;height:56px;font-size:24px}
+.blocks{display:grid;gap:24px}.blocks h2{margin-bottom:10px}
+.nm{display:grid;grid-template-columns:1fr auto;gap:8px}.nm .btn{min-height:48px;border-radius:24px;min-width:84px}
+.item>svg{color:var(--so)}.told:empty{display:none}.told{margin-top:12px}.card .told{margin:0}
+.mailr small{margin-top:2px}.mailr .em{display:block;overflow-wrap:anywhere}
+.ends{display:grid;justify-items:start}.ends .btn{padding-inline:0}.ends .btn:hover{background:none!important;text-decoration:underline}
+/* the list cuts off what reaches past it, so the focus ring sits inside the row */
+.list .item:focus-visible{outline-offset:-3px}
+@media(min-width:900px){.blocks{grid-template-columns:1fr 1fr;gap:36px 32px;align-items:start}.hi{margin-bottom:28px}.hi .ph{width:72px;height:72px;font-size:31px}
+.ends{padding-top:34px;grid-template-columns:auto auto;gap:32px;justify-content:start}}
+</style>
+</head>
+<body data-tab="">
+<script>/* no HQ is open: no HQ and no menu in the bar */if(/state=no-hq/.test(location.hash))document.body.dataset.shell='none'</script>
+<main class="page">
+<div class="hi"><span class="ph" id="face" aria-hidden="true"></span><h1 id="h1" tabindex="-1">Account</h1></div>
+<div class="blocks">
+<section><h2><label for="nm">Display name</label></h2><form class="card in stack" id="name"><div class="field"><div class="nm"><input id="nm" maxlength="40" autocomplete="nickname" aria-describedby="nmh"><button class="btn y" id="save">Save</button></div><small class="hint" id="nmh">What your bandmates see.</small></div><div class="told" id="t-name"></div></form></section>
+<section><h2>Login</h2><div class="list"><div class="item mailr"><span class="t"><b>Email</b><span class="em" id="em"></span><small>Only you can see this.</small></span></div><button type="button" class="item" data-do="password"><span class="t"><b>Change password</b><small>We email you a link to choose a new one</small></span><i data-i="chevronRight" data-s="18"></i></button></div><div class="told" id="t-login"></div></section>
+<section><h2>This phone</h2><div class="list"><button type="button" class="item" data-do="logout"><span class="t"><b>Log out</b><small>Saved songs are taken off this phone</small></span><i data-i="chevronRight" data-s="18"></i></button></div><div class="told" id="t-phone"></div></section>
+<section class="ends"><a class="btn text" href="privacy.html">Privacy</a><button type="button" class="btn text" style="color:var(--bad)" data-do="delete">Delete account</button><div class="told" id="t-account"></div></section>
+</div></main>
+<dialog class="sheet" id="ask"><form class="stack" id="form"></form></dialog>
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+if(STATE=='no-hq')document.body.insertAdjacentHTML('afterbegin',`<header class="top"><span class="brand"><span class="ph">${bolt(23)}</span>Stereo Set</span><a class="me" href="account.html#state=no-hq" aria-label="Account"><span></span></a></header>`);
+let name=D.me.name,busy=false,does;
+/* the HQs this person owns, which stop their account being deleted */
+const owned=['delete','delete-failed','no-hq'].includes(STATE)?[]:STATE=='delete-two'?[D.hqs[0],{name:'The Tin Umbrellas'}]:[D.hqs[0]];
+const note=(t,bad)=>t?`<div class="note ${bad?'bad':'good'}">${I(bad?'warn':'check')}<p role="${bad?'alert':'status'}">${esc(t)}</p></div>`:'';
+const tell2=(p,t,bad)=>{for(const e of document.querySelectorAll('.told'))e.innerHTML='';if(p)$('t-'+p).innerHTML=note(t,bad)};
+const face=()=>{$('face').textContent=name[0].toUpperCase();document.querySelector('.me span').textContent=name[0].toUpperCase()};
+const waits=()=>{const v=$('nm').value.trim();$('save').disabled=busy||!v||v==name;for(const e of document.querySelectorAll('[data-do]'))e.disabled=busy};
+const send=(work)=>{if(busy)return;const was=document.activeElement;busy=true;tell2();waits();for(const e of document.querySelectorAll('#form button:not([data-close])'))e.disabled=true;setTimeout(()=>{busy=false;work();waits();if(document.activeElement==document.body)was?.focus({preventScroll:true})},450)};
+const ask=(title,body,act,cls,then,err,more='')=>{$('ask').ariaLabel=title;$('form').innerHTML=`<h2>${title}</h2>${body}${note(err,1)}${act?`<button class="btn wide ${cls}">${act}</button>`:''}${more}<button type="button" class="btn wide" data-close>Cancel</button>`;$('form').onsubmit=e=>{e.preventDefault();send(then)};openSheet('ask')};
+does={
+logout:err=>ask('Log out on this phone?','<p>Songs and recordings saved for offline are taken off this phone. Your stage notes are hidden, and come back when you log in here again.</p>','Log out','y',()=>go('welcome.html'),err),
+delete:err=>{const o=owned.map(h=>`<b>${h.name}</b>`);ask('Delete your account?',`<p>You leave every HQ. What you added stays with each band.</p>${o.length?`<div class="note">${I('info')}<p>You own ${o.join(' and ')}. ${o.length>1?'Hand them over or delete them first.':'Hand it over or delete it first.'}</p></div>`:''}`,o.length?'':'Delete account','fullbad',()=>go('welcome.html'),err,owned.map((h,i)=>`<a class="btn wide ${i?'':'y'}" href="hq.html${i?'#state=alone':''}">Go to ${h.name}</a>`).join(''))},
+password:()=>send(()=>tell2('login',`Check your email: we sent a link to ${D.me.email}. Open it to choose a new password.`))};
+addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled){tell2();does[b.dataset.do]()}});
+$('name').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim();if(v&&v!=name)send(()=>{name=v;face();tell2('name','Saved')})};
+$('nm').oninput=waits;$('nm').value=name;$('em').textContent=D.me.email;face();waits();
+if(STATE=='saved'){name=$('nm').value='Nadia V';waits();tell2('name','Saved')}
+if(STATE=='save-failed'){$('nm').value='Nadia V';waits();tell2('name','You need a connection to save your name.',1)}
+if(STATE=='password')tell2('login',`Check your email: we sent a link to ${D.me.email}. Open it to choose a new password.`);
+if(STATE=='password-failed')tell2('login','You need a connection to change your password.',1);
+if(STATE=='log-out')does.logout();
+if(STATE=='log-out-failed')does.logout('You need a connection to log out.');
+if(['delete','delete-owner','delete-two'].includes(STATE))does.delete();
+if(STATE=='delete-cant-open')does.delete("This phone couldn't switch HQ. Free some storage and try again.");
+if(STATE=='delete-failed')does.delete("We can't tell if that worked. Try again when you have a connection.");
+}
+</script>
+</body>
+</html>

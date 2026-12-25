@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where's your band?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+main.split{--sc:206px}h1{text-wrap:balance}
+.ways{display:grid;gap:12px}
+.ways a{display:flex;align-items:center;gap:12px;min-height:80px;padding:14px 12px;background:var(--pa);border:1px solid var(--li);border-radius:var(--r);color:inherit;text-decoration:none}
+.ways a:hover{background:var(--ra)}.ways .t{flex:1}.ways b{display:block;font-size:18px}.ways small{color:var(--so)}
+.ways .disc{width:46px;height:46px;color:var(--ink)}.ways .disc.y{background:var(--ye);color:var(--on)}
+.just{justify-self:center}
+@media(min-width:900px){.ways a{min-height:104px;padding:20px}.just{justify-self:start;margin-left:-10px}}
+</style>
+</head>
+<body data-shell="none">
+<header class="top"><span class="brand"><span class="ph" data-bolt></span>Stereo Set</span><a class="me" href="account.html#state=no-hq" aria-label="Account"><span id="me"></span></a></header>
+<main class="split"><div class="boxp"><h1 id="h1"></h1><p class="so">An HQ is your band's own space for gigs, songs and recordings. Only its members can see inside.</p>
+<div class="ways"><a href="hq-new.html#state=no-hq"><span class="disc y"><i data-i="plus" data-s="24"></i></span><span class="t"><b>Create an HQ</b><small>Start a private space for your band</small></span><i data-i="chevronRight"></i></a><a href="join-code.html"><span class="disc"><i data-i="key" data-s="24"></i></span><span class="t"><b>Join with a code</b><small>A bandmate can send you one</small></span><i data-i="chevronRight"></i></a></div>
+<a class="btn text just" href="tools.html#state=no-hq"><i data-i="sliders" data-s="18"></i>Just use the tuner and metronome</a></div><div class="scene" aria-hidden="true"><div class="ring" id="ring"></div></div></main>
+<script src="kit.js"></script>
+<script>
+{
+document.querySelector('[data-bolt]').innerHTML=bolt(23);document.getElementById('me').textContent=D.me.name[0];
+document.getElementById('ring').innerHTML=mark();
+document.getElementById('h1').textContent=document.title=`Hi ${D.me.name}. Where's your band?`;
+}
+</script>
+</body>
+</html>

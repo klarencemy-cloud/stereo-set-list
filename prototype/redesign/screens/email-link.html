@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choose a new password</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+</head>
+<body data-shell="out">
+<main class="split"><div class="boxp" id="box"></div><div class="scene " id="scene"><div class="ring" id="ring"></div></div></main>
+<script>/* before kit.js draws the top bar: who this state is for */
+if(["logged-in"].includes(new URLSearchParams(location.hash.slice(1)).get('state')||''))document.body.dataset.shell='in'</script>
+<script src="kit.js"></script>
+<script>
+{
+/* what stands in the ring: the logo's bolt, an icon, or a letter */
+const inRing=x=>{document.getElementById('ring').innerHTML=x=='bolt'?mark():`<svg viewBox="38 38 438 438" aria-hidden="true">${RING}</svg>${ICONS[x]?I(x):`<span aria-hidden="true">${x}</span>`}`};
+/* a form's one button: waits a moment, then does its work; told() says how it went, above the button */
+const told=(bad,good='')=>{const f=document.querySelector('.boxp form');f.querySelector('[role=alert]').innerHTML=bad&&`<div class="note bad">${I('warn')}<p>${bad}</p></div>`;f.querySelector('[role=status]').innerHTML=good&&`<div class="note good">${I('check')}<p>${good}</p></div>`;if(bad||good)f.querySelector('[type=submit]').scrollIntoView({block:'nearest'})};
+const wait=o=>{for(const e of document.querySelectorAll('.boxp button'))e.disabled=o};
+const send=work=>{told('');wait(true);setTimeout(()=>{wait(false);work()},700)};
+const $=i=>document.getElementById(i),ENDED='This link has ended',BACK='<div class="last"><button type="button" class="btn text" id="back">Back to log in</button></div>';
+const HAVE='<div class="last"><p class="row wrap" style="justify-content:center;gap:0">Already have an account? <button type="button" class="btn text" id="back">Log in</button></p></div>';
+const head=(title,line='',soft='so')=>{document.title=title;return`<h1 tabindex="-1">${title}</h1>${line?`<p class="${soft}">${line}</p>`:''}`};
+const typed=()=>$('email')?.value||'',withEmail=s=>go('welcome.html#'+new URLSearchParams({...s?{state:s}:{},...typed()?{email:typed()}:{}}));
+const back=()=>{$('back').onclick=()=>withEmail('')};
+/* the page a link opens: a new password, or the password to finish signing up with */
+function password(confirm){
+ const[title,line,label,action]=confirm?['Finish signing up','Type the password you want to use.','Password','Finish signing up']:['Choose a new password','','New password','Save and log in'];
+ $('box').innerHTML=head(title,line,'')+`<form><div class="field"><label for="password">${label}</label><input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-hint"><small class="hint" id="password-hint">At least 8 characters.</small></div><div role="alert"></div><div role="status"></div><button type="submit" class="btn y wide big">${action}</button></form><div class="last" id="lost" hidden><button type="button" class="btn text">Forgot password?</button></div>`;
+ document.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('password').value.length;if(n<8||n>72)return told('Use 8 to 72 characters.');send(()=>go(confirm?'no-hq.html':'gigs.html'))};
+ $('lost').onclick=()=>go('forgot.html');
+}
+/* a link that no longer works, and what to ask for instead */
+function ended(line,resend){
+ $('box').innerHTML=head(ENDED,line)+`<form><div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="255"></div><div role="alert"></div><div role="status"></div><button type="submit" class="btn y wide big">Send the link</button></form>${resend?HAVE:BACK}`;back();
+ document.querySelector('form').onsubmit=e=>{e.preventDefault();send(()=>resend?withEmail('check'):told('','If that email has an account, a link is on its way.'))};
+}
+inRing('key');
+if(STATE=='ended')ended("Enter your email and we'll send a link to choose a new one.");
+else if(STATE=='confirm-ended'){inRing('mail');ended("Enter your email and we'll send a new one.",true)}
+else if(STATE=='used-up')ended("You may already be signed up. Enter your email and we'll send a link to set your password.");
+else if(STATE=='logged-in'){inRing('mail');$('box').innerHTML=head(ENDED,"You're already logged in.",'')+'<div class="acts"><a class="btn y wide big" href="gigs.html">Open the site</a></div>'}
+else{const confirm=STATE.startsWith('confirm');password(confirm);if(confirm)inRing('mail');
+ if(STATE.endsWith('offline')){$('password').value='x'.repeat(10);told(`You need a connection to ${confirm?'finish signing up':'save your new password'}.`)}
+ if(STATE=='failed'){$('password').value='x'.repeat(10);told('Something went wrong, and this link may be used up. If it fails again, use "Forgot password?" below to get a new one.');$('lost').hidden=false}
+ if(STATE=='password'){$('password').value='x'.repeat(5);told('Use 8 to 72 characters.')}}
+}
+</script>
+</body>
+</html>
