@@ -53,7 +53,8 @@ export function findSmall(not: string): string[] {
 
 /**
  * Runs inside the page, like findBadButtons. The names of yellow buttons beside another one: yellow is for the one main
- * action of a screen, or of the question or sheet on top of it.
+ * action of a screen, or of the question or sheet on top of it. The play buttons of a recording that plays are yellow
+ * too, as signs of what is playing, and don't count.
  */
 export function findSecondYellow(): string[] {
   const places = new Set<Element | null>();

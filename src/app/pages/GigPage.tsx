@@ -389,7 +389,12 @@ export default function GigPage() {
           </button>
         ) : (
           // Off during an import: its save would put the songs taken out here back, or be refused for being older.
-          <button type="button" className="btn" disabled={importBusy} onClick={startEditing}>
+          <button
+            type="button"
+            className={stage || editingDetails || importing ? "btn" : "btn primary"}
+            disabled={importBusy}
+            onClick={startEditing}
+          >
             Edit setlist
           </button>
         )}

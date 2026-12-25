@@ -92,13 +92,14 @@ export default function GigsPage() {
   const today = todayISO();
   const sections = splitGigs(gigs ?? [], today);
   const [next, ...later] = sections.upcoming;
+  const loading = gigs === null && !error;
 
   return (
     <main className="page gigs-page">
       <div className="row">
         <h1>Gigs</h1>
         {!creating && (
-          <button type="button" className={next ? "btn" : "btn primary"} onClick={() => setCreating(true)}>
+          <button type="button" className={next || loading ? "btn" : "btn primary"} onClick={() => setCreating(true)}>
             <PlusIcon size={18} />
             New gig
           </button>

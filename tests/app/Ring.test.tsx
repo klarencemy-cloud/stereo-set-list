@@ -22,6 +22,12 @@ describe("the ring that fills up", () => {
     expect(filled(0.4)).toBe("40");
   });
 
+  it("leaves the logo's two gaps open, also when it is full", () => {
+    const { container } = render(<Ring label="Songs learned" progress={1} />);
+    const dashes = container.querySelector(".ring-fill")!.getAttribute("stroke-dasharray");
+    expect(dashes).toBe("44 6 44 200");
+  });
+
   it("stays between empty and full, and is empty when nothing can be worked out", () => {
     expect([filled(-1), filled(1.2), filled(0 / 0)]).toEqual(["0", "100", "0"]);
   });

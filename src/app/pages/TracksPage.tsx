@@ -105,12 +105,20 @@ export default function TracksPage() {
     await attempt("delete a song", async () => {
       await api.deleteTrack(t.id);
       if (player.now?.trackId === t.id) player.stop();
+      if (renamingId === t.id) setRenamingId("");
       changeList("tracks", (rows) => withoutRow(rows, t.id));
       await reload();
     });
   };
 
   const shownError = error || loadError;
+
+  const stateOf = (t: Track) => (
+    <>
+      <small role="status">{loadingId === t.id && "Loading…"}</small>
+      {player.now?.trackId === t.id && <small>Now playing</small>}
+    </>
+  );
 
   const uploadOpen = showUpload || uploading || uploadError !== "";
 
@@ -193,6 +201,7 @@ export default function TracksPage() {
                 />
                 <button type="button" className="btn" onClick={() => { setRenamingId(""); setError(""); }}>Cancel</button>
                 <button type="submit" className={uploadOpen ? "btn" : "btn primary"}>Save</button>
+                {stateOf(t)}
               </form>
             ) : (
               <span className="grow track-title">
@@ -209,7 +218,7 @@ export default function TracksPage() {
                     <strong>{t.title}</strong>
                   </button>
                 )}
-                {loadingId === t.id ? <small role="status">Loading…</small> : player.now?.trackId === t.id && <small>Now playing</small>}
+                {stateOf(t)}
               </span>
             )}
             <button

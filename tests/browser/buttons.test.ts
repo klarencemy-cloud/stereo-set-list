@@ -124,6 +124,32 @@ it.each([
   expect(tops[0]).toBe(tops[1]);
 });
 
+it.each([
+  { what: "Original Songs", path: () => "/tracks", shows: "Upload recording" },
+  { what: "a gig's setlist being edited", path: gig, opens: () => press("Edit setlist"), shows: "Save setlist" },
+])("a line divides the rows on $what", async ({ path, opens, shows }) => {
+  await open(path());
+  await opens?.();
+  await page.waitForSelector(button(shows));
+  await page.waitForSelector(".list > li + li");
+  const lines = await page.$$eval(".list > li + li", (rows) => rows.map((row) => getComputedStyle(row).borderTopWidth));
+  expect(new Set(lines)).toEqual(new Set(["1px"]));
+});
+
+it("a row being dragged isn't cut off by its list", async () => {
+  await open(gig());
+  await press("Edit setlist");
+  const grip = (await page.waitForSelector(".list .drag-handle"))!;
+  await grip.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const handle = await grip.boundingBox();
+  await page.mouse.move(handle!.x + 10, handle!.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(handle!.x + 10, handle!.y - 40, { steps: 5 });
+  await page.waitForSelector(".list > .dragging");
+  expect(await page.$eval(".dragging", (row) => getComputedStyle(row.parentElement!).overflow)).toBe("visible");
+  await page.mouse.up();
+});
+
 // So the check of every page can't pass just because something isn't noticed.
 it.each([
   { what: "an icon that shrinks", css: ".btn .icon { flex: 0 1 auto; } .btn { max-width: 120px; }", line: `"Save for offline" squashes its icon (360 px, this computer's font)` },

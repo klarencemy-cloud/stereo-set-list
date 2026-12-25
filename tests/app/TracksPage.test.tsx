@@ -404,6 +404,24 @@ describe("TracksPage Now playing card", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Better"));
   });
 
+  it("still says that a recording is playing while it is being renamed", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
+    expect(within(screen.getByLabelText("Title for Demo Song").closest("li")!).getByText("Now playing")).toBeInTheDocument();
+  });
+
+  it("makes Upload recording the main button again once the recording being renamed is deleted", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocked.deleteTrack.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
+    expect(screen.getByRole("button", { name: "Upload recording" })).not.toHaveClass("primary");
+    mocked.listTracks.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Upload recording" })).toHaveClass("primary"));
+  });
+
   it("a song that can't be streamed says why in the card", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));

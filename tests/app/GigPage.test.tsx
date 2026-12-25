@@ -630,6 +630,15 @@ describe("GigPage print lyrics", () => {
 });
 
 describe("GigPage", () => {
+  it("makes Edit setlist the main button while the setlist has no songs", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, setlist: [] });
+    renderGig();
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toHaveClass("primary");
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    expect(screen.getByRole("button", { name: "Edit setlist" })).not.toHaveClass("primary");
+  });
+
   it("shows name, formatted date and numbered setlist rows linking to songs", async () => {
     renderGig();
     expect(await screen.findByRole("heading", { name: "Winter Show" })).toBeInTheDocument();

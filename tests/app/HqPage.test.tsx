@@ -65,7 +65,10 @@ const pressStarting = async (name: RegExp) => {
   await settle();
 };
 const sheet = () => screen.queryByRole("dialog");
-const problem = () => screen.queryByRole("alert")?.querySelector(".note-text")?.textContent ?? null;
+const problem = () => {
+  const alert = screen.queryByRole("alert");
+  return (alert?.querySelector(".note-text") ?? alert)?.textContent ?? null;
+};
 const said = () => screen.getAllByRole("status").map((s) => s.textContent).join("");
 const keptMe = () => JSON.parse(localStorage.getItem("stereo-set:me")!) as Me;
 const keptHq = () => keptMe().hqs.find((hq) => hq.id === "h1");

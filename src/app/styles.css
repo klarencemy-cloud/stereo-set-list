@@ -389,7 +389,6 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 /* Rows in one white card. */
 .list { list-style: none; margin: 12px 0; padding: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
 .list:empty { display: none; }
-.list > * + * { border-top: 1px solid var(--border); }
 .list-row {
   display: flex;
   align-items: center;
@@ -404,6 +403,11 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
   text-align: left;
   text-decoration: none;
 }
+/* After .list-row, which has no border of its own and can be the list's child itself. */
+.list > * + * { border-top: 1px solid var(--border); }
+/* A row being dragged may reach past the card, which cuts off everything else. */
+.list:has(> .dragging) { overflow: visible; }
+.list > .dragging { background: var(--surface); }
 button.list-row:not(:disabled) { cursor: pointer; }
 .list-row > .icon { flex: none; color: var(--muted); }
 /* The card cuts off what reaches past it. */
@@ -428,6 +432,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .ring small { font-size: var(--size-tiny); }
 .deep .ring > svg { filter: var(--edge); }
 .deep .ring-line { stroke: var(--brand-yellow); }
+.deep .ring-track { stroke: color-mix(in srgb, var(--accent-text) 28%, transparent); }
 @media (prefers-reduced-motion: no-preference) { .ring-fill { transition: stroke-dasharray 0.3s; } }
 
 /* Main menu. Phones: a tab bar fixed to the bottom (it sits inside the top bar in the page, but fixed
@@ -1031,7 +1036,7 @@ body.stage { padding-bottom: 0; }
 .metro-dot.lit { background: var(--brand-blue); border-color: var(--accent-ink); }
 .metro-dot.first.lit { background: var(--brand-yellow); border-color: var(--accent-line); }
 .metro-tempo { display: flex; align-items: center; gap: 12px; }
-.metro-tempo .btn { min-width: 52px; font-size: 22px; padding: 0; }
+.metro-tempo .btn { min-width: 48px; min-height: 48px; font-size: 22px; padding: 0; }
 .metro-slider { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent-ink); }
 
 /* Song metronome (SongPage panel) */
@@ -1229,7 +1234,7 @@ body.stage { padding-bottom: 0; }
 .list-row.editing { gap: 6px; padding: 6px; }
 .list-row.editing .setlist-line { flex: 1 1 0; flex-basis: 0; min-width: 0; }
 .list-row.editing .setlist-note-edit { padding-left: 50px; padding-bottom: 6px; }
-.list-row.editing .setlist-note-edit .input { min-height: 44px; padding-block: 8px; background: var(--bg); border-color: var(--border); }
+.list-row.editing .setlist-note-edit .input { min-height: 44px; padding-block: 8px; background: var(--bg); }
 .list-row.editing.setlist-break .input { font-weight: 600; color: var(--accent-ink); }
 .remove-btn { color: var(--muted); flex: none; }
 .remove-btn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -1450,10 +1455,12 @@ body.stage { padding-bottom: 0; }
 }
 .track-play:disabled { cursor: progress; }
 .track-title { min-width: 0; overflow-wrap: anywhere; }
-.track-title small { display: block; color: var(--muted); font-size: var(--size-note); }
+.track-card small { display: block; color: var(--muted); font-size: var(--size-note); }
 .track-card > .icon-btn { color: var(--muted); }
 .rename-form { display: flex; flex-wrap: wrap; gap: 8px; }
-.rename-form > .input { flex-basis: 100%; }
+/* Always there, so a screen reader says what appears in it; without room of its own while it is empty. */
+.track-card small:empty { position: absolute; }
+.rename-form > .input, .rename-form > small { flex-basis: 100%; }
 .track-menu { display: none; }
 .track-menu.open {
   display: flex;
@@ -1540,7 +1547,6 @@ body.stage .now-playing { display: none; }
 .tools-sign-up { max-width: 420px; margin: 24px auto 0; padding: 16px; }
 .tools-sign-up p { margin: 0 0 4px; }
 .tools-sign-up .btn { width: 100%; margin-top: 8px; }
-.metro-tempo .btn { min-width: 48px; min-height: 48px; }
 .metro-beats > button { padding: 0; }
 .tools-page .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 900px) {

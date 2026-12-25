@@ -197,7 +197,8 @@ export default function SongPage() {
   }
 
   const { content, keyUnknown } = shownSheet(song, spelling);
-  const shownKey = spellKey(song.bandKey, song.originalKey, spelling) || "?";
+  const bandKey = spellKey(song.bandKey, song.originalKey, spelling);
+  const shownKey = bandKey || "?";
   const showsFlats = usesFlats(spelling);
   const source = webLinkFrom(song.sourceUrl ?? "");
   // An older copy may lack these: that reads as not filled in, so no tempo and no players.
@@ -258,7 +259,7 @@ export default function SongPage() {
         </p>
       )}
       <p className="song-info">
-        <span className={shownKey === "?" ? "key-chip unknown" : "key-chip"}>Key: <strong>{shownKey}</strong></span>
+        <span className={bandKey ? "key-chip" : "key-chip unknown"}>Key: <strong>{shownKey}</strong></span>
         <span className="info-chip">{song.capo > 0 ? `Capo: ${song.capo}` : "No capo"}</span>
         {source && <ExternalLink href={source}>Source</ExternalLink>}
       </p>
