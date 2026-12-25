@@ -22,7 +22,7 @@ Each **HQ** has a **calendar**. Bands plan their rehearsals and other **events**
 
 ### Events
 
-- Any **member** can add, change and delete events, with the usual **conflict** notice and Reload when someone else changed one first.
+- Any **member** can add, change and delete events. A change gets the usual **conflict** notice and Reload when someone else changed the event first; deleting, as with a gig, doesn't check for that.
 - Needed: a title (at most 100 characters), a **category** and a date. Optional: a start, an end, a location (at most 200) and notes (at most 2000).
 - An event without a start is all day.
 - An end earlier than the start is after midnight, shown as "the next day". An end equal to the start is refused: "The end is the same as the start.". An event has one date, no end date and no time zone.
