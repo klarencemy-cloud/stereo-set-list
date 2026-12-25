@@ -18,7 +18,7 @@ import { gigSongIds, songCountText } from "../components/gigSongs";
 import { stageEntry } from "../components/songInGig";
 import { ChevronRightIcon, MonitorIcon, PlusIcon } from "../components/Icons";
 import type { PlaylistTrack } from "../../shared/playlist";
-import { songsThatFit } from "../../shared/setlist";
+import { songsOver } from "../../shared/setlist";
 import type { Gig, GigInput, SetlistItem, SongSummary } from "../../shared/types";
 
 /** The setlist a new gig starts with. */
@@ -44,7 +44,7 @@ export default function GigsPage() {
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverError, setCoverError] = useState("");
   const [showPast, setShowPast] = useState(false);
-  const tooManyTicked = showPlaylist && ticked.length > songsThatFit(EMPTY_SETLIST);
+  const tooManyTicked = showPlaylist && songsOver(ticked.length, EMPTY_SETLIST) > 0;
   const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
 
   function openPlaylist() {

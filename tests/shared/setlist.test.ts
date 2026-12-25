@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromSongIds, itemKey, moveItem, reorderByKeys, setlistOf, songIdsOf, songsThatFit } from "../../src/shared/setlist";
+import { fromSongIds, itemKey, moveItem, reorderByKeys, setlistOf, songIdsOf, songsOver, songsThatFit } from "../../src/shared/setlist";
 import type { SetlistItem } from "../../src/shared/types";
 
 const song = (songId: string, note?: string): SetlistItem =>
@@ -32,6 +32,18 @@ describe("songsThatFit", () => {
     { what: "so many breaks that the 150 items run out first", items: [...songs(80), ...breaks(60)], fits: 10 },
   ])("counts the room in $what", ({ items, fits }) => {
     expect(songsThatFit(items)).toBe(fits);
+  });
+});
+
+describe("songsOver", () => {
+  const nearlyFull = Array.from({ length: 98 }, (_, i) => song(`s${i}`));
+
+  it.each([
+    { more: 0, over: 0 },
+    { more: 2, over: 0 },
+    { more: 5, over: 3 },
+  ])("is $over for $more more songs where two fit", ({ more, over }) => {
+    expect(songsOver(more, nearlyFull)).toBe(over);
   });
 });
 

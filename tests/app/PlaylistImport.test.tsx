@@ -71,6 +71,13 @@ describe("PlaylistImport", () => {
     expect(last()).toEqual([{ title: "Yellow", artist: "Coldplay" }]);
   });
 
+  it("says a full setlist is full, instead of asking to untick songs", async () => {
+    const full = Array.from({ length: 100 }, (_, i) => inSetlist(`full${i}`)).flat();
+    renderIt({ setlist: full });
+    await load([{ title: "Yellow", artist: "Coldplay" }]);
+    expect(screen.getByRole("status")).toHaveTextContent(/^This setlist is full, so no more songs fit\.$/);
+  });
+
   it("shows a repeated track once", async () => {
     renderIt();
     await load([{ title: "Yellow", artist: "Coldplay" }, { title: "yellow", artist: "Coldplay" }]);

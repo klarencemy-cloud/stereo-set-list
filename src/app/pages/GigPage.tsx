@@ -19,7 +19,7 @@ import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
 import { loadGigAndSongs, loadSong, peekGig, peekGigAndSongs, rememberGig } from "../songCache";
 import { peekList, refreshList } from "../listCache";
-import { setlistOf, songIdsOf, songsThatFit } from "../../shared/setlist";
+import { setlistOf, songIdsOf, songsOver } from "../../shared/setlist";
 import { usePanelFocus } from "../components/usePanelFocus";
 import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
@@ -121,7 +121,7 @@ export default function GigPage() {
   const byId = new Map(songs.map((s) => [s.id, s]));
   const items = setlist.filter((item) => item.type === "break" || byId.has(item.songId));
   const ids = songIdsOf(items);
-  const canAddTicked = ticked.length > 0 && ticked.length <= songsThatFit(setlist);
+  const canAddTicked = ticked.length > 0 && songsOver(ticked.length, setlist) === 0;
 
   // The editor works on a draft: nothing is saved until Save setlist, and Cancel throws the draft away.
   const editorItems = draft ?? setlist;

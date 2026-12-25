@@ -17,6 +17,11 @@ export function songsThatFit(items: SetlistItem[]): number {
   return Math.max(0, Math.min(LIMITS.gigSongs - songIdsOf(items).length, LIMITS.setlistItems - items.length));
 }
 
+/** How many of `more` new songs are too many for a setlist: 0 when they all fit. */
+export function songsOver(more: number, items: SetlistItem[]): number {
+  return Math.max(0, more - songsThatFit(items));
+}
+
 /**
  * Rebuilds a setlist from a bare list of song ids (what an old client sends): that order,
  * each kept song's note preserved, breaks dropped.

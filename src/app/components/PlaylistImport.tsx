@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { failureOf } from "../noSignal";
 import { SPOTIFY_PAGE_TRACKS, parseTrackList, songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistResult, type PlaylistTrack } from "../../shared/playlist";
-import { songIdsOf, songsThatFit } from "../../shared/setlist";
+import { songIdsOf, songsOver, songsThatFit } from "../../shared/setlist";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import { songCountText } from "./gigSongs";
 
@@ -20,13 +20,15 @@ interface Props {
 
 /** What is said while more songs are ticked than the setlist has room for. */
 function tooManyText(tickedCount: number, setlist: SetlistItem[]): string {
+  const over = songsOver(tickedCount, setlist);
+  if (over === 0) return "";
   const room = songsThatFit(setlist);
-  if (tickedCount <= room) return "";
+  if (room === 0) return "This setlist is full, so no more songs fit.";
   const fits =
     setlist.length === 0
       ? `A setlist can hold ${songCountText(room)}.`
       : `Only ${room} more ${room === 1 ? "song fits" : "songs fit"} in this setlist.`;
-  return `${fits} Untick ${songCountText(tickedCount - room)} to go on.`;
+  return `${fits} Untick ${songCountText(over)} to go on.`;
 }
 
 type Status = "in setlist" | "in Songs" | "new";
