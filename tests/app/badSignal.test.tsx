@@ -10,10 +10,12 @@ import GigPage from "../../src/app/pages/GigPage";
 import GigsPage from "../../src/app/pages/GigsPage";
 import TracksPage from "../../src/app/pages/TracksPage";
 import { clearSongCache } from "../../src/app/songCache";
+import { MAX_AUDIO_BYTES } from "../../src/shared/types";
 
 // Only the network is made up here: what api.ts makes of a bad answer is part of what is tested.
 type Answer = () => Promise<Response>;
 const ok = (body: unknown): Answer => async () => new Response(JSON.stringify(body), { status: 200 });
+const refuses: Answer = async () => new Response('{"message":"Server is down"}', { status: 500 });
 let answers: Record<string, Answer>;
 
 const recording = { id: "t1", title: "Demo", size: 3, parts: 1, uploadedParts: 1, createdAt: "x" };
@@ -62,6 +64,7 @@ beforeEach(() => {
     "GET /api/hq/h1/gigs": ok([]),
     "GET /api/hq/h1/songs": ok([]),
     "GET /api/hq/h1/gigs/g1": ok(gig),
+    "GET /api/hq/h1/gigs/g2": ok({ ...gig, id: "g2", name: "Club" }),
   };
   vi.stubGlobal("fetch", vi.fn((path: string, init?: RequestInit) => answers[`${init?.method ?? "GET"} ${path}`]()));
   vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -95,9 +98,32 @@ describe("an answer that comes after leaving the page", () => {
   });
 });
 
+describe("deleting a gig, then going straight to another one", () => {
+  it.each([
+    { how: "worked", answer: ok({}) },
+    { how: "failed", answer: refuses },
+  ])("leaves the other gig and its unsaved changes alone when it $how", async ({ answer }) => {
+    const arrive = slowly("DELETE /api/hq/h1/gigs/g1", answer);
+    const router = open("/gigs/g1");
+    await press("Delete gig");
+    await act(() => router.navigate("/gigs/g2"));
+    await screen.findByRole("heading", { name: "Club" });
+    await press("Edit details");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Club night" } });
+    await arrive();
+    expect(router.state.location.pathname).toBe("/gigs/g2");
+    expect(screen.getByLabelText("Name")).toHaveValue("Club night");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    vi.mocked(window.confirm).mockClear().mockReturnValue(false);
+    await act(() => router.navigate("/form"));
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(router.state.location.pathname).toBe("/gigs/g2");
+  });
+});
+
 describe("Cancel on the New gig form", () => {
   it("is off while the gig is being created, and works again after a failure, with what was typed", async () => {
-    const arrive = slowly("POST /api/hq/h1/gigs", async () => new Response(JSON.stringify({ message: "Server is down" }), { status: 500 }));
+    const arrive = slowly("POST /api/hq/h1/gigs", refuses);
     open("/");
     await createGig();
     const cancel = screen.getByRole("button", { name: "Cancel" });
@@ -106,6 +132,9 @@ describe("Cancel on the New gig form", () => {
     await waitFor(() => expect(cancel).toBeEnabled());
     expect(screen.getByRole("alert")).toHaveTextContent("Server is down");
     expect(screen.getByLabelText("Name")).toHaveValue("Pub");
+    expect(screen.getByLabelText("Date")).toHaveValue("2099-12-31");
+    fireEvent.click(cancel);
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
   });
 });
 
@@ -136,7 +165,6 @@ async function loadPlaylist() {
 }
 
 const audio = "GET /api/hq/h1/tracks/t1/parts/0";
-const refuses: Answer = async () => new Response('{"message":"Server is down"}', { status: 500 });
 const usual = "Something went wrong. Try again.";
 const actions = [
   { toDo: "upload a recording", at: "/tracks", request: "POST /api/hq/h1/tracks", start: () => pick(new File(["abc"], "new.mp3", { type: "audio/mpeg" })) },
@@ -166,7 +194,7 @@ describe.each(actions)("$toDo, at $at", ({ toDo, at, request, start, reads = "js
 describe("a recording the site won't take", () => {
   it.each([
     { file: new File(["abc"], "a.wav", { type: "audio/wav" }), says: "Only mp3 files" },
-    { file: new File([new Uint8Array(26_214_401)], "long.mp3", { type: "audio/mpeg" }), says: "That file is over 25 MB" },
+    { file: new File([new Uint8Array(MAX_AUDIO_BYTES + 1)], "long.mp3", { type: "audio/mpeg" }), says: "That file is over 25 MB" },
   ])("says why: $says", async ({ file, says }) => {
     open("/tracks");
     await pick(file);

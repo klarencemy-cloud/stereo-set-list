@@ -40,6 +40,9 @@ export default function GigPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const here = useHere();
+  // Another gig can open on this same page.
+  const openId = useRef(id);
+  openId.current = id;
   const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
   // Importing, deleting, or a details form left blank. Load and save errors (and any conflict) are shown's own.
   const [error, setError] = useState("");
@@ -284,13 +287,14 @@ export default function GigPage() {
 
   async function removeGig() {
     if (!gig || !window.confirm(`Delete "${gig.name}"? This cannot be undone.`)) return;
+    const left = () => !here.current || openId.current !== gig.id;
     try {
       await api.deleteGig(gig.id);
-      if (!here.current) return;
+      if (left()) return;
       allowNavigation();
       navigate(backTo);
     } catch (e) {
-      setError(messageOf(e, "Could not delete the gig."));
+      if (!left()) setError(messageOf(e, "Could not delete the gig."));
     }
   }
 

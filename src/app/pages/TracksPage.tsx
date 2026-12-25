@@ -7,6 +7,7 @@ import { downloadTrack, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
+import { useSend } from "../components/useSend";
 import { explain } from "../components/useSure";
 import { useNowPlaying } from "../components/NowPlaying";
 import { TracksSkeleton } from "../components/Skeleton";
@@ -18,9 +19,8 @@ export default function TracksPage() {
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [uploadError, setUploadError] = useState("");
+  const { busy: uploading, error: uploadError, send } = useSend();
   const [loadingId, setLoadingId] = useState("");
   const [openingId, setOpeningId] = useState("");
   const [renamingId, setRenamingId] = useState("");
@@ -35,25 +35,23 @@ export default function TracksPage() {
   // The title we filled in from a file name; only that (or an empty title) may be replaced by a later pick.
   const autoTitle = useRef("");
 
-  const onUpload = async (e: React.FormEvent) => {
+  const onUpload = (e: React.FormEvent) => {
     e.preventDefault();
     if (!file || !title.trim() || uploading) return;
-    setUploadError("");
-    setUploading(true);
     setProgress(0);
-    try {
-      const track = await uploadTrack(file, title.trim(), setProgress);
-      setTitle("");
-      setFile(null);
-      autoTitle.current = "";
-      if (fileInput.current) fileInput.current.value = "";
-      changeList("tracks", (rows) => [track, ...withoutRow(rows, track.id)]);
-      await reload();
-    } catch (err) {
-      setUploadError(explain(err) ?? failureOf(err, "upload a recording"));
-    } finally {
-      setUploading(false);
-    }
+    void send({
+      toDo: "upload a recording",
+      explain,
+      work: async () => {
+        const track = await uploadTrack(file, title.trim(), setProgress);
+        setTitle("");
+        setFile(null);
+        autoTitle.current = "";
+        if (fileInput.current) fileInput.current.value = "";
+        changeList("tracks", (rows) => [track, ...withoutRow(rows, track.id)]);
+        await reload();
+      },
+    });
   };
 
   const onPlay = (t: Track) => {

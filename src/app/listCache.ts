@@ -173,6 +173,8 @@ export function useList<N extends ListName>(name: N): ListState<Lists[N]> {
     return () => void openPages[name].delete(page);
   }, [name, ask]);
 
+  const fail = useCallback((e: unknown) => setError(failureOf(e, toSee[name])), [name]);
+
   const reload = useCallback(() => {
     const show = ask();
     return refreshList(name).then(
@@ -180,12 +182,12 @@ export function useList<N extends ListName>(name: N): ListState<Lists[N]> {
         show(rows);
         setError("");
       },
-      (e) => setError(failureOf(e, toSee[name])),
+      fail,
     );
   }, [name, ask]);
 
   useEffect(
-    () => showThenRefresh(peekList(name), () => loadList(name), ask(), (e) => setError(failureOf(e, toSee[name]))),
+    () => showThenRefresh(peekList(name), () => loadList(name), ask(), fail),
     [name, ask],
   );
 
