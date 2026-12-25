@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { failureOf } from "../noSignal";
 import { SPOTIFY_PAGE_TRACKS, parseTrackList, songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistResult, type PlaylistTrack } from "../../shared/playlist";
-import { songIdsOf, songsOver, songsThatFit } from "../../shared/setlist";
+import { songIdsOf } from "../../shared/setlist";
 import type { SetlistItem, SongSummary } from "../../shared/types";
-import { songCountText } from "./gigSongs";
+import TooManySongs from "./TooManySongs";
 
 interface Props {
   /** Every song, to mark the tracks that are already in the Songs list. */
@@ -16,19 +16,6 @@ interface Props {
   /** Called with the loaded playlist's cover picture, or "" when there is none (or a pasted list is used instead). */
   onCover?: (url: string) => void;
   disabled?: boolean;
-}
-
-/** What is said while more songs are ticked than the setlist has room for. */
-function tooManyText(tickedCount: number, setlist: SetlistItem[]): string {
-  const over = songsOver(tickedCount, setlist);
-  if (over === 0) return "";
-  const room = songsThatFit(setlist);
-  if (room === 0) return "This setlist is full, so no more songs fit.";
-  const fits =
-    setlist.length === 0
-      ? `A setlist can hold ${songCountText(room)}.`
-      : `Only ${room} more ${room === 1 ? "song fits" : "songs fit"} in this setlist.`;
-  return `${fits} Untick ${songCountText(over)} to go on.`;
 }
 
 type Status = "in setlist" | "in Songs" | "new";
@@ -64,8 +51,6 @@ export default function PlaylistImport({ songs, setlist, onTicked, onCover, disa
     () => tracks.filter((t) => statusOf(t) !== "in setlist" && !unticked.has(songMatchKey(t.title, t.artist))),
     [tracks, statusOf, unticked],
   );
-
-  const tooMany = tooManyText(ticked.length, setlist);
 
   // Parents pass new functions and setlists on every render, so report only when the ticked tracks
   // themselves change; otherwise a parent that stores them would re-render us forever.
@@ -170,8 +155,7 @@ export default function PlaylistImport({ songs, setlist, onTicked, onCover, disa
           })}
         </ul>
       )}
-      {/* Always there, so a screen reader reads the words when they come. */}
-      <div role="status">{tooMany && <p className="error">{tooMany}</p>}</div>
+      <TooManySongs tickedCount={ticked.length} setlist={setlist} />
     </div>
   );
 }

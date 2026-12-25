@@ -136,6 +136,21 @@ describe("GigPage playlist import", () => {
     expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled();
   });
 
+  it("counts the songs taken out in Edit setlist, not saved yet, when more are added", async () => {
+    const others = Array.from({ length: 99 }, (_, i) => mk(`o${i}`, `Other ${i}`, "C"));
+    mocked.listSongs.mockResolvedValue([...songs, ...others]);
+    mocked.getGig.mockResolvedValue({ ...gig, setlist: sl("s1", ...others.map((s) => s.id)) });
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Gamma/ }));
+    expect(screen.getByText("This setlist is full, so no more songs fit.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add 1 song" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Other 0" }));
+    expect(screen.queryByText(/no more songs fit/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled();
+  });
+
   it("adds nothing while the ticked songs don't fit in the setlist, and says how many do", async () => {
     // Alpha and Beta are in the setlist, with 96 other songs: room for two more.
     const others = Array.from({ length: 96 }, (_, i) => mk(`o${i}`, `Other ${i}`, "C"));

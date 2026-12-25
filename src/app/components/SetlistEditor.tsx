@@ -110,6 +110,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
       <h3 className="add-songs-heading">Add songs</h3>
       <AddSongsPicker
         songs={available}
+        setlist={items}
         busy={busy}
         onAdd={(ids) => onChange([...items, ...ids.map((songId): SetlistItem => ({ type: "song", songId }))])}
       />
