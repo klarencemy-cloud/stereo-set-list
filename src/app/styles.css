@@ -493,7 +493,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
 }
-.chip {
+.chip, .reference-videos-bar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -595,11 +595,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .full-song-hint { margin: 8px 0 0; }
 /* Reference videos: the same card spacing and rounding as the original recording above. */
 .reference-videos { margin: 0 0 12px; }
-.reference-videos-bar {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 16px;
-  border-radius: var(--radius-button); border: 1px solid var(--outline); background: var(--surface); color: var(--text);
-  font: inherit; font-weight: 500; text-align: left; cursor: pointer;
-}
+.reference-videos-bar { justify-content: flex-start; gap: 8px; width: 100%; font-size: inherit; text-align: left; }
 .reference-video-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 /* A long YouTube title is cut short on its chip; the edit form is where to shorten it. */
 .reference-video-chips .chip { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: inline-block; line-height: 42px; }
