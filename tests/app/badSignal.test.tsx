@@ -11,6 +11,7 @@ import GigsPage from "../../src/app/pages/GigsPage";
 import TracksPage from "../../src/app/pages/TracksPage";
 import { clearSongCache } from "../../src/app/songCache";
 import { MAX_AUDIO_BYTES } from "../../src/shared/types";
+import { later } from "./later";
 
 // Only the network is made up here: what api.ts makes of a bad answer is part of what is tested.
 type Answer = () => Promise<Response>;
@@ -23,14 +24,13 @@ const gig = { id: "g1", name: "Pub", date: "2099-12-31", setlist: [], songIds: [
 
 /** The answer to `request` comes only when what this returns is called. */
 function slowly(request: string, answer: Answer): () => Promise<void> {
-  let arrive!: () => void;
-  const arrived = new Promise<void>((resolve) => (arrive = resolve));
-  answers[request] = () => arrived.then(answer);
-  return () =>
-    act(async () => {
-      arrive();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+  const { promise, answer: arrive } = later<void>();
+  answers[request] = () => promise.then(answer);
+  return async () => {
+    await arrive();
+    // Reading the answer, and what the page does with it, takes longer.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+  };
 }
 
 function HalfFilledForm() {
@@ -174,6 +174,7 @@ const actions = [
   { toDo: "delete a song", at: "/tracks", request: "DELETE /api/hq/h1/tracks/t1", start: () => press("Delete Demo"), reads: "nothing" },
   { toDo: "download a recording", at: "/player", request: "GET /api/hq/h1/tracks/t1", start: () => press("Download") },
   { toDo: "load a playlist", at: "/import", request: "POST /api/playlist", start: loadPlaylist },
+  { toDo: "create a gig", at: "/", request: "POST /api/hq/h1/gigs", start: createGig },
 ];
 
 describe.each(actions)("$toDo, at $at", ({ toDo, at, request, start, reads = "json" }) => {

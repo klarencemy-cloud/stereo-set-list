@@ -10,13 +10,14 @@ Two suspected faults from the architecture review. Both reproduced against `741a
 
 ## Decisions
 
-1. **After leaving, nothing moves and nothing is said**, whether it worked or failed. The three pages use `useHere`, as `EventFormPage` does; on `GigPage` before `allowNavigation()` too.
+1. **After leaving, nothing moves and nothing is said**, whether it worked or failed. The three pages use `useHere`, as `EventFormPage` does; on `GigPage`, where another gig can open on the same page, through `stillOpen` of `useShownRecord`, before `allowNavigation()` too.
 2. **Cancel on the New gig form is off from Create gig until the answer.** After a failure it works again, and everything typed is still there.
-3. **The four places use `failureOf`.** After "You need a connection to":
+3. **The places below use `failureOf`.** After "You need a connection to":
    - lists: "see the songs", "see the gigs", "see the original songs", "see the events", "see the categories"
    - `TracksPage`: "upload a recording", "download a recording", "rename a song", "open a song", "delete a song"
    - `TrackPlayer`: "download a recording"
    - `PlaylistImport`: "load a playlist"
+   - `GigsPage`: "create a gig" (added after the review of PR #81, so the page speaks with one voice)
 4. **The upload's own refusals stay word for word** ("Only mp3 files", "That file is over 25 MB"), through the existing `Told` and `explain`.
 
 The site's own reasons still show as they are.

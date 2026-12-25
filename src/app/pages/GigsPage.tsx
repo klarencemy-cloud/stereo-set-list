@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, messageOf } from "../api";
+import { api } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
+import { failureOf } from "../noSignal";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import PlaylistImport from "../components/PlaylistImport";
@@ -77,7 +78,7 @@ export default function GigsPage() {
       const gig = await api.createGig(input);
       if (here.current) navigate(`/gigs/${gig.id}`);
     } catch (err) {
-      setFormError(messageOf(err, "Could not create the gig."));
+      setFormError(failureOf(err, "create a gig"));
       setSaving(false);
     }
   }
