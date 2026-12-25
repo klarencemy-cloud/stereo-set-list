@@ -15,6 +15,12 @@ What's new on Stereo Set, newest first.
 - **A time wheel** for choosing times, in steps of five minutes.
 - **The calendar opens with no signal** and shows what your phone last loaded. Changing it needs internet.
 
+### Fixed
+
+- **You stay where you are.** Going to another page while a gig was being created or deleted, or an original song was being opened, could pull you away from it a moment later.
+- **Cancel waits while a gig is being created**, since the gig would be made anyway. If it fails, Cancel works again and what you typed is still there.
+- **Plain words when the connection drops halfway.** The lists, original songs and playlists could show a technical message.
+
 ## 2026-12-24: Accounts, and an HQ for your band
 
 ### Added

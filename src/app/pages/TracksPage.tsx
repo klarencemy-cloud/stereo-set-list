@@ -2,10 +2,12 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { changeList, useList, withRowIfThere, withoutRow } from "../listCache";
+import { failureOf } from "../noSignal";
 import { downloadTrack, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
+import { explain } from "../components/useSure";
 import { useNowPlaying } from "../components/NowPlaying";
 import { TracksSkeleton } from "../components/Skeleton";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
@@ -48,7 +50,7 @@ export default function TracksPage() {
       changeList("tracks", (rows) => [track, ...withoutRow(rows, track.id)]);
       await reload();
     } catch (err) {
-      setUploadError((err as Error).message);
+      setUploadError(explain(err) ?? failureOf(err, "upload a recording"));
     } finally {
       setUploading(false);
     }
@@ -65,7 +67,7 @@ export default function TracksPage() {
     try {
       await downloadTrack(t);
     } catch (err) {
-      setError((err as Error).message);
+      setError(failureOf(err, "download a recording"));
     } finally {
       setLoadingId("");
     }
@@ -83,7 +85,7 @@ export default function TracksPage() {
       player.retitle(t.id, updated.title);
       setRenamingId("");
     } catch (err) {
-      setError((err as Error).message);
+      setError(failureOf(err, "rename a song"));
     }
   };
 
@@ -95,7 +97,7 @@ export default function TracksPage() {
       const song = await api.linkTrackSong(t.id);
       if (here.current) navigate(`/songs/${song.id}`);
     } catch (err) {
-      setError((err as Error).message);
+      setError(failureOf(err, "open a song"));
       setOpeningId("");
     }
   };
@@ -108,7 +110,7 @@ export default function TracksPage() {
       changeList("tracks", (rows) => withoutRow(rows, t.id));
       await reload();
     } catch (err) {
-      setError((err as Error).message);
+      setError(failureOf(err, "delete a song"));
     }
   };
 

@@ -32,6 +32,8 @@ const ALLOWED: { text: string; word: string; why: string }[] = [
   { text: "Fit text to the screen", word: "screen", why: "the phone's screen, not a stage slide" },
   { text: "Download", word: "Download", why: "saves the band recording's file (the song page), not the stage PDF" },
   { text: "Download …", word: "Download", why: "saves the band recording's file (Original Songs), not the stage PDF" },
+  { text: "download a recording", word: "Download", why: "saves the band recording's file, not the stage PDF" },
+  { text: "see the original songs", word: "the original", why: "part of \"original songs\" (Original song), not one song's original recording" },
   { text: "Download PDF", word: "Download", why: "the print editor's lyric or floor sheet, not the stage PDF" },
 ];
 
