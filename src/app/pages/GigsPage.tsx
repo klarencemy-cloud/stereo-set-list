@@ -20,6 +20,7 @@ import { ChevronRightIcon, MonitorIcon, PlusIcon } from "../components/Icons";
 import type { PlaylistTrack } from "../../shared/playlist";
 import { songsOver } from "../../shared/setlist";
 import type { Gig, GigInput, SetlistItem, SongSummary } from "../../shared/types";
+import Note from "../components/Note";
 
 /** What the ticked songs have to fit in: a new gig has nothing in its setlist yet. */
 const EMPTY_SETLIST: SetlistItem[] = [];
@@ -116,7 +117,7 @@ export default function GigsPage() {
               onError={setCoverError}
             />
           </div>
-          {coverError && <p className="error" role="alert">{coverError}</p>}
+          <Note kind="bad">{coverError}</Note>
           <label className="field">
             Name
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -131,14 +132,14 @@ export default function GigsPage() {
           ) : (
             <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
           )}
-          {formError && <p className="error" role="alert">{formError}</p>}
+          <Note kind="bad">{formError}</Note>
           <div className="row">
             <button type="button" className="btn" disabled={saving} onClick={() => setCreating(false)}>Cancel</button>
             <button type="submit" className="btn primary" disabled={saving || reading || tooManyTicked}>Create gig</button>
           </div>
         </form>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {gigs === null && !error && <GigsSkeleton />}
       {gigs !== null && gigs.length === 0 && <p className="muted">No gigs yet. Add the first one.</p>}
       {gigs !== null && gigs.length > 0 && (

@@ -4,7 +4,6 @@ import { INVITE_TIME, tidyInviteCode, type HqSummary, type InviteView } from "..
 import { ApiError, api, saysLoggedOut } from "../api";
 import BoxPage from "../components/BoxPage";
 import HqPhoto from "../components/HqPhoto";
-import { InfoIcon } from "../components/Icons";
 import { Field, SendForm } from "../components/LoginParts";
 import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
@@ -16,6 +15,7 @@ import { CANT_SWITCH, currentHqId } from "../hq";
 import { addHq, checkedMe, memoryMe, useLoss, useMe } from "../me";
 import { explain, failureOf } from "../noSignal";
 import WelcomePage, { type LoginState } from "./WelcomePage";
+import Note from "../components/Note";
 
 function EnterCode() {
   const boxes = useBoxes();
@@ -127,7 +127,7 @@ function Invite({ code }: { code: string | null }) {
   if (stuck) {
     return (
       <BoxPage title={`You're in ${stuck.hq.name}`}>
-        <p className="error" role="alert">{CANT_SWITCH}</p>
+        <Note kind="bad">{CANT_SWITCH}</Note>
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => open(stuck.hq, stuck.joined)}>
             Open {stuck.hq.name}
@@ -154,7 +154,7 @@ function Invite({ code }: { code: string | null }) {
   if (found.is === "failed") {
     return (
       <BoxPage title="Can't open this invite">
-        <p className="error" role="alert">{found.says}</p>
+        <Note kind="bad">{found.says}</Note>
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => void look()}>
             Try again
@@ -175,7 +175,7 @@ function Invite({ code }: { code: string | null }) {
         <small className="muted">{invite.members === 1 ? "1 member" : `${invite.members} members`}</small>
       </p>
       <p>You'll see the band's gigs, songs and recordings, and can add your own.</p>
-      {sending.error && <p className="error" role="alert">{sending.error}</p>}
+      <Note kind="bad">{sending.error}</Note>
       <div className="actions">
         {person ? (
           <>
@@ -198,10 +198,7 @@ function Invite({ code }: { code: string | null }) {
         )}
       </div>
       {!person && (
-        <p className="box-hint">
-          <InfoIcon />
-          <span>Opened this inside Messenger or Facebook? Open it in Chrome or Safari first, or Google login may not work.</span>
-        </p>
+        <Note>Opened this inside Messenger or Facebook? Open it in Chrome or Safari first, or Google login may not work.</Note>
       )}
     </BoxPage>
   );

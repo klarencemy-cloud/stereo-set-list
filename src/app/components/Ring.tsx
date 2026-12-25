@@ -1,0 +1,37 @@
+import type { ReactNode } from "react";
+
+interface Props {
+  /** What the ring says, for a screen reader: it reads this and not what is drawn inside. */
+  label: string;
+  /** From 0 (empty) to 1 (full), for a ring that fills up. */
+  progress?: number;
+  /** Drawn in the middle: a number in <b>, with words under it in <small>, or an icon. */
+  children?: ReactNode;
+}
+
+/** The logo's broken ring, around a number, or filling up. Its size is the --ring of what it is in. */
+export default function Ring({ label, progress, children }: Props) {
+  if (progress === undefined) {
+    return (
+      <div className="ring" role="img" aria-label={label}>
+        <svg viewBox="38 38 438 438" aria-hidden="true" focusable="false">
+          <path className="ring-line" strokeWidth="32" d="M226 60A200 200 0 0 0 176 440M357 85A200 200 0 0 1 220 456" />
+        </svg>
+        <div className="ring-in">{children}</div>
+      </div>
+    );
+  }
+  const percent = Math.round(Math.min(1, Math.max(0, progress || 0)) * 100);
+  const circle = "M50 8A42 42 0 0 1 50 92A42 42 0 0 1 50 8";
+  return (
+    <div className="ring" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+        <g strokeWidth="9" transform="rotate(20 50 50)">
+          <path className="ring-track" d={circle} />
+          <path className="ring-line ring-fill" pathLength={100} strokeDasharray={`${percent} 100`} d={circle} />
+        </g>
+      </svg>
+      <div className="ring-in">{children}</div>
+    </div>
+  );
+}

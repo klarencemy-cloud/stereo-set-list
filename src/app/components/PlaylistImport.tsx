@@ -5,6 +5,7 @@ import { SPOTIFY_PAGE_TRACKS, parseTrackList, songMatchKey, songsByMatchKey, uni
 import { songIdsOf } from "../../shared/setlist";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import TooManySongs from "./TooManySongs";
+import Note from "./Note";
 
 interface Props {
   /** Every song, to mark the tracks that are already in the Songs list. */
@@ -116,7 +117,7 @@ export default function PlaylistImport({ songs, setlist, onTicked, onCover, disa
           </button>
         )}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {pasting && (
         <label className="field">
           Paste track list

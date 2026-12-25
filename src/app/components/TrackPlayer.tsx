@@ -5,6 +5,7 @@ import { downloadTrack, trackAudioUrl } from "../upload";
 import AudioCard from "./AudioCard";
 import { useNowPlaying } from "./NowPlaying";
 import { useHere } from "./useHere";
+import Note from "./Note";
 
 /**
  * A band recording's Play and Download on its song page. It plays here, in the same card as Now playing, but only
@@ -48,7 +49,7 @@ export default function TrackPlayer({ trackId }: { trackId: string }) {
           {busy ? "Downloading…" : "Download"}
         </button>
       </div>
-      {error && <p role="alert" className="error">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {plays > 0 && (
         <AudioCard key={plays} label="Recording" url={trackAudioUrl(trackId)} onClose={() => setPlays(0)} />
       )}

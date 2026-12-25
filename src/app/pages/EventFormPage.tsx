@@ -21,6 +21,7 @@ import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend } from "../components/useSend";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
+import Note from "../components/Note";
 
 /** What is still wrong with one of the boxes. */
 type Problem = "title" | "date" | "end" | "newCategory";
@@ -113,20 +114,24 @@ function EventFormFor({ id }: {
         {bar(null)}
         {!missing && <EventFormSkeleton />}
         {missing && (
-          <>
-            <p className="error" role="alert">{missing}</p>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setLoadError("");
-                setAttempt(attempt + 1);
-                if (!categories) void reloadCategories();
-              }}
-            >
-              Try again
-            </button>
-          </>
+          <Note
+            kind="bad"
+            action={
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setLoadError("");
+                  setAttempt(attempt + 1);
+                  if (!categories) void reloadCategories();
+                }}
+              >
+                Try again
+              </button>
+            }
+          >
+            {missing}
+          </Note>
         )}
       </main>
     );

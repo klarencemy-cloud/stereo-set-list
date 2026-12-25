@@ -3,7 +3,7 @@ import { songsOver } from "../../shared/setlist";
 import { matchesSearch } from "../../shared/songSearch";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import TooManySongs from "./TooManySongs";
-import { shownBandKey } from "./useSpelling";
+import KeyChip from "./KeyChip";
 
 interface Props {
   /** Songs not in the setlist yet, sorted by title. */
@@ -51,7 +51,8 @@ export default function AddSongsPicker({ songs, setlist, busy, onAdd }: Props) {
           <li key={s.id}>
             <label className="add-songs-row">
               <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-              <span>{s.bandKey ? `${s.title} — ${shownBandKey(s)}` : s.title}</span>
+              <span>{s.title}</span>
+              <KeyChip song={s} before=" — " />
               {s.hasChords === false && <span className="badge muted">No chords yet</span>}
             </label>
           </li>

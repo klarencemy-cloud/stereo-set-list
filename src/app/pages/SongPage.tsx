@@ -45,6 +45,7 @@ import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
 import { fillMissingFields, shownSheet } from "../../shared/song";
 import { webLinkFrom } from "../../shared/webLink";
+import Note from "../components/Note";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 
@@ -190,7 +191,7 @@ export default function SongPage() {
       <main className="page song-page">
         {exitStage}
         <div className="page-bar">{backLink}</div>
-        {shown.loadError ? <p role="alert" className="error">{shown.loadError}</p> : <SongSkeleton />}
+        {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <SongSkeleton />}
       </main>
     );
   }
@@ -333,7 +334,7 @@ export default function SongPage() {
           }}
         />
       )}
-      {printer.error && <p role="alert" className="error">{printer.error}</p>}
+      <Note kind="bad">{printer.error}</Note>
       {showMetronome && (
         <SongMetronome
           song={song}
@@ -344,7 +345,7 @@ export default function SongPage() {
       )}
       {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
       <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />
-      {error && <p role="alert" className="error">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
       {/* The players live in the Listen sheet, mounted while the song is open (closing only hides it, so a preview
           keeps playing). On stage only the chords show: neither player (stage returns before this). */}

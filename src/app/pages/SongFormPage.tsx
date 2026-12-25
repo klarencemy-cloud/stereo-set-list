@@ -22,6 +22,7 @@ import { MAX_CAPO, type Song } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
 import { isSpotifyShortLink } from "../../shared/spotify";
 import { webLinkFrom } from "../../shared/webLink";
+import Note from "../components/Note";
 
 const ALL_KEYS = KEYS.flatMap((k) => [k, `${k}m`]);
 
@@ -213,12 +214,9 @@ function SongFormFor({ id }: {
       <main className="page song-form">
         {formBar}
         {loadError ? (
-          <>
-            <p className="error" role="alert">{loadError}</p>
-            <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
-              Try again
-            </button>
-          </>
+          <Note kind="bad" action={<button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}>
+            {loadError}
+          </Note>
         ) : (
           <SongFormSkeleton />
         )}
@@ -247,8 +245,8 @@ function SongFormFor({ id }: {
           }}
         />
       )}
-      {sending.error && <p className="error" role="alert">{sending.error}</p>}
-      {importing.error && <p className="error" role="alert">{importing.error}</p>}
+      <Note kind="bad">{sending.error}</Note>
+      <Note kind="bad">{importing.error}</Note>
       {videoLinkLeft && (
         <p className="muted">To save, clear the YouTube link box, or fix the link so its video is added.</p>
       )}

@@ -4,7 +4,7 @@ import type { Me } from "../../shared/hq";
 import { ApiError, api, saysLoggedOut } from "../api";
 import ActionSheet from "../components/ActionSheet";
 import { ChoiceButton } from "../components/ChoiceLink";
-import { InfoIcon } from "../components/Icons";
+import Note from "../components/Note";
 import { Field, SendForm, TextButton } from "../components/LoginParts";
 import { LOG_OUT_HERE } from "../components/logOutHere";
 import Outcome from "../components/Outcome";
@@ -79,19 +79,16 @@ function DeleteAccountSheet({ owned, sending, onDelete, onClose }: { owned: Owne
     >
       <p>You leave every HQ. What you added stays with each band.</p>
       {owned.length > 0 && (
-        <p className="box-hint">
-          <InfoIcon />
-          <span>
-            You own{" "}
-            {owned.map((hq, i) => (
-              <span key={hq.id}>
-                {i > 0 && (i === owned.length - 1 ? " and " : ", ")}
-                <b>{hq.name}</b>
-              </span>
-            ))}
-            . {owned.length > 1 ? "Hand them over or delete them first." : "Hand it over or delete it first."}
-          </span>
-        </p>
+        <Note>
+          You own{" "}
+          {owned.map((hq, i) => (
+            <span key={hq.id}>
+              {i > 0 && (i === owned.length - 1 ? " and " : ", ")}
+              <b>{hq.name}</b>
+            </span>
+          ))}
+          . {owned.length > 1 ? "Hand them over or delete them first." : "Hand it over or delete it first."}
+        </Note>
       )}
     </ActionSheet>
   );

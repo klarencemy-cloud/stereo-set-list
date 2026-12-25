@@ -9,6 +9,7 @@ import { Told, explain } from "../noSignal";
 import { formatDay } from "../formatDate";
 import { CANT_SWITCH, currentHqId, goToHq } from "../hq";
 import { lostHq, useMe } from "../me";
+import Note from "../components/Note";
 
 /** Nothing when this person has no other HQ to go to. */
 function OtherHqButton({ me, primary }: { me: Me; primary: boolean }) {
@@ -17,7 +18,7 @@ function OtherHqButton({ me, primary }: { me: Me; primary: boolean }) {
   if (!other) return null;
   return (
     <>
-      {stuck && <p role="alert" className="error">{CANT_SWITCH}</p>}
+      {stuck && <Note kind="bad">{CANT_SWITCH}</Note>}
       <button type="button" className={primary ? "btn primary" : "btn"} onClick={() => setStuck(!goToHq(other.id))}>
         Go to another HQ
       </button>
@@ -77,7 +78,7 @@ export function DeletedHqPage({ me, hq }: { me: Me; hq: HqSummary }) {
   return (
     <BoxPage title={`${hq.name} was deleted`}>
       {hq.deleted && <p>{whatNow(hq.deleted)}</p>}
-      {sending.error && <p role="alert" className="error">{sending.error}</p>}
+      <Note kind="bad">{sending.error}</Note>
       <div className="actions">
         {canRestore && (
           <button type="button" className="btn primary" disabled={sending.busy} onClick={bringBack}>

@@ -17,6 +17,7 @@ import { Told, explain } from "../noSignal";
 import { enterHq } from "../enterHq";
 import { CANT_SWITCH } from "../hq";
 import { addHq, memoryMe } from "../me";
+import Note from "../components/Note";
 
 const NOT_CREATED = "Your HQ wasn't created. Try again.";
 const CANT_TELL = "We can't tell if your HQ was created. Check again when you have a connection.";
@@ -100,7 +101,7 @@ export default function CreateHqPage() {
     return (
       <BoxPage title={`${made.name} is ready`}>
         {preview}
-        {sending.error && <p className="error" role="alert">{sending.error}</p>}
+        <Note kind="bad">{sending.error}</Note>
         <div className="actions">
           {photoMissing && (
             <button
@@ -137,7 +138,7 @@ export default function CreateHqPage() {
             <CoverButtons hasPhoto={!!photo} busy={sending.busy} onPicked={pick} onRemove={remove} onReading={setReading} onError={setPhotoError} />
             {!photo && <span className="muted">A photo of your band</span>}
           </div>
-          {photoError && <p className="error" role="alert">{photoError}</p>}
+          <Note kind="bad">{photoError}</Note>
         </div>
         <small className="muted">You'll be its owner. Invite the others next.</small>
       </SendForm>

@@ -11,6 +11,7 @@ import { useSend } from "../components/useSend";
 import { useNowPlaying } from "../components/NowPlaying";
 import { TracksSkeleton } from "../components/Skeleton";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
+import Note from "../components/Note";
 
 export default function TracksPage() {
   usePageTitle("Original Songs");
@@ -154,14 +155,14 @@ export default function TracksPage() {
             />
           </label>
           {uploading && <progress className="upload-progress" value={progress} max={1} aria-label="Upload progress" />}
-          {uploadError && <p className="error" role="alert">{uploadError}</p>}
+          <Note kind="bad">{uploadError}</Note>
           <button className="btn primary" type="submit" disabled={uploading || !file || !title.trim()}>
             {uploading ? "Uploading…" : uploadError ? "Retry upload" : "Upload"}
           </button>
         </form>
       )}
 
-      {shownError && <p className="error" role="alert">{shownError}</p>}
+      <Note kind="bad">{shownError}</Note>
       {tracks === null && !shownError && <TracksSkeleton />}
       {tracks !== null && tracks.length === 0 && <p className="muted">No songs yet. Upload the first one.</p>}
       <ul className="track-list">

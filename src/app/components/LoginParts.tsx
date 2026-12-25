@@ -2,7 +2,8 @@ import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { LIMITS, PASSWORD } from "../../shared/types";
 import { api } from "../api";
 import BoxPage from "./BoxPage";
-import FieldError from "./FieldError";
+import Note from "./Note";
+import Outcome from "./Outcome";
 import { MailIcon } from "./Icons";
 import { useBoxes, type Boxes, type Typed } from "./useBoxes";
 import { useSend, type Sending } from "./useSend";
@@ -70,9 +71,7 @@ export function SendForm({ sending, onSend, action, quiet, danger, waits = false
       }}
     >
       {children}
-      {sending.error && <FieldError id={errorId}>{sending.error}</FieldError>}
-      {/* Always there, so what comes into it is read out. */}
-      <p role="status">{sending.said}</p>
+      <Outcome sending={sending} errorId={errorId} />
       <button type="submit" className={danger ? "btn danger" : quiet ? "btn" : "btn primary"} disabled={sending.busy || waits}>
         {action}
       </button>
@@ -106,10 +105,7 @@ export function CheckEmail({ email, join, onOtherEmail, onLogIn }: { email: stri
       <p>
         We sent a link to <strong>{email}</strong>. Open it to finish signing up.
       </p>
-      <p className="box-hint">
-        <MailIcon />
-        <span>Nothing there? Look in Spam, or send it again.</span>
-      </p>
+      <Note icon={<MailIcon />}>Nothing there? Look in Spam, or send it again.</Note>
       <SendForm
         quiet
         sending={sending}

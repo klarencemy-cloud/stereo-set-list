@@ -7,6 +7,7 @@ import { finishLogin } from "../finishLogin";
 import { needConnection } from "../noSignal";
 import BoxPage from "../components/BoxPage";
 import { GoogleIcon, PeopleIcon } from "../components/Icons";
+import Note from "../components/Note";
 import { CheckEmail, EmailField, Field, ForgotPassword, NewPasswordField, SendForm, TextButton } from "../components/LoginParts";
 import PrivacyLink from "../components/PrivacyLink";
 import { useBoxes } from "../components/useBoxes";
@@ -103,12 +104,9 @@ export default function WelcomePage({ invite, start }: { invite?: { code: string
   return (
     <BoxPage title={signingUp ? "Sign up" : "Log in"} intro="Your band's gigs, songs and recordings in one place.">
       {invite && (
-        <p className="box-hint">
-          <PeopleIcon />
-          <span>
-            You're joining <strong>{invite.hqName}</strong>. Log in or sign up and you're in.
-          </span>
-        </p>
+        <Note icon={<PeopleIcon />}>
+          You're joining <strong>{invite.hqName}</strong>. Log in or sign up and you're in.
+        </Note>
       )}
       <div className="seg" role="group" aria-label="Log in or sign up">
         {([["login", "Log in"], ["signup", "Sign up"]] as const).map(([key, label]) => (

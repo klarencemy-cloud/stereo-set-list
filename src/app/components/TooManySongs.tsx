@@ -1,3 +1,4 @@
+import Note from "./Note";
 import { songsOver, songsThatFit } from "../../shared/setlist";
 import type { SetlistItem } from "../../shared/types";
 import { songCountText } from "./gigSongs";
@@ -25,5 +26,5 @@ interface Props {
 export default function TooManySongs({ tickedCount, setlist }: Props) {
   const text = tooManyText(tickedCount, setlist);
   // The box is always there, so a screen reader reads the words when they come.
-  return <div role="status">{text && <p className="error">{text}</p>}</div>;
+  return <div role="status"><Note>{text}</Note></div>;
 }

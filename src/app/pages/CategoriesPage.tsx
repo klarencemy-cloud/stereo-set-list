@@ -15,6 +15,7 @@ import { useOnline } from "../components/useOnline";
 import { usePageSend, type PageSending } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
 import { changeList, useList, withRow, withoutRow } from "../listCache";
+import Note from "../components/Note";
 
 type Sheet = { asks: "add" } | { asks: "edit" | "delete"; category: Category };
 
@@ -57,7 +58,7 @@ export default function CategoriesPage() {
       <p className="muted">Every event has a category. Any member can change them. Gigs don't need one.</p>
       {!online && <OfflineNote />}
       <Outcome sending={at("page")} />
-      {error && <p className="error" role="alert">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {!(categories && events) && !error && <CategoriesSkeleton />}
       {categories && events && (
         <ul className="category-rows" ref={rows}>

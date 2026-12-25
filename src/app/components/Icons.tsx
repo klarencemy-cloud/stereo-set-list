@@ -325,3 +325,86 @@ export function MutedIcon(p: IconProps) {
     </Icon>
   );
 }
+
+export function WarnIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M12 3l10 18H2z" />
+      <path d="M12 10v5M12 18h.01" />
+    </Icon>
+  );
+}
+
+export function OfflineIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M2 8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M9 16a5 5 0 0 1 6 0M12 20h.01" />
+      <path d="M3 3l18 18" />
+    </Icon>
+  );
+}
+
+export function ChevronUpIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M6 15l6-6 6 6" />
+    </Icon>
+  );
+}
+
+export function ChordsIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M5 4h14v17M5 4v17M12 4v17M5 9h14M5 15h14" />
+    </Icon>
+  );
+}
+
+export function MetronomeIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M8 3h8l4 18H4zM12 15l5-9" />
+    </Icon>
+  );
+}
+
+export function PrintIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z" />
+    </Icon>
+  );
+}
+
+export function ImageIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 16l5-5 5 5 3-3 5 5" />
+    </Icon>
+  );
+}
+
+export function LinkIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1" />
+    </Icon>
+  );
+}
+
+export function ResetIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M4 4v6h6M4 10a8 8 0 1 1 0 5" />
+    </Icon>
+  );
+}
+
+export function StopIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+    </Icon>
+  );
+}

@@ -3,6 +3,7 @@ import { BEATS_PER_BAR, MAX_BPM, MIN_BPM, bpmFromTaps, clampBpm } from "../metro
 import { useMetronome } from "../metronome/useMetronome";
 import { useWakeLock } from "./useWakeLock";
 import BeatDisplay from "./BeatDisplay";
+import Note from "./Note";
 
 export const METRONOME_KEY = "stereo-set:metronome";
 /**
@@ -99,7 +100,7 @@ export function MetronomeControls({
           </button>
         ))}
       </div>
-      {metro.error && <p role="alert" className="error">{metro.error}</p>}
+      <Note kind="bad">{metro.error}</Note>
       <p className="actions">
         <button type="button" className="btn" onClick={tap}>Tap tempo</button>
         {metro.running ? (

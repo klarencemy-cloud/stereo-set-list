@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CloseIcon, MutedIcon, PauseIcon, PlayIcon, VolumeIcon } from "./Icons";
 import { useSetting } from "./deviceSetting";
+import Note from "./Note";
 
 const isVolume = (v: unknown) => typeof v === "number" && v >= 0 && v <= 1;
 
@@ -171,7 +172,7 @@ export default function AudioCard({
         </div>
         {!title && close}
       </div>
-      {failed && <p role="alert" className="error">{COULD_NOT_PLAY}</p>}
+      {failed && <Note kind="bad">{COULD_NOT_PLAY}</Note>}
     </section>
   );
 }

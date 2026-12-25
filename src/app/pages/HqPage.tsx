@@ -21,6 +21,7 @@ import { firstLetter } from "../firstLetter";
 import { formatSoon, nextMidnight } from "../formatDate";
 import { currentHqId } from "../hq";
 import { hqChanged, hqEnded, useOpenHq } from "../me";
+import Note from "../components/Note";
 
 type Member = HqDetails["members"][number];
 type Invite = NonNullable<HqDetails["invite"]>;
@@ -349,12 +350,9 @@ export default function HqPage() {
       <main className="page">
         <h1>{known?.name ?? "HQ"}</h1>
         {reading.error ? (
-          <>
-            <p className="error" role="alert">{reading.error}</p>
-            <button type="button" className="btn" onClick={load}>
-              Try again
-            </button>
-          </>
+          <Note kind="bad" action={<button type="button" className="btn" onClick={load}>Try again</button>}>
+            {reading.error}
+          </Note>
         ) : (
           <p className="muted">Loading...</p>
         )}
