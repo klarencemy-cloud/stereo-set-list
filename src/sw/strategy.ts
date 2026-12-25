@@ -123,10 +123,10 @@ async function saveRead(read: Read, res: Response, cache: CacheLike, makeRoom?: 
 }
 
 /**
- * Brings the saved copies up to date after a change the server accepted, or refused because a bandmate saved first (409);
- * `res` is its answer. A changed song or gig is saved as the server has it now, and a deleted one goes. When its new
- * version isn't known or doesn't fit, the old copy is only marked outdated, as are the other copies the change touches
- * (`othersStaleAfter`). Marked, never dropped: without signal at the gig, an old list still opens the gig, and no list at
+ * Brings the saved copies up to date after a change the server accepted, or refused because a bandmate saved first (409) or
+ * deleted it (404); `res` is its answer. A changed song or gig is saved as the server has it now, and one deleted here goes.
+ * When its new version isn't known or doesn't fit, the old copy is only marked outdated, as are the other copies the change
+ * touches (`othersStaleAfter`). Marked, never dropped: without signal at the gig, an old list still opens the gig, and no list at
  * all doesn't. Reads still on their way that the change touches are told so (`saveRead`). `makeRoom` is asked to drop
  * something when storage is full. `change` is the change itself as one of the `reads`: nothing of it is kept when the
  * copies were forgotten before its answer came.
@@ -152,7 +152,9 @@ export async function afterChange(
       if (!(await store(cache, item, current)) && old) await store(cache, item, outdated(old));
     }
     if (item && method === "DELETE") await cache.delete(item);
-    const stale = new Set(await othersStaleAfter(method, url.pathname, res, [...saved, ...[...reads].map((read) => read.key)]));
+    // Someone else deleted it: the same is out of date as when this phone does.
+    const did = res.status === 404 ? "DELETE" : method;
+    const stale = new Set(await othersStaleAfter(did, url.pathname, res, [...saved, ...[...reads].map((read) => read.key)]));
     if (item && !current) stale.add(item);
     for (const read of reads) {
       if (read.overtaken === "forgotten") continue;
@@ -165,9 +167,10 @@ export async function afterChange(
 
 /**
  * The song or gig as the server has it now, from its answer to a save. A 409 carries the bandmate's version as `current`,
- * the same as a normal read gives; null when it has none (the gig is gone, say).
+ * the same as a normal read gives; null when it has none, or the song or gig is gone (404).
  */
 async function versionIn(res: Response): Promise<Response | null> {
+  if (res.status === 404) return null;
   if (res.status !== 409) return res;
   const current = (await res.json().catch(() => null))?.current;
   return current ? new Response(JSON.stringify(current), { headers: { "Content-Type": "application/json" } }) : null;

@@ -14,7 +14,7 @@ import { useHere } from "../components/useHere";
 import { useOnline } from "../components/useOnline";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend, type Sending } from "../components/useSend";
-import { useList, withRow } from "../listCache";
+import { changeList, useList, withRow, withoutRow } from "../listCache";
 
 type Sheet = { asks: "add" } | { asks: "edit" | "delete"; category: Category };
 
@@ -24,7 +24,7 @@ const DELETED = "Someone else deleted this category.";
 export default function CategoriesPage() {
   usePageTitle("Categories");
   const online = useOnline();
-  const { list: categories, edit, error: categoriesError, reload } = useList("categories");
+  const { list: categories, error: categoriesError, reload } = useList("categories");
   const { list: events, error: eventsError, reload: reloadEvents } = useList("events");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   // For what comes back after an await: by then another sheet can be open.
@@ -103,7 +103,7 @@ export default function CategoriesPage() {
           categories={categories}
           sending={sending}
           onSaved={(saved) => {
-            edit((all) => withRow(all, saved));
+            changeList("categories", (all) => withRow(all, saved));
             done(sheet, saved.id);
           }}
           onLate={setLateError}
@@ -119,9 +119,11 @@ export default function CategoriesPage() {
           used={usedBy(sheet.category.id)}
           sending={sending}
           onDeleted={(movedTo) => {
-            edit((all) => all.filter((c) => c.id !== sheet.category.id));
+            const { id } = sheet.category;
+            changeList("categories", (all) => withoutRow(all, id));
+            if (movedTo) changeList("events", (all) => all.map((e) => (categoryOf(e, categories).id === id ? { ...e, categoryId: movedTo } : e)));
             void reloadEvents();
-            done(sheet, movedTo || categories.find((c) => c.id !== sheet.category.id)!.id);
+            done(sheet, movedTo || categories.find((c) => c.id !== id)!.id);
           }}
           onLate={setLateError}
           onOutdated={lookAgain}

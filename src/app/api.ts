@@ -150,7 +150,7 @@ export interface Change {
 const listeners = new Set<(change: Change) => void>();
 
 /**
- * Tells the client-side caches (songCache, listCache) what each successful change made stale, so pages never
+ * Tells the client-side caches (songCache, listCache) what each change made stale, or showed to be, so pages never
  * have to remember to clear it. Returns a function that stops listening.
  */
 export function onChange(listener: (change: Change) => void): () => void {
@@ -158,21 +158,39 @@ export function onChange(listener: (change: Change) => void): () => void {
   return () => listeners.delete(listener);
 }
 
-async function changing<T>(change: Change | ((result: T) => Change), run: () => Promise<T>): Promise<T> {
+/** What is stale once a record no longer exists, by its kind: whether this phone deleted it or finds it gone. */
+const gone = {
+  // The server also takes the song out of every setlist.
+  song: (id: string): Change => ({ songs: [id], setlists: "all", deleted: { songs: [id] } }),
+  gig: (id: string): Change => ({ setlists: [id], deleted: { gigs: [id] } }),
+  event: (id: string): Change => ({ events: [id], deleted: { events: [id] } }),
+  // Its events moved to another one.
+  category: (id: string): Change => ({ categories: [id], events: "all", deleted: { categories: [id] } }),
+  // The server also deletes the linked song (whose id isn't known here) and takes it out of setlists.
+  track: (id: string): Change => ({ songs: "all", setlists: "all", tracks: [id], deleted: { tracks: [id] } }),
+};
+
+const report = (change: Change) => {
+  for (const l of listeners) l(change);
+};
+
+/** Does `run` and tells the caches. `ifGone` is what to tell them when the record it names turns out not to exist (404). */
+async function changing<T>(change: Change | ((result: T) => Change), run: () => Promise<T>, ifGone?: Change): Promise<T> {
   let result: T;
   try {
     result = await run();
   } catch (e) {
     // A conflict means the saved copy is out of date too.
-    if (e instanceof ApiError && e.status === 409 && typeof change !== "function") {
-      for (const l of listeners) l(change);
-    }
+    if (e instanceof ApiError && e.status === 409 && typeof change !== "function") report(change);
+    if (ifGone && saysNotFound(e)) report(ifGone);
     throw e;
   }
-  const touched = typeof change === "function" ? change(result) : change;
-  for (const l of listeners) l(touched);
+  report(typeof change === "function" ? change(result) : change);
   return result;
 }
+
+const deleting = (change: Change, path: string): Promise<void> =>
+  changing(change, async () => void (await hqRequest(path, { method: "DELETE" })), change);
 
 const memberAddress = (hqId: string, personId: string) => addressIn(hqId, `/members/${encodeURIComponent(personId)}`);
 
@@ -195,12 +213,8 @@ export const api = {
     ),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the song changed since. */
   updateSong: (id: string, patch: Partial<SongInput>, baseVersion?: string) =>
-    changing({ songs: [id] }, () => hqJson<Song>(`/songs/${id}`, send("PUT", { ...patch, baseVersion }))),
-  // The server also takes the song out of every setlist.
-  deleteSong: (id: string): Promise<void> =>
-    changing({ songs: [id], setlists: "all", deleted: { songs: [id] } }, async () => {
-      await hqRequest(`/songs/${id}`, { method: "DELETE" });
-    }),
+    changing({ songs: [id] }, () => hqJson<Song>(`/songs/${id}`, send("PUT", { ...patch, baseVersion })), gone.song(id)),
+  deleteSong: (id: string): Promise<void> => deleting(gone.song(id), `/songs/${id}`),
 
   lookupVideo: (videoId: string) => json<VideoLookup>(`/api/video/${encodeURIComponent(videoId)}`),
 
@@ -210,11 +224,8 @@ export const api = {
     changing((g: Gig) => ({ setlists: [g.id] }), () => hqJson<Gig>("/gigs", send("POST", input))),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the gig changed since. */
   updateGig: (id: string, patch: Partial<GigInput>, baseVersion?: string) =>
-    changing({ setlists: [id] }, () => hqJson<Gig>(`/gigs/${id}`, send("PUT", { ...patch, baseVersion }))),
-  deleteGig: (id: string): Promise<void> =>
-    changing({ setlists: [id], deleted: { gigs: [id] } }, async () => {
-      await hqRequest(`/gigs/${id}`, { method: "DELETE" });
-    }),
+    changing({ setlists: [id] }, () => hqJson<Gig>(`/gigs/${id}`, send("PUT", { ...patch, baseVersion })), gone.gig(id)),
+  deleteGig: (id: string): Promise<void> => deleting(gone.gig(id), `/gigs/${id}`),
 
   listEvents: (opts?: { fresh?: boolean }) => hqJson<CalendarEvent[]>("/events", freshly(opts)),
   /** The event, and with `weeks` the same one for that many more weeks: all the events it made. */
@@ -222,22 +233,17 @@ export const api = {
     changing((made: CalendarEvent[]) => ({ events: made.map((e) => e.id) }), () => hqJson<CalendarEvent[]>("/events", send("POST", input))),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the event changed since. */
   updateEvent: (id: string, patch: Partial<EventInput>, baseVersion?: string) =>
-    changing({ events: [id] }, () => hqJson<CalendarEvent>(`/events/${id}`, send("PUT", { ...patch, baseVersion }))),
-  deleteEvent: (id: string): Promise<void> =>
-    changing({ events: [id], deleted: { events: [id] } }, async () => {
-      await hqRequest(`/events/${id}`, { method: "DELETE" });
-    }),
+    changing({ events: [id] }, () => hqJson<CalendarEvent>(`/events/${id}`, send("PUT", { ...patch, baseVersion })), gone.event(id)),
+  deleteEvent: (id: string): Promise<void> => deleting(gone.event(id), `/events/${id}`),
 
   listCategories: (opts?: { fresh?: boolean }) => hqJson<Category[]>("/categories", freshly(opts)),
   createCategory: (input: CategoryInput) =>
     changing((c: Category) => ({ categories: [c.id] }), () => hqJson<Category>("/categories", send("POST", input))),
   updateCategory: (id: string, patch: Partial<CategoryInput>, baseVersion?: string) =>
-    changing({ categories: [id] }, () => hqJson<Category>(`/categories/${id}`, send("PUT", { ...patch, baseVersion }))),
+    changing({ categories: [id] }, () => hqJson<Category>(`/categories/${id}`, send("PUT", { ...patch, baseVersion })), gone.category(id)),
   /** Its events move to the category `moveTo`; the server refuses when events use it and none is given. */
   deleteCategory: (id: string, moveTo?: string): Promise<void> =>
-    changing({ categories: [id], events: "all", deleted: { categories: [id] } }, async () => {
-      await hqRequest(`/categories/${id}${moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : ""}`, { method: "DELETE" });
-    }),
+    deleting(gone.category(id), `/categories/${id}${moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : ""}`),
   /**
    * Stores a (shrunk) cover photo and resolves its id, for a gig save's `cover`. Upload it again for each save:
    * the server deletes a photo whose save failed. For the band photo of an HQ that need not be open: `hqId`.
@@ -262,6 +268,7 @@ export const api = {
     changing(
       (s: Song) => ({ songs: [s.id], tracks: [id] }),
       () => hqJson<Song>(`/tracks/${id}/song`, { method: "POST" }),
+      gone.track(id),
     ),
   createTrack: (title: string, size: number) =>
     changing((t: Track) => ({ tracks: [t.id] }), () => hqJson<Track>("/tracks", send("POST", { title, size }))),
@@ -270,6 +277,7 @@ export const api = {
     changing(
       (t: Track) => ({ songs: t.songId ? [t.songId] : [], tracks: [id] }),
       () => hqJson<Track>(`/tracks/${id}`, send("PUT", { title })),
+      gone.track(id),
     ),
   // Each part changes the band recording's upload progress in the Original Songs list.
   putTrackPart: (id: string, n: number, bytes: Blob | ArrayBuffer): Promise<void> =>
@@ -279,14 +287,10 @@ export const api = {
         headers: { "Content-Type": "application/octet-stream" },
         body: bytes,
       });
-    }),
+    }, gone.track(id)),
   getTrackPart: async (id: string, n: number): Promise<ArrayBuffer> =>
     (await hqRequest(`/tracks/${id}/parts/${n}`)).arrayBuffer(),
-  // The server also deletes the linked song (whose id isn't known here) and takes it out of setlists.
-  deleteTrack: (id: string): Promise<void> =>
-    changing({ songs: "all", setlists: "all", tracks: [id], deleted: { tracks: [id] } }, async () => {
-      await hqRequest(`/tracks/${id}`, { method: "DELETE" });
-    }),
+  deleteTrack: (id: string): Promise<void> => deleting(gone.track(id), `/tracks/${id}`),
 
   importSong: (url: string) => json<ImportedSong>("/api/import", send("POST", { url })),
   readPlaylist: (url: string) => json<PlaylistResult>("/api/playlist", send("POST", { url })),

@@ -133,9 +133,10 @@ sw.addEventListener("fetch", (event) => {
     event.respondWith(
       underway(url.pathname, async (change) => {
         const res = await answerTo(req, url);
-        // A saved change makes the saved copies it touches out of date. So does a 409: a bandmate changed it first.
+        // A saved change makes the saved copies it touches out of date. So does a 409 (a bandmate
+        // changed it first) and a 404 (it was deleted).
         // The page gets the server's answer even when those copies can't be reached.
-        if (res.ok || res.status === 409) await updateCopies(req.method, url, res.clone(), change).catch(() => {});
+        if (res.ok || res.status === 409 || res.status === 404) await updateCopies(req.method, url, res.clone(), change).catch(() => {});
         return res;
       }),
     );

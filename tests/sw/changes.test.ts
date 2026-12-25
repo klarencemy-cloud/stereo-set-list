@@ -176,6 +176,15 @@ const CHANGES: Row[] = [
     },
     outdated: ["song", "songs list"],
   },
+  {
+    change: "updateSong",
+    when: " when it was deleted meanwhile (404)",
+    run: async ({ repo, song }) => {
+      await repo.deleteSong(song.id);
+      await expect(api.updateSong(song.id, { capo: 2 }, song.updatedAt)).rejects.toMatchObject({ status: 404 });
+    },
+    outdated: ["song", "songs list", ...EVERY_GIG],
+  },
   { change: "deleteSong", run: ({ song }) => api.deleteSong(song.id), outdated: ["song", "songs list", ...EVERY_GIG] },
   { change: "createGig", run: () => api.createGig({ name: "New", date: "2027-02-01", setlist: [] }), outdated: ["gigs list"] },
   { change: "updateGig", run: ({ gig }) => api.updateGig(gig.id, { name: "Renamed" }, gig.updatedAt), outdated: ["gig", "gigs list"] },
@@ -185,6 +194,15 @@ const CHANGES: Row[] = [
     run: async ({ repo, gig }) => {
       await repo.updateGig(gig.id, { name: "Their name" });
       await expect(api.updateGig(gig.id, { name: "Renamed" }, gig.updatedAt)).rejects.toMatchObject({ status: 409 });
+    },
+    outdated: ["gig", "gigs list"],
+  },
+  {
+    change: "updateGig",
+    when: " when it was deleted meanwhile (404)",
+    run: async ({ repo, gig }) => {
+      await repo.deleteGig(gig.id);
+      await expect(api.updateGig(gig.id, { name: "Renamed" }, gig.updatedAt)).rejects.toMatchObject({ status: 404 });
     },
     outdated: ["gig", "gigs list"],
   },
@@ -200,9 +218,36 @@ const CHANGES: Row[] = [
     },
     outdated: ["events list"],
   },
+  {
+    change: "updateEvent",
+    when: " when it was deleted meanwhile (404)",
+    run: async ({ repo, event }) => {
+      await repo.deleteEvent(event.id);
+      await expect(api.updateEvent(event.id, { title: "Renamed" }, event.updatedAt)).rejects.toMatchObject({ status: 404 });
+    },
+    outdated: ["events list"],
+  },
+  {
+    change: "deleteEvent",
+    when: " when it was deleted meanwhile (404)",
+    run: async ({ repo, event }) => {
+      await repo.deleteEvent(event.id);
+      await expect(api.deleteEvent(event.id)).rejects.toMatchObject({ status: 404 });
+    },
+    outdated: ["events list"],
+  },
   { change: "deleteEvent", run: ({ event }) => api.deleteEvent(event.id), outdated: ["events list"] },
   { change: "createCategory", run: () => api.createCategory({ name: "New", colour: "pink" }), outdated: ["categories list"] },
   { change: "updateCategory", run: ({ category }) => api.updateCategory(category.id, { name: "Renamed" }, category.updatedAt), outdated: ["categories list"] },
+  {
+    change: "updateCategory",
+    when: " when it was deleted meanwhile (404)",
+    run: async ({ repo, category, otherCategory }) => {
+      await repo.deleteCategory(category.id, otherCategory.id);
+      await expect(api.updateCategory(category.id, { name: "Renamed" }, category.updatedAt)).rejects.toMatchObject({ status: 404 });
+    },
+    outdated: ["categories list", "events list"],
+  },
   {
     change: "deleteCategory",
     run: ({ category, otherCategory }) => api.deleteCategory(category.id, otherCategory.id),
@@ -217,6 +262,33 @@ const CHANGES: Row[] = [
   { change: "putTrackPart", run: ({ unfinished }) => api.putTrackPart(unfinished.id, 0, bytes()), outdated: ["songs list"] },
   { change: "linkTrackSong", run: ({ recording }) => api.linkTrackSong(recording.id), outdated: ["recording's song", "songs list"] },
   { change: "updateTrack", run: ({ recording }) => api.updateTrack(recording.id, "Renamed"), outdated: ["recording's song", "songs list"] },
+  {
+    change: "updateTrack",
+    when: " when it was deleted meanwhile (404)",
+    run: async ({ repo, recording }) => {
+      await repo.deleteTrack(recording.id);
+      await expect(api.updateTrack(recording.id, "Renamed")).rejects.toMatchObject({ status: 404 });
+    },
+    outdated: ["song", "other song", "recording's song", "songs list", ...EVERY_GIG],
+  },
+  {
+    change: "linkTrackSong",
+    when: " when it was deleted meanwhile (404)",
+    run: async ({ repo, recording }) => {
+      await repo.deleteTrack(recording.id);
+      await expect(api.linkTrackSong(recording.id)).rejects.toMatchObject({ status: 404 });
+    },
+    outdated: ["song", "other song", "recording's song", "songs list", ...EVERY_GIG],
+  },
+  {
+    change: "putTrackPart",
+    when: " when it was deleted meanwhile (404)",
+    run: async ({ repo, unfinished }) => {
+      await repo.deleteTrack(unfinished.id);
+      await expect(api.putTrackPart(unfinished.id, 0, bytes())).rejects.toMatchObject({ status: 404 });
+    },
+    outdated: ["song", "other song", "recording's song", "songs list", ...EVERY_GIG],
+  },
   {
     change: "deleteTrack",
     run: ({ recording }) => api.deleteTrack(recording.id),

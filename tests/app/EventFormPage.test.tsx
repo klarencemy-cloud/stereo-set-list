@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => ({
@@ -8,7 +8,7 @@ vi.mock("../../src/app/api", async () => ({
 }));
 
 import { api, ApiError } from "../../src/app/api";
-import { editList, loadList } from "../../src/app/listCache";
+import { changeList, loadList, useList } from "../../src/app/listCache";
 import EventFormPage from "../../src/app/pages/EventFormPage";
 import { anEvent, RECORDING, REHEARSAL, startCalendar } from "./calendarBand";
 
@@ -114,6 +114,24 @@ describe("a new event", () => {
     const left = await calendar();
     await made.answer([anEvent()]);
     expect(await calendar()).toEqual(left);
+  });
+
+  it.each([
+    ["before", [anEvent()]],
+    ["after", [anEvent(), anEvent({ id: "e2" })]],
+  ])("is once on a calendar that loaded %s it was stored, when the save is done late", async (_when, loaded) => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const made = later<unknown>();
+    mocked.createEvents.mockReturnValue(made.promise);
+    await open();
+    await type("Vocals");
+    save();
+    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    mocked.listEvents.mockResolvedValue(loaded);
+    const calendarList = renderHook(() => useList("events"));
+    await waitFor(() => expect(calendarList.result.current.list).toHaveLength(loaded.length));
+    await made.answer([anEvent({ id: "e2" })]);
+    expect(calendarList.result.current.list!.map((e) => e.id)).toEqual(["e1", "e2"]);
   });
 
   it("leaves the calendar where it was when it is closed", async () => {
@@ -287,7 +305,7 @@ describe("editing an event", () => {
   it("keeps a category this phone doesn't know yet", async () => {
     const photos = { id: "c3", name: "Photos", colour: "purple" as const, updatedAt: "x" };
     await loadList("categories");
-    editList("categories", () => [REHEARSAL, RECORDING]);
+    changeList("categories", () => [REHEARSAL, RECORDING]);
     mocked.listCategories.mockResolvedValue([REHEARSAL, RECORDING, photos]);
     mocked.listEvents.mockResolvedValue([anEvent({ categoryId: "c3" })]);
     mocked.updateEvent.mockResolvedValue(anEvent({ categoryId: "c3" }));

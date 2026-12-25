@@ -24,7 +24,7 @@ export async function uploadTrack(
     await api.deleteTrack(track.id).catch(() => {});
     throw e;
   }
-  return track;
+  return { ...track, uploadedParts: track.parts };
 }
 
 /** File name for a saved track: the title, minus characters that are unsafe in file names. */
