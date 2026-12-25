@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit song</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.page{padding-bottom:calc(var(--tab) + var(--safe) + 120px)}
+.head{margin-bottom:4px}.head h1{font-size:27px}
+/* Cancel and Save: under the thumb on a phone, at the top right on desktop */
+.send{position:fixed;left:0;right:0;bottom:calc(var(--tab) + var(--safe));z-index:12;background:var(--bg);border-top:1px solid var(--li);padding:8px 16px;display:grid;gap:6px}
+.send p{font-size:14px;line-height:1.3;color:var(--so);text-align:center}.send p b{font-weight:500;color:var(--ink)}
+.send .two{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.msgs{display:grid;gap:10px;margin:10px 0 6px}.msgs:empty{display:none}
+.tabs{position:sticky;top:var(--top);z-index:11;background:var(--bg);display:grid;grid-template-columns:repeat(3,1fr);margin:0 -16px 16px;border-bottom:1px solid var(--li)}
+.tabs button{min-height:50px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--so);font-weight:500;box-shadow:inset 0 -3px transparent}
+.tabs [aria-selected=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px var(--ink)}
+.tabs svg{color:var(--bad)}
+.panel{display:grid;gap:16px;align-content:start}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.del{margin-top:28px;padding-top:20px;border-top:1px solid var(--li)}
+.pair+.err{margin-top:6px}
+/* chords */
+.chords,.work{display:flex;flex-direction:column;gap:14px}.work{display:contents}
+.view{display:flex;align-items:center;gap:10px}.view .seg{flex:1}
+.size{display:flex;border:1px solid var(--ln);border-radius:24px;background:var(--pa);overflow:hidden}.size button{width:48px;min-height:46px;border:0;background:none;font-weight:600}.size button+button{border-left:1px solid var(--li)}.size button:hover:not(:disabled){background:var(--ra)}
+.mono,textarea{font-family:Consolas,"DejaVu Sans Mono",Menlo,monospace}
+textarea{white-space:pre;overflow:auto;min-height:46dvh}
+.src{display:grid;gap:6px}.src .r{display:flex;gap:8px}.src .btn{min-height:48px;flex:none}
+pre{margin:0;font-size:14px;line-height:1.42;white-space:pre-wrap;overflow-wrap:anywhere}
+pre b{color:var(--ch)}pre i{font:600 1em/1.5 Rubik,sans-serif;color:var(--so)}
+.show{order:2}.show h2{margin-bottom:12px}.write .src{order:3}
+.none{border:2px dashed var(--li);border-radius:var(--r);padding:28px 20px;text-align:center;color:var(--so)}
+/* reference videos */
+legend{font-weight:500;font-size:15px;padding:0;margin-bottom:6px}
+.vids>li{display:flex;align-items:flex-start;gap:4px;padding:8px 8px 8px 0;background:var(--pa)}.vids>li.up{background:var(--ra)}.vids .w{flex:1;display:grid;gap:4px}
+.vids .grip{touch-action:none;cursor:grab;color:var(--so);height:48px}.vids [data-rm]{height:48px}
+.sheet .btns{display:grid;gap:10px;margin-top:6px}
+@media(max-width:899.9px){[data-tab-now=details] .chords,[data-tab-now=details] .links,[data-tab-now=chords] .left,[data-tab-now=links] .chords,[data-tab-now=links] .details,[data-tab-now=links] .del{display:none}
+.write.is-write .show,.write.is-preview .text{display:none}
+.is-preview .show>div{border:1px solid var(--li);border-radius:var(--r);background:var(--pa);padding:16px 14px}}
+@media(min-width:900px){.page{padding:0 28px 28px}
+.msgs{margin:0 0 16px}
+.head{position:sticky;top:var(--top);z-index:11;background:var(--bg);padding:14px 0;margin:0;flex-wrap:nowrap;min-height:76px}.head h1{font-size:32px;flex:none}
+.send{position:static;border:0;padding:0;background:none;display:flex;align-items:center;gap:16px;flex:0 1 auto}.send p{text-align:right}.send .two{flex:none;grid-template-columns:auto auto}.send .btn{padding-inline:24px}
+.cols3{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
+.vids{border:0;border-radius:0;margin-inline:-12px -10px;background:none}.vids input{padding-inline:10px!important}.vids>li{gap:0}
+.left{display:grid;gap:16px}.box{background:var(--pa);border:1px solid var(--li);border-radius:var(--r);padding:16px}
+.box .btn,.box .size{background:var(--pa)}
+.del{margin:0;padding:0;border:0}.panel{scroll-margin-top:62px}
+.chords{display:grid;gap:16px}
+.work{display:flex}.text{flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.chords.write .src{order:0}.view{justify-content:space-between}
+textarea{height:100%;min-height:0;resize:none}
+.show{min-height:0;overflow:auto}.show:has(.none){border:0;padding:0;display:grid}.none{display:grid;place-items:center}
+/* editor and preview side by side once there is room, under each other until then */
+@media(max-width:1199.9px){.chords.write textarea{height:max(420px,calc(100dvh - var(--top) - 260px))}}
+@media(min-width:1200px){.chords{position:sticky;top:calc(var(--top) + 76px)}.chords.write{grid-template-columns:minmax(0,1fr) 376px;height:calc(100dvh - var(--top) - 76px - 28px);min-height:500px}}
+.link .show{min-height:320px}.link pre{font-size:16px}
+.sheet .btns{display:flex;flex-direction:row-reverse}.sheet .btns .btn{flex:1}}
+</style>
+</head>
+<body data-tab="songs">
+<main class="page"><div class="head"><h1 id="h1">Edit song</h1><div class="send"><p id="why" hidden></p><div class="two"><a class="btn" id="cancel" href="song.html#state=list">Cancel</a><button type="button" class="btn y" id="save" disabled>Save</button></div></div></div>
+<div class="msgs" id="msgs"></div>
+<div id="form"></div></main>
+
+<dialog class="sheet" id="ask-delete" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><div class="btns"><button type="button" class="btn fullbad" id="yes" data-close>Delete song</button><button type="button" class="btn" data-close autofocus>Cancel</button></div></dialog>
+<dialog class="sheet" id="ask-leave" aria-labelledby="lt"><h2 id="lt">Leave without saving?</h2><p>You have unsaved changes.</p><div class="btns"><button type="button" class="btn y" data-close>Keep editing</button><button type="button" class="btn bad" id="leave" data-close>Leave without saving</button></div></dialog>
+
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`);
+const NEW=['new','new-chords','importing','imported','import-failed','paste'].includes(STATE),ORIG=STATE=='delete-original';
+$('h1').textContent=document.title=NEW?'Add song':'Edit song';/* opened from a gig's song: Cancel and Save go back to that song */
+const BACK=NEW?'songs.html':at().from?`song.html#at=${+at().from}`:'song.html#state=list';$('cancel').href=BACK;
+
+/* ---- what the form starts from, and what an import finds: all made up ---- */
+const UG='https://tabs.ultimate-guitar.com/tab/',SP='https://open.spotify.com/track/';
+const FOUND={title:'Porchlight Season',artist:'Ines Calder',key:'D',capo:0,sheet:`[Verse 1]
+D             A
+Moths around the porchlight still
+Bm            G
+Cold tea on the window sill
+D             A
+You said wait until the leaves come down
+Bm         A       G
+Now there's none left in this town
+
+[Chorus]
+G       A       D
+It's porchlight season
+G       A       Bm
+Nobody needs a reason
+G       A       D
+To leave one on for you`};
+const blank={title:'',artist:'',link:'',spotify:'',key:'',capo:0,bpm:'',bar:'',chords:'',videos:[],video:''};
+const base=NEW?blank:ORIG?{...blank,title:'Carry the Lamps',key:'F#m',bpm:'112',bar:'4',chords:`[Verse 1]
+F#m           D
+Carry the lamps down to the water
+A             E
+Nobody sleeps on the last night here
+F#m           D
+Somebody's son and somebody's daughter
+A          E
+Counting it down to a brand new year`}:{title:'Long Way to Morning',artist:'Ines Calder',link:UG+'ines-calder/long-way-to-morning',spotify:SP+'4hLongWayToMorning22xx',key:'G',capo:2,bpm:'96',bar:'4',chords:D.sheet,videos:[{id:'fernLive001',title:'Live at the Fern'},{id:'harmony0001',title:'Chorus harmony lesson'}],video:''};
+const copy=o=>({...o,videos:o.videos.map(v=>({...v}))});
+let was=copy(base),f=copy(base);
+/* the sheet a new song's import found; the box to type in stays empty then */
+let found='';
+let mode=NEW?'link':'paste',view='write',size=16,busy=false,importing=false,checking=false,problem='',conflict=false,error='',typing=0,call=0;
+let tab={chords:'chords',preview:'chords',links:'links','links-fix':'links',videos:'links',asking:'links','new-chords':'chords',importing:'chords',imported:'chords','import-failed':'chords',paste:'chords'}[STATE]||'details';
+const warn=new Map();
+
+if(STATE=='preview')view='preview';
+if(STATE=='unsaved')f.artist='Ines Calder and the Lowlands';
+if(STATE=='leave'||STATE=='conflict'||STATE=='save-failed')f.bpm='98';
+if(STATE=='conflict')conflict=true;
+if(STATE=='save-failed')error='You need a connection to save a song.';
+if(STATE=='fix'){f.bpm='500';f.link='from Mia';f.spotify='https://spotify.link/8qWxYz'}
+if(STATE=='links-fix'){f.spotify='https://open.spotify.com/album/2LanternsOnTheWater99x';f.video='https://www.youtube.com/playlist?list=PLfern';problem="Paste one video's link from YouTube (Share, then Copy link), not a playlist or channel."}
+if(STATE=='videos'){f.videos=[...f.videos,{id:'acoustic001',title:'Acoustic at the pier'},{id:'official001',title:''},{id:'gone0000001',title:'Guitar part, slowed down'}];was=copy(f);warn.set('official001','blocked').set('gone0000001','missing')}
+if(STATE=='asking'){f.video='https://youtu.be/pierSet2026';checking=true}
+if(STATE=='importing'){f.link=UG+'ines-calder/porchlight-season';importing=true}
+if(STATE=='import-failed'){f.link=UG+'ines-calder/porchlight-season';mode='paste';error="Couldn't read that page. Paste the chords instead."}
+if(STATE=='imported')Object.assign(f,{link:UG+'ines-calder/porchlight-season',title:FOUND.title,artist:FOUND.artist,key:FOUND.key}),found=FOUND.sheet;
+if(STATE=='paste')Object.assign(f,{title:FOUND.title,artist:FOUND.artist,key:'D',chords:FOUND.sheet}),mode='paste';
+
+/* ---- the app's rules ---- */
+const KEYS=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'].flatMap(k=>[k,k+'m']);
+const CHORD=/^(\(?)([A-G][#b]?)((?:maj|min|dim|aug|sus|add|m|M|\+|°|ø|b|#|-|\d|\((?:maj|min|dim|aug|sus|add|omit|no|m|M|\+|b|#|-|,|\/|\d)+\))*)(?:\/([A-G][#b]?))?(\)?)$/,FILLER=/^(\(?x\d+\)?|\|+|-+|\/+|%|[()]+|N\.?C\.?)$/i;
+const sheetHtml=t=>t.split('\n').map(l=>{const s=/^\s*\[([^\]]+)\]\s*$/.exec(l);if(s)return`<i>[${esc(s[1])}]</i>`;const w=l.split(/\s+/).filter(Boolean);return w.some(x=>CHORD.test(x))&&w.every(x=>CHORD.test(x)||FILLER.test(x))?l.replace(/\S+/g,x=>CHORD.test(x)?`<b>${esc(x)}</b>`:esc(x)):esc(l)}).join('\n');
+const webLink=t=>{t=t.trim();if(!t)return true;const l=/^https?:\/\//i.test(t)?t:'https://'+t,h=l.match(/^https?:\/\/([^/\\?#]+)/i)?.[1];if(!h||h.includes('@')||!/[^.]\.[^.]/.test(h))return false;try{new URL(l);return true}catch{return false}};
+const spotify=t=>!t.trim()||/^(spotify:track:|https:\/\/open\.spotify\.com\/(intl-[a-z-]+\/|embed\/)?track\/)[A-Za-z0-9]{22}\/?([?#].*)?$/i.test(t.trim());
+const videoId=t=>{let u;try{u=new URL(t.trim())}catch{return null}if(u.protocol!='https:')return null;const id=u.hostname=='youtu.be'?u.pathname.match(/^\/([^/]+)\/?$/)?.[1]:/^((www|m|music)\.)?youtube\.com$|^(www\.)?youtube-nocookie\.com$/.test(u.hostname)?(u.pathname=='/watch'?u.searchParams.get('v'):u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)\/?$/)?.[1]):null;return/^[\w-]{11}$/.test(id||'')?id:null};
+const SPOTIFY_HELP="Paste one song's link from Spotify (Share, then Copy Song Link), not an album or playlist.",SPOTIFY_SHORT="Short spotify.link links can't be read here. Open the song on open.spotify.com or in Spotify on a computer, then Share, then Copy Song Link, and paste that.";
+const VIDEO_HELP="Paste one video's link from YouTube (Share, then Copy link), not a playlist or channel.",TWICE='That video has already been added.';
+const WARN={blocked:"This video can't play inside the page; it will open on YouTube instead.",missing:"YouTube couldn't find this video. Check the link is right; if it is, keep it."};
+const wrong=()=>({title:!f.title.trim(),tempo:!!f.bpm.trim()&&!(Number.isInteger(+f.bpm)&&+f.bpm>=30&&+f.bpm<=300),link:f.link!==was.link&&!webLink(f.link),spotify:!spotify(f.spotify),video:!!f.video.trim()});
+const dirty=()=>JSON.stringify(f)!=JSON.stringify(was)||!!found;
+const content=()=>f.chords.trim()?f.chords:NEW?found:was.chords;
+
+/* ---- the form ---- */
+const field=(id,label,box,more='')=>`<div class="field ${more}"><label for="${id}">${label}</label>${box}</div>`;
+const err=id=>`<p class="err" id="${id}-err" role="alert" hidden></p>`;
+const form=()=>`<div class="tabs phone" role="tablist" aria-label="Song sections">${[['details','Details'],['chords','Chords'],['links','Links']].map(([k,t])=>`<button type="button" role="tab" id="tab-${k}" data-t="${k}" aria-controls="panel-${k}">${t}</button>`).join('')}</div>
+<div class="cols3" id="cols"><div class="left">
+<section class="panel details box" id="panel-details" role="tabpanel" aria-label="Details fields"><h2 class="desktop">Details</h2>
+${field('title','Title','<input id="title" data-f="title" autocomplete="off">')}
+${field('artist','Artist','<input id="artist" data-f="artist" autocomplete="off">')}
+<div class="pair">${field('key','Original key',`<select id="key" data-f="key"><option value="">Choose...</option>${KEYS.map(k=>`<option>${k}</option>`).join('')}</select>`)}${field('capo','Capo','<input id="capo" type="number" min="0" max="12">')}</div>
+<div><div class="pair">${field('bpm','Tempo (BPM)','<input id="bpm" data-f="bpm" type="number" inputmode="numeric" min="30" max="300" step="1" placeholder="Not set">')}${field('bar','Beats per bar',`<select id="bar" data-f="bar"><option value="">—</option>${[2,3,4,5,6,7].map(n=>`<option>${n}</option>`).join('')}</select>`)}</div>${err('bpm')}</div></section>
+<section class="panel links box" id="panel-links" role="tabpanel" aria-label="Links fields"><h2 class="desktop">Links</h2>
+<div class="field"><label for="spotify">Spotify link</label><input id="spotify" data-f="spotify" type="url" placeholder="https://open.spotify.com/track/...">${err('spotify')}</div>
+<fieldset><legend>Reference videos</legend><ul class="list vids" id="vids"></ul><p class="sr" role="status" id="moved"></p></fieldset>
+<div class="field" id="yt"><label for="video">YouTube link</label><input id="video" type="url" placeholder="https://youtu.be/..." aria-describedby="video-err"></div>
+<p class="hint" id="full" hidden>A song can have up to 5 videos. Remove one to add another.</p><p class="hint" id="ask" role="status" hidden>Asking YouTube about the video...</p>${err('video')}</section>
+${NEW?'':'<div class="del"><button type="button" class="btn bad" id="del">Delete song</button></div>'}</div>
+<section class="chords" id="panel-chords" role="tabpanel" aria-label="Chords fields"><div class="work box">
+${NEW?'<div class="seg" role="group" aria-label="How to add" id="how"><button type="button" data-m="link">Import from link</button><button type="button" data-m="paste">Paste chords</button></div>':''}
+<div class="view" id="view"><div class="seg phone" role="group" aria-label="Chords view"><button type="button" data-v="write">Write</button><button type="button" data-v="preview">Preview</button></div><h2 class="desktop" aria-hidden="true">Chords</h2><div class="size" role="group" aria-label="Editor text size"><button type="button" id="less" aria-label="Smaller editor text">A−</button><button type="button" id="more" aria-label="Bigger editor text">A+</button></div></div>
+<div class="field text" id="text"><label for="chords" class="phone">Chords</label><textarea id="chords" data-f="chords" rows="12" wrap="off" spellcheck="false" aria-label="Chords" placeholder="${NEW?'Paste chords above the lyrics':'Fix chords here. Leave empty to keep the current chords'}"></textarea><p class="hint">Chords on their own line, above the words</p></div>
+<div class="src"><label class="label" for="link">Link</label><div class="r"><input id="link" data-f="link" type="url" placeholder="https://tabs.ultimate-guitar.com/..."><button type="button" class="btn" id="import">Import</button></div>${err('link')}</div>
+</div><div class="show box" id="show"></div></section></div>`;
+
+const flag=(id,text)=>{const e=$(id+'-err'),b=$(id);e.hidden=!text;if(e.textContent!=text)e.textContent=text;b.ariaInvalid=!!text;text?b.setAttribute('aria-describedby',id+'-err'):b.removeAttribute('aria-describedby')};
+const fill=()=>{for(const b of document.querySelectorAll('[data-f]'))b.value=f[b.dataset.f];$('capo').value=f.capo;$('video').value=f.video;videos()};
+const videos=()=>{$('vids').hidden=!f.videos.length;$('vids').innerHTML=f.videos.map((v,i)=>`<li data-id="${v.id}"><button type="button" class="ib grip" aria-label="Drag video ${i+1}">${I('grip')}</button><span class="w"><input aria-label="Video title ${i+1}" maxlength="200" placeholder="Reference video ${i+1}" value="${esc(v.title)}">${warn.has(v.id)?`<span class="hint">${WARN[warn.get(v.id)]}</span>`:''}</span><button type="button" class="ib" data-rm aria-label="Remove video ${i+1}" title="Remove">${I('trash')}</button></li>`).join('')};
+const pressed=(root,key,now)=>{for(const b of root?.querySelectorAll(`[data-${key}]`)||[])b.ariaPressed=b.dataset[key]==now};
+const draw=()=>{
+ const w=wrong(),d=dirty(),can=!busy&&!Object.values(w).some(Boolean);
+ $('save').disabled=!can;
+ const why=[d&&'<b>Not saved yet</b>',w.title&&'To save, give the song a title.',w.video&&'To save, clear the YouTube link box, or fix the link so its video is added.'].filter(Boolean);
+ const html=why.join(' · ');if($('why').innerHTML!=html)$('why').innerHTML=html;$('why').hidden=!why.length;w.title||w.video?$('save').setAttribute('aria-describedby','why'):$('save').removeAttribute('aria-describedby');
+ $('msgs').innerHTML=(conflict?`<div class="note bad" role="alert">${I('warn')}<p>Someone else changed this song. Reload to see their changes. Reloading replaces what you typed here.</p><button type="button" class="btn" id="reload" ${busy||importing?'disabled':''}>Reload</button></div>`:'')+(error?`<div class="note bad" role="alert">${I('warn')}<p>${error}</p></div>`:'');
+ $('cols').dataset.tabNow=tab;
+ const bad={details:w.tempo,chords:w.link,links:w.spotify||w.video};
+ for(const b of document.querySelectorAll('[data-t]')){const k=b.dataset.t,t=k[0].toUpperCase()+k.slice(1);b.ariaSelected=k==tab;b.innerHTML=t+(bad[k]?I('warn',16):'');bad[k]?b.ariaLabel=t+', needs fixing':b.removeAttribute('aria-label')}
+ flag('bpm',w.tempo?'Tempo must be a whole number from 30 to 300.':'');
+ flag('link',w.link?'Paste a web link, or leave this empty.':'');
+ flag('spotify',w.spotify?/^https:\/\/spotify\.(app\.)?link(\/|$)/i.test(f.spotify.trim())?SPOTIFY_SHORT:SPOTIFY_HELP:'');
+ const full=f.videos.length>=5;$('yt').hidden=full;$('full').hidden=!full;$('ask').hidden=!checking;flag('video',problem);
+ const writes=mode=='paste',c=$('panel-chords');
+ c.className=`chords ${writes?'write':'link'} ${!writes||view=='preview'?'is-preview':'is-write'}`;
+ $('view').hidden=$('text').hidden=!writes;pressed($('how'),'m',mode);pressed($('view'),'v',view);
+ $('chords').style.fontSize=size+'px';$('less').disabled=size<=10;$('more').disabled=size>=26;
+ $('import').hidden=NEW&&writes;$('import').disabled=!f.link.trim()||importing;$('import').textContent=importing?'Importing...':'Import';
+ const s=content();$('show').innerHTML=s?`<h2>Preview</h2><div tabindex="0" role="region" aria-label="Preview"><pre>${sheetHtml(s)}</pre></div>`:'<p class="none">The preview shows here once there are chords.</p>';
+};
+const top=()=>scrollTo({top:0});
+
+/* loading and not found: the bar stays, with nothing to save */
+if(STATE=='loading'){const F='<div><span class="bone" style="width:84px;margin-bottom:10px"></span><span class="bone" style="height:46px"></span></div>',P=`<div class="pair">${F+F}</div>`;$('form').innerHTML=`<div class="cols3" aria-hidden="true" style="margin-top:12px"><div class="left"><div class="panel box">${F+F+P+P}</div></div><div class="box desktop"><span class="bone" style="width:120px;margin-bottom:16px"></span><span class="bone" style="height:440px"></span></div></div>`}
+else if(STATE=='lost'){$('msgs').innerHTML=`<div class="note bad" role="alert">${I('warn')}<p>This song wasn't found. It may have been deleted, or be in another HQ.</p><a class="btn" href="song-form.html">Try again</a></div>`}
+else{
+$('form').innerHTML=form();fill();draw();
+
+/* ---- typing ---- */
+$('form').addEventListener('input',e=>{const b=e.target;if(b.dataset.f)f[b.dataset.f]=b.value;
+ if(b.id=='capo')f.capo=Math.max(0,Math.min(12,+b.value||0));
+ if(b.closest('#vids'))f.videos[[...$('vids').children].indexOf(b.closest('li'))].title=b.value;
+ if(b.id=='video'){const typed=b.value.length==f.video.length+1&&b.value.startsWith(f.video);f.video=b.value;clearTimeout(typing);call++;checking=false;problem='';typed?typing=setTimeout(check,800):check()}
+ draw()});
+$('capo').onchange=()=>{$('capo').value=f.capo};
+/* a YouTube link joins the list with the title YouTube gives */
+const TITLES=['Long Way to Morning, pier set','Second guitar lesson','Rehearsal room take','Slow version'];let nth=0;
+const check=()=>{const t=f.video,c=++call;if(!t.trim())return;const id=videoId(t);if(!id){problem=VIDEO_HELP;return draw()}if(f.videos.some(v=>v.id==id)){problem=TWICE;return draw()}
+ checking=true;draw();setTimeout(()=>{if(c!=call)return;checking=false;f.videos.push({id,title:TITLES[nth++%4]});f.video='';$('video').value='';videos();draw()},1100)};
+$('vids').addEventListener('click',e=>{const r=e.target.closest('[data-rm]');if(!r)return;f.videos=f.videos.filter(v=>v.id!=r.closest('li').dataset.id);videos();draw()});
+/* drag a video by its handle; with the keyboard: Space, then the arrows, then Space */
+const say=t=>{$('moved').textContent=t},name=li=>{const i=[...$('vids').children].indexOf(li);return[(f.videos.find(v=>v.id==li.dataset.id).title)||`Video ${i+1}`,`${i+1} of ${f.videos.length}`]};
+let held=null,before=null;const settle=()=>{if(!held)return;const id=held.dataset.id,[n,p]=name(held);f.videos=[...$('vids').children].map(l=>f.videos.find(v=>v.id==l.dataset.id));held=null;videos();draw();say(`Dropped ${n}, ${p}.`);return id};
+const lift=li=>{held=li;before=[...li.parentNode.children];li.classList.add('up');const[n,p]=name(li);say(`Picked up ${n}, ${p}.`)};
+const shift=(li,to)=>{to>0?li.nextElementSibling?.after(li):li.previousElementSibling?.before(li);const[n,p]=name(li);say(`${n}, ${p}.`)};
+$('vids').addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(g){lift(g.closest('li'));e.preventDefault()}});
+addEventListener('pointermove',e=>{if(!held||!e.buttons)return;const n=held.nextElementSibling?.getBoundingClientRect(),p=held.previousElementSibling?.getBoundingClientRect();if(n&&e.clientY>n.top+n.height/2)shift(held,1);else if(p&&e.clientY<p.top+p.height/2)shift(held,-1)});
+addEventListener('pointerup',settle);
+$('vids').addEventListener('keydown',e=>{const g=e.target.closest('.grip');if(!g)return;const li=g.closest('li'),again=id=>$('vids').querySelector(`[data-id="${id}"] .grip`).focus();
+ if(e.key==' '||e.key=='Enter'){e.preventDefault();held?again(settle()):lift(li)}
+ else if(held&&/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();shift(li,e.key=='ArrowDown'?1:-1);g.focus()}
+ else if(held&&e.key=='Escape'){for(const l of before)$('vids').append(l);held=null;li.classList.remove('up');const[n,p]=name(li);say(`${n} is back where it was, ${p}.`);g.focus()}});
+
+/* ---- pressing ---- */
+const does={
+ 'less':()=>{size=Math.max(10,size-2)},'more':()=>{size=Math.min(26,size+2)},
+ 'import':()=>{error='';importing=true;setTimeout(()=>{importing=false;const c=f.link;if(!/^(https?:\/\/)?(tabs|www)\.ultimate-guitar\.com\/\S+/i.test(c.trim())){error="That link isn't an Ultimate Guitar chords page";if(NEW)mode='paste';top()}
+  else if(NEW){Object.assign(f,{title:FOUND.title,artist:FOUND.artist,key:FOUND.key,capo:FOUND.capo,chords:''});found=FOUND.sheet;fill()}else{f.chords=D.sheet+'\n\n[Outro]\nG   D/F#   Em   C\nMorning, morning';fill()}draw()},1200)},
+ 'save':()=>{error='';if(STATE=='conflict'){conflict=true;top();return}busy=true;setTimeout(()=>go(NEW?'song.html#state=list':BACK),dirty()?500:0)},
+ 'reload':()=>{was={...copy(base),bpm:'92',bar:'4',chords:D.sheet.replace("I'm a long way from morning","I'm a long, long way from morning")};f=copy(was);conflict=false;fill()},
+ 'del':()=>{const t=f.title||'this song';$('dt').textContent=`Delete "${t}"?`;$('dp').textContent=(ORIG?'This also deletes its recording. ':'')+'This cannot be undone.';openSheet('ask-delete')},
+ 'yes':()=>{busy=true;$('del').disabled=true;$('del').textContent='Deleting...';setTimeout(()=>go(ORIG?'originals.html':'songs.html'),700)},
+ 'leave':()=>go(to)};
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const{t,m,v}=b.dataset;
+ if(t){tab=t;if(scrollY>60)top()}else if(m){mode=m}else if(v){view=v}else if(does[b.id])does[b.id]();else return;draw()});
+/* leaving with something unsaved asks first */
+let to='';
+addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||busy||!dirty()||!/^[\w-]+\.html/.test(a.getAttribute('href')))return;e.preventDefault();e.stopImmediatePropagation();a.closest('dialog')?.close();to=a.getAttribute('href');openSheet('ask-leave')},true);
+if(STATE.startsWith('delete'))does.del();
+if(STATE=='leave')$('cancel').click();
+/* on desktop these states are further down the left column */
+if(innerWidth>=900&&tab=='links')$('panel-links').scrollIntoView();
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Print editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+/* phone, top to bottom: the bar, the paper, the tools. The tools never lie over the paper: it scrolls above them. */
+.ed{--desk:light-dark(#d9d9d2,#0c0c0e);position:fixed;inset:0;display:flex;flex-direction:column;background:var(--desk)}
+.bar{background:var(--bg);display:flex;align-items:center;gap:8px;padding:8px 12px 8px 6px;border-bottom:1px solid var(--li)}
+.bar h1{flex:1;font-size:15px;line-height:1.2;letter-spacing:0}.bar h1 span{display:block;font-size:13px;font-weight:400;color:var(--so)}
+.bar .btn{padding-inline:14px}
+.bar h1 b{font-weight:inherit;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.told{border-radius:0;padding:10px 16px;flex-wrap:nowrap}
+.desk{flex:1;min-height:0;overflow:auto;padding:14px 8px;background:var(--desk);outline-offset:-3px}
+.pages{display:flex;flex-direction:column;align-items:center;gap:16px}
+.paper{box-sizing:border-box;width:210mm;min-height:297mm;padding:15mm;background:#fff;color:#000;box-shadow:0 2px 14px rgba(0,0,0,.35);outline:none;overflow-wrap:anywhere;flex:none}
+.paper:focus-visible{outline:none}.paper ::selection,.paper::selection{background:#a9dcf2;color:#000}
+.floor{font:900 34pt/1.15 "Arial Black",Arial,Helvetica,sans-serif}.floor>div{margin:0 0 .35em;break-inside:avoid}
+.now{box-shadow:0 0 0 7px var(--ye),0 0 0 9px #1c1c1e}
+.paper h2{font:800 22pt/1.15 Arial,Helvetica,sans-serif;margin:0 0 4pt;letter-spacing:0}.paper .meta{font:11pt/1.3 Arial,Helvetica,sans-serif;margin:0 0 10pt}
+.words{line-height:1.35}.words .ln{white-space:pre-wrap;min-height:1.35em}.words .lb{margin-top:10pt}.words .pr{white-space:normal}.words b{font-weight:800}
+.seg1{display:inline-flex;flex-direction:column;vertical-align:top;white-space:pre}.seg1 span{min-height:1.35em}.blk{break-inside:avoid}
+/* the tools */
+.tools{border-radius:20px 20px 0 0;padding:10px 12px calc(10px + var(--safe));display:grid;gap:8px}
+.tools button,.tools select{font:500 15px/1.15 Rubik,sans-serif;min-height:44px;border:0;border-radius:12px;background:var(--pad);color:inherit;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.tools button:hover:not(:disabled){background:var(--pad2)}
+.tools select{display:block;appearance:none;padding-right:30px;background:var(--pad);text-overflow:ellipsis;cursor:pointer}
+.tools option{background:var(--pa);color:var(--ink)}
+.pickw{position:relative;display:block}.pickw svg{position:absolute;right:8px;top:14px;pointer-events:none}
+.size{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;border-radius:12px;background:var(--pad)}.tools .size button,.tools .size select{background:none}.tools .size button:hover:not(:disabled){background:var(--pad)}.size button{padding:0}.tools .size select{padding:0 18px 0 0;text-align:center;text-align-last:center;font-weight:600}.size .pickw svg{right:0;top:15px}
+.r1{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.lyr .r1{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto}
+.row3{display:grid;gap:8px;grid-template-columns:repeat(3,44px) repeat(3,44px);justify-content:space-between}.row3 button{padding:0;font-size:18px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.tools h3{font-size:14px;font-weight:400}.fold svg{transition:transform .2s}.tools[data-full=true] .fold svg{transform:rotate(180deg)}
+.tools .out .btn{font-size:16px}
+@media(max-width:899.9px){.size .pickw svg{display:none}.tools .size select{padding:0}.tools[data-full=false] .more{display:none}.tools h3:not(.keep){display:none}.tools .more{display:grid;gap:8px}}
+/* a very narrow screen or very large text: the size gets a line of its own, so its number can be read */
+@media(max-width:340px){.bar .btn svg{display:none}.r1,.lyr .r1{grid-template-columns:minmax(0,1fr) auto}.r1>.size{order:1;grid-column:1/-1}.lyr .r1>:first-child{grid-column:1/-1}.row3{gap:4px}}
+@media(max-width:300px){.bar{flex-wrap:wrap}.bar h1{order:1;flex:1 0 100%;padding-left:10px}.bar [data-print=pdf]{margin-left:auto}.row3{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:900px){.ed{background:var(--bg);display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 340px}
+.bar,.told{grid-column:1/-1}.bar{padding:10px 28px 10px 20px;gap:18px}.bar h1{font-size:20px}.bar h1 b{display:inline}.bar h1 span{display:inline;font-size:20px;font-weight:600;color:inherit}.bar h1 span::before{content:"– "}
+.bar .btn.phone{display:none}.desk{padding:28px 24px;grid-row:3}.pages{gap:28px}
+.tools{grid-row:3;margin:20px;border-radius:var(--r);padding:20px;align-content:start;gap:10px;overflow:auto;align-self:start;max-height:calc(100% - 40px)}
+.tools .r1,.lyr .r1{grid-template-columns:minmax(0,1fr)}.tools .more{display:grid;gap:10px}.tools h3{margin-top:4px}
+.row3{grid-template-columns:repeat(3,1fr)}.fold{display:none!important}.row2{grid-template-columns:1fr 1fr}.r1 .reset{margin-top:8px}
+.tools .out{display:grid;gap:8px;border-top:1px solid var(--rule);padding-top:16px;margin-top:8px}.tools .out .btn{min-height:50px;border-radius:25px;border:1px solid transparent}.tools .out .y{background:var(--ye);color:var(--on);border-color:var(--on)}.tools .out .y:hover{background:#ffe81a!important}}
+@media(prefers-reduced-motion:reduce){.fold svg{transition:none}}
+/* on paper: only the pages, each with its own margin */
+@media print{@page{size:A4 portrait;margin:0}html,body{background:#fff}.ed{position:static;display:block;background:none}.ed>:not(.desk){display:none!important}.desk{overflow:visible;padding:0;background:none}.pages{display:block;zoom:1!important}.paper{width:auto;min-height:0;box-shadow:none;box-decoration-break:clone;-webkit-box-decoration-break:clone}.paper+.paper{break-before:page}}
+</style>
+</head>
+<body data-shell="none">
+<main class="ed" id="ed" aria-label="Print editor">
+  <div class="bar"><button type="button" class="ib phone" data-shut aria-label="Close"><i data-i="close"></i></button><button type="button" class="btn desktop" data-shut><i data-i="close" data-s="18"></i>Close</button><h1 id="name"></h1><button type="button" class="btn phone" data-print="pdf" aria-label="Download PDF"><i data-i="download" data-s="18"></i>PDF</button><button type="button" class="btn y phone" data-print="print">Print</button></div>
+  <p class="note told" role="status" id="how" hidden></p>
+  <div class="desk" id="desk"><div class="pages" id="pages"></div></div>
+  <div class="tools deep" id="tools" role="toolbar" data-full="false"></div>
+</main>
+<dialog class="sheet" id="sure" aria-label="Throw away your changes?"><h2>Throw away your changes?</h2><p>Nothing here is saved.</p><div class="row"><button type="button" class="btn grow" data-close>Keep editing</button><button type="button" class="btn fullbad grow" id="away">Throw away</button></div></dialog>
+
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),all=q=>[...document.querySelectorAll(q)],esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`);
+const one=STATE.startsWith('one-song'),lyr=one||STATE.startsWith('lyrics'),chords=!STATE.endsWith('-only'),gig=D.gigs[0].name;
+const back=one?'song.html':'gig.html',what=one?'Lyric sheet':lyr?'Lyric sheets':'Floor sheet',about=one?'Long Way to Morning':gig;
+$('name').innerHTML=`<b>${about}</b> <span>${what}</span>`;
+
+/* ---- fonts and sizes, as in the app ---- */
+const MONO='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
+const F={Standard:MONO,'Arial Black':'"Arial Black", Arial, Helvetica, sans-serif',Arial:'Arial, Helvetica, sans-serif',Impact:'Impact, Haettenschweiler, sans-serif',Verdana:'Verdana, Geneva, sans-serif','Trebuchet MS':'"Trebuchet MS", sans-serif',Georgia:'Georgia, serif','Times New Roman':'"Times New Roman", Times, serif','Courier New':'"Courier New", Courier, monospace',Consolas:'Consolas, "Lucida Console", monospace',Menlo:'Menlo, Monaco, monospace'};
+/* chords only stay over their words in a font whose letters are all as wide */
+const fonts=!lyr?['Arial Black','Arial','Impact','Verdana','Trebuchet MS','Georgia','Times New Roman','Courier New']:chords?['Standard','Courier New','Consolas','Menlo']:['Standard','Arial','Verdana','Trebuchet MS','Georgia','Times New Roman','Courier New'];
+const SIZES=lyr?[10,12,14,16,18,20,22,24,26,28]:[18,24,28,34,40,48,60,72,96];
+
+/* ---- the words (made up for this prototype) ---- */
+const WORDS={Switchboard:`[Verse 1]
+Em              C
+Put me through to anyone
+G               D
+Every line is lit but one
+Em                C
+Copper wire and a paper cup
+G                 D
+Somebody somewhere pick it up
+
+[Chorus]
+C            G
+Hold the line, hold the line
+D              Em
+Half the town is on this wire
+C            G
+Hold the line, hold the line
+D
+Talk me down or talk me higher`,'Long Way to Morning':D.sheet,'Salt on the Radio':`[Verse 1]
+D              A
+Windows down on the harbour road
+Bm              G
+Static hums where the signal goes
+
+[Chorus]
+G             D
+Salt on the radio
+A               Bm
+Turn it up and let it blow
+G             D
+All the words I used to know
+A             D
+Salt on the radio
+
+[Verse 2]
+D               A
+You sang the part that I forgot
+Bm            G
+Wrong by a mile and I cared not`,'Night Bus':`[Verse 1]
+Am              F
+Last one on and the lights are low
+C               G
+Seven stops and a mile to go
+
+[Chorus]
+F            C
+Night bus, take me round
+G             Am
+Once more past the edge of town
+F            C
+Night bus, don't you slow
+G              Am
+I'm not ready to go home`,'Glass Harbour':`[Verse 1]
+C              G
+Boats asleep on a sheet of glass
+Am              F
+Nobody moves till the ferries pass
+
+[Chorus]
+F            C
+Glass harbour, hold still
+G               Am
+One small stone and it all will spill
+F            C
+Glass harbour, hold me
+G                C
+Down where the water's never cold`,'Carry the Lamps':`[Verse 1]
+F#m             D
+Up the hill in single file
+A               E
+Every hand holds a little while
+
+[Chorus]
+D            A
+Carry the lamps, carry the lamps
+E               F#m
+Nobody walks this road in the dark
+D            A
+Carry the lamps, carry the lamps
+E                D
+Pass me the flame and I'll be the spark`,'Second Sunrise':''};
+const CAPO={'Long Way to Morning':2};
+const isCh=l=>l.trim()&&l.trim().split(/\s+/).every(t=>/^[A-G][#b]?(m|maj|min|sus|dim|aug|\d)*(\/[A-G][#b]?)?$/.test(t));
+/* a chord line and its words, cut where a word starts, so both wrap at the same place */
+const pair=(top,low)=>{const len=Math.max(top.length,low.length),mk=i=>i<top.length&&top[i]!=' ',cuts=[0];for(let i=1;i<len;i++){if(mk(i-1)&&mk(i))continue;if(i<low.length?low[i-1]==' '&&low[i]!=' ':mk(i)&&!mk(i-1))cuts.push(i)}cuts.push(len);
+return`<div class="ln pr">${cuts.slice(0,-1).map((s,k)=>`<span class="seg1"><span>${top.slice(s,cuts[k+1]).replace(/\S+/g,'<b>$&</b>')}</span><span>${esc(low.slice(s,cuts[k+1]))}</span></span>`).join('')}</div>`};
+const words=t=>{const blocks=[];let L=t.split('\n');if(!chords)L=L.filter(l=>!isCh(l));for(let i=0;i<L.length;i++){const l=L[i];if(l[0]=='[')blocks.push(`<div class="ln lb">${l}</div>`);else blocks[blocks.length-1]+=isCh(l)?pair(l,L[++i]||''):`<div class="ln">${esc(l)}</div>`}return`<div class="words">${blocks.map(b=>`<div class="blk">${b}</div>`).join('')}</div>`};
+const songs=D.setlist.filter(s=>s.title).filter(s=>!one||s.title==about);
+const page=(s,i)=>{const o=D.songs.find(x=>x.title==s.title),meta=[o.artist,`Key: ${s.key}`,CAPO[s.title]?`Capo ${CAPO[s.title]}`:''].filter(Boolean).join(' · ');
+return`<article class="paper" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Lyric sheet: ${s.title}" data-n="${i}"><h2>${s.title}</h2><p class="meta">${meta}</p>${WORDS[s.title]?words(WORDS[s.title]):'<p><i>No lyrics yet</i></p>'}</article>`};
+const floor=()=>`<div class="paper floor" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Floor sheet">${songs.map(s=>`<div>${s.title.toUpperCase()}</div>`).join('')}</div>`;
+
+/* ---- the tools ---- */
+const align=to=>`<svg class="i" width="22" height="22" viewBox="0 0 18 18" aria-hidden="true">${[3,7,11,15].map((y,i)=>{const s=to=='left'?2:to=='center'?4.5:7;return i%2?`<path d="M${s} ${y}h9"/>`:`<path d="M2 ${y}h14"/>`}).join('')}</svg>`;
+const T=(k,label,html,v='')=>`<button type="button" data-t="${k}" data-v="${v}" aria-label="${label}" title="${label}">${html}</button>`;
+const size=(l,a,b)=>`<div class="size" role="group" aria-label="${l}"><button type="button" data-t="down" aria-label="${a}">A−</button><span class="pickw"><select id="size" aria-label="${l}"></select>${I('chevronDown',14)}</span><button type="button" data-t="up" aria-label="${b}">A+</button></div>`;
+const font=l=>`<span class="pickw"><select id="font" aria-label="${l}">${lyr?'':'<option value="">Font</option>'}${fonts.map(f=>`<option>${f}</option>`).join('')}</select>${I('chevronDown',16)}</span>`;
+const out=`<div class="out desktop"><button type="button" class="btn y" data-print="print">${I('print',18)}Print</button><button type="button" class="btn" data-print="pdf">${I('download',18)}Download PDF</button></div>`;
+$('tools').ariaLabel=lyr?'Lyric sheet tools':'Floor sheet tools';$('tools').classList.toggle('lyr',lyr);
+$('tools').innerHTML=lyr?`${one?'':'<h3 class="keep">Changing: <b id="now"></b></h3>'}<div class="r1"><div><h3 aria-hidden="true">Lyrics size</h3>${size('Lyrics size','Smaller lyrics','Bigger lyrics')}</div><div><h3 aria-hidden="true">Lyrics font</h3>${font('Lyrics font')}</div><button type="button" class="reset" data-t="reset">Reset</button></div>${out}`
+:`<div class="r1"><button type="button" data-t="all">Select all</button>${size('Size','Smaller text','Bigger text')}<button type="button" class="fold" id="fold" aria-expanded="false" aria-controls="more">More${I('chevronUp',16)}</button></div>
+<div class="more" id="more"><div class="row2">${font('Font')}${`<button type="button" data-t="reset">Reset</button>`}</div><div class="row3">${T('bold','Bold','<b>B</b>')}${T('italic','Italic','<i>I</i>')}${T('underline','Underline','<u>U</u>')}${T('align','Align left',align('left'),'justifyLeft')}${T('align','Align centre',align('center'),'justifyCenter')}${T('align','Align right',align('right'),'justifyRight')}</div></div>${out}`;
+
+/* ---- what is on the desk ---- */
+const PAGE=210/25.4*96;let now=0,changed=false,pt=null,kept=null;const fresh=()=>({size:14,font:fonts[0]}),looks=songs.map(fresh),typed=songs.map(()=>false);
+$('pages').innerHTML=lyr?songs.map(page).join(''):floor();
+const fit=()=>{const room=$('desk').clientWidth-16;$('pages').style.zoom=Math.min(1,room/PAGE)};new ResizeObserver(fit).observe($('desk'));fit();
+const sizes=()=>{const v=lyr?looks[now].size:pt,L=v==null||SIZES.includes(v)?SIZES:[...SIZES,v].sort((a,b)=>a-b);$('size').innerHTML=(v==null?'<option value="">Size</option>':'')+L.map(n=>`<option value="${n}"${n==v?' selected':''}>${n} pt</option>`).join('');all('[data-t=down]')[0].disabled=v!=null&&!SIZES.some(s=>s<v);all('[data-t=up]')[0].disabled=v!=null&&!SIZES.some(s=>s>v)};
+const show=()=>{sizes();if(!lyr)return;all('.paper').forEach((p,i)=>{p.style.fontSize=looks[i].size+'pt';p.style.fontFamily=F[looks[i].font];p.classList.toggle('now',i==now&&!one)});$('font').value=looks[now].font;if($('now'))$('now').textContent=songs[now].title;const f=fresh();changed=typed.some(Boolean)||looks.some(l=>l.size!=f.size||l.font!=f.font)};
+$('pages').addEventListener('input',e=>{if(lyr){typed[+e.target.closest('.paper').dataset.n]=true;show()}else changed=true});
+const work=e=>{const p=e.target.closest('.paper');if(lyr&&p&&+p.dataset.n!=now){now=+p.dataset.n;show()}};$('pages').addEventListener('focusin',work);$('pages').addEventListener('pointerdown',work);
+
+/* the floor sheet's tools change the words that are selected; the selection is kept while a tool has the focus */
+const root=()=>document.querySelector('.floor');
+const sizeAt=r=>{let n=r.startContainer;if(n.nodeType==1&&n.childNodes[r.startOffset])n=n.childNodes[r.startOffset];return Math.round(parseFloat(getComputedStyle(n.nodeType==1?n:n.parentElement).fontSize)*.75)||null};
+document.addEventListener('selectionchange',()=>{const s=getSelection();if(lyr||!s.rangeCount)return;const r=s.getRangeAt(0);if(!root().contains(r.commonAncestorContainer))return;kept=r.cloneRange();pt=r.collapsed?null:sizeAt(r);sizes()});
+const restore=()=>{if(!kept||kept.collapsed||!root().contains(kept.commonAncestorContainer))return false;root().focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(kept);return true};
+const select=(a,b)=>{const r=document.createRange();r.setStartBefore(a);r.setEndAfter(b);const s=getSelection();s.removeAllRanges();s.addRange(r)};
+const wrap=(prop,val)=>{document.execCommand('styleWithCSS',false,'false');document.execCommand('fontName',false,'pe-mark');const spans=[];for(const f of root().querySelectorAll('font[face=pe-mark]')){const s=document.createElement('span');s.append(...f.childNodes);for(const e of s.querySelectorAll('[style]'))e.style[prop]='';s.style[prop]=val;f.replaceWith(s);spans.push(s);let o=s.parentElement;while(o&&o!=root()&&o.tagName=='SPAN'&&o.childNodes.length==1&&o.style[prop]){o.style[prop]='';const n=o.parentElement;if(!o.getAttribute('style'))o.replaceWith(...o.childNodes);o=n}}if(spans.length)select(spans[0],spans.at(-1))};
+const style=f=>{if(!restore())return;f();changed=true};
+const setSize=v=>{if(!v)return;if(lyr){looks[now].size=v;show()}else style(()=>{wrap('fontSize',v+'pt');pt=v;sizes()})};
+const near=d=>{const v=lyr?looks[now].size:pt;return v==null?null:d<0?SIZES.findLast(s=>s<v):SIZES.find(s=>s>v)};
+const does={down:()=>setSize(near(-1)),up:()=>setSize(near(1)),all:()=>{root().focus({preventScroll:true});const r=document.createRange();r.selectNodeContents(root());const s=getSelection();s.removeAllRanges();s.addRange(r)},align:b=>style(()=>document.execCommand(b.dataset.v)),
+reset:()=>{if(lyr){looks[now]=fresh();typed[now]=false;all('.paper')[now].outerHTML=page(songs[now],now);show()}else{$('pages').innerHTML=floor();pt=kept=null;changed=false;sizes()}}};
+for(const k of['bold','italic','underline'])does[k]=()=>style(()=>document.execCommand(k));
+for(const t of['pointerdown','mousedown'])$('tools').addEventListener(t,e=>{if(e.target.closest('button'))e.preventDefault()});
+$('tools').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)does[b.dataset.t](b)});
+$('size').onchange=e=>setSize(+e.target.value);$('font').onchange=e=>{const f=e.target.value;if(lyr){looks[now].font=f;show()}else{if(f)style(()=>wrap('fontFamily',F[f]));e.target.value=''}};
+const fold=o=>{$('tools').dataset.full=o;$('fold').ariaExpanded=o};if($('fold'))$('fold').onclick=()=>fold($('tools').dataset.full!='true');
+
+/* ---- Print, Download PDF, Close ---- */
+const pdf=()=>{$('how').innerHTML=`${I('info')}<span>In the print window, choose <b>Save as PDF</b> as the printer, then save.</span>`;$('how').hidden=false};
+for(const b of all('[data-print]'))b.onclick=()=>{if(b.dataset.print=='pdf')pdf();const t=document.title;document.title=`${about} – ${what}`;setTimeout(()=>{print();document.title=t},60)};
+const close=()=>changed?openSheet('sure'):go(back);
+for(const b of all('[data-shut]'))b.onclick=close;$('away').onclick=()=>go(back);addEventListener('keydown',e=>{if(e.key=='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();close()}});
+show();
+
+/* ---- the states ---- */
+if(!lyr&&(STATE=='tools'||STATE=='close')){const l=root().children;select(l[1].firstChild,l[1].firstChild);kept=getSelection().getRangeAt(0).cloneRange();setSize(40);if(STATE=='tools')fold(true)}
+if(STATE=='pdf')pdf();
+if(STATE=='close')openSheet('sure');
+}
+</script>
+</body>
+</html>

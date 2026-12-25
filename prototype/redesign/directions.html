@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stereo Set directions</title>
+<meta name="claude:search" content="Three style directions for redesigning Stereo Set, a band's site for gigs, setlists and chord sheets. Each direction shows the same Gigs, song, calendar and desktop gig screens with made-up data, in light and dark. A style board or design options page for picking one look.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Barlow:wght@400;500;600;700&family=Passion+One:wght@400;700&family=Rubik:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#fff,#101314);--pink:light-dark(#0b1c24,#f2f6f5);--psoft:light-dark(#47565d,#a9b6ba)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--pink);font:17px/1.55 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+svg.i{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;font-size:20px}
+a{color:inherit}
+:focus-visible{outline:3px solid #00a2e8;outline-offset:3px}
+.wrap{padding-inline:max(16px,calc((100vw - 1240px)/2))}
+
+/* the page around the pictures */
+.top{padding-block:40px 28px;display:flex;flex-wrap:wrap;gap:20px 48px;align-items:end;justify-content:space-between}
+.top h1{font:700 clamp(38px,5vw,52px)/1 "Passion One",Impact,sans-serif}
+.top p{max-width:60ch;margin-top:10px;color:var(--psoft)}
+.jump{position:sticky;top:0;z-index:5;background:var(--page);border-block:1px solid light-dark(#d5dcdf,#2b3437)}
+.jump>div{display:flex;gap:8px;align-items:center;padding-block:8px}
+.jump a,.jump button{min-height:44px;padding:0 14px;display:inline-flex;align-items:center;border-radius:8px;font:600 16px Barlow,sans-serif;text-decoration:none;background:none;border:0;color:inherit;cursor:pointer;white-space:nowrap}
+.jump a:hover,.jump button:hover{background:light-dark(#e8eef0,#222a2d)}
+.jump .sp{flex:1}
+.jump button[aria-pressed=true]{background:var(--pink);color:var(--page)}
+@media(max-width:560px){.jump a span{display:none}.jump a,.jump button{padding:0 13px}}
+.dir{padding-block:56px 64px}
+.dir header{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px 56px;margin-bottom:36px;align-items:start}
+.dir header h2{line-height:.98}
+.dir header li{padding-left:22px;position:relative;margin-bottom:6px}
+.dir header li::before{content:"";position:absolute;left:0;top:.55em;width:9px;height:9px;background:currentColor;clip-path:polygon(55% 0,100% 12%,68% 45%,100% 42%,15% 100%,42% 60%,0 62%)}
+.dir header .lead{margin-top:12px;max-width:44ch}
+@media(max-width:800px){.dir header{grid-template-columns:minmax(0,1fr)}.dir{padding-block:40px 48px}}
+.phones{display:flex;justify-content:space-between;gap:28px;overflow-x:auto;scroll-snap-type:x proximity;padding-block:4px 16px}
+.shot{flex:none;width:360px;scroll-snap-align:center}
+@media(max-width:560px){.phones{gap:14px}.shot{width:288px}.shot .ph{zoom:.8}}
+.cap{display:block;font-size:15px;margin-top:10px;opacity:.85}
+.ph{width:360px;height:760px;border-radius:30px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 0 0 7px light-dark(#14181a,#3b464b),0 18px 34px rgba(0,0,0,.28);margin:7px 0}
+.phones .shot{padding-inline:7px;box-sizing:content-box}
+.desk{margin-top:28px}
+.dt{width:1240px;height:760px;overflow:hidden;position:relative;border-radius:12px;box-shadow:0 0 0 1px light-dark(rgba(0,0,0,.35),#4a565b),0 18px 34px rgba(0,0,0,.28)}
+.pick{padding-block:52px 72px}
+.pick h2{font:700 38px/1.05 "Passion One",Impact,sans-serif;margin-bottom:14px}
+.pick .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 40px}
+.pick h3{font-size:19px;margin-bottom:4px}.pick p{max-width:62ch}
+.note{margin-top:28px;color:var(--psoft)}
+
+/* shared bones of the pictures */
+.ph,.dt{font-size:15px;line-height:1.35}
+.r{display:flex;align-items:center;gap:8px}.c{display:flex;flex-direction:column}.g1{flex:1}.nw{white-space:nowrap}.el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.body{flex:1;overflow:hidden;position:relative}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;font-weight:600;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);height:62px;flex:none}
+.tabs div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600}
+pre{margin:0;font:14px/1.42 Consolas,"DejaVu Sans Mono",Menlo,monospace;white-space:pre}
+.cov{display:block;object-fit:cover;flex:none;overflow:hidden}
+
+/* A: gig poster */
+.a{--g:light-dark(#5db3cc,#0a3a4a);--dot:light-dark(#48a0bb,#0e4a5d);--pa:light-dark(#fff,#0c161a);--ink:light-dark(#0b1c24,#f2f8f8);--so:light-dark(#4a5a62,#a4b6bc);--ye:#fff04d;--on:#0b1c24;--li:light-dark(#d3dde1,#24343b);--ch:light-dark(#005e7d,#74d3ee);font-family:Barlow,"Segoe UI",sans-serif;color:var(--ink)}
+.dir.a{background:var(--g)}
+.a .h{font-family:"Passion One",Impact,sans-serif;font-weight:700;line-height:.9}
+.dir.a header h2{font:700 clamp(52px,7vw,84px)/.88 "Passion One",Impact,sans-serif}
+.a .ph,.a .dt{background:var(--pa)}
+.a .ti{-webkit-text-stroke:var(--tw,0) var(--g);paint-order:stroke fill;stroke-linejoin:round}
+.a .bar{background:var(--g);height:54px;padding:0 14px;flex:none}
+.a .sun{background-color:var(--g);background-image:var(--half);background-repeat:repeat-x;background-position:bottom;background-size:auto 72%}
+.a .bt{background:var(--pa);border-radius:4px;color:var(--ink)}
+.a .bt.y{background:var(--ye);color:var(--on)}
+.a .bt.ol{background:none;box-shadow:inset 0 0 0 2px var(--ink)}
+.a .k{background:var(--ye);color:var(--on);font:700 21px/1 "Passion One",Impact,sans-serif;padding:5px 8px 4px;min-width:38px;text-align:center;border-radius:3px}
+.a .tabs{background:var(--g)}
+.a .tabs .on{background:var(--ye);color:var(--on)}
+.a .row{border-bottom:2px solid var(--li);padding:11px 16px;gap:14px}
+.a .tk{width:52px;text-align:center;background:var(--g);border-radius:3px;padding:6px 0 4px;font-weight:700;font-size:13px;line-height:1.1}
+.a .tk b{display:block;font:700 28px/.9 "Passion One",Impact,sans-serif}
+.a .tool{display:grid;gap:6px;padding:10px 12px;border-bottom:2px solid var(--li)}
+.a .cell{height:44px;border-radius:4px;background:light-dark(#e6eff2,#17262c);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:14px}
+.a .cell.v{height:50px;flex-direction:column;gap:2px;font-size:12px}
+.a .cell.on{background:var(--ink);color:var(--pa)}
+.a .day{border-right:1px solid var(--li);border-top:1px solid var(--li);padding:4px 2px;font-weight:600;font-size:13px}
+.a .ev{font-size:11px;line-height:1.1;padding:3px;border-radius:2px;margin-top:3px;overflow:hidden;font-weight:600}
+.a pre b{color:var(--ch)}.a pre i{font:700 19px/1.1 "Passion One",Impact,sans-serif}
+
+/* B: floor sheet */
+.b{--pa:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#fff);--so:light-dark(#505050,#b5b5b5);--ye:#fff200;--on:#0b0b0b;--li:light-dark(#0b0b0b,#5e5e5e);--th:light-dark(#d9d9d9,#2e2e2e);font-family:Archivo,"Segoe UI",sans-serif;color:var(--ink)}
+.dir.b{background:var(--pa);border-top:1px solid var(--th)}
+.b .h{font-stretch:72%;font-weight:850;line-height:.98;letter-spacing:-.01em}
+.dir.b header h2{font-stretch:68%;font-weight:900;font-size:clamp(52px,7vw,84px);letter-spacing:-.02em;line-height:.9}
+.b .ph,.b .dt{background:var(--pa)}
+.b .bar{height:56px;padding:0 16px;flex:none;border-bottom:3px solid var(--li)}
+.b .bt{border:2px solid var(--ink);border-radius:0}
+.b .bt.y{background:var(--ye);color:var(--on);border-color:var(--on)}
+.b .bt.bl{background:var(--ink);color:var(--pa)}
+.b .tape{background:var(--ye);color:var(--on);display:inline-block;padding:3px 9px;font-weight:750;clip-path:polygon(0 0,100% 0,98.5% 25%,100% 50%,98.5% 75%,100% 100%,0 100%,1.5% 75%,0 50%,1.5% 25%)}
+.b .row{border-bottom:1px solid var(--li);padding:12px 16px;gap:14px;align-items:flex-start}
+.b .dt2{width:62px;font-size:14px;line-height:1.15;color:var(--so)}
+.b .dt2 b{display:block;font-size:40px;line-height:.86;font-stretch:70%;font-weight:850;color:var(--ink)}
+.b .tabs{border-top:3px solid var(--li)}
+.b .tabs .on{background:var(--ink);color:var(--pa)}
+.b pre{font-size:15px}
+.b pre b{background:light-dark(var(--ye),transparent);color:light-dark(#0b0b0b,var(--ye))}
+.b pre i{font:850 17px/1.3 Archivo,sans-serif;font-stretch:80%}
+.b .sq{width:11px;height:11px;flex:none;margin-top:4px}
+
+/* C: ring and bolt */
+.c3{--bg:light-dark(#fafaf7,#141416);--pa:light-dark(#fff,#1e1e22);--ink:light-dark(#1c1c1e,#f1f1ee);--so:light-dark(#63636a,#a6a6ad);--li:light-dark(#dcdcd4,#34343a);--dp:light-dark(#0b4c63,#0d3645);--ye:#fff04d;--on:#1c1c1e;--ch:light-dark(#00668f,#5cc8f5);--ra:light-dark(#eeeee8,#2a2a30);font-family:Rubik,"Segoe UI",sans-serif;color:var(--ink)}
+.dir.c3{background:var(--dp);color:#fff}
+.dir.c3 header h2{font-weight:600;font-size:clamp(44px,5.6vw,68px);letter-spacing:-.03em}
+.c3 .ph,.c3 .dt{background:var(--bg);color:var(--ink)}
+.c3 .bar{height:56px;padding:0 14px;flex:none;border-bottom:1px solid var(--li)}
+.c3 .bt{background:var(--pa);border:1px solid var(--li);border-radius:22px;font-weight:500;color:var(--ink)}
+.c3 .bt.y{background:var(--ye);border-color:var(--ye);color:var(--on)}
+.c3 .bt.gl{background:rgba(255,255,255,.14);border-color:transparent;color:#fff}
+.c3 .h{font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.c3 .card{background:var(--pa);border:1px solid var(--li);border-radius:18px;overflow:hidden}
+.c3 .deep{background:var(--dp);color:#fff;border:0}
+.c3 .k{color:var(--ch);font-weight:600;background:light-dark(#e0f0f6,#1d3641);border-radius:14px;padding:4px 10px;font-size:14px;min-width:40px;text-align:center}
+.c3 .tabs{border-top:1px solid var(--li)}
+.c3 .tabs span{width:52px;height:28px;border-radius:14px;display:grid;place-items:center}
+.c3 .tabs .on span{background:var(--ye);color:var(--on)}
+.c3 .tabs div{color:var(--so);font-weight:500}.c3 .tabs .on{color:var(--ink)}
+.c3 pre b{color:var(--ch)}.c3 pre i{font:600 14px/1.5 Rubik,sans-serif;color:var(--so)}
+.c3 .dial{position:relative;width:92px;height:92px;display:grid;place-items:center;text-align:center;line-height:1.05}
+.c3 .dial svg{position:absolute;inset:0;width:100%;height:100%}
+.c3 .dial b{font-size:25px;font-weight:600;display:block}.c3 .dial small{font-size:12px}
+.c3 .pd{height:46px;border-radius:14px;background:rgba(255,255,255,.13);display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:500}
+.c3 .pd.v{height:52px;flex-direction:column;gap:2px;font-size:12px}
+.c3 .pd.on{background:#fff;color:#0b3a4c}
+
+/* C: the pedalboard, folded and open */
+.c3 .pb{position:absolute;left:0;right:0;bottom:62px;z-index:1;background:var(--dp);color:#fff;border-radius:20px 20px 0 0;transform:translateY(162px);transition:transform .22s ease-out;touch-action:none}
+.c3 .pb[data-open=true]{transform:none}
+.c3 .pb .b1{height:60px;display:grid;grid-template-columns:44px 50px 104px minmax(0,1fr);align-items:center;gap:6px;padding:0 8px 0 2px}
+.c3 .pb .b2{height:162px;padding:2px 12px 12px;display:grid;gap:6px;grid-template-rows:44px 44px 48px}
+.c3 .pb .b2>div{display:grid;gap:6px}
+.c3 .pb button,.c3 .pb .q,.c3 .side button{font:500 13px/1.15 Rubik,sans-serif;color:inherit;background:none;border:0;padding:0;margin:0;min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:12px;cursor:pointer;width:100%}
+.c3 .pb .tg{font-size:14px;white-space:nowrap}.c3 .pb .st b,.c3 .pd b{font-weight:600;font-size:16px}
+.c3 .pb .two span b{display:block;line-height:1.05}
+.c3 [hidden]{display:none!important}
+.c3 :is(.pb,.side) .pl{position:relative;width:50px;height:50px;color:var(--on)}
+.c3 :is(.pb,.side) .pl>svg.ringp{position:absolute;inset:0;width:50px;height:50px;color:var(--ye)}
+.c3 :is(.pb,.side) .pl>span{width:36px;height:36px;border-radius:50%;background:var(--ye);display:grid;place-items:center}
+.c3 .pb .nx{justify-content:flex-end;text-align:right;font-size:12px}
+.c3 .pb .nx span{min-width:0}.c3 .pb .nx b{font-weight:600;font-size:13px;line-height:1.1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.c3 .pb .tg{background:rgba(255,255,255,.13)}
+.c3 .pb .tg svg{transition:transform .22s ease-out}
+.c3 .pb[data-open=true] .tg svg{transform:rotate(180deg)}
+.c3 .pb .b2 .pd{min-height:0;height:100%;border-radius:12px;background:rgba(255,255,255,.13);font-size:13px}
+.c3 .pb .b2 .pd.v{flex-direction:column;gap:2px;font-size:12px}
+.c3 .pb .b2 .pd.on{background:#fff;color:#0b3a4c}
+.c3 .pb .two{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;padding:0;cursor:default}
+.c3 .pb .two.a2{grid-template-columns:1fr 1fr}
+.c3 .pb :focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.c3 .scr{position:absolute;inset:0;overflow-y:auto;padding:12px 16px 84px;overscroll-behavior:contain;scrollbar-width:thin}
+.c3 .scr.op{padding-bottom:246px}
+.c3 .scr:focus-visible{outline-offset:-3px}
+.c3 .ph .tabs{position:relative;z-index:2;background:var(--bg)}
+.barpic{background:var(--bg);color:var(--ink);border:1px solid rgba(255,255,255,.45);border-radius:14px;margin:8px 0 4px;max-width:360px;overflow:hidden}
+.c3 .barpic .pb{position:static;transform:none}
+/* C: a song on desktop, tools beside the words */
+.c3 .side{background:var(--dp);color:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.c3 .side .pd,.c3 .side button{min-height:46px;font-size:15px;border-radius:12px}
+.c3 .side .pd{background:rgba(255,255,255,.13);height:auto}
+.c3 .side button.pd:hover,.c3 .side .two button:hover,.c3 .pb button.pd:hover{background:rgba(255,255,255,.24)}
+.c3 .side .pd.on{background:#fff;color:#0b3a4c}
+.c3 .side .two{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;text-align:center;gap:0}
+.c3 .side .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.c3 .side .pair button{justify-content:flex-start;padding:0 12px;gap:10px}
+.c3 .side .go{display:grid;grid-template-columns:64px minmax(0,1fr) 104px;align-items:center;gap:12px;margin-bottom:4px}
+.c3 .side .pl,.c3 .side .pl>svg.ringp{width:64px;height:64px}.c3 .side .pl>span{width:48px;height:48px}
+.c3 .side small{font-size:13px;line-height:1.3}
+.c3 .side .turn{margin-top:auto;border-top:1px solid rgba(255,255,255,.28);padding-top:8px;display:grid;gap:2px}
+.c3 .side .turn button{justify-content:flex-start;text-align:left;gap:12px;min-height:52px}
+.c3 .side .turn button:hover{background:rgba(255,255,255,.13)}
+.c3 .side .turn button.nx{justify-content:flex-end;text-align:right}
+.c3 .side .turn b{display:block;font-weight:600;font-size:16px}
+.c3 .side :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.c3 .dt .scr{position:static;flex:1;min-height:0;padding:14px 0 28px}
+.cap+.dt{margin-top:32px}
+.fold{margin-top:52px;display:grid;grid-template-columns:374px 374px minmax(0,1fr);gap:32px 48px;align-items:start}
+.fold h3{font-size:30px;line-height:1.1;font-weight:600;letter-spacing:-.02em;margin:7px 0 12px}
+.fold li{padding:12px 0;border-top:1px solid rgba(255,255,255,.28)}
+.fold li b{font-weight:600}
+.fold .shot{padding-inline:7px;box-sizing:content-box}
+@media(max-width:1180px){.fold{grid-template-columns:374px minmax(0,1fr)}.fold .say{grid-row:1/3;grid-column:2}}
+@media(max-width:800px){.fold{grid-template-columns:minmax(0,1fr);justify-items:center}.fold .say{grid-row:auto;grid-column:auto;order:-1;justify-self:stretch}.fold .shot{width:min(360px,calc(100% - 14px))}.fold .shot .ph{width:100%;zoom:1;height:min(760px,calc(100svh - 110px))}}
+@media(prefers-reduced-motion:reduce){.c3 .pb,.c3 .pb .tg svg{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bolt" viewBox="130 40 275 415"><path d="M258 47q4-2 10 0l64 19q6 3 3 9L256 224q-1 5 5 4l101-21q26-3 33 21 4 18-11 32L204 446q-8 8-11 0l82-156q1-4-5-3l-92 19q-28 3-37-22-5-18 5-36z" fill="currentColor"/></symbol>
+  <symbol id="ring" viewBox="38 38 438 438"><path d="M226 60A200 200 0 0 0 176 440M357 85A200 200 0 0 1 220 456" fill="none" stroke="currentColor" stroke-width="32"/></symbol>
+  <symbol id="mark" viewBox="38 38 438 438"><use href="#ring" x="38" y="38" width="438" height="438"/><use href="#bolt" x="130" y="40" width="275" height="415"/></symbol>
+  <symbol id="lamps" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice">
+    <rect width="300" height="200" fill="#0d3a4b"/><circle cx="150" cy="215" r="150" fill="#14556c"/><circle cx="150" cy="215" r="100" fill="#1d718c"/>
+    <path d="M0 24Q150 78 300 18" fill="none" stroke="#0b1c24" stroke-width="3"/>
+    <g fill="#fff04d"><ellipse cx="48" cy="72" rx="23" ry="28"/><ellipse cx="124" cy="92" rx="30" ry="36"/><ellipse cx="203" cy="84" rx="25" ry="30"/><ellipse cx="268" cy="60" rx="19" ry="23"/></g>
+    <g fill="#e2c91f"><path d="M56 46a23 28 0 0 1 0 52 40 40 0 0 0 0-52zM134 58a30 36 0 0 1 0 68 50 50 0 0 0 0-68zM211 56a25 30 0 0 1 0 56 40 40 0 0 0 0-56z"/></g>
+    <path d="M0 200v-26q14-20 28 0 10-24 26-2 14-22 30 0 14-26 32 0 14-20 28 0 12-26 30 0 14-18 26 0 14-24 30 0 12-20 28 0 14-22 28 0 16-18 44 4v26z" fill="#0b1c24"/>
+  </symbol>
+</svg>
+
+<div class="wrap top">
+  <div><h1>Three style directions for Stereo Set</h1>
+  <p>All three start from the logo: the bolt, the broken ring, the halftone dots, yellow on blue. Each shows the same screens. Every feature stays, whichever you pick. The band, gigs and songs are made up.</p></div>
+</div>
+<nav class="jump" aria-label="Directions"><div class="wrap">
+  <a href="#poster">A<span>: Gig poster</span></a><a href="#floor">B<span>: Floor sheet</span></a><a href="#ring-bolt">C<span>: Ring and bolt</span></a>
+  <span class="sp"></span><button type="button" id="lt">Light</button><button type="button" id="dk">Dark</button>
+</div></nav>
+
+<main>
+<section class="dir a wrap" id="poster">
+  <header><div><h2>A: Gig poster</h2><p class="lead">The logo's screen print becomes the whole site. Big, loud and easy to recognise.</p></div>
+  <ul><li>Blue and halftone dots fill the top of each page, and yellow marks the one thing to press.</li><li>Gig names are set like a poster. A gig cover photo takes the place of the big bolt.</li><li>The chord sheet stays on a plain ground, so it reads easily.</li><li>All song tools sit in two rows under the title, with no sideways scrolling.</li><li>Desktop: the poster stands on the left, the setlist on the right.</li></ul></header>
+  <div class="phones" id="pa"></div><div class="desk" id="da"></div>
+</section>
+<section class="dir b wrap" id="floor">
+  <header><div><h2>B: Floor sheet</h2><p class="lead">The sheet of paper taped to the stage floor. Black, white and one strip of yellow tape.</p></div>
+  <ul><li>The strongest contrast of the three, for a dark stage or bright sun.</li><li>Large dates and song titles do the work. Lines replace cards, so more fits on a screen.</li><li>The words start right under the title. All song tools open from one Tools button near the thumb.</li><li>Desktop: the menu moves to the left side. The blue of the logo is almost gone.</li></ul></header>
+  <div class="phones" id="pb"></div><div class="desk" id="db"></div>
+</section>
+<section class="dir c3 wrap" id="ring-bolt">
+  <header><div><h2>C: Ring and bolt</h2><p class="lead">The closest to today's site: same grounds and rounded cards, with the logo's ring put to work.</p></div>
+  <ul><li>The logo's ring shows days to go before a gig, and how far through a song you are.</li><li>Yellow is the action colour in light and dark. Today it is blue in light and yellow in dark.</li><li>Song tools sit on a pedalboard at the bottom. It stays folded to a slim bar until you open it.</li><li>Desktop: the tools sit beside the words and are always open, so nothing covers the sheet.</li></ul></header>
+  <div class="phones" id="pc"></div>
+  <div class="fold" id="fold"><div class="say"><h3>How the pedalboard folds</h3><ul>
+   <li><b>Folded is the normal state.</b> Every song opens like this, with one slim bar over the sheet.</li>
+   <li><b>Press Song tools to open it.</b> Press it again, or swipe the bar down, to fold it. It also folds by itself when you press play or scroll the words.</li>
+   <li><b>Four things in the bar, never five.</b> Speed takes the place of Song tools while the words scroll. Pause to get Song tools back.<div id="bars"></div></li>
+   <li><b>The ring around play</b> shows how far through the song you are.</li>
+   <li><b>In the "Try it" phone</b>, play, speed, transpose, text size, spelling and chords work. Listen, metronome, Stage and Print don't yet.</li></ul></div></div>
+  <div class="desk" id="dc"></div>
+</section>
+<section class="pick wrap" id="pick">
+  <h2>Which one?</h2>
+  <div class="g">
+    <div><h3>A: Gig poster</h3><p>My pick. It makes the most of the logo, and the pages used while playing stay calm.</p></div>
+    <div><h3>B: Floor sheet</h3><p>Pick this if reading on stage matters more than showing the logo's colours.</p></div>
+    <div><h3>C: Ring and bolt</h3><p>Pick this if you like today's look and want it finished, not changed.</p></div>
+  </div>
+  <p class="note">You can mix, such as "A, with C's pedalboard". Reply in the chat with a letter and anything to change.</p>
+</section>
+</main>
+
+<script>
+{
+const P={cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',note:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/>',tools:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',plus:'<path d="M12 5v14M5 12h14"/>',down:'<path d="M6 9l6 6 6-6"/>',up:'<path d="M6 15l6-6 6 6"/>',pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',right:'<path d="M9 18l6-6-6-6"/>',left:'<path d="M15 18l-6-6 6-6"/>',mon:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',dl:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',play:'<path d="M8 5l12 7-12 7z" fill="currentColor"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',head:'<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/>',tick:'<path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z"/><path d="M14 6v12"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',print:'<path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z"/>',met:'<path d="M8 3h8l4 18H4zM12 15l5-9"/>',ch:'<path d="M5 4h14v17M5 4v17M12 4v17M5 9h14M5 15h14"/>',img:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 5 5 3-3 5 5"/>',trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>'};
+const I=(n,s=20)=>`<svg class="i" style="font-size:${s}px" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const U=(n,w,h,st='')=>`<svg width="${w}" height="${h}" style="flex:none;${st}" aria-hidden="true"><use href="#${n}"/></svg>`;
+const NAV=[['tick','Gigs'],['cal','Calendar'],['note','Songs'],['disc','Originals'],['tools','Tools']];
+const HQ='The Paper Lanterns';
+const GIGS=[['Sat','9','Jan','Harbour Sessions','9 songs','18:30, Pier 4'],['Fri','22','Jan','Campus Fair','6 songs','16:00, Main lawn'],['Sat','13','Feb','Rooftop Valentine','11 songs','']];
+const SET=[['Switchboard','Em',''],['Long Way to Morning','G','Mia starts alone'],['Salt on the Radio','D',''],0,['Night Bus','Am','Straight in, no count'],['Glass Harbour','C',''],['Carry the Lamps','F#m',''],['Second Sunrise','A','','No chords yet']];
+const SHEET=`<i>[Verse 1]</i>
+<b>G</b>              <b>D/F#</b>
+Headlights run along the wall
+<b>Em</b>             <b>C</b>
+Nobody's home but the kettle's on
+<b>G</b>              <b>D/F#</b>
+You left a map with a coffee ring
+<b>Em</b>          <b>C</b>        <b>D</b>
+And every road on it goes to dawn
+
+<i>[Chorus]</i>
+<b>C</b>          <b>D</b>       <b>G</b>
+It's a long way to morning
+<b>C</b>          <b>D</b>         <b>Em</b>
+So leave the small light burning
+<b>C</b>          <b>D</b>       <b>G</b>
+I'm a long way from morning`;
+const text=SHEET+`\n\n<i>[Verse 2]</i>\n<b>G</b>              <b>D/F#</b>\nRadio's fading at the county line\n<b>Em</b>             <b>C</b>\nI kept your jacket and you kept mine\n<b>G</b>              <b>D/F#</b>\nTell me the ending, I'll drive slow\n<b>Em</b>          <b>C</b>        <b>D</b>\nThere's only so far the dark can go\n\n<i>[Bridge]</i>\n<b>Am</b>            <b>C</b>\nCount the bridges, count the signs\n<b>G</b>             <b>D</b>\nEvery one of them is yours and mine\n\n<i>[Chorus]</i>\n<b>C</b>          <b>D</b>       <b>G</b>\nIt's a long way to morning\n<b>C</b>          <b>D</b>         <b>Em</b>\nSo leave the small light burning\n<b>C</b>          <b>D</b>       <b>G</b>\nI'm a long way from morning`;
+const tabs=(on,w=(n,s)=>I(n,s))=>`<div class="tabs">${NAV.map(([i,t],n)=>`<div class="${n==on?'on':''}">${w(i,21)}${t}</div>`).join('')}</div>`;
+const lamps=(w,h,st='')=>`<svg class="cov" width="${w}" height="${h}" style="${st}" aria-hidden="true"><use href="#lamps"/></svg>`;
+const TOOLS=[['ch','Chords'],['head','Listen'],['met','96'],['mon','Stage'],['print','Print']];
+const numbered=f=>{let n=0;return SET.map(s=>f(s,s?++n:0)).join('')};
+
+/* December 2026, Monday first */
+const EV={2:[['#1a7a50','Practice']],9:[['#1a7a50','Practice']],12:[['#6d4fc0','Photos']],16:[['#1a7a50','Practice']],19:[[0,'Quay Market']],20:[['#b34612','Studio']],23:[['#1a7a50','Practice']],30:[['#1a7a50','Practice']],31:[[0,'Lantern Room']]};
+const month=(h,gig,ev,today)=>`<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr))">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div style="text-align:center;font-size:12px;font-weight:600;padding:6px 0;color:var(--so)">${d}</div>`).join('')}${Array.from({length:35},(_,i)=>{const d=i<1?30:i>31?i-31:i,out=i<1||i>31;return`<div class="day" style="height:${h}px;${out?'color:var(--so)':''}"><div style="text-align:center">${!out&&d==25?today:d}</div>${out?'':(EV[d]||[]).map(([c,t])=>c?ev(c,t):gig(t)).join('')}</div>`}).join('')}</div>`;
+
+/* ---------- A ---------- */
+const abar=`<div class="bar r">${U('mark',34,34,'color:var(--ye)')}<b class="g1 el" style="font-size:17px">${HQ}</b>${I('down')}<span class="cell" style="width:36px;height:36px;border-radius:50%;background:var(--pa)">N</span></div>`;
+const A=[
+['Gigs',`${abar}<div class="body"><div class="sun" style="padding:6px 16px 18px;position:relative">
+ <div class="r" style="justify-content:space-between"><span class="h" style="font-size:42px">Gigs</span><span class="bt ol">${I('plus')}New gig</span></div>
+ <div style="position:absolute;right:-34px;top:62px;color:var(--ye)">${U('mark',236,236)}</div>
+ <div style="position:relative;margin-top:78px"><span class="k" style="display:inline-block;background:var(--ink);color:var(--pa)">In 6 days</span>
+ <div class="h ti" style="font-size:70px;margin:12px 0 8px;line-height:.82">Lantern<br>Room NYE</div><div style="font-weight:600;font-size:16px">Thu, 31 Dec 2026 · 7 songs<br>21:00, 14 Mill Street</div>
+ <div class="r" style="margin-top:14px"><span class="bt y g1">Open setlist</span><span class="bt g1">${I('mon')}Stage mode</span></div></div></div>
+ <div class="h" style="font-size:24px;padding:16px 16px 4px">Upcoming</div>${GIGS.map(g=>`<div class="row r"><div class="tk">${g[0]}<b>${g[1]}</b>${g[2]}</div><div class="g1"><b style="font-size:17px">${g[3]}</b><div style="color:var(--so)">${g[4]}${g[5]?' · '+g[5]:''}</div></div>${I('right')}</div>`).join('')}</div>${tabs(0)}`],
+['A song, opened from a gig',`<div class="sun" style="padding:10px 14px 14px;background-size:auto 100%"><div class="r" style="font-weight:600;height:34px">${I('left')}Back to gig<span class="g1" style="text-align:center">2 of 7</span>${I('pen')}</div>
+ <div class="r" style="margin-top:4px;align-items:flex-end"><div class="g1"><div class="h" style="font-size:42px;line-height:.86">Long Way<br>to Morning</div><div style="margin-top:6px;font-weight:600">by Ines Calder · Capo 2 · Source</div></div><span class="k" style="font-size:46px;padding:11px 14px 7px">G</span></div></div>
+ <div class="tool"><div style="display:grid;grid-template-columns:3fr 2fr 1fr;gap:6px"><div class="cell" style="justify-content:space-between;padding:0 14px"><b>−</b><span>Transpose <b>G</b></span><b>+</b></div><div class="cell" style="justify-content:space-around"><b>A−</b><b>A+</b></div><div class="cell"><b>♯</b></div></div>
+ <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${TOOLS.map(([i,t],n)=>`<div class="cell v ${n?'':'on'}">${I(i,18)}${t}</div>`).join('')}</div><div style="font-size:13px;color:var(--so)">Transpose changes the key for the whole band.</div></div>
+ <div class="body" style="padding:14px 16px"><pre>${SHEET}</pre></div>
+ <div class="r" style="height:62px;flex:none;background:var(--ink);color:var(--pa);padding:0 10px;gap:10px">${I('left')}<div class="g1" style="font-size:13px;line-height:1.2">Previous song<br><b>Switchboard</b></div><span style="background:var(--ye);color:var(--on);width:46px;height:46px;border-radius:50%;display:grid;place-items:center">${I('play')}</span><b style="font-size:13px;line-height:1.2;text-align:center">Speed<br>3</b><div class="g1" style="font-size:13px;line-height:1.2;text-align:right">Next song · D<br><b class="el" style="display:block">Salt on the Radio</b></div>${I('right')}</div>${tabs(2)}`],
+['Calendar',`${abar}<div class="body"><div class="sun" style="padding:6px 16px 14px;background-size:auto 100%"><div class="r" style="justify-content:space-between"><span class="h" style="font-size:42px">Calendar</span><span class="bt y">${I('plus')}New event</span></div></div>
+ <div class="r" style="padding:12px 12px 4px"><span class="h g1" style="font-size:27px">December 2026</span><span class="cell" style="padding:0 12px">Today</span><span class="cell" style="width:44px">${I('left')}</span><span class="cell" style="width:44px">${I('right')}</span></div>
+ <div style="padding:6px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px"><div class="cell on">${I('cal',18)}Month</div><div class="cell">${I('list',18)}List</div></div>
+ ${month(90,t=>`<div class="ev" style="background:var(--ye);color:var(--on)">${I('tick',14)}<br>${t}</div>`,(c,t)=>`<div class="ev" style="background:${c};color:#fff;font-size:11px;padding-inline:2px">${t}</div>`,`<span style="background:var(--ink);color:var(--pa);padding:1px 6px;border-radius:3px">25</span>`)}</div>${tabs(1)}`]];
+const aTop=`<div class="bar r" style="gap:12px;height:64px;padding:0 28px">${U('mark',42,42,'color:var(--ye)')}<b style="font-size:19px">${HQ}</b>${I('down')}<span class="g1"></span>${NAV.map(([i,t],n)=>`<span class="bt" style="background:${n?'none':'var(--ye)'};color:${n?'var(--ink)':'var(--on)'};font-size:16px">${n==3?'Original Songs':t}</span>`).join('')}<span class="cell" style="width:40px;height:40px;border-radius:50%;background:var(--pa)">N</span></div>`;
+const act=(o)=>[['Gig',[['pen','Edit details'],['img','Change photo'],['trash','Remove photo']]],['Setlist',[['list','Import Playlist'],['print','Print setlist'],['print','Print lyrics'],['dl','Save stage PDF']]]].map(o).join('');
+const aD=`${aTop}<div style="display:grid;grid-template-columns:470px 1fr 220px;height:696px">
+ <div class="sun" style="padding:22px 28px;position:relative;overflow:hidden;background-size:auto 60%"><div class="r" style="font-weight:600">${I('left')}All gigs</div><div style="position:absolute;right:-70px;top:34px;color:var(--ye)">${U('mark',410,410)}</div>
+ <div style="position:absolute;left:28px;right:28px;bottom:30px"><div class="h ti" style="font-size:118px;line-height:.79">Lantern<br>Room<br>NYE</div><div style="font-weight:600;font-size:19px;margin:16px 0 18px">Thu, 31 Dec 2026 · 7 songs<br>21:00, 14 Mill Street</div><div class="r"><span class="bt y g1" style="min-height:52px;font-size:17px">${I('mon')}Stage mode</span><span class="bt g1" style="min-height:52px;font-size:17px">${I('dl')}Save for offline</span></div></div></div>
+ <div style="padding:24px 28px"><div class="r" style="margin-bottom:8px"><span class="h g1" style="font-size:36px">Setlist</span><span class="bt ol">Edit setlist</span></div>
+ ${numbered((s,n)=>s?`<div class="r" style="border-bottom:2px solid var(--li);min-height:66px;gap:14px"><span class="h" style="font-size:30px;width:26px;color:var(--ch)">${n}</span><div class="g1"><div style="font-size:19px;font-weight:600">${s[0]}</div>${s[2]?`<div style="color:var(--so)">${s[2]}</div>`:''}</div>${s[3]?`<span style="color:var(--so)">${s[3]}</span>`:''}<span class="k">${s[1]}</span></div>`:`<div class="h" style="background:var(--g);font-size:20px;padding:10px 14px 8px">Break, 10 minutes</div>`)}</div>
+ <div style="padding:30px 24px 0 0">${act(([t,l])=>`<div class="h" style="font-size:22px;margin-bottom:4px">${t}</div>${l.filter(x=>x[1]!='Remove photo').map(([i,x])=>[i,x=='Change photo'?'Add photo':x]).map(([i,x])=>`<div class="r" style="height:46px;font-weight:600;gap:12px">${I(i)}${x}</div>`).join('')}<div style="height:20px"></div>`)}<div class="r" style="height:46px;font-weight:600;gap:12px;color:light-dark(#b00020,#ff8a9b)">${I('trash')}Delete gig</div></div></div>`;
+
+/* ---------- B ---------- */
+const bbar=`<div class="bar r">${U('mark',30,30)}<b class="g1 el" style="font-size:16px">${HQ}</b>${I('down')}<b style="border:2px solid var(--ink);width:34px;height:34px;display:grid;place-items:center">N</b></div>`;
+const LIST=[['Sat','19','Quay Market',0,'20:00 · Quay Market Hall'],['Sun','20','Record guitars','#b34612','Studio · 13:00'],['Wed','23','Practice','#1a7a50','Rehearsal · 19:00 · Unit 6'],['Wed','30','Practice','#1a7a50','Rehearsal · 19:00 · Unit 6'],['Thu','31','Lantern Room NYE',0,'21:00 · 14 Mill Street']];
+const B=[
+['Gigs',`${bbar}<div class="body"><div class="r" style="padding:14px 16px 10px;justify-content:space-between"><span class="h" style="font-size:40px">Gigs</span><span class="bt">${I('plus')}New gig</span></div>
+ <div style="padding:4px 16px 16px;border-bottom:3px solid var(--li)"><span class="tape">Next up: in 6 days</span><div class="r" style="align-items:flex-start;gap:16px;margin-top:12px"><div class="g1"><div class="h" style="font-size:52px;line-height:.9">Lantern Room NYE</div></div>${lamps(84,84)}</div>
+ <div style="margin:12px 0 14px;font-size:16px">Thu, 31 Dec 2026 · 7 songs<br>21:00, 14 Mill Street</div><div class="r"><span class="bt y g1">Open setlist</span><span class="bt g1">${I('mon')}Stage mode</span></div></div>
+ ${GIGS.map(g=>`<div class="row r"><div class="dt2"><b>${g[1]}</b>${g[0]}, ${g[2]}</div><div class="g1"><div class="h" style="font-size:24px">${g[3]}</div><div style="color:var(--so);margin-top:4px">${g[4]}${g[5]?' · '+g[5]:''}</div></div></div>`).join('')}<div style="padding:14px 16px"><span class="bt" style="width:100%">Show past gigs</span></div></div>${tabs(0)}`],
+['A song, opened from a gig',`<div style="padding:10px 16px 12px;border-bottom:3px solid var(--li)"><div class="r" style="height:34px;font-weight:600">${I('left')}Back to gig<span class="g1" style="text-align:center">2 of 7</span>${I('pen')}</div><div class="h" style="font-size:44px;line-height:.92;margin-top:4px">Long Way to Morning</div><div class="r" style="margin-top:8px;gap:10px"><span class="tape">Key: G</span><span>Capo 2</span><span>by Ines Calder</span><span style="text-decoration:underline">Source</span></div></div>
+ <div class="body" style="padding:14px 16px"><pre>${SHEET}</pre></div>
+ <div style="flex:none;background:var(--ink);color:var(--pa);display:grid;grid-template-columns:48px 56px 1fr 1fr 48px;height:60px;align-items:center;justify-items:center;font-weight:650">${I('left',24)}<span style="background:var(--ye);color:var(--on);width:52px;height:60px;display:grid;place-items:center">${I('play',26)}</span><span>Speed: 3</span><span class="r">${I('tools')}Tools</span>${I('right',24)}</div><div style="flex:none;text-align:right;padding:6px 16px;font-size:14px;border-bottom:0">Next song: <b>Salt on the Radio</b>, D</div>${tabs(2)}`],
+['Calendar, as a list',`${bbar}<div class="body"><div class="r" style="padding:14px 16px 10px;justify-content:space-between"><span class="h" style="font-size:40px">Calendar</span><span class="bt y">${I('plus')}New event</span></div>
+ <div class="r" style="padding:0 16px 12px;gap:0"><span class="bt g1">${I('cal')}Month</span><span class="bt bl g1">${I('list')}List</span></div><div style="padding:0 16px 12px"><span class="bt" style="width:100%">Show past</span></div>
+ <div class="h" style="font-size:22px;padding:8px 16px;background:var(--ink);color:var(--pa)">December 2026</div>${LIST.slice(2).map(e=>`<div class="row r"><div class="dt2"><b>${e[1]}</b>${e[0]}</div><div class="g1"><div class="h" style="font-size:24px">${e[2]}</div><div class="r" style="color:var(--so);margin-top:5px;align-items:flex-start">${e[3]?`<span class="sq" style="background:${e[3]}"></span>`:`<span class="tape" style="padding:0 7px;font-size:13px">Gig</span>`}${e[4]}</div></div></div>`).join('')}<div class="h" style="font-size:22px;padding:8px 16px;background:var(--ink);color:var(--pa)">January 2027</div>${GIGS.slice(0,2).map(g=>`<div class="row r"><div class="dt2"><b>${g[1]}</b>${g[0]}</div><div class="g1"><div class="h" style="font-size:24px">${g[3]}</div><div class="r" style="color:var(--so);margin-top:5px"><span class="tape" style="padding:0 7px;font-size:13px">Gig</span>${g[5].replace(', ',' · ')}</div></div></div>`).join('')}</div>${tabs(1)}`]];
+const bD=`<div style="display:grid;grid-template-columns:230px 1fr 270px;height:760px"><div class="c" style="border-right:3px solid var(--li);padding:22px 20px">${U('mark',64,64)}<div class="r" style="margin:14px 0 26px"><b class="g1" style="font-size:18px;line-height:1.15">${HQ}</b>${I('down')}</div>${NAV.map(([i,t],n)=>`<div class="r h" style="font-size:24px;height:50px;gap:12px;margin:0 -20px;padding:0 20px;${n?'':'background:var(--ink);color:var(--pa)'}">${I(i,22)}${n==3?'Original Songs':t}</div>`).join('')}<span class="g1"></span><div class="r"><b style="border:2px solid var(--ink);width:36px;height:36px;display:grid;place-items:center">N</b>Nadia</div></div>
+ <div style="padding:22px 34px"><div class="r" style="font-weight:600">${I('left')}All gigs</div><div class="h" style="font-size:74px;margin:8px 0 6px;line-height:.9">Lantern Room NYE</div><div style="font-size:17px;margin-bottom:16px">Thu, 31 Dec 2026 · 7 songs · 21:00, 14 Mill Street</div><div class="r" style="border-bottom:3px solid var(--li);padding-bottom:8px"><span class="g1 h" style="font-size:24px">Setlist</span><span class="bt">Edit setlist</span></div>
+ ${numbered((s,n)=>s?`<div class="r" style="border-bottom:1px solid var(--li);height:58px;gap:16px"><span class="h" style="font-size:36px;width:28px">${n}</span><span class="h" style="font-size:36px">${s[0]}</span><span class="g1" style="color:var(--so)">${s[2]||s[3]||''}</span><b class="h" style="font-size:26px">${s[1]}</b></div>`:`<div style="padding:7px 0;border-bottom:1px solid var(--li)"><span class="tape">Break, 10 minutes</span></div>`)}</div>
+ <div style="padding:22px 28px 0 0">${lamps(242,150)}<span class="bt y" style="width:100%;margin-top:14px;min-height:52px">${I('mon')}Stage mode</span><span class="bt" style="width:100%;margin:8px 0 16px">${I('dl')}Save for offline</span>${act(([t,l])=>`<div style="border-top:3px solid var(--li);padding-top:8px;font-weight:750">${t}</div>${l.map(([i,x])=>`<div class="r" style="height:40px">${x}</div>`).join('')}<div style="height:8px"></div>`)}<div class="r" style="height:44px;border-top:3px solid var(--li);color:light-dark(#b00020,#ff8a9b);font-weight:600">Delete gig</div></div></div>`;
+
+/* ---------- C ---------- */
+const arc=(v,col)=>{const p=a=>{const r=(a-90)*Math.PI/180;return(50+41*Math.cos(r)).toFixed(1)+' '+(50+41*Math.sin(r)).toFixed(1)};const seg=(a,b,c)=>`<path d="M${p(a)}A41 41 0 ${b-a>180?1:0} 1 ${p(b)}" stroke="${c}"/>`;const e=215+290*v;return`<svg viewBox="0 0 100 100" fill="none" stroke-width="7">${seg(215,505,'rgba(255,255,255,.22)')}${v>0?seg(215,e,col):''}</svg>`};
+const dial=(v,b,s)=>`<div class="dial">${arc(v,'#fff04d')}<div><b>${b}</b><small>${s}</small></div></div>`;
+const cbar=`<div class="bar r"><span style="background:var(--dp);color:var(--ye);width:36px;height:36px;border-radius:50%;display:grid;place-items:center">${U('bolt',15,23)}</span><b class="g1 el" style="font-weight:600;font-size:16px">${HQ}</b>${I('down')}<span style="background:var(--ra);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:600">N</span></div>`;
+const ct=(on)=>tabs(on,(n,s)=>`<span>${I(n,s)}</span>`);
+const days=(z)=>`<div style="position:relative;width:${z}px;height:${z}px;color:var(--ye);display:grid;place-items:center;flex:none">${U('ring',z,z,'position:absolute;inset:0')}<div style="text-align:center;line-height:1;color:#fff"><b style="font-size:${z*.36}px;font-weight:600">6</b><div style="font-size:${Math.max(12,z*.12)}px">days to go</div></div></div>`;
+const SPEEDS=[.5,1,1.5,2,3];
+const ringp=`<svg class="ringp" viewBox="0 0 50 50" fill="none" stroke-width="3" aria-hidden="true"><circle cx="25" cy="25" r="22.5" stroke="rgba(255,255,255,.25)"/><circle class="pr" cx="25" cy="25" r="22.5" stroke="currentColor" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 25 25)"/></svg>`;
+/* one pedalboard for the pictures (spans) and the phone you can press (buttons) */
+const SPEED='Speed <b data-o="speed">1</b>';
+const pedal=(open,live,run)=>{const t=live?'button type="button"':'div',e=live?'button':'div',q=(k,c,label,h)=>`<${t} class="q ${c}" data-k="${k}"${label?` aria-label="${label}"`:''}>${h}</${e}>`;
+return`<div class="pb" data-open="${open}"><div class="b1">${q('prev','','Previous song: Switchboard',I('left',24))}${q('play','pl','Autoscroll',ringp+`<span>${I(run?'pause':'play',20)}</span>`)}${live||!run?q('tools','tg','',`Song tools${I('up',16)}`):''}${live||run?q('speed','tg st','',SPEED).replace('data-k',live?'hidden data-k':'data-k'):''}${q('next','nx','Next song: Salt on the Radio, in D',`<span>Next · D<b>Salt on the Radio</b></span>${I('right')}`)}</div>
+ <div class="b2"${live&&!open?' inert':''}><div style="grid-template-columns:1.25fr 1fr"><div class="pd two">${q('down','','Transpose down','−')}<span>Transpose <b data-o="key">G</b></span>${q('up','','Transpose up','+')}</div><div class="pd two a2">${q('small','','Smaller text','A−')}${q('big','','Larger text','A+')}</div></div>
+ <div style="grid-template-columns:1fr 1fr 1fr">${q('speed','pd','',SPEED)}${q('spell','pd','','Spelling <b data-o="spell">♯</b>')}${q('t0','pd on','',I('ch',18)+'Chords')}</div>
+ <div style="grid-template-columns:repeat(4,1fr)">${TOOLS.slice(1).map(([i,x],n)=>q('t'+(n+1),'pd v',n==1?'Metronome, 96 BPM':'',I(i,18)+x)).join('')}</div></div></div>`};
+const songHead=`<div style="padding:10px 16px 12px;border-bottom:1px solid var(--li)"><div class="r" style="height:32px;font-weight:500">${I('left')}Back to gig<span class="g1" style="text-align:center;color:var(--so)">2 of 7</span>${I('pen')}</div><div class="r" style="margin-top:4px"><div class="g1"><div class="h" style="font-size:25px">Long Way to Morning</div><div style="color:var(--so);margin-top:3px">by Ines Calder · Capo 2 · Source</div></div><span class="k" data-o="key" style="font-size:20px;padding:8px 14px;border-radius:20px">G</span></div></div>`;
+const C=[
+['Gigs',`${cbar}<div class="body" style="padding:14px 16px"><div class="r" style="justify-content:space-between;margin-bottom:12px"><span class="h" style="font-size:31px">Gigs</span><span class="bt">${I('plus')}New gig</span></div>
+ <div class="card deep" style="padding:0 0 16px"><div style="position:relative">${lamps(328,150,'width:100%')}</div><div style="padding:0 16px"><div class="r" style="margin-top:14px;gap:14px"><div class="g1"><div style="color:var(--ye);font-weight:500">Next up</div><div class="h" style="font-size:28px;margin:4px 0 6px">Lantern Room NYE</div></div>${days(98)}</div><div style="margin:8px 0 14px">Thu, 31 Dec 2026 · 7 songs<br>21:00, 14 Mill Street</div><div class="r"><span class="bt y g1">Open setlist</span><span class="bt gl g1">${I('mon')}Stage mode</span></div></div></div>
+ <div class="h" style="font-size:18px;margin:18px 0 8px">Upcoming</div><div class="card">${GIGS.slice(0,2).map((g,i)=>`<div class="r" style="padding:12px 14px;gap:12px;${i?'border-top:1px solid var(--li)':''}"><span style="width:46px;height:46px;border-radius:50%;background:var(--ra);display:grid;place-items:center;color:var(--ch)">${U('bolt',17,26)}</span><div class="g1"><b style="font-weight:600;font-size:16px">${g[3]}</b><div style="color:var(--so);font-size:14px">${g[0]}, ${g[1]} ${g[2]} 2027 · ${g[4]}<br>${g[5]}</div></div>${I('right')}</div>`).join('')}</div></div>${ct(0)}`],
+['A song, opened from a gig',`<div style="padding:10px 16px 12px;border-bottom:1px solid var(--li)"><div class="r" style="height:32px;font-weight:500">${I('left')}Back to gig<span class="g1" style="text-align:center;color:var(--so)">2 of 7</span>${I('pen')}</div><div class="r" style="margin-top:4px"><div class="g1"><div class="h" style="font-size:25px">Long Way to Morning</div><div style="color:var(--so);margin-top:3px">by Ines Calder · Capo 2 · Source</div></div><span class="k" style="font-size:20px;padding:8px 14px;border-radius:20px">G</span></div></div>
+ <div class="body" style="padding:12px 16px"><pre>${text}</pre></div>${pedal(false)}${ct(2)}`],
+['Calendar',`${cbar}<div class="body"><div style="padding:14px 16px 0"><div class="r" style="justify-content:space-between;margin-bottom:12px"><span class="h" style="font-size:31px">Calendar</span><span class="bt y">${I('plus')}New event</span></div>
+ <div class="r" style="background:var(--ra);border-radius:22px;padding:4px;gap:4px"><span class="bt g1" style="min-height:38px;border:0">${I('cal',18)}Month</span><span class="bt g1" style="min-height:38px;border:0;background:none">${I('list',18)}List</span></div>
+ <div class="r" style="margin:12px 0 4px"><span class="h g1" style="font-size:20px">December 2026</span><span class="bt">Today</span><span class="bt" style="width:44px;padding:0">${I('left')}</span><span class="bt" style="width:44px;padding:0">${I('right')}</span></div></div>
+ ${month(88,t=>`<div style="background:var(--ye);color:var(--on);font-size:10.5px;line-height:1.15;font-weight:500;border-radius:7px;padding:3px;margin-top:3px;overflow:hidden">${I('tick',14)}<br>${t}</div>`,(c,t)=>`<div style="background:${c};color:#fff;font-size:10.5px;font-weight:500;border-radius:7px;padding:4px 1px;margin-top:3px;text-align:center;overflow:hidden">${t}</div>`,`<span style="background:var(--ink);color:var(--bg);padding:3px 6px;border-radius:12px">25</span>`).replaceAll('class="day" style="','class="day" style="border-top:1px solid var(--li);padding:5px 1.5px;font-size:13px;')}</div>${ct(1)}`]];
+const cTop=(on)=>`<div class="bar r" style="height:64px;padding:0 28px;gap:10px"><span style="background:var(--dp);color:var(--ye);width:42px;height:42px;border-radius:50%;display:grid;place-items:center">${U('bolt',18,27)}</span><b style="font-weight:600;font-size:18px">${HQ}</b>${I('down')}<span class="g1"></span>${NAV.map(([i,t],n)=>`<span class="bt" style="border:0;background:${n!=on?'none':'var(--ye)'};${n!=on?'':'color:var(--on)'}">${I(i)}${n==3?'Original Songs':t}</span>`).join('')}<span style="background:var(--ra);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:600">N</span></div>`;
+const cD=`${cTop(0)}
+ <div style="padding:16px 28px"><div class="r" style="font-weight:500;margin-bottom:12px">${I('left')}All gigs</div><div class="card deep r" style="gap:24px;padding-right:26px">${lamps(300,170)}<div class="g1"><div class="h" style="font-size:42px">Lantern Room NYE</div><div style="font-size:16px;margin:8px 0 16px">Thu, 31 Dec 2026 · 7 songs · 21:00, 14 Mill Street</div><div class="r"><span class="bt y">${I('mon')}Stage mode</span><span class="bt gl">${I('dl')}Save for offline</span></div></div>${U('mark',132,132,'color:var(--ye)')}</div>
+ <div style="display:grid;grid-template-columns:1fr 290px;gap:18px;margin-top:18px"><div class="card" style="padding:10px 20px"><div class="r" style="height:48px"><span class="h g1" style="font-size:21px">Setlist</span><span class="bt" style="min-height:40px">Edit setlist</span></div>${numbered((s,n)=>s?`<div class="r" style="border-top:1px solid var(--li);height:48px;gap:14px"><span style="color:var(--so);width:18px">${n}</span><span style="font-weight:500;font-size:16px">${s[0]}</span><span class="g1" style="color:var(--so)">${s[2]||s[3]||''}</span><span class="k">${s[1]}</span></div>`:`<div style="border-top:1px solid var(--li);padding:7px 0 7px 32px;font-weight:600;color:var(--ch)">Break, 10 minutes</div>`)}</div>
+ <div>${act(([t,l])=>`<div class="card" style="padding:8px 16px;margin-bottom:12px"><div style="font-weight:600;padding:4px 0">${t}</div>${l.map(([i,x])=>`<div class="r" style="height:36px;gap:12px">${I(i,18)}${x}</div>`).join('')}</div>`)}<div class="card r" style="padding:0 16px;height:44px;gap:12px;color:light-dark(#b00020,#ff8a9b)">${I('trash',18)}Delete gig</div></div></div></div>`;
+
+const cS=`${cTop(2)}<div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:36px;height:696px;padding:18px 28px 24px"><div class="c" style="min-height:0"><div class="r" style="font-weight:500;height:32px">${I('left')}Back to gig<span style="color:var(--so);margin-left:12px">2 of 7</span><span class="g1"></span><span class="bt" style="min-height:40px">${I('pen',18)}Edit</span></div>
+ <div class="r" style="gap:18px;padding:8px 0 16px;border-bottom:1px solid var(--li)"><div class="g1"><div class="h" style="font-size:42px">Long Way to Morning</div><div style="color:var(--so);font-size:16px;margin-top:4px">by Ines Calder · Capo 2 · Source</div></div><span class="k" data-o="key" style="font-size:26px;padding:12px 20px;border-radius:28px">G</span></div>
+ <div class="scr" tabindex="0" role="region" aria-label="Chord sheet"><pre></pre></div></div>
+ <div class="side" role="group" aria-label="Song tools"><div class="go"><button type="button" class="pl" data-k="play" aria-label="Autoscroll">${ringp}<span>${I('play',26)}</span></button><b style="font-weight:600;font-size:17px">Autoscroll</b><button type="button" class="pd" data-k="speed">${SPEED}</button></div>
+ <div class="pd two"><button type="button" data-k="down" aria-label="Transpose down">−</button><span>Transpose <b data-o="key">G</b></span><button type="button" data-k="up" aria-label="Transpose up">+</button></div><small>Changes the key for the whole band.</small>
+ <div class="pd two" style="margin-top:4px"><button type="button" data-k="small" aria-label="Smaller text">A−</button><span>Text size</span><button type="button" data-k="big" aria-label="Larger text">A+</button></div>
+ <div class="pair"><button type="button" class="pd" data-k="t0">${I('ch')}Chords</button><button type="button" class="pd" data-k="spell"><b data-o="spell" style="width:20px;text-align:center">♯</b>Spelling</button><button type="button" class="pd" data-k="t1">${I('head')}Listen</button><button type="button" class="pd" data-k="t2">${I('met')}96 BPM</button><button type="button" class="pd" data-k="t3">${I('mon')}Stage</button><button type="button" class="pd" data-k="t4">${I('print')}Print lyrics</button></div>
+ <div class="turn"><button type="button" data-k="prev">${I('left')}<span>Previous song<b>Switchboard</b></span></button><button type="button" class="nx" data-k="next"><span>Next song · D<b>Salt on the Radio</b></span>${I('right')}</button></div></div></div>`;
+const put=(id,list)=>document.getElementById(id).innerHTML=list.map(([t,h])=>`<figure class="shot" style="margin:0"><div class="ph" role="img" aria-label="${t}, on a phone">${h}</div><figcaption class="cap">${t}</figcaption></figure>`).join('');
+put('pa',A);put('pb',B);put('pc',C);
+
+/* the phone and the desktop song you can press */
+{
+const fold=document.getElementById('fold');
+document.getElementById('bars').innerHTML=[['Not scrolling',false],['While scrolling',true]].map(([t,run])=>`<span class="cap">${t}</span><div class="barpic" role="img" aria-label="The bar: ${t}"><pre style="padding:10px 14px">And every road on it goes to dawn</pre>${pedal(false,false,run).replace(/<div class="b2">[\s\S]*$/,'</div>')}</div>`).join('');
+fold.insertAdjacentHTML('afterbegin',`<figure class="shot" style="margin:0"><div class="ph" id="try">${songHead}<div class="body"><div class="scr" tabindex="0" role="region" aria-label="Chord sheet"><pre></pre></div></div>${pedal(false,true)}${ct(2)}</div><figcaption class="cap">Try it: press Song tools, then play</figcaption></figure>
+<figure class="shot" style="margin:0"><div class="ph" role="img" aria-label="The same song with the pedalboard open">${songHead}<div class="body" style="padding:12px 16px"><pre>${text}</pre></div>${pedal(true)}${ct(2)}</div><figcaption class="cap">Open, with every song tool</figcaption></figure>`);
+const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const wire=(box,size0)=>{const pb=box.querySelector('.pb'),scr=box.querySelector('.scr'),pre=scr.querySelector('pre'),k=n=>box.querySelector(`[data-k=${n}]`),say=(n,v)=>{for(const e of box.querySelectorAll(`[data-o=${n}]`))e.textContent=v};
+let step=0,flat=false,size=size0,chords=true,sp=1,run=false,from=0,acc=0,last=0;
+const tr=c=>c.replace(/[A-G][#b]?/g,n=>{let i=SH.indexOf(n);if(i<0)i=FL.indexOf(n);return(flat?FL:SH)[(i+step+12)%12]});
+const draw=()=>{/* keep each chord over its own word when its name gets longer or shorter */
+ pre.innerHTML=text.split('\n').map(l=>{if(!l.startsWith('<b>'))return l;if(!chords)return null;let out='',w=0,at=0;for(const m of l.matchAll(/<b>(.*?)<\/b>|( +)/g)){if(m[2]){at+=m[2].length;continue}const pad=Math.max(w?1:0,at-w),c=tr(m[1]);out+=' '.repeat(pad)+'<b>'+c+'</b>';w+=pad+c.length;at+=m[1].length}return out}).filter(l=>l!==null).join('\n');
+ pre.style.fontSize=size+'px';say('key',tr('G'));say('spell',flat?'♭':'♯');
+ k('spell').setAttribute('aria-label','Spelling: '+(flat?'flats':'sharps'));k('t0').classList.toggle('on',chords);k('t0').setAttribute('aria-pressed',chords);k('small').disabled=size<=12;k('big').disabled=size>=26;ring()};
+const ring=()=>{const m=scr.scrollHeight-scr.clientHeight;box.querySelector('.pr').setAttribute('stroke-dasharray',(m>0?Math.min(100,scr.scrollTop/m*100):0)+' 100')};
+const open=o=>{if(!pb||(o&&run))return;pb.dataset.open=o;k('tools').setAttribute('aria-expanded',o);pb.querySelector('.b2').inert=!o;scr.classList.toggle('op',o);from=scr.scrollTop;ring()};
+const tick=t=>{if(!run)return;acc+=Math.min(100,t-last)/1000*20*SPEEDS[sp];last=t;const n=Math.floor(acc);if(n){scr.scrollTop+=n;acc-=n}if(scr.scrollTop+scr.clientHeight>=scr.scrollHeight-1)return play(false);requestAnimationFrame(tick)};
+const play=o=>{run=o;k('play').setAttribute('aria-pressed',o);k('play').querySelector('span').innerHTML=I(o?'pause':'play',pb?20:26);if(pb){k('tools').hidden=o;pb.querySelector('.b1 .st').hidden=!o}if(o){open(false);if(scr.scrollTop+scr.clientHeight>=scr.scrollHeight-1)scr.scrollTop=0;last=performance.now();acc=0;requestAnimationFrame(tick)}};
+const does={tools:()=>open(pb.dataset.open!='true'),play:()=>play(!run),speed:()=>{sp=(sp+1)%5;say('speed',SPEEDS[sp])},up:()=>{step=(step+1)%12;draw()},down:()=>{step=(step+11)%12;draw()},small:()=>{size=Math.max(12,size-1);draw()},big:()=>{size=Math.min(26,size+1);draw()},spell:()=>{flat=!flat;draw()},t0:()=>{chords=!chords;draw()}};
+let y0=null,swiped=false;
+if(pb){pb.addEventListener('pointerdown',e=>{y0=e.clientY;swiped=false});
+
+pb.addEventListener('pointermove',e=>{if(y0!==null&&Math.abs(e.clientY-y0)>28){swiped=true;open(e.clientY<y0);y0=null}});
+addEventListener('pointerup',()=>{y0=null});addEventListener('pointercancel',()=>{y0=null})}
+box.addEventListener('click',e=>{if(swiped){swiped=false;return}const b=e.target.closest('button');if(b)does[b.dataset.k]?.()});
+scr.addEventListener('scroll',()=>{ring();if(pb?.dataset.open=='true'&&Math.abs(scr.scrollTop-from)>40)open(false)});
+draw();open(false)};
+wire(document.getElementById('try'),14);
+const dc=document.getElementById('dc');dc.insertAdjacentHTML('beforeend',`<div class="dt" id="try2">${cS}</div><span class="cap">A song, on desktop. The tools work here too.</span>`);wire(document.getElementById('try2'),17)}
+for(const[id,h]of[['da',aD],['db',bD],['dc',cD]])document.getElementById(id).insertAdjacentHTML('afterbegin',`<div class="dt" role="img" aria-label="A gig, on desktop">${h}</div><span class="cap">A gig, on desktop</span>`);
+
+/* halftone: dots that grow towards the bottom, like the print on the logo */
+const half=c=>{let s='';for(let y=0;y<16;y++)for(const x of[0,1])s+=`<circle cx="${x*12+(y%2?6:0)+3}" cy="${y*10+6}" r="${(.4+y*.33).toFixed(2)}"/>`;return`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 160" width="24" height="160" fill="${c}">${s}</svg>`)}")`};
+const root=document.documentElement,dark=matchMedia('(prefers-color-scheme:dark)');
+const paint=()=>{const d=root.dataset.theme?root.dataset.theme=='dark':dark.matches;for(const e of document.querySelectorAll('.a')){e.style.setProperty('--half',half(d?'#0f4b5e':'#4aa3be'));e.style.setProperty('--tw',d?'.17em':'0')}lt.setAttribute('aria-pressed',!d);dk.setAttribute('aria-pressed',d)};
+const lt=document.getElementById('lt'),dk=document.getElementById('dk');
+lt.onclick=()=>{root.dataset.theme='light';paint()};dk.onclick=()=>{root.dataset.theme='dark';paint()};dark.addEventListener('change',paint);paint();
+const fit=()=>{for(const d of document.querySelectorAll('.dt'))d.style.zoom=Math.min(1,d.parentElement.clientWidth/1240)};
+const ro=new ResizeObserver(fit);ro.observe(document.querySelector('main'));fit();
+}
+</script>
+</body>
+</html>

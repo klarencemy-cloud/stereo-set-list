@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stage</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+/* a swipe turns the slide, never the browser page */
+html,body{overscroll-behavior:none}
+/* the slide: the app's own colours and sizes, so the words are as big as today */
+.stage{--sb:#fff;--sl:var(--pick-l,#000);--sc:var(--pick-c,#d70015);position:fixed;inset:0;container-type:size;display:flex;flex-direction:column;background:var(--sb);color:var(--sl);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.stage.black{--sb:#000;--sl:var(--pick-l,#fff);--sc:var(--pick-c,#ff3b30)}
+.stage header{padding:2cqh 4cqw 0;text-align:right}
+.stage h1{font-size:clamp(18px,3.2cqw,36px);font-weight:800;letter-spacing:0;line-height:1.3;color:var(--sc)}
+.body{position:relative;flex:1;min-height:0;overflow:hidden;padding:1cqh 4cqw 3cqh}
+.slide{position:relative;display:flex;gap:6%;height:100%;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}
+.col{flex:1}.ln{min-height:1.3em}.ln b,.ln.lab,.ln em{color:var(--sc);font-weight:700}
+.ln em{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-style:italic}
+.only .ln>span{opacity:.45}
+.writing .ln{cursor:pointer}
+.writing .ln.at{background:color-mix(in srgb,var(--sc) 8%,transparent);border-radius:6px}.black.writing .ln.at{background:color-mix(in srgb,var(--sc) 14%,transparent)}
+.big{margin:auto;font-family:Rubik,"Segoe UI",sans-serif;font-weight:700;text-align:center;line-height:1.2}
+.big.gone{font-size:clamp(20px,4cqw,40px);display:grid;gap:.6em;white-space:normal;font-weight:600}
+.big.gone .way{font-size:.7em;font-weight:500;opacity:.75}
+
+/* the controls: one calm block at the bottom, lying over the slide */
+.ctl{--on-b:#1c1c1e;position:absolute;z-index:5;left:0;right:0;bottom:0;padding:0 8px var(--safe);border-radius:20px 20px 0 0;font:500 15px/1.2 Rubik,"Segoe UI",sans-serif;transition:opacity .3s;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+.idle{cursor:none}.idle .ctl{opacity:0;pointer-events:none}
+.ctl button{font:inherit;color:inherit;background:none;border:0;min-height:44px;min-width:44px;padding:0 12px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.ctl button:hover:not(:disabled){background:var(--pad)}
+.ctl .pd{background:var(--pad)}.ctl .pd:hover:not(:disabled){background:var(--pad2)}
+.ctl button[aria-pressed=true],.ctl button[aria-pressed=true]:hover:not(:disabled){background:var(--on-b);color:#fff}
+.ctl .y,.ctl .y:hover:not(:disabled){background:var(--ye);color:var(--on);box-shadow:inset 0 0 0 1.5px var(--on)}
+.set{display:flex;background:var(--pad);border-radius:14px;padding:3px;gap:3px}.set button{flex:1;border-radius:11px}
+.bar{display:flex;align-items:center;gap:6px;min-height:60px}
+.bar button{min-height:48px}.bar .n,.bar .tl{flex:1 1 auto}
+.count{min-width:50px;padding:0 4px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl svg{transition:transform .2s}.tl[aria-expanded=true] svg{transform:rotate(180deg)}
+.tools{display:grid;gap:8px;grid-template-columns:4fr 5fr}
+.drawer{padding:10px 2px 4px}.drawer .show{grid-column:1/-1}.drawer .set button{min-height:46px}
+.drawer>.tools>button{min-height:50px}
+.dots{display:flex}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid #fff}.dots i+i{margin-left:-5px}
+.panel{padding:12px 4px 6px}
+.panel p{line-height:1.4;flex:1 1 100%}
+.note-p{display:flex;align-items:center;gap:8px;min-height:62px}.note-p p{padding:0 6px}
+.note-p input{flex:1;border-color:transparent;color:var(--ink);font-weight:400;user-select:text;-webkit-user-select:text}
+.note-p button{min-height:48px}
+.save-p{display:flex;flex-wrap:wrap;gap:8px}.save-p button{flex:1 1 140px;min-height:48px}.save-p p{padding:0 6px;font-size:16px}
+.save-p .bad{display:flex;gap:8px}.save-p .bad svg{margin-top:1px}
+.col-p{display:grid;gap:8px}
+.sws{display:flex;flex-wrap:wrap;align-items:center}.sws>span{flex:1 0 100%;padding:0 6px}
+.bg-r{display:flex;align-items:center;gap:10px}.bg-r>span{padding-left:6px}.bg-r .set{flex:1}
+.ctl .sw1{flex:1;padding:0;min-width:14%;border-radius:50%;height:44px}
+.ctl .sw1:hover{background:none!important}.sw1 i{width:34px;height:34px;border-radius:50%;background:var(--c);display:grid;place-items:center;color:var(--t);box-shadow:0 0 0 1px rgba(28,28,30,.45)}
+.ctl .sw1[aria-pressed=true]{background:none!important}.sw1[aria-pressed=true] i{box-shadow:0 0 0 3px var(--dp),0 0 0 6px var(--on)}
+.sw1 svg{visibility:hidden}.sw1[aria-pressed=true] svg{visibility:visible}
+/* a small phone sideways: the lines stay in view above the tools */
+@media(min-width:480px) and (max-width:599px){.drawer .tools{display:flex;flex-wrap:wrap}.drawer .tools>*{flex:1 1 auto}.drawer .tools button{padding:0 10px}
+.col-p{gap:4px;grid-template-columns:1fr auto}.sws{flex-wrap:nowrap;grid-column:1/-1}.sws>span{flex:0 0 66px}.bg-r{grid-row:1}.col-p .auto{grid-row:1;grid-column:2}}
+/* seven colours always make one row: beside their name, or under it */
+@media(min-width:480px) and (max-width:599px),(min-width:820px){.ctl .sw1{min-width:44px}}
+/* very large text, or a very narrow window */
+@media(max-width:310px){.ctl{font-size:13px}.bar{gap:3px}.bar button{padding:0 6px;gap:3px}.count{min-width:40px;padding:0}.tools{grid-template-columns:1fr}.bg-r{flex-wrap:wrap;gap:4px}.bg-r .set{flex:1 0 100%}.set button{padding:0 4px}.note-p{flex-wrap:wrap}.note-p input{flex:1 0 100%}.note-p button{flex:1}}
+/* a phone turned sideways, or a small tablet: the same bar, everything in one row */
+@media(min-width:600px){.ctl{left:50%;right:auto;transform:translateX(-50%);width:min(100% - 16px,820px)}
+.drawer .tools{display:flex;flex-wrap:wrap}.drawer .tools>*{flex:1 1 auto}
+.bar{min-height:56px}
+.col-p{grid-template-columns:1fr 1fr;gap:8px 20px}.sws{flex-wrap:nowrap}.sws>span{flex:0 0 66px}
+.save-p{align-items:center}.save-p button{flex:1 1 auto;padding:0 20px}.save-p p.after{flex:6 1 240px}}
+@media(min-width:600px) and (max-width:759px){.drawer .tools{gap:6px}.drawer .tools button{padding:0 8px;font-size:14px}.col-p{gap:8px 8px}}
+@media(min-width:600px) and (max-width:819px){.sws{flex-wrap:wrap}.sws>span{flex:1 0 100%}}
+/* desktop: every control in the bar itself, an open panel as its own card above it */
+@media(min-width:1040px){.ctl{background:none!important;box-shadow:none;width:max-content;max-width:calc(100% - 32px);bottom:14px;padding:0;display:grid;justify-items:center;gap:10px;pointer-events:none}
+.ctl>*{pointer-events:auto;background:var(--dp);border-radius:20px;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 10px 28px rgba(0,0,0,.3)}
+.bar{padding:6px 8px;gap:8px}.bar button{min-height:46px}.tl{display:none!important}.bar .set button{min-height:44px;padding:0 14px}
+.tools{display:flex;align-items:center}.bar .n{flex:none}.count{min-width:64px;font-size:16px}
+.bar .x{margin-left:8px;box-shadow:-9px 0 0 -8px var(--rule)}
+.panel{padding:14px 16px}.note-p{width:640px}.save-p{min-width:330px;max-width:600px}.col-p{gap:12px 32px}.save-p p.after{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){.ctl,.tl svg{transition:none}}
+</style>
+</head>
+<body data-shell="none">
+<main class="stage" id="stage">
+  <header><h1 id="title"></h1></header>
+  <div class="body" id="body"><div class="slide" id="slide"></div></div>
+  <div class="ctl deep" id="ctl">
+    <div class="drawer" id="drawer"><div class="tools" id="tools">
+      <div class="set show" role="group" aria-label="Show"><button type="button" data-mode="lyrics">Lyrics</button><button type="button" data-mode="both">Both</button><button type="button" data-mode="chords">Chords</button></div>
+      <div class="set" role="group" aria-label="Columns"><button type="button" data-cols="1" aria-label="1 column">1 col</button><button type="button" data-cols="2" aria-label="2 columns">2 col</button></div>
+      <div class="set" role="group" aria-label="Text size"><button type="button" id="small" aria-label="Smaller text">A−</button><button type="button" id="fit" aria-label="Fit text to the screen">Fit</button><button type="button" id="more" aria-label="Bigger text">A+</button></div>
+      <button type="button" class="pd" id="colours" data-toggle aria-expanded="false"><span class="dots" id="dots" aria-hidden="true"><i></i><i></i></span>Colours</button>
+      <button type="button" class="pd" id="save" aria-expanded="false"><i data-i="download" data-s="18"></i>Save</button>
+    </div></div>
+    <div class="panel col-p" id="colp" hidden></div>
+    <div class="panel save-p" id="savep" role="region" aria-label="Save" hidden></div>
+    <div class="panel note-p" id="notep" hidden><p id="tip">Tap a line to write a note at its end, or a note to change it.</p><input type="text" id="note" aria-label="Note" maxlength="80" placeholder="A short reminder"><button type="button" class="pd" id="del">Delete</button><button type="button" class="y" id="done">Done</button></div>
+    <div class="bar" id="bar">
+      <span class="count" id="count"></span>
+      <button type="button" class="pd n" id="notes">Notes</button>
+      <button type="button" class="pd tl" id="tl" data-toggle aria-expanded="false"><span id="tln">Stage tools</span><i data-i="chevronUp" data-s="16"></i></button>
+      <button type="button" class="x" id="exit" aria-label="Exit stage">Exit</button>
+    </div>
+  </div>
+</main>
+
+<script src="kit.js"></script>
+<script>
+/* How a song is cut into slides: the app's own code, so the slides here are the real ones. Made by esbuild from cutStage, measureBox, shownStageNotes and viewFontSize (src/app/components/stageCut.ts), the notes' rules (src/shared/stage.ts) and markupFromPlainText (src/shared/sheet.ts). */
+var Cut=(()=>{var B=Object.defineProperty;var Ee=Object.getOwnPropertyDescriptor;var Ie=Object.getOwnPropertyNames;var Oe=Object.prototype.hasOwnProperty;var Ae=(e,t)=>{for(var n in t)B(e,n,{get:t[n],enumerable:!0})},Ne=(e,t,n,r)=>{if(t&&typeof t=="object"||typeof t=="function")for(let i of Ie(t))!Oe.call(e,i)&&i!==n&&B(e,i,{get:()=>t[i],enumerable:!(r=Ee(t,i))||r.enumerable});return e};var Ce=e=>Ne(B({},"__esModule",{value:!0}),e);var tt={};Ae(tt,{cutStage:()=>Pe,holdsNote:()=>ge,isNoteRow:()=>E,lineOfRow:()=>me,markupFromPlainText:()=>q,measureBox:()=>Re,newNote:()=>fe,noteOn:()=>de,notesShown:()=>$,shownStageNotes:()=>ye,slideShowing:()=>we,viewFontSize:()=>Me});var Te=/^(\(?)([A-G][#b]?)((?:maj|min|dim|aug|sus|add|m|M|\+|\u00b0|\u00f8|b|#|-|\d|\((?:maj|min|dim|aug|sus|add|omit|no|m|M|\+|b|#|-|,|\/|\d)+\))*)(?:\/([A-G][#b]?))?(\)?)$/;function O(e){return Te.test(e)}var Be=/^\s*\[([^\]]+)\]\s*$/;function _e(e){let t=[],n=/\[ch\](.*?)\[\/ch\]/g,r=0,i;for(;(i=n.exec(e))!==null;)i.index>r&&t.push({type:"text",text:e.slice(r,i.index)}),t.push({type:"chord",chord:i[1]}),r=i.index+i[0].length;return r<e.length&&t.push({type:"text",text:e.slice(r)}),t}function A(e){return e.replace(/\r\n?/g,`
+`).replace(/\[\/?tab\]/g,"").split(`
+`).map(n=>{let r=Be.exec(n);return r&&r[1]!=="ch"&&r[1]!=="/ch"?{kind:"section",label:r[1]}:{kind:"line",parts:_e(n)}})}var Y=/^(\(?x\d+\)?|\|+|-+|\/+|%|[()]+|N\.?C\.?)$/i;function q(e){return e.split(`
+`).map(t=>{let n=t.split(/\s+/).filter(i=>i.length>0);return n.some(O)&&n.every(i=>O(i)||Y.test(i))?t.replace(/\S+/g,i=>O(i)?`[ch]${i}[/ch]`:i):t}).join(`
+`)}var Fe=/^[a-gA-G][#b]?\|.*-/;function d(e){return e.map(t=>t.type==="chord"?t.chord:t.text).join("")}function S(e){return d(e.parts)}function _(e){return e.some(t=>t.type==="chord")}function L(e){return e.kind==="line"&&_(e.parts)}function k(e){return e.kind==="line"&&F(e)}function F(e){return e.parts.every(t=>t.type==="text")&&Fe.test(S(e))}function x(e){return e.kind==="line"&&e.parts.every(t=>t.type==="text"&&t.text.trim()==="")}function Q(e){return e.parts.map(n=>n.type==="text"?n.text:" ").join("").split(/\s+/).filter(n=>n.length>0)}function R(e){return e.kind==="line"&&L(e)&&Q(e).every(t=>Y.test(t))}function Z(e){let t=[];for(let n of e)n.kind==="section"?t.push({label:n.label,lines:[]}):t.length===0?t.push({label:null,lines:[n]}):t[t.length-1].lines.push(n);return t}function ee(e){let t=[];for(let n of e)if(x(n.line)){let r=t[t.length-1];if(!r||r.line.kind==="section"||x(r.line))continue;t.push({line:{kind:"line",parts:[]},src:n.src})}else t.push(n);for(;t.length>0&&x(t[t.length-1].line);)t.pop();return t}function te(e){let t=[];return e.forEach((n,r)=>{if(n.kind==="section"||!L(n)){(n.kind==="section"||!F(n))&&t.push({line:n,src:r});return}R(n)||t.push({line:{kind:"line",parts:[{type:"text",text:Q(n).join(" ")}]},src:r})}),ee(t)}function ne(e){let t=[];return e.forEach((n,r)=>{if(n.kind==="section"||F(n)||R(n)||x(n)){t.push({line:n,src:r});return}let i=n.parts.filter(l=>l.type==="chord");if(i.length===0)return;let o=[];i.forEach((l,a)=>{a>0&&o.push({type:"text",text:"  "}),o.push(l)}),t.push({line:{kind:"line",parts:o},src:r})}),ee(t)}function j(e,t,n){let r=[],i=0;for(let o of e){let l=o.type==="chord"?o.chord.length:o.text.length;if(o.type==="chord")i>=t&&i<n&&r.push(o);else{let a=Math.max(i,t),s=Math.min(i+l,n);s>a&&r.push({type:"text",text:o.text.slice(a-i,s-i)})}i+=l}return r}function G(e,t){let n=d(e),r=t??"",i=Math.max(n.length,r.length),o=s=>s<n.length&&n[s]!==" ",l=[0];for(let s=1;s<i;s++){if(o(s-1)&&o(s))continue;(s<r.length?r[s-1]===" "&&r[s]!==" ":o(s)&&!o(s-1))&&l.push(s)}l.push(i);let a=[];for(let s=0;s+1<l.length;s++){let[c,p]=[l[s],l[s+1]];a.push({chord:j(e,c,p),lyric:r.slice(c,p)})}return a}function re(e){return e===void 0||e.kind!=="line"||L(e)?!1:d(e.parts).trim()!==""&&!k(e)}function ie(e,t,n){if(!Number.isFinite(n)||n<1||t.length<2)return null;let r=Math.floor(n),i=Math.max(...t.map(l=>S(l).length),e?S(e).length:0);if(i<=r)return null;let o=[];for(let l=0;l<i;l+=r){let a=l+r,s=null;if(e){let p=j(e.parts,l,a);_(p)&&(s={kind:"line",parts:p})}let c=[];t.forEach((p,u)=>{let h=S(p).slice(l,a);h.length>0&&c.push({line:{kind:"line",parts:[{type:"text",text:h}]},index:u})}),o.push({header:s,strings:c})}return o}function K(e,t){return Math.max(e.trimEnd().length,t.trimEnd().length)}function je(e){return K(d(e.chord),e.lyric)}function oe(e,t){let n=[],r=[],i=0;for(let o of e)r.length>0&&i+je(o)>t&&(n.push(r),r=[],i=0),r.push(o),i+=Math.max(d(o.chord).length,o.lyric.length);return r.length>0&&n.push(r),n}function W(e){let t=[];for(let r of e){let i=t[t.length-1];r.type==="text"&&i?.type==="text"?t[t.length-1]={type:"text",text:i.text+r.text}:t.push(r)}let n=t[t.length-1];if(n?.type==="text"){let r=n.text.trimEnd();r?t[t.length-1]={type:"text",text:r}:t.pop()}return t}function se(e,t,n,r,i,o){let l={line:{kind:"line",parts:e},part:n,sourceIndex:r},a={line:{kind:"line",parts:[{type:"text",text:t}]},part:n,sourceIndex:i};return K(d(e),t)<=o?[l,a]:oe(G(e,t),o).flatMap(s=>[{line:{kind:"line",parts:W(s.flatMap(c=>c.chord))},part:n,sourceIndex:r},{line:{kind:"line",parts:W([{type:"text",text:s.map(c=>c.lyric).join("")}])},part:n,sourceIndex:i}])}function le(e,t,n,r){return K(d(e),"")<=r?[{line:{kind:"line",parts:e},part:t,sourceIndex:n}]:oe(G(e,null),r).map(i=>({line:{kind:"line",parts:W(i.flatMap(o=>o.chord))},part:t,sourceIndex:n}))}function P(e){return e.line.kind==="section"?e.line.label.length+2:S(e.line).length}var D="  ";function $(e){let t=P(e)>0;return(e.notes??[]).map((n,r)=>(t||r>0?D:"")+n.text)}function v(e){return $(e).reduce((t,n)=>t+n.length,P(e))}function M(e,t){return e.reduce((n,r)=>n+Math.max(1,Math.ceil(v(r)/t)),0)}function z(e){let t=Z(e).filter(i=>i.label!==null||i.lines.some(o=>!x(o))),n=new Set(t.map(i=>i.label)),r=new Set;return t.map(i=>{if(i.label===null)return{...i,key:""};let o=i.label;for(let l=2;r.has(o)||o!==i.label&&n.has(o);l++)o=`${i.label} ${l}`;return r.add(o),{...i,key:o}})}function Ge(e){let{line:t}=e;return t.kind!=="line"||!t.parts.every(n=>n.type==="text")?e:{...e,line:{kind:"line",parts:[{type:"text",text:S(t).trim()}]}}}var We="  |  ";function Ke(e){let{line:t}=e;if(t.kind!=="line"||!L(t))return e;let n=[];for(let i of t.parts)if(i.type==="chord")n.push(i);else for(let o of i.text.split(/\s+/))o&&!/^\|+$/.test(o)&&n.push({type:"text",text:o});let r=[];return n.forEach((i,o)=>{let l=n[o-1],a=l?.type==="text"&&l.text.endsWith("(")||i.type==="text"&&i.text.startsWith(")");o>0&&!a&&r.push({type:"text",text:We}),r.push(i)}),{...e,line:{kind:"line",parts:r}}}function De(e,t){return t==="lyrics"?te(e).map(Ge):t==="chords"?ne(e).map((n,r,i)=>ue(i,r)?n:Ke(n)):e.map((n,r)=>({line:n,src:r}))}function ue(e,t){let n=e[t+1];return L(e[t].line)&&n!==void 0&&k(n.line)}function $e(e,t,n,r,i){let o=n;for(;o<e.length&&k(e[o].line);)o++;let l=e.slice(n,o),a=u=>u.line,s=t===null?null:e[t],c=ie(s&&a(s),l.map(a),i);if(!c)return{rows:[...s?[{line:s.line,part:r,sourceIndex:s.src}]:[],...l.map(h=>({line:h.line,part:r,sourceIndex:h.src,tab:!0}))],end:o};let p=[];for(let u of c){u.header&&s&&p.push({line:u.header,part:r,sourceIndex:s.src});for(let h of u.strings)p.push({line:h.line,part:r,sourceIndex:l[h.index].src,tab:!0})}return{rows:p,end:o}}function N(e,t){return e.kind==="line"&&R(e)&&re(t)}function ae(e,t,n,r){return Ue(e,Xe(e,t,n),r.filter(i=>i.part===e.key),n)}function he(e){return e.kind==="line"?S(e).trim():""}function pe(e,t){if(t.sourceIndex<0)return-1;let n=-1;if(e.lines.forEach((i,o)=>{!x(i)&&he(i)===t.line&&(n<0||Math.abs(o-t.sourceIndex)<Math.abs(n-t.sourceIndex))&&(n=o)}),n>=0)return n;let r=e.lines[t.sourceIndex];return r&&!x(r)?t.sourceIndex:-1}function ve(e,t,n){if(n.has(t))return t;let{lines:r}=e,i=N(r[t],r[t+1])?t+1:t>0&&N(r[t-1],r[t])?t-1:null;return i!==null&&n.has(i)?i:-1}function fe(e,t,n){let r=z(A(e)).find(i=>i.key===t.part)?.lines[t.sourceIndex];return{id:n,part:t.part,sourceIndex:t.sourceIndex,line:r?he(r):"",text:""}}function ge(e){return e.line.kind==="section"?!0:e.sourceIndex>=0&&P(e)>0&&!E(e)}function me(e){return{part:e.part,sourceIndex:e.line.kind==="section"?-1:e.sourceIndex}}function de(e,t,n){let r=z(A(e)).find(o=>o.key===n.part);if(!r)return null;let i=o=>n.sourceIndex<0?o.sourceIndex<0:pe(r,o)===n.sourceIndex;return t.find(o=>o.part===n.part&&i(o))??null}function He(e,t){return{line:{kind:"line",parts:[]},part:e.part,sourceIndex:e.sourceIndex,notes:[t]}}function E(e){return(e.notes?.length??0)>0&&e.line.kind==="line"&&e.line.parts.length===0}function xe(e,t){let n=0,r=-1;for(;n<e.length&&r+1+e[n].length<=t;)r+=1+e[n++].length;return n}function ze(e,t){let n=[],r=e.split(/\s+/).filter(Boolean);for(;r.length>0;){let i=Math.max(1,xe(r,t));n.push(r.slice(0,i).join(" ")),r=r.slice(i)}return n}function Ve(e,t){let n=e[t],r=t;if(R(n.line)){let i=e[r+1];for(i&&i.sourceIndex!==n.sourceIndex&&N(n.line,i.line)&&r++;e[r+1]?.tab;)r++}return r}function Ue(e,t,n,r){if(t.length===0)return t;let i=t.map(s=>({...s})),o=new Set(i.filter(s=>s.line.kind==="line"&&s.sourceIndex>=0).map(s=>s.sourceIndex)),l=new Map,a=n.map(s=>({n:s,on:pe(e,s)})).sort((s,c)=>s.on-c.on);for(let{n:s,on:c}of a){let p=c<0?-1:ve(e,c,o),u=p<0?Math.max(0,i.findIndex(m=>m.line.kind==="section")):i.map(m=>m.sourceIndex).lastIndexOf(p),h=i[u],b=r-v(h)-D.length,y=s.text,w="";if(s.text.length>b){let m=s.text.split(/\s+/).filter(Boolean),f=R(h.line)?0:xe(m,b);y=m.slice(0,f).join(" "),w=m.slice(f).join(" ")}if((y||!w)&&(h.notes=[...h.notes??[],{id:s.id,text:y}]),w){let m=Ve(i,u);l.set(m,[...l.get(m)??[],...ze(w,r).map(f=>He(h,{id:s.id,text:f}))])}}return i.flatMap((s,c)=>[s,...l.get(c)??[]])}function Xe(e,t,n){let r=[];e.label!==null&&r.push(Se(e));let i=De(e.lines,t);for(let o=0;o<i.length;o++){let{line:l,src:a}=i[o],s=i[o+1],c=k(l);if(c||ue(i,o)){let p=c?null:o,u=$e(i,p,p===null?o:o+1,e.key,n);r.push(...u.rows),o=u.end-1}else l.kind==="line"&&s&&N(l,s.line)?(r.push(...se(l.parts,d(s.line.parts),e.key,a,s.src,n)),o++):l.kind==="line"?r.push(...le(l.parts,e.key,a,n)):r.push({line:l,part:e.key,sourceIndex:a})}return H(r)}function Se(e){return{line:{kind:"section",label:e.label??""},part:e.key,sourceIndex:-1}}function C(e){return x(e.line)&&!e.notes?.length}function H(e){let t=0,n=e.length;for(;t<n&&C(e[t]);)t++;for(;n>t&&C(e[n-1]);)n--;return e.slice(t,n)}function Je(e,t,n){let r=0;for(let i=0;i<e.length;i++)if(r+=M([e[i]],n),r>t)return Math.max(1,i);return e.length}function Ye(e,t){return e.tab===!0&&t.tab===!0&&e.part===t.part&&t.sourceIndex>e.sourceIndex}function qe(e,t){let n=e[0].line.kind==="section"&&e.length>1?2:1,r=Math.max(n,t);if(r>=e.length)return e.length;for(let i=r;i>=Math.max(n,Math.ceil(r/2));i--)if((C(e[i])||C(e[i-1]))&&!E(e[i]))return i;for(let i=r;i>=n;i--){let o=e[i-1].line;if(o.kind==="line"&&!R(o)&&!Ye(e[i-1],e[i])&&!E(e[i]))return i}return r}function ce(e,t,n,r){let i=a=>M(a,r),o=[[]],l=e;for(;;){let a=o[o.length-1],s=t-i(a);if(i(l)<=s){a.push(...l),l=[];break}let c=qe(l,Je(l,s,r));if(a.push(...H(l.slice(0,c))),l=H(l.slice(c)),l.length===0||o.length>=n)break;o.push([])}return{columns:o,rest:l}}function Qe(e){return e.filter(t=>!E(t)).map(({notes:t,...n})=>n)}function be(e,t){let n=Math.max(2,t.capacity),r=z(A(e)),i=t.notes??[],o=[],l=0,a=null;for(;l<r.length;){let s=r[l],c=t.columnsOf(s.key),p=Math.max(1,t.widthOf?.(c)??1/0),u=a!==null,h=a??ae(s,t.mode,p,i),b={lines:n,columns:c,width:p};if(t.roomAt&&h.some(g=>g.notes?.length)){let g=ce(Qe(h),n,c,p).columns,I=t.roomAt(g);b={lines:Math.max(2,Math.min(n,I.rows)),columns:g.length,width:Math.max(1,Math.min(p,I.width))}}let{width:y}=b,w=g=>M(g,y),m=ce(h,b.lines,b.columns,y),{columns:f}=m;if(h=m.rest,h.length>0){a=s.label!==null?[Se(s),...h]:h,o.push({part:s.key,continued:u,columns:f});continue}a=null,l++;let X=g=>!t.sizeOf||t.sizeOf(g)>=t.sizeOf(f);for(;c===2&&l<r.length;){let g=ae(r[l],t.mode,p,i),I=f[f.length-1],J=[...I,{line:{kind:"line",parts:[]},part:r[l].key,sourceIndex:-1},...g];if(f.length<c&&w(g)<=b.lines&&X([...f,g]))f.push(g);else if(f.length===c&&w(I)+1+w(g)<=Math.min(b.lines,Math.max(...f.map(w)))&&X([...f.slice(0,-1),J]))f[f.length-1]=J;else break;l++}o.push({part:s.key,continued:u,columns:f})}return o}function Ze(e){return e.sourceIndex>=0&&e.line.kind==="line"&&!x(e.line)}function we(e,t){let n=(l,a)=>l.columns.some(s=>s.some(a)),r=t.findIndex(l=>n(l,a=>a.part===e.part&&a.sourceIndex===e.sourceIndex));if(r>=0)return r;let i=-1,o=1/0;return t.forEach((l,a)=>{for(let s of l.columns.flat()){if(s.part!==e.part||!Ze(s))continue;let c=Math.abs(s.sourceIndex-e.sourceIndex);c<=o&&(o=c,i=a)}}),i>=0?i:t.findIndex(l=>n(l,a=>a.part===e.part))}var Le=18,ke=56,T=1.3,et=.6;function Re(e){let t=document.createElement("span");t.textContent="0".repeat(50),t.style.cssText="position:absolute;visibility:hidden;white-space:pre;font-size:100px",e.appendChild(t);let n=t.getBoundingClientRect().width;e.removeChild(t);let r=getComputedStyle(e),i=o=>parseFloat(o)||0;return{width:Math.max(0,e.clientWidth-i(r.paddingLeft)-i(r.paddingRight)),height:Math.max(0,e.clientHeight-i(r.paddingTop)-i(r.paddingBottom)),charEm:n>0?n/5e3:et}}function V(e,t){let n=.06*e;return(e-n*(t-1))/t}function U(e,t,n){let r=Le,i=ke;if(n.height<=0||n.width<=0)return i;let o=Math.max(1,...e.map(h=>h.length)),l=Math.max(1,...e.flat().map(P)),a=V(n.width,t),s=h=>Math.min(i,Math.max(r,h)),c=s(Math.min(n.height/(o*T),a/(l*n.charEm))),p=Math.max(1,Math.floor(a/(c*n.charEm)+1e-6)),u=Math.max(1,...e.map(h=>M(h,p)));return u>o?s(Math.min(c,n.height/(u*T))):c}function ye(e,t){return e.filter(n=>n.text.trim()!==""||n.id===t)}function Pe({content:e,missing:t,breaks:n,mode:r,columns:i,notes:o,textSize:l,box:a}){if(t)return[{kind:"unavailable"},...n.map(u=>({kind:"break",label:u}))];let s=l??Le,p=be(e,{mode:r,capacity:a.height>0?Math.floor(a.height/(s*T)):1/0,notes:o,columnsOf:u=>i[u]??1,widthOf:u=>a.width>0?Math.floor(V(a.width,u)/(s*a.charEm)):1/0,sizeOf:l===null?u=>U(u,2,a):void 0,roomAt:l===null&&a.height>0&&a.width>0?u=>{let h=U(u,u.length,a);return{rows:Math.floor(a.height/(h*T)+1e-6),width:Math.floor(V(a.width,u.length)/(h*a.charEm)+1e-6)}}:void 0}).map(u=>({kind:"song",slide:u}));p.length===0&&p.push({kind:"empty"});for(let u of n)p.push({kind:"break",label:u});return p}function Me(e,t,n){return t!==null?t:e.kind==="song"?U(e.slide.columns,e.slide.columns.length,n):ke}return Ce(tt);})();
+</script>
+<script>
+{
+/* the set: Lantern Room NYE, with made-up sheets for the songs around the one in kit.js */
+const SHEETS={'Switchboard':`[Intro]
+Em             G
+e|--0--3--0-----|--3--2--0--|
+B|--------3--0--|-----------|
+G|--------------|--0-----0--|
+
+[Verse]
+Em               G
+Every line is lit and humming
+D                 Em
+Say your name, I'll put you through
+Em               G
+Half the city wants the weather
+D                 Em
+Half the city's asking for you
+
+[Chorus]
+C          G
+Hold for me, hold for me
+D                Em
+Someone's always on the line`,
+'Long Way to Morning':D.sheet,
+'Salt on the Radio':`[Verse 1]
+D            A
+Windows down on the coast road
+Bm             G
+Static between every song
+D            A
+You turned it up regardless
+Bm            G
+And sang the wrong words along
+
+[Chorus]
+G        D          A
+Salt on the radio, salt on your hand
+G        D            A
+Nothing comes in but the sound of sand
+
+[Outro]
+D  A  Bm  G  x4`,
+'Night Bus':`[Verse]
+Am             F
+Last one home gets the back row
+C              G
+Rain drawing maps on the glass
+Am             F
+Count the lamps to the river
+C              G
+Count the hours as they pass
+
+[Chorus]
+F        G        Am
+Night bus, carry me over
+F        G        C
+Night bus, don't let me sleep`,
+'Glass Harbour':`[Verse]
+C            G
+Boats asleep on a mirror
+Am            F
+Nobody wants to throw a stone
+C            G
+We could walk it if we're careful
+Am           F
+We could walk it all alone
+
+[Chorus]
+F       C         G
+Glass harbour, hold still
+F       C         G
+One more night, hold still`,
+'Carry the Lamps':`[Verse 1]
+F#m            D
+Down the hill when the power's out
+A              E
+Everyone holding a light
+F#m            D
+Nobody needs to be told where to go
+A              E
+Follow the one on your right
+
+[Chorus]
+D       A        E
+Carry the lamps, carry the lamps
+D       A        F#m
+Carry them home`,
+'Second Sunrise':''};
+const alone=STATE=='save-song';
+const songs=[];for(const x of D.setlist)x.break?songs.at(-1).breaks.push(x.break):songs.push({title:x.title,breaks:[],content:Cut.markupFromPlainText(SHEETS[x.title]),mode:'both',columns:{},notes:[]});
+if(alone){songs.splice(0,songs.length,songs[1])}
+const $=i=>document.getElementById(i),body=$('body'),el=$('stage');
+const SIZES=[16,18,21,24,28,32,37,42,48,56,64,74,85,98,112];
+const COLOURS=[['White','#ffffff'],['Black','#000000'],['Yellow','#fff200'],['Red','#ff3b30'],['Orange','#ff9500'],['Green','#34c759'],['Blue','#00a2e8']];
+const start={break:2,loading:4,offline:4,'cant-load':4,end:6}[STATE];
+let at=start??(alone?0:1),pos=0,textSize=null,idle=false,drawer=false,panel='',editing=null,writing=false,views=[],showing=null,pdf={kind:'idle'},off={saving:false},n=0;
+const col={background:'auto',white:{},black:{}};
+/* a song that is still loading, or that didn't load */
+const gone=['loading','offline','cant-load'].includes(STATE)?{at:4,text:{loading:'Loading...',offline:'Not available offline','cant-load':'Could not load this song.'}[STATE]}:null;
+const missing=()=>gone?.at===at;
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t=='dark':matchMedia('(prefers-color-scheme:dark)').matches};
+const scheme=()=>col.background=='auto'?dark()?'black':'white':col.background;
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const slideOf=v=>v?.kind=='song'?v.slide:null;
+const rowsOf=v=>slideOf(v)?.columns.flat()??[];
+const here=()=>{const r=rowsOf(views[pos]);const f=r.find(x=>x.sourceIndex>=0)??r[0];showing=f?{part:f.part,sourceIndex:f.sourceIndex}:null};
+
+/* ---- drawing ---- */
+const line=(row,id,cont)=>{const l=row.line;let words=l.kind=='section'?`[${esc(l.label)}]${cont?' (cont.)':''}`:l.parts.map(p=>p.type=='chord'?`<b>${esc(p.chord)}</b>`:`<span>${esc(p.text)}</span>`).join('');
+ const shown=Cut.notesShown(row);words+=shown.map((t,i)=>{const k=row.notes[i];return`<em data-note="${k.id}">${esc(t)}${k.text?'':'…'}</em>`}).join('');
+ return`<div class="ln${l.kind=='section'?' lab':''}${editing&&row.notes?.some(k=>k.id==editing)?' at':''}" data-row="${id}">${words}</div>`};
+/** Cuts the song again and draws it. `turned`: the reader turned the slide; otherwise it stays on the lines showing. */
+function draw(turned=false){
+ const s=songs[at];
+ /* the controls first: with Notes on, the lines move clear of them */
+ controls();
+ $('title').textContent=s.title;
+ const c=scheme(),k=col[c];el.classList.toggle('black',c=='black');el.classList.toggle('writing',writing);
+ el.style.cssText=(k.lyrics?`--pick-l:${k.lyrics};`:'')+(k.chords?`--pick-c:${k.chords}`:'');
+ body.style.marginBottom=writing?Math.round(Math.min(innerHeight-$('ctl').getBoundingClientRect().top,innerHeight*.6))+'px':'';
+ const box=Cut.measureBox(body);
+ views=Cut.cutStage({content:s.content,missing:missing(),breaks:s.breaks,mode:s.mode,columns:s.columns,notes:Cut.shownStageNotes(s.notes,editing),textSize,box});
+ if(pos=='end')pos=views.length-1;pos=Math.min(pos,views.length-1);
+ if(!turned&&showing){const i=Cut.slideShowing(showing,views.flatMap(v=>v.kind=='song'?[v.slide]:[]));if(i>=0)pos=i;else here()}else here();
+ const v=views[pos],px=Cut.viewFontSize(v,textSize,box);
+ $('slide').style.fontSize=px+'px';$('slide').className='slide'+(s.mode=='chords'?' only':'');
+ $('slide').innerHTML=v.kind=='song'?v.slide.columns.map((r,i)=>`<div class="col">${r.map((x,j)=>line(x,i+':'+j,v.slide.continued&&!i&&!j)).join('')}</div>`).join('')
+ :v.kind=='break'?`<div class="big">${esc(v.label)}</div>`:v.kind=='empty'?'<div class="big">No lyrics or chords yet</div>'
+ :`<div class="big gone"><p>Song ${at+1} of ${songs.length}</p><p${STATE=='loading'?'':' role="alert"'}>${gone.text}</p><p class="way">← Previous song · Next →</p></div>`;
+ shown(px,!!slideOf(v));
+}
+/** What the buttons say and which are pressed, for the slide showing. */
+function shown(px,isSong){
+ const s=songs[at],press=(e,o)=>e.setAttribute('aria-pressed',o);
+ $('count').textContent=`${pos+1} / ${views.length}`;
+ const cols=isSong?s.columns[slideOf(views[pos]).part]??1:1;
+ for(const b of document.querySelectorAll('[data-cols]')){press(b,+b.dataset.cols==cols);b.disabled=!isSong}
+ for(const b of document.querySelectorAll('[data-mode]'))press(b,b.dataset.mode==s.mode);
+ const up=SIZES.find(x=>x>px*1.02),down=[...SIZES].reverse().find(x=>x<px/1.02);
+ $('more').disabled=!up;$('small').disabled=!down;$('more').onclick=()=>{textSize=up;draw()};$('small').onclick=()=>{textSize=down;draw()};press($('fit'),textSize===null);
+ press($('notes'),writing);$('notes').disabled=!isSong&&!writing;$('save').disabled=missing()&&alone;
+ const c=getComputedStyle(el),[a,b]=$('dots').children;a.style.background=c.getPropertyValue('--sl');b.style.background=c.getPropertyValue('--sc');
+}
+/** Which parts of the controls are open. */
+function controls(){
+ const wide=innerWidth>=1040,t=$('tools');
+ if(wide!=(t.parentElement==$('bar')))wide?$('notes').before(t):$('drawer').append(t);
+ $('drawer').hidden=wide||!drawer;$('colp').hidden=panel!='colours';$('savep').hidden=panel!='save';$('notep').hidden=!writing;
+ $('colours').ariaExpanded=panel=='colours';$('save').ariaExpanded=panel=='save';$('tl').ariaExpanded=drawer||!!panel;
+ $('tln').textContent=panel=='colours'?'Colours':panel=='save'?'Save':'Stage tools';
+ const k=songs[at].notes.find(x=>x.id==editing);$('tip').hidden=!!k;for(const i of['note','del','done'])$(i).hidden=!k;if(k&&$('note').value!=k.text)$('note').value=k.text;
+ if(panel=='colours')colourPanel();if(panel=='save')savePanel();
+}
+/** Draws a panel again, keeping the button that was pressed in focus. */
+const fill=(p,html)=>{const f=[...p.querySelectorAll('button')].indexOf(document.activeElement);p.innerHTML=html;if(f>=0){const b=p.querySelectorAll('button');(b[f]??b[b.length-1])?.focus()}};
+function colourPanel(){const c=scheme(),k=col[c];
+ fill($('colp'),`<div class="bg-r"><span>Background</span><div class="set" role="group" aria-label="Background">${[['auto','Auto'],['white','White'],['black','Black']].map(([v,t])=>`<button type="button" data-bg="${v}" aria-pressed="${col.background==v}">${t}</button>`).join('')}</div></div><button type="button" class="pd auto">Automatic</button>
+${[['lyrics','Lyrics'],['chords','Chords']].map(([w,t])=>`<div class="sws" role="group" aria-label="${t} colour"><span>${t}</span>${COLOURS.map(([nm,v],i)=>`<button type="button" class="sw1" data-pick="${w}" data-v="${v}" aria-label="${nm}" aria-pressed="${k[w]==v}" style="--c:${v};--t:${i==1?'#fff':'#000'}"><i>${I('check',18)}</i></button>`).join('')}</div>`).join('')}`);
+ /* on a phone Automatic comes last */
+ if(innerWidth<600)$('colp').append($('colp').querySelector('.auto'))}
+$('colp').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.bg)col.background=b.dataset.bg;else if(b.dataset.pick)col[scheme()]={...col[scheme()],[b.dataset.pick]:b.dataset.v};else col[scheme()]={};draw()};
+
+/* ---- Save: for offline, and the stage PDF with its steps ---- */
+const list=t=>t.length<2?t.join(''):t.slice(0,-1).join(', ')+' and '+t.at(-1),none=()=>songs.filter(s=>!s.content).map(s=>s.title);
+const warn=t=>`<p class="after bad" role="alert">${I('warn')}<span>${t}</span></p>`,said=t=>`<p class="after" role="status">${t}</p>`;
+function savePanel(){fill($('savep'),
+ pdf.kind=='working'?`<p role="status">${pdf.text}</p><button type="button" class="pd" data-s="cancel">Cancel</button>`
+ :pdf.kind=='ask'?`<p>${list(none())} ${none().length==1?'has':'have'} no lyrics or chords yet. Make the PDF anyway?</p><button type="button" class="pd" data-s="cancel">Cancel</button><button type="button" class="y" data-s="yes">Make PDF</button>`
+ :(pdf.kind=='failed'?warn(pdf.text):pdf.kind=='done'?said(pdf.text):'')+(off.text?(off.bad?warn:said)(off.text):'')
+ +(alone?'':`<button type="button" class="pd" data-s="offline"${off.saving?' disabled':''}>${off.saving?'Saving…':'Save for offline'}</button>`)+`<button type="button" class="y" data-s="pdf">${pdf.kind=='failed'?'Try again':'Save stage PDF'}</button>`)}
+let job=0;const wait=ms=>new Promise(r=>setTimeout(r,ms)),tell2=p=>{pdf=p;if(panel=='save')savePanel()};
+async function steps(word,after,mine){for(let i=0;i<=songs.length;i++){tell2({kind:'working',text:`${word}… ${i} / ${songs.length}${after}`});await wait(300);if(mine!=job)return false}return true}
+async function makePdf(){const mine=++job;off={};tell2({kind:'working',text:'Getting ready…'});await wait(400);if(mine!=job||!await steps('Loading songs','',mine))return;none().length?tell2({kind:'ask'}):paint()}
+async function paint(){const mine=++job;if(await steps('Making PDF',' songs',mine))tell2({kind:'done',text:alone?'PDF saved.':'PDF saved. Gig also saved for offline.'})}
+$('savep').onclick=async e=>{const k=e.target.closest('button')?.dataset.s;if(k=='pdf')makePdf();if(k=='yes')paint();if(k=='cancel'){job++;tell2({kind:'idle'})}
+ if(k=='offline'){off={saving:true};savePanel();await wait(900);off={text:`Saved ${songs.length} songs for offline.`};if(panel=='save')savePanel()}};
+
+/* ---- notes ---- */
+const tidy=()=>{const s=songs[at];s.notes=s.notes.filter(k=>k.id!=editing||k.text.trim())};
+const closeNote=()=>{tidy();editing=null;draw()};
+const openNote=id=>{if(id!=editing)tidy();editing=id;draw();$('note').focus()};
+const finish=()=>{tidy();editing=null;writing=false;draw();wake()};
+$('note').oninput=e=>{songs[at].notes=songs[at].notes.map(k=>k.id==editing?{...k,text:e.target.value}:k);draw()};
+$('note').onkeydown=e=>{if(e.key=='Enter')finish()};$('done').onclick=finish;$('del').onclick=()=>{songs[at].notes=songs[at].notes.filter(k=>k.id!=editing);editing=null;finish()};
+function tapNote(t){const s=songs[at],own=t.closest('[data-note]');if(own)return openNote(own.dataset.note);
+ const[c,r]=(t.closest('[data-row]')?.dataset.row??'').split(':').map(Number),row=slideOf(views[pos])?.columns[c]?.[r];
+ if(!row)return closeNote();if(Cut.isNoteRow(row))return openNote(row.notes[0].id);if(!Cut.holdsNote(row))return closeNote();
+ const l=Cut.lineOfRow(row),had=Cut.noteOn(s.content,s.notes,l);if(had)return openNote(had.id);
+ const k=Cut.newNote(s.content,l,'n'+ ++n);tidy();s.notes=[...s.notes,k];openNote(k.id)}
+const notesOff=()=>{if(writing){tidy();editing=null;writing=false}};
+
+/* ---- the buttons ---- */
+$('notes').onclick=()=>{if(writing)notesOff();else{drawer=false;panel='';writing=true}draw();wake()};
+$('tl').onclick=()=>{const was=drawer||panel;notesOff();panel='';drawer=!was;draw();wake()};
+const toggle=p=>()=>{notesOff();drawer=false;panel=panel==p?'':p;draw();wake()};
+$('colours').onclick=toggle('colours');$('save').onclick=toggle('save');
+$('fit').onclick=()=>{textSize=null;draw()};
+$('tools').addEventListener('click',e=>{const b=e.target.closest('button'),s=songs[at];if(b?.dataset.mode){s.mode=b.dataset.mode;draw()}
+ if(b?.dataset.cols){const p=slideOf(views[pos]).part;s.columns={...s.columns};b.dataset.cols=='2'?s.columns[p]=2:delete s.columns[p];draw()}});
+const exit=()=>go(alone?'song.html#state=list':'song.html');$('exit').onclick=exit;
+
+/* ---- turning the slide: keys and clickers, swipes, taps on the left or right third ---- */
+const other=(i,p)=>{notesOff();at=i;pos=p;showing=null;draw(true)};
+const next=()=>{if(pos<views.length-1){pos++;draw(true)}else if(songs[at+1])other(at+1,0)};
+const prev=()=>{if(pos>0){pos--;draw(true)}else if(songs[at-1])other(at-1,'end')};
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();next()}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();prev()}else if(e.key=='Escape')exit()});
+let from=null;el.addEventListener('touchstart',e=>{const t=e.touches[0];from=e.touches.length>1?null:{x:t.clientX,y:t.clientY,t:performance.now()}},{passive:true});
+el.addEventListener('touchend',e=>{const t=e.changedTouches[0],s=from;from=null;if(!s)return;const dx=t.clientX-s.x;if(Math.abs(dx)<60||Math.abs(dx)<=2*Math.abs(t.clientY-s.y)||performance.now()-s.t>600)return;dx<0?next():prev()},{passive:true});
+
+/* ---- the controls hide after 3 seconds without a mouse move or a tap. They stay while a panel or the Stage tools are open, while the mouse is on a button, and while the Tab key has one; turning the slide lets go of that one ---- */
+let over=false,tabbed=false;const held=()=>panel||writing||!$('drawer').hidden||over||tabbed&&$('ctl').contains(document.activeElement);
+const onButton=e=>{over=e.pointerType=='mouse'&&!!e.target.closest?.('.ctl button')};document.addEventListener('pointermove',onButton,true);document.documentElement.addEventListener('pointerleave',()=>{over=false});
+addEventListener('keydown',e=>{if(e.key=='Tab')tabbed=true;else if(/^(Arrow|Page)/.test(e.key))tabbed=false},true);document.addEventListener('pointerdown',()=>{tabbed=false},true);
+let timer;function wake(){idle=false;el.classList.remove('idle');clearTimeout(timer);timer=setTimeout(()=>{if(held())return wake();idle=true;el.classList.add('idle')},3000)}
+let ate=-1e9;
+document.addEventListener('pointerdown',e=>{if(panel!='colours'||e.target.closest('.panel,[data-toggle]'))return;if(!e.target.closest('button'))ate=performance.now();panel='';draw();wake()},true);
+el.addEventListener('click',e=>{if(e.target.closest('.ctl')||!e.target.isConnected)return wake();if(writing)return tapNote(e.target);if(performance.now()-ate<1000)return;
+ if(e.clientX<innerWidth/3)prev();else if(e.clientX>innerWidth*2/3)next();else wake()});
+el.addEventListener('pointermove',e=>{if(e.pointerType!='touch')wake()});el.addEventListener('focusin',e=>{if(e.target.closest('.ctl'))wake()});
+addEventListener('resize',()=>draw());new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>draw());
+
+/* ---- the state in the address ---- */
+songs[alone?0:1].notes=[{id:'c',part:'Chorus',sourceIndex:-1,line:'',text:'Everyone sings'}];
+if(STATE=='break')pos='end';
+if(STATE=='tools')drawer=true;
+if(STATE=='chords'||STATE=='lyrics')songs[at].mode=STATE;
+if(STATE=='two-columns')songs[at].columns={'Verse 1':2};
+if(STATE=='notes'||STATE=='note')writing=true;
+if(STATE=='colours')panel='colours';
+if(STATE.startsWith('save'))panel='save';
+if(STATE=='save-working')pdf={kind:'working',text:'Making PDF… 3 / 7 songs'};
+if(STATE=='save-ask')pdf={kind:'ask'};
+if(STATE=='save-done')pdf={kind:'done',text:'PDF saved. Gig also saved for offline.'};
+if(STATE=='save-failed')pdf={kind:'failed',text:"No PDF yet: 2 songs couldn't load (Night Bus and Glass Harbour). The rest are saved for offline. Try again with better signal."};
+if(STATE=='save-error')pdf={kind:'failed',text:'Could not make the PDF. Try again.'};
+if(STATE=='save-offline-failed')off={bad:true,text:'Could not save for offline.'};
+if(STATE=='save-some')off={bad:true,text:`Saved ${songs.length-2} of ${songs.length} songs. Try again with better signal.`};
+if(STATE=='save-not-ready')off={bad:true,text:'Offline mode is still setting up. Reload the page and try again.'};
+draw(true);
+if(STATE=='note'){tapNote(document.querySelectorAll('.ln')[4]);$('note').value='Guitar stops';$('note').oninput({target:$('note')})}
+/* a state opened from the list stays as it is until something is pressed; the normal one hides its controls by itself */
+if(!STATE)wake();if(STATE=='hidden'){idle=true;el.classList.add('idle')}
+document.fonts?.ready.then(()=>draw());
+}
+</script>
+</body>
+</html>

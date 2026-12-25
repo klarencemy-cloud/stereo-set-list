@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gigs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.page{min-height:calc(100dvh - var(--top))}
+.item .t,.facts>span{min-width:0;overflow-wrap:anywhere}
+.head{min-height:44px}
+.facts{display:flex;flex-wrap:wrap;gap:2px 12px}.facts>span{display:flex;align-items:flex-start;gap:6px}.facts svg{margin-top:.2em}
+.ltr{width:100%;height:100%;display:grid;place-items:center;background:var(--dp);color:var(--on);font-size:40px;font-weight:600}
+@media(max-width:379px){.deep.next h3{font-size:24px}.gigs .item{gap:10px;padding-inline:12px}.gigs .facts{gap:2px 8px}.gigs .facts>span{gap:4px}}
+/* the next gig */
+.next{position:relative;overflow:hidden}
+.next .pic{height:150px}
+.next .txt{padding:14px 16px 0;display:flex;flex-wrap:wrap;gap:0 14px;align-items:center}.next .txt>:first-child{flex:1 1 130px;min-width:0}
+.next h2{font-size:16px;font-weight:500;letter-spacing:0}
+.next h3{font-size:28px;letter-spacing:-.02em;line-height:1.1;margin-top:4px;overflow-wrap:anywhere}
+.next h3 a{text-decoration:none}.next h3 a:hover{text-decoration:underline}
+.next h3 a::after{content:"";position:absolute;inset:0}
+.next .when{margin-top:10px;flex:1 0 100%;line-height:1.55}
+.next .acts{position:relative;display:flex;gap:8px;padding:14px 16px 16px}.next .acts .btn{flex:1 1 auto;padding-inline:12px}
+.days.word b{font-size:calc(var(--z,98px)*.2)}
+/* the other gigs: rows on a phone, cards on desktop */
+.gigs .disc{width:56px;height:56px}.gigs .disc.bone{border-radius:50%}.gigs .ltr{font-size:24px}
+.gigs small.facts{display:flex}.gigs .item .t b{font-weight:600}
+.gigs .item{padding-block:12px}.gigs .item>svg{color:var(--so)}
+.more{margin-top:16px;width:100%}
+@media(min-width:900px){
+.next{display:grid;grid-template-columns:360px 1fr;grid-template-rows:1fr auto;min-height:236px}
+.next .pic{grid-row:1/3;height:100%}.next .txt{padding:24px 32px 0 30px;display:grid;grid-template-columns:1fr auto;align-items:start;align-content:end}
+.next h3{font-size:42px}.next .when{grid-column:1;font-size:17px}.next .days{grid-column:2;grid-row:1/4;align-self:center;margin-top:18px}
+.next .acts{padding:18px 32px 26px 30px}.next .acts .btn{flex:none;padding-inline:22px}
+.gigs{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;background:none;border:0;border-radius:0;overflow:visible}
+.list.gigs>*{border:1px solid var(--li);border-radius:var(--r);background:var(--pa);overflow:hidden}
+.gigs .item{height:100%}
+.gigs.big .item{display:block;padding:0}.gigs.big .item>svg{display:none}.gigs.big .disc{width:100%;height:140px;border-radius:0}.gigs.big .ltr{font-size:44px}
+.gigs.big .t{display:block;padding:12px 16px 14px}.gigs.big .t b{font-size:18px}.gigs.big small.facts{margin-top:2px}
+.gigs.big .t.stack{display:grid}
+.more{width:auto;margin-top:20px}.sub{margin-top:28px}}
+/* the New gig form */
+.form{padding:16px;display:grid;gap:14px;margin-bottom:24px}
+.form .photo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.form .photo .pic{width:84px;height:84px;border-radius:16px;overflow:hidden;flex:none}
+.form .photo .side{flex:1 1 130px;min-width:0;display:grid;gap:8px;justify-items:start}
+.form .photo .err{flex:1 0 100%;order:3}.form .fields{display:grid;gap:14px;align-content:start}
+.form .go{display:flex;gap:8px;justify-content:space-between}
+.opt{font-weight:400;color:var(--so)}
+.pickb>span{flex:1}
+@media(min-width:900px){.form{grid-template-columns:308px 1fr;gap:20px 28px;padding:24px}.form .photo .btn{padding-inline:11px}
+.form .photo{display:grid;align-content:start;gap:14px}.form .photo h2{font-size:26px}.form .photo .pic{width:100%;height:190px;order:1}.form .photo .side{display:contents}.form .photo .row{order:2}
+.form .fields{grid-template-columns:1fr 1fr;gap:14px 20px}.form .full{grid-column:1/-1}.form .go{justify-content:flex-end}}
+/* the app's own time wheel: hours and minutes, in steps of five */
+.form .field{align-content:start}#wheel:empty{display:none}
+.wheel{text-align:center;padding-bottom:4px;scroll-margin:90px}
+.wheel .in{position:relative;display:flex;justify-content:center;gap:12px}
+.wheel .in::before{content:"";position:absolute;inset:80px 0 auto;height:40px;border-radius:12px;background:var(--ra)}
+.tc{position:relative;width:96px;height:200px;padding:80px 0;overflow-y:scroll;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:12px;cursor:pointer}
+.tc>div{display:grid;place-items:center;height:40px;scroll-snap-align:center;font-size:24px;font-variant-numeric:tabular-nums;user-select:none}
+.wheel .btn{margin-top:8px}
+/* the playlist */
+.pl{display:grid;gap:12px;padding:14px;border-radius:14px;background:var(--bg);border:1px solid var(--li)}
+.pl .btn[data-a=paste]{justify-self:start}.pl .found:empty{display:none}
+</style>
+</head>
+<body data-tab="gigs">
+<main class="page" id="page"></main>
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`),HQ=D.hqs[0],is=(...s)=>s.includes(STATE);
+const none=is('empty','empty-new'),upcoming=none||STATE=='past-only'?[]:is('today')?[{...D.gigs[0],date:'Fri, 25 Dec 2026',days:0},...D.gigs.slice(1)]:is('no-songs')?[{name:'Porch Party',date:'Sat, 26 Dec 2026',time:'',place:'Theo\'s place',songs:0,days:1},...D.gigs]:D.gigs;
+const past=none?[]:D.past,[next,...later]=upcoming;
+/* a gig without its own photo shows the band cover photo */
+const pic=a=>ART[a||HQ.art]||`<span class="ltr">${HQ.name[0]}</span>`;
+const count=n=>n==0?'No songs yet':n==1?'1 song':n+' songs';
+const facts=g=>g.time||g.place?`${g.time?`<span>${I('clock',16)}<span class="sr">Starts at </span>${g.time}</span>`:''}${g.place?`<span>${I('pin',16)}<span class="sr">Location: </span>${g.place}</span>`:''}`:'';
+const ring=n=>{const z=innerWidth>=900?136:98;return n?days(n,z):days(0,z).replace('class="days"','class="days word"').replace(/<b>.*<\/span>/,'<b>Today</b>')};
+const nextCard=g=>`<section class="deep next" aria-labelledby="nx"><div class="pic">${pic(g.art)}</div><div class="txt"><div><h2 id="nx">Next up</h2><h3><a href="gig.html${g.songs?'':'#state=empty'}">${g.name}</a></h3></div>${ring(g.days)}<div class="when">${g.date} · ${count(g.songs)}${facts(g)?`<div class="facts">${facts(g)}</div>`:''}</div></div>
+<div class="acts"><a class="btn${creating?'':' y'}" href="gig.html${g.songs?'':'#state=empty'}">Open setlist</a>${g.songs?`<a class="btn" href="stage.html">${I('monitor',18)}Stage mode</a>`:''}</div></section>`;
+const rows=(gs,big)=>`<ul class="list gigs${big?' big':''}">${gs.map(g=>`<li><a class="item" href="gig.html"><span class="disc">${pic(g.art)}</span><span class="t"><b>${g.name}</b><small>${g.date} · ${count(g.songs)}</small>${facts(g)?`<small class="facts">${facts(g)}</small>`:''}</span>${I('chevronRight')}</a></li>`).join('')}</ul>`;
+
+/* the New gig form's values */
+const F={name:'',date:'',time:'',place:'',photo:'',wheel:false,pl:false,link:'',pasting:false,pasted:'',loaded:false,loading:false,plErr:'',more:false,off:new Set(),err:'',phErr:'',busy:false};
+let creating=STATE.startsWith('new')||STATE=='empty-new',showPast=is('past','past-only');
+const NEWGIG=(y)=>`<button type="button" class="btn${y?' y':''}" data-a="new">${I('plus',18)}New gig</button>`;
+const TRACKS=[['Switchboard','Dune Arcade'],['Night Bus','The Marrow Kings'],['Lost Umbrella','Hollis Marrow'],['Tin Roof Rain','Ines Calder'],['Yellow Coat','Ines Calder'],['Last Tram Home','Orla & the Finches']],{key}=PL;
+const status=t=>D.songs.some(s=>key([s.title,s.artist])==key(t))?'in Songs':'new';
+const tracks=()=>PL.once(F.pasting?PL.parse(F.pasted):F.loaded?F.more?PL.hundred(TRACKS):TRACKS:[]);
+const list=()=>F.loading?PL.bones():PL.list({name:!F.pasting&&F.loaded&&'New Year warm-up',cover:F.photo?'':'campus',more:F.more,tracks:tracks(),status,off:F.off,busy:F.busy,h:'h3'});
+const full=()=>F.pl&&!F.loading?PL.full(tracks().filter(t=>!F.off.has(key(t))).length):'';
+/* after a tick or a pasted line: whether it still fits */
+const fits=()=>{const f=full(),n=$('full');n.hidden=!f;n.querySelector('p').textContent=f;$('create').disabled=F.busy||!!f};
+const playlist=()=>F.pl?`<div class="pl full"><div class="field"><label for="link">Spotify playlist</label><div class="load"><input id="link" type="url" enterkeyhint="go" autocomplete="off" placeholder="https://open.spotify.com/playlist/..." value="${esc(F.link)}"${F.busy?' disabled':''}><button type="button" class="btn" data-a="load"${F.busy||F.loading||!F.link.trim()?' disabled':''}>${F.loading?'Loading...':'Load'}</button></div></div>
+${F.plErr?`<div class="note bad" role="alert">${I('warn')}<p>${F.plErr}</p></div>`:''}${F.pasting?`<div class="field"><label for="pasted">Paste track list</label><textarea id="pasted" rows="6" placeholder="One per line: Title - Artist"${F.busy?' disabled':''}>${esc(F.pasted)}</textarea></div>`:`<button type="button" class="btn" data-a="paste"${F.busy?' disabled':''}>${I('copy',18)}Paste track list</button>`}<div class="found" id="tracks">${list()}</div></div>`
+:`<div class="full"><button type="button" class="btn" data-a="playlist">Import Playlist</button></div>`;
+const shot=()=>F.photo||(F.pl&&F.loaded&&!F.pasting?'campus':'');
+const form=()=>`<form class="card form" id="form" novalidate aria-labelledby="fh"><div class="photo"><div class="pic">${pic(shot())}</div><div class="side"><h2 id="fh">New gig</h2><div class="row wrap"><button type="button" class="btn" data-a="photo"${F.busy?' disabled':''}>${I('image',18)}${F.photo?'Change photo':'Add photo'}</button>${F.photo?`<button type="button" class="btn" data-a="nophoto"${F.busy?' disabled':''}>Remove photo</button>`:''}</div></div>${F.phErr?`<p class="err" role="alert">${F.phErr}</p>`:''}</div>
+<div class="fields"><div class="field"><label for="name">Name</label><input id="name" value="${esc(F.name)}"${F.err&&!F.name.trim()?' aria-invalid="true"':''}></div>
+<div class="field"><label for="date">Date</label><input id="date" type="date" min="2026-12-25" value="${F.date}"${F.err&&!F.busy&&(!F.date||F.date<'2026-12-25')?' aria-invalid="true"':''}></div>
+<div class="field"><span class="label" aria-hidden="true">Start time <span class="opt">(optional)</span></span><button type="button" class="pickb" id="time" data-a="time" aria-label="Start time: ${F.time||'Not set'}" aria-expanded="${F.wheel}"><span>${F.time||'Not set'}</span>${I('clock')}</button><div id="wheel"></div></div>
+<div class="field"><label for="place">Location <span class="opt">(optional)</span></label><input id="place" maxlength="200" autocomplete="off" value="${esc(F.place)}"></div>
+${playlist()}${F.err?`<p class="note bad full" role="alert">${I('warn')}<span class="grow">${F.err}</span></p>`:''}
+<div class="note full" id="full"${full()?'':' hidden'}>${I('info')}<p role="status">${full()}</p></div>
+<div class="go full"><button type="button" class="btn" data-a="cancel"${F.busy?' disabled':''}>Cancel</button><button type="submit" id="create" class="btn y"${F.busy||full()?' disabled':''}>Create gig</button></div></div></form>`;
+
+const bone=(w,h=16)=>`<span class="bone" style="width:${w};height:${h}px"></span>`;
+const loading=`<div role="status"><span class="sr">Loading</span><div class="card next"><span class="bone pic" style="border-radius:0"></span><div class="txt"><div class="stack">${bone('76px')}${bone('80%',28)}${bone('60%')}</div></div><div class="acts">${bone('136px',44)}${bone('136px',44)}</div></div><div class="sub">${bone('110px',20)}</div><div class="list gigs big">${[62,44,53].map(w=>`<div class="item"><span class="disc bone"></span><span class="t stack" style="gap:8px">${bone(w+'%',18)}${bone('70%')}</span></div>`).join('')}</div></div>`;
+/* drawing again must not lose the focus: it goes back to the same control once that is there and on */
+let want='';const spot=()=>{const a=document.activeElement;return!$('page').contains(a)?'':a.id?'#'+a.id:a.dataset.a?`[data-a="${a.dataset.a}"]`:a.dataset.open?`[data-open="${a.dataset.open}"]`:''};
+const refocus=()=>{const e=want&&[...$('page').querySelectorAll(want)].find(e=>e.offsetParent&&!e.disabled);if(e){e.focus({preventScroll:true});want=''}};
+const draw=()=>{want=spot()||want;$('page').innerHTML=`<div class="head"><h1>Gigs</h1>${creating||STATE=='empty'?'':NEWGIG(!is('loading')&&(!next||is('error')))}</div>${creating?form():''}${is('loading')?loading:is('error')?`<p class="note bad" role="alert">${I('warn')}<span class="grow">You need a connection to see the gigs.</span></p>`
+:none?`<div class="empty"><span style="color:var(--ch)">${mark(72)}</span><p>No gigs yet. Add the first one.</p>${creating?'':NEWGIG(true)}</div>`
+:`${next?nextCard(next):''}${!next||later.length?`<section aria-labelledby="up"><h2 class="sub" id="up">Upcoming</h2>${next?rows(later,true):'<p class="so">No upcoming gigs.</p>'}</section>`:''}
+<button type="button" class="btn more" data-a="past" aria-expanded="${showPast}" aria-controls="past">${I(showPast?'chevronUp':'chevronDown',18)}${showPast?'Hide past gigs':'Show past gigs'}</button>${showPast?`<section aria-labelledby="pa" id="past"><h2 class="sub" id="pa">Past</h2>${rows(past)}</section>`:''}`}`;wheel();refocus()};
+
+/* ---- the time wheel ---- */
+const glide=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',COPIES=5,two=n=>String(n).padStart(2,'0');
+const wheel=()=>{const w=$('wheel');if(!w)return;$('time').ariaExpanded=F.wheel;$('time').ariaLabel='Start time: '+(F.time||'Not set');$('time').firstElementChild.textContent=F.time||'Not set';
+ if(!F.wheel){w.className='';w.innerHTML='';return}
+ w.className='wheel';w.innerHTML=`<div class="in">${[['hour',24,1],['minutes',12,5]].map(([l,n,s])=>`<div class="tc" tabindex="0" role="spinbutton" aria-label="Start time, ${l}" aria-valuemin="0" aria-valuemax="${(n-1)*s}" data-n="${n}" data-s="${s}">${Array.from({length:n*COPIES},(_,i)=>`<div aria-hidden="true"><span>${two(i%n*s)}</span></div>`).join('')}</div>`).join('')}</div><button type="button" class="btn" data-a="notime">Remove time</button>`;
+ const cols=[...w.querySelectorAll('.tc')],now=F.time.split(':').map(Number);
+ cols.forEach((c,k)=>{const n=+c.dataset.n,s=+c.dataset.s;let at=Math.floor(now[k]/s),rest,typed='',when=0;
+  const curve=()=>{const p=c.scrollTop/40;for(let i=Math.max(0,Math.floor(p)-5);i<Math.min(c.children.length,p+6);i++){const f=i-p,e=c.children[i].firstElementChild;e.style.transform=`perspective(400px) rotateX(${Math.max(-80,Math.min(80,-f*24))}deg)`;e.style.opacity=Math.abs(f)<.5?1:Math.max(.25,.8-Math.abs(f)*.2)}};
+  const tellIt=()=>{now[k]=at*s;c.ariaValueNow=at*s;c.ariaValueText=two(at*s);F.time=two(now[0])+':'+two(now[1]);$('time').firstElementChild.textContent=F.time;$('time').ariaLabel='Start time: '+F.time};
+  const jump=()=>{c.scrollTop=(2*n+at)*40;curve()};jump();tellIt();
+  c.onscroll=()=>{curve();const a=Math.round(c.scrollTop/40)%n;if(a!=at){at=a;tellIt()}clearTimeout(rest);rest=setTimeout(jump,140)};
+  c.onclick=e=>{const d=e.target.closest('.tc>div');if(d)c.scrollTo({top:[...c.children].indexOf(d)*40,behavior:glide()})};
+  c.onkeydown=e=>{const by={ArrowDown:1,ArrowUp:-1,PageDown:3,PageUp:-3}[e.key];if(by){e.preventDefault();at=(at+by+n)%n;tellIt();jump()}
+  /* typing a number sets it: 2 then 1 is 21 */
+  else if(/^\d$/.test(e.key)){typed=Date.now()-when<1200?(typed+e.key).slice(-2):e.key;when=Date.now();if(+typed<n*s){at=Math.floor(typed/s);tellIt();jump()}}}});
+ w.scrollIntoView({block:'nearest'})};
+
+const keep=()=>{for(const k of['name','date','place','link','pasted'])if($(k))F[k]=$(k).value};
+const does={new(){creating=true;draw();$('name').focus()},cancel(){creating=false;F.err='';if(STATE=='empty-new')return go('gigs.html#state=empty');draw();$('page').querySelector('[data-a=new]').focus()},past(){showPast=!showPast;draw();if(showPast)$('past').scrollIntoView({block:'nearest',behavior:glide()})},
+photo(){F.phErr='';F.photo=F.photo=='harbour'?'lamps':'harbour';draw()},nophoto(){F.phErr='';F.photo='';draw();$('page').querySelector('[data-a=photo]').focus()},playlist(){F.pl=true;draw();$('link').focus()},paste(){F.pasting=true;F.plErr='';draw();$('pasted').focus()},
+time(){F.wheel=!F.wheel;if(F.wheel&&!F.time)F.time='19:00';wheel()},notime(){F.time='';F.wheel=false;wheel();$('time').focus()},
+load(){F.loading=true;F.plErr='';draw();setTimeout(()=>{keep();F.loading=false;const good=PL.link(F.link);if(good)F.loaded=true;else F.plErr="That link isn't a Spotify playlist";F.pasting=!good;draw()},700)}};
+addEventListener('keydown',e=>{if(e.key=='Escape'&&F.wheel&&e.target.closest('#time,#wheel')){F.wheel=false;wheel();$('time').focus()}});
+/* Enter in the link box loads the playlist; it never creates the gig */
+addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='link'){e.preventDefault();keep();if(F.link.trim()&&!F.loading)does.load()}});
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){keep();does[b.dataset.a]()}});
+addEventListener('input',e=>{if(e.target.id=='link'){F.link=e.target.value;document.querySelector('[data-a=load]').disabled=!F.link.trim()}
+ if(e.target.id=='pasted'){F.pasted=e.target.value;$('tracks').innerHTML=list();fits()}
+ if(e.target.closest('.found')){F.off[e.target.checked?'delete':'add'](e.target.value);fits()}});
+addEventListener('submit',e=>{e.preventDefault();keep();F.err=!F.name.trim()||!F.date?'Enter a name and a date.':F.date<'2026-12-25'?"The date can't be in the past.":'';if(F.err)return draw();F.busy=true;draw();
+ const songs=F.pl&&tracks().some(t=>!F.off.has(key(t)));setTimeout(()=>go(songs?'gig.html':'gig.html#state=empty'),700)});
+
+if(is('new-photo','new-failed'))Object.assign(F,{photo:'harbour',name:'Pier Reunion',date:'2027-03-06',time:'19:30',place:'Pier 4'});
+if(is('new-failed'))F.err='You need a connection to create a gig.';
+if(is('new-time'))Object.assign(F,{name:'Pier Reunion',date:'2027-03-06',time:'19:30',wheel:true});
+if(is('new-error'))F.err='Enter a name and a date.';
+if(is('new-playlist','new-paste','new-playlist-long','new-link'))Object.assign(F,{name:'Pier Reunion',date:'2027-03-06',time:'19:30',place:'Pier 4',pl:true,link:'https://open.spotify.com/playlist/newyearwarmup'});
+if(is('new-playlist-long'))F.loaded=F.more=true;
+if(is('new-photo-bad'))Object.assign(F,{name:'Pier Reunion',phErr:"Couldn't read that photo. Try a JPEG or PNG."});
+if(is('new-playlist')){F.loaded=true;F.off.add(key(TRACKS[3]))}
+if(is('new-paste'))Object.assign(F,{pasting:true,plErr:'You need a connection to load a playlist.',pasted:'Night Bus - The Marrow Kings\nLost Umbrella - Hollis Marrow\nTin Roof Rain - Ines Calder'});
+draw();
+if(is('past'))$('past').scrollIntoView({block:'end'});
+if(is('new-playlist','new-paste','new-playlist-long','new-link'))document.querySelector('.pl').scrollIntoView({block:'start'});if(is('new-link'))$('link').focus({preventScroll:true});
+}
+</script>
+</body>
+</html>

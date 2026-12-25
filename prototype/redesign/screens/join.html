@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Join an HQ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+/* the band's photo takes the stage's place */
+.boxp{overflow-wrap:anywhere}.scene>svg.art{position:absolute;inset:0}.by{display:flex;align-items:center;gap:12px}.by svg{color:var(--ch)}.by b,.by small{display:block}
+main.photo{--sc:212px}.photo .beams,.photo .crowd,.photo .ring{display:none}
+</style>
+</head>
+<body data-shell="out">
+<main class="split"><div class="boxp" id="box"></div><div class="scene " id="scene"><div class="ring" id="ring"></div></div></main>
+<script>/* before kit.js draws the top bar: who this state is for */
+if(["logged-in","stuck","join-failed","ended-logged-in"].includes(new URLSearchParams(location.hash.slice(1)).get('state')||''))document.body.dataset.shell='in'</script>
+<script src="kit.js"></script>
+<script>
+{
+/* what stands in the ring: the logo's bolt, an icon, or a letter */
+const inRing=x=>{document.getElementById('ring').innerHTML=x=='bolt'?mark():`<svg viewBox="38 38 438 438" aria-hidden="true">${RING}</svg>${ICONS[x]?I(x):`<span aria-hidden="true">${x}</span>`}`};
+const hq=D.hqs[0],$=i=>document.getElementById(i),inHq=document.body.dataset.shell=='in';
+/* someone who isn't in this HQ yet has another one open */
+if(inHq){const b=document.querySelector('.hqb'),h=D.hqs[1];b.querySelector('.ph').outerHTML=hqPhoto(h);b.querySelector('span:last-of-type').textContent=h.name;b.ariaLabel=h.name+'. Switch HQ';
+ const[first,next]=document.querySelectorAll('#hqs .choice');first.remove();next.setAttribute('aria-current','true');next.insertAdjacentHTML('beforeend',I('check'));document.querySelector('#hqs a[href="hq.html"] small').textContent=h.name}
+const show=(title,html,ring='ticket')=>{document.title=title;$('box').innerHTML=`<h1 tabindex="-1">${title}</h1>${html}`;inRing(ring)};
+const bad=t=>`<div class="note bad" role="alert">${I('warn')}<p>${t}</p></div>`;
+const photo=()=>{$('scene').parentElement.classList.add('photo');$('scene').insertAdjacentHTML('beforeend',ART[hq.art])};
+if(STATE=='loading'){inRing('ticket');$('box').innerHTML='<h1 class="sr">Invite</h1>'+[['80%',34],['45%',16],['95%',16],['70%',16],['100%',52]].map(([w,h])=>`<span class="bone" style="width:${w};height:${h}px${h==52?';border-radius:26px':''}"></span>`).join('');$('box').ariaBusy=true}
+else if(STATE.startsWith('ended'))show('This invite has ended',`<p>Invites last one day. Ask someone in the band to send you a new one.</p><div class="acts"><a class="btn y wide big" href="join-code.html${inHq?'':'#state=logged-out'}">Enter another code</a>${inHq?'<a class="btn wide big" href="gigs.html">Back</a>':'<a class="btn wide big" href="welcome.html">Log in or sign up</a>'}</div>`);
+else if(STATE=='failed'){show("Can't open this invite",`${bad('You need a connection to see this invite.')}<div class="acts"><button type="button" class="btn y wide big" id="again">Try again</button></div>`,'offline');$('again').onclick=()=>go('join.html#state=')}
+else if(STATE=='stuck'){photo();show(`You're in ${hq.name}`,`${bad("This phone couldn't switch HQ. Free some storage and try again.")}<div class="acts"><a class="btn y wide big" href="gigs.html#state=bar-joined">Open ${hq.name}</a></div>`)}
+else{
+ show(`Join ${hq.name}?`,`<div class="by">${I('people',28)}<p><b>${STATE=='no-inviter'?"You're invited":'Mia invited you'}</b><small class="so">${STATE=='no-inviter'?'1 member':'5 members'}</small></p></div><p>You'll see the band's gigs, songs and recordings, and can add your own.</p>${STATE=='join-failed'?bad('You need a connection to join.'):''}
+<div class="acts">${inHq?`<button type="button" class="btn y wide big" id="join">Join ${hq.name}</button><a class="btn wide big" href="gigs.html">Not now</a>`:'<a class="btn y wide big" href="welcome.html#state=invited">Sign up to join</a><a class="btn wide big" href="welcome.html#state=invited-login">Log in to join</a>'}</div>
+${inHq?'':`<div class="note">${I('info')}<p>Opened this inside Messenger or Facebook? Open it in Chrome or Safari first, or Google login may not work.</p></div>`}`,hq.name[0]);
+ if(STATE!='no-photo')photo();
+ $('join')?.addEventListener('click',e=>{e.target.disabled=true;setTimeout(()=>go('gigs.html#state=bar-joined'),700)});
+}
+}
+</script>
+</body>
+</html>

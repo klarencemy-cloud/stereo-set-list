@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forgot your password?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+</head>
+<body data-shell="out">
+<main class="split"><div class="boxp" id="box"><h1>Forgot your password?</h1><p class="so">Enter your email and we'll send a link to choose a new one.</p>
+<form><div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="255"></div><div role="alert"></div><div role="status"></div><button type="submit" class="btn y wide big">Send the link</button></form><div class="last"><button type="button" class="btn text" id="back">Back to log in</button></div></div><div class="scene " id="scene"><div class="ring" id="ring"></div></div></main>
+<script src="kit.js"></script>
+<script>
+{
+/* what stands in the ring: the logo's bolt, an icon, or a letter */
+const inRing=x=>{document.getElementById('ring').innerHTML=x=='bolt'?mark():`<svg viewBox="38 38 438 438" aria-hidden="true">${RING}</svg>${ICONS[x]?I(x):`<span aria-hidden="true">${x}</span>`}`};
+/* a form's one button: waits a moment, then does its work; told() says how it went, above the button */
+const told=(bad,good='')=>{const f=document.querySelector('.boxp form');f.querySelector('[role=alert]').innerHTML=bad&&`<div class="note bad">${I('warn')}<p>${bad}</p></div>`;f.querySelector('[role=status]').innerHTML=good&&`<div class="note good">${I('check')}<p>${good}</p></div>`;if(bad||good)f.querySelector('[type=submit]').scrollIntoView({block:'nearest'})};
+const wait=o=>{for(const e of document.querySelectorAll('.boxp button'))e.disabled=o};
+const send=work=>{told('');wait(true);setTimeout(()=>{wait(false);work()},700)};
+const box=document.getElementById('email');box.value=at().email||'';inRing('key');
+const SENT='If that email has an account, a link is on its way.',NOT="That doesn't look like an email address.";
+document.querySelector('form').onsubmit=e=>{e.preventDefault();send(()=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(box.value.trim())?told('',SENT):told(NOT))};
+document.getElementById('back').onclick=()=>go('welcome.html'+(box.value?'#'+new URLSearchParams({email:box.value}):''));
+if(STATE=='sent'){box.value=D.me.email;told('',SENT)}
+if(STATE=='offline'){box.value=D.me.email;told('You need a connection to send the link.')}
+if(STATE=='email'){box.value='nadia@example';told(NOT)}
+}
+</script>
+</body>
+</html>

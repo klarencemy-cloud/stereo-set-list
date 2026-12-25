@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Songs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.find{display:grid;gap:12px;margin-bottom:16px}
+.search{position:relative;display:block}.search svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--so);pointer-events:none}
+.search input{padding-left:46px!important;border-radius:24px!important}
+.chip{flex:1 1 auto;min-width:max-content;padding:0 8px;white-space:nowrap}.chip:first-child{min-width:48px}
+.song .t b{font-size:17px;line-height:1.3}
+.song .by{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--so);font-size:14px;line-height:1.35}
+.song .by:not(:empty){margin-top:3px}
+.song .by .artist{overflow-wrap:anywhere}
+.song>svg{color:var(--so)}
+.tag.todo{background:none;box-shadow:inset 0 0 0 1px var(--ln);color:var(--so)}
+@media(min-width:900px){
+.find{grid-template-columns:minmax(0,1fr) auto;gap:16px}.chip{flex:none;padding:0 18px}
+/* a table-like row: title, artist, what is missing, key */
+.song .item{min-height:54px;gap:20px;padding-inline:20px 16px}
+.song .t{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:center}
+.song .by{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:12px;margin:0!important;font-size:16px}.song .by .who{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.song .by .todo{justify-self:start}
+.song .key{width:58px}}
+@media(max-width:899.9px){.song .by .who{display:contents}}
+</style>
+</head>
+<body data-tab="songs">
+<main class="page">
+  <div class="head"><h1>Songs</h1><a class="btn y" id="add" href="song-form.html#state=new"><i data-i="plus" data-s="18"></i>Add song</a></div>
+  <div class="find">
+    <label class="search"><i data-i="search"></i><input type="search" id="q" placeholder="Search title or artist" aria-label="Search songs" autocomplete="off"></label>
+    <div class="chips" role="group" aria-label="Filter songs" id="chips"></div>
+  </div>
+  <div id="out"></div>
+</main>
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),out=$('out');
+const FILTERS=[['all','All',()=>true],['covers','Covers',s=>!s.orig],['originals','Originals',s=>s.orig],['no-chords','No chords',s=>!s.chords]];
+const songs=STATE=='empty'?[]:D.songs;
+let filter=STATE=='no-chords'?'no-chords':'all';
+const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+/* the made-up songs the song screen can show; every other one opens Long Way to Morning */
+const page=s=>'song.html#state='+({'Carry the Lamps':'recording','Kitchen Radio':'unknown','Second Sunrise':'empty'}[s.title]||'list');
+const row=s=>`<li class="song"><a class="item" href="${page(s)}"><span class="t"><b>${s.title}</b><span class="by"><span class="who">${s.artist?`<span class="artist">${s.artist}</span>`:''}${s.orig?'<span class="tag">Original</span>':''}</span>${s.chords?'':'<span class="tag todo">No chords yet</span>'}</span></span><span class="key ${s.key?'':'none'}">${s.key?`<span class="sr">Key </span>${s.key}`:'<span aria-hidden="true">?</span><span class="sr">Key unknown</span>'}</span>${I('chevronRight')}</a></li>`;
+const draw=()=>{
+ $('chips').innerHTML=FILTERS.map(([k,t])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${k==filter}">${t}</button>`).join('');
+ if(STATE=='loading'){out.innerHTML=`<div class="list" aria-hidden="true">${[52,38,61,45,56,34,48].map(w=>`<div class="item"><span class="grow"><span class="bone" style="width:${w}%"></span><span class="bone" style="width:32%;height:13px;margin-top:8px"></span></span><span class="bone" style="width:40px;height:28px;border-radius:14px"></span></div>`).join('')}</div>`;return}
+ if(STATE=='no-signal'){out.innerHTML=`<div class="note bad" role="alert">${I('offline')}<p>You need a connection to see the songs.</p></div>`;return}
+ const want=plain($('q').value.trim()),keep=FILTERS.find(f=>f[0]==filter)[2];
+ const shown=songs.filter(s=>(plain(s.title).includes(want)||plain(s.artist).includes(want))&&keep(s)).sort((a,b)=>a.title.localeCompare(b.title));
+ out.innerHTML=shown.length?`<ul class="list">${shown.map(row).join('')}</ul>`:songs.length?'<p class="empty so">No matches.</p>':`<div class="empty"><p>No songs yet. Add the first one.</p><a class="btn y" href="song-form.html#state=new">${I('plus',18)}Add song</a></div>`};
+/* with no songs the button is in the box, not at the top */
+$('add').hidden=STATE=='empty';
+if(STATE=='nothing')$('q').value='lanterns';
+$('q').oninput=draw;
+$('chips').onclick=e=>{const f=e.target.dataset.f;if(f){filter=f;draw();$('chips').querySelector(`[data-f=${f}]`).focus()}};
+draw();
+}
+</script>
+</body>
+</html>

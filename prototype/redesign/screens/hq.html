@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HQ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.cover{position:relative;height:184px;border-radius:var(--r);overflow:hidden;background:var(--ra);display:grid;place-items:center}
+.cover .back{position:absolute;inset:-30px;filter:blur(16px) brightness(.7)}
+.cover .whole{position:relative;height:100%;aspect-ratio:3/2;max-width:100%}
+.cover .ph{width:92px;height:92px;font-size:40px}
+.hd{display:grid;gap:10px;margin-top:12px}.hd h1:focus{outline:none}.hd p{margin-top:2px}
+.pics{display:grid;gap:4px}.pics .row{flex-wrap:wrap}
+.sec>h2{margin:24px 0 10px}
+.invite{padding:16px;display:grid;gap:12px;margin-top:20px}
+.invite .code{font-size:34px;font-weight:600;letter-spacing:.06em;line-height:1.2;text-align:center;user-select:all}
+.invite .link{background:var(--pad);border-radius:12px;padding:11px 12px;font-size:14px;line-height:1.4;overflow-wrap:anywhere;user-select:all}
+.copy{display:grid;grid-template:"link link" "code code" "bl bc"/1fr 1fr;gap:10px}
+.copy>:nth-child(1){grid-area:link}.copy>:nth-child(2){grid-area:bl}.copy>:nth-child(3){grid-area:code}.copy>:nth-child(4){grid-area:bc}
+.other{display:flex;justify-content:space-between;border-top:1px solid var(--pad);padding-top:4px;margin-bottom:-8px}
+.other button{min-height:44px;background:none;border:0;padding:0 4px;font-weight:500;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--rule)}.other button:hover:not(:disabled){text-decoration-color:currentColor}
+.item.bad b,.item.bad small{color:var(--bad)!important}
+.item>svg{color:var(--so)}
+.list .btn{min-width:88px}
+.bones{margin-top:14px;display:grid;gap:28px}.told:empty{display:none}.told{margin-top:12px}.invite .told{margin:0}
+.big-disc{width:56px;height:56px;font-size:22px;font-weight:600}
+.disc{font-weight:600;color:var(--ink)}
+/* the list cuts off what reaches past it, so the focus ring sits inside the row */
+.list .item:focus-visible{outline-offset:-3px}
+@media(min-width:900px){
+.cols2{display:grid;grid-template-columns:1.3fr 1fr;gap:36px;align-items:start}
+.cover{height:300px}.cover .ph{width:132px;height:132px;font-size:58px}
+/* the photo buttons go under the name when there is no room for both */
+.hd{display:flex;flex-wrap:wrap;align-items:start;gap:12px 20px;margin-top:16px}.hd>:first-child{flex:1 1 260px;min-width:0}.hd h1{font-size:36px}
+.pics .row{flex-wrap:nowrap}
+.sec:first-child>h2{margin-top:0}
+.invite{padding:22px 24px;gap:14px}
+.copy{grid-template:"link bl" "code bc"/1fr 148px;gap:10px 12px}.copy>*{align-self:stretch}
+.invite .link,.invite .code{background:var(--pad);border-radius:14px;padding:12px 16px;text-align:left;display:flex;align-items:center;min-height:56px}
+.invite .link{font-size:15px}.invite .code{font-size:30px}.copy .btn{border-radius:28px}
+.invite>.btn.big{justify-self:start;padding-inline:32px}
+.other{justify-content:flex-start;gap:28px}}
+</style>
+</head>
+<body data-tab="">
+<main class="page" id="main"></main>
+<dialog class="sheet" id="ask"><form class="stack" id="form" novalidate></form></dialog>
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const CODES=['K7QM-42XP','T9WD-6HRB','B3FN-8VKJ'];
+/* which HQ and which role this state shows: the owner's, an admin's or a member's */
+const who=['admin','leave'].includes(STATE)?2:STATE=='member'?1:0;
+const H={...D.hqs[who],role:D.hqs[who].role.toLowerCase(),
+members:(who==2?[['June','owner'],['Nadia','admin'],['Otis','admin'],['Pia','member'],['Bram','member']]:who==1?[['Kit','owner'],['Nadia','member'],['Rosa','member']]
+:D.members.map(m=>[m.name,m.role.toLowerCase()])).map(([name,role],id)=>({id,name,role,you:name==D.me.name})),invite:0};
+if(STATE=='alone'||STATE=='hand-over-alone'){H.name='The Tin Umbrellas';H.art='';H.members.length=1;H.invite=null}
+if(STATE=='cancelled')H.invite=null;
+/* what each role may do, as in src/shared/hq.ts */
+const can=a=>H.role=='owner'||(H.role=='admin'&&!['takeAdmin','handOver'].includes(a));
+const may=m=>{const o=!m.you&&m.role!='owner';return{make:o&&m.role=='member'&&can('makeAdmin'),take:o&&m.role=='admin'&&can('takeAdmin'),remove:o&&can(m.role=='admin'?'takeAdmin':'makeAdmin')}};
+const NAMES={owner:'Owner',admin:'Admin',member:'Member'};
+let told={},busy=false,sheet=null,last='';
+const note=(t,bad)=>t?`<div class="note ${bad?'bad':'good'}">${I(bad?'warn':'check')}<p role="${bad?'alert':'status'}">${esc(t)}</p></div>`:'';
+const out=p=>`<div class="told">${told.p==p?note(told.t,told.bad):''}</div>`;
+const off=()=>busy?' disabled':'';
+const person=m=>`<span class="disc" aria-hidden="true">${m.name[0]}</span><span class="t"><b>${m.name}</b><small>${m.you?`You, ${m.role}`:NAMES[m.role]}</small></span>`;
+const line=(ask,t,s,bad)=>`<button type="button" class="item ${bad?'bad':''}" data-ask="${ask}"${off()}><span class="t"><b>${t}</b><small>${esc(s)}</small></span>${I('chevronRight',18)}</button>`;
+const invite=()=>H.invite===null?`<p>An invite is a link and a code that work for one day.</p><button type="button" class="btn y big" data-do="newInvite"${off()}>Create an invite</button>${out('invite')}`
+:`<p>Send the link or the code. Anyone who has it can join until tomorrow, 5:10 PM.</p>
+<div class="copy"><p class="link" id="link">https://stereo-set.example.com/join/${CODES[H.invite]}</p><button type="button" class="btn y" data-do="copyLink"${off()}>${I('copy',18)}Copy link</button><p class="code" id="code">${CODES[H.invite]}</p><button type="button" class="btn" data-do="copyCode"${off()}>Copy code</button></div>${out('invite')}
+<div class="other"><button type="button" data-ask="invite"${off()}>New invite</button><button type="button" data-do="cancelInvite"${off()}>Cancel invite</button></div>`;
+/* the page is drawn anew at every change, so the keyboard goes back to what was pressed, or to the name when that is gone */
+const back=()=>{const a=document.activeElement;if(busy||$('ask').open||(a&&a!=document.body&&!$('ask').contains(a)))return;((last&&$('main').querySelector(last+':not(:disabled)'))||$('h1'))?.focus({preventScroll:true})};
+const draw=()=>{
+document.title=H.name;
+$('main').innerHTML=`<div class="cols2"><div>
+<div class="cover">${H.art?`<div class="back">${ART[H.art]}</div><div class="whole">${ART[H.art]}</div>`:`<span class="ph" aria-hidden="true">${esc(H.name[0])}</span>`}</div>
+<div class="hd"><div><h1 tabindex="-1" id="h1">${esc(H.name)}</h1><p class="so">${H.members.length==1?'1 member':H.members.length+' members'}</p></div>
+${can('changeCover')?`<div class="pics"><div class="row"><button type="button" class="btn" data-do="photo"${off()}>${H.art?'Change photo':'Add photo'}</button>${H.art?`<button type="button" class="btn" data-do="noPhoto"${off()}>Remove photo</button>`:''}</div><small class="so">Any shape works. The whole photo shows.</small></div>`:''}</div>
+${out('photo')}
+<section class="invite deep" aria-labelledby="ih"><h2 id="ih">Invite the band</h2>${invite()}</section></div>
+<div><section class="sec"><h2>Members</h2><div class="list">${H.members.map(m=>{const c=may(m);return`<div class="item">${person(m)}${c.make||c.take||c.remove?`<button type="button" class="btn" data-ask="manage:${m.id}" aria-label="Manage ${m.name}"${off()}>Manage</button>`:''}</div>`}).join('')}</div>${out('members')}</section>
+<section class="sec"><h2>This HQ</h2><div class="list">${can('rename')?line('rename','Rename HQ',H.name):''}${can('handOver')?line('handOver','Hand over','Make another member the owner'):''}${H.role!='owner'?line('leave','Leave this HQ','What you added stays with the band',1):''}${can('delete')?line('delete','Delete HQ','You can bring it back for 30 days',1):''}</div>${out('hq')}</section></div></div>`;
+/* the bar and its list say the same as the page */
+const b=document.querySelector('.hqb');b.innerHTML=hqPhoto(H)+`<span>${esc(H.name)}</span>`+I('chevronDown',18);b.ariaLabel=H.name+'. Switch HQ';
+document.querySelectorAll('#hqs button.choice').forEach((c,i)=>{const h=i==who?{...H,role:NAMES[H.role]}:D.hqs[i];if(!h)return;c.innerHTML=`${hqPhoto(h)}<span class="t"><b>${esc(h.name)}</b><small>${h.role}</small></span>${i==who?I('check'):''}`;i==who?c.setAttribute('aria-current','true'):c.removeAttribute('aria-current')});
+document.querySelector('#hqs a[href="hq.html"] small').textContent=H.name};
+
+/* ---- what is asked in a sheet ---- */
+const asks={
+invite:()=>['Make a new invite?','<p>The current link and code stop working straight away.</p>','Make a new invite'],
+rename:()=>['Rename HQ',`<div class="field"><label for="nm">HQ name</label><input id="nm" value="${esc(H.name)}" maxlength="60" autocomplete="off"></div>`,'Save',{waits:()=>{const v=$('nm').value.trim();return!v||v==H.name}}],
+handOver:()=>{const o=H.members.filter(m=>!m.you);return o.length?[`Hand over ${H.name}`,`<p>The new owner has the final say on admins and can hand the HQ over. You stay as an admin.</p><div role="radiogroup" aria-label="New owner" class="choices">${o.map(m=>`<label class="choice">${person(m)}<input type="radio" name="to" value="${m.id}"${o.length==1?' checked':''}></label>`).join('')}</div>`,'Hand over',{waits:()=>!$('form').to.value}]:[`Hand over ${H.name}`,'<p>Nobody else is in this HQ yet.</p>']},
+leave:()=>[`Leave ${H.name}?`,'<p>You lose access to its gigs, songs and recordings. What you added stays with the band. To come back, you need a new invite.</p>','Leave',{cls:'fullbad'}],
+delete:()=>[`Delete ${H.name}?`,`<p>${H.members.length>1?`All ${H.members.length} members lose`:'You lose'} its gigs, songs and recordings. The owner or an admin can bring it back for 30 days.</p><div class="field"><label for="nm">Type ${esc(H.name)} to delete it</label><input id="nm" autocomplete="off" autocapitalize="none" spellcheck="false"></div>`,'Delete HQ',{cls:'fullbad',waits:()=>$('nm').value.trim().replace(/\s+/g,' ')!=H.name}],
+manage:m=>{const c=may(m);return[m.name,c.make?'<p>Admins can rename and delete the HQ, change its cover photo, remove members and add other admins.</p>':c.take?`<p>If you take admin away, ${m.name} stays in the HQ as a member.</p>`:'',c.make?'Make admin':c.take?'Take admin away':'',{cls:c.make?'y':'',head:`<h2 class="row" style="gap:14px"><span class="disc big-disc" aria-hidden="true">${m.name[0]}</span><span>${m.name}<small class="so" style="display:block;font-weight:400">${NAMES[m.role]}</small></span></h2>`,more:c.remove?`<button type="button" class="btn bad wide" data-ask="remove:${m.id}">Remove from HQ</button>`:''}]},
+remove:m=>[`Remove ${m.name}?`,`<p>${m.name} loses access to ${esc(H.name)}. What they added stays.${H.invite!==null?' The current invite stops working too.':''}</p>`,`Remove ${m.name}`,{cls:'fullbad'}]};
+const who2=()=>H.members.find(m=>m.id==sheet.split(':')[1]);
+const ask=(s,err='')=>{sheet=s;told={};draw();const[title,body,act,o={}]=asks[s.split(':')[0]](who2());$('ask').ariaLabel=title;
+$('form').innerHTML=`${o.head||`<h2>${esc(title)}</h2>`}${body}<div id="serr">${note(err,1)}</div>${act?`<button class="btn wide ${o.cls??'y'}" id="go">${esc(act)}</button>`:''}${o.more||''}<button type="button" class="btn wide" data-close>Cancel</button>`;
+const w=()=>{if(act)$('go').disabled=busy||!!o.waits?.()};$('form').oninput=w;openSheet('ask');w();$('nm')?.focus();/* one question after another in the same sheet */if(document.activeElement==document.body)$('ask').focus()};
+/* a change takes a moment; nothing else can be sent meanwhile */
+const send=(p,work,says)=>{if(busy)return;busy=true;const s=sheet;told={};draw();for(const e of document.querySelectorAll('#form button:not([data-close]),#form input'))e.disabled=true;
+setTimeout(()=>{busy=false;if(work()=='leaving')return;told={p,t:says};if(sheet==s)$('ask').close();draw();back()},450)};
+$('ask').addEventListener('close',()=>{if($('ask').open)return;sheet=null;back()});
+$('form').onsubmit=e=>{e.preventDefault();const m=who2(),[k]=sheet.split(':');({
+invite:()=>send('invite',does.next,'New invite ready'),
+rename:()=>{const v=$('nm').value.trim();send('hq',()=>{H.name=v},'Saved')},
+handOver:()=>{const to=H.members.find(x=>x.id==$('form').to.value);send('hq',()=>{H.members.find(x=>x.you).role=H.role='admin';to.role='owner'},`${to.name} is now the owner`)},
+leave:()=>send('hq',()=>{go('gigs.html');return'leaving'}),
+delete:()=>send('hq',()=>{go('hq-lost.html#state=deleted');return'leaving'}),
+manage:()=>{const to=m.role=='member'?'admin':'member';send('members',()=>{m.role=to},to=='admin'?`${m.name} is now an admin`:`${m.name} is now a member`)},
+remove:()=>send('members',()=>{H.members=H.members.filter(x=>x!=m);H.invite=null},`${m.name} was removed`)})[k]()};
+const blocked=id=>{told={p:'invite',t:`Copying is blocked here. The ${id} is selected, so you can copy it by hand.`,bad:1};draw();getSelection().selectAllChildren($(id))};
+const copy=async(id,says)=>{try{await navigator.clipboard.writeText($(id).textContent)}catch{blocked(id);return back()}told={p:'invite',t:says};draw();back()};
+const does={next:()=>{H.invite=((H.invite??CODES.length-1)+1)%CODES.length},
+newInvite:()=>send('invite',does.next,'New invite ready'),cancelInvite:()=>send('invite',()=>{H.invite=null},'Invite cancelled. The link and code no longer work.'),
+copyLink:()=>copy('link','Link copied'),copyCode:()=>copy('code','Code copied'),
+photo:()=>{const all=Object.keys(ART);H.art=all[(all.indexOf(H.art)+1)%all.length];send('photo',()=>{},'Photo saved')},noPhoto:()=>send('photo',()=>{H.art=''},'Photo removed'),
+load:()=>go('hq.html')};
+addEventListener('click',e=>{const b=e.target.closest('[data-do],[data-ask]');if(!b||b.disabled)return;if($('main').contains(b))last=b.dataset.do?`[data-do="${b.dataset.do}"]`:`[data-ask="${b.dataset.ask}"]`;b.dataset.do?does[b.dataset.do]():ask(b.dataset.ask)});
+
+/* ---- this state ---- */
+const tell2=(p,t,bad)=>{told={p,t,bad}};
+if(STATE=='photo-waiting'){H.art='lamps';busy=true}
+if(STATE=='photo-unreadable')tell2('photo',"Couldn't read that photo. Try a JPEG or PNG.",1);
+if(STATE=='copied')tell2('invite','Link copied');
+if(STATE=='cancelled')tell2('invite','Invite cancelled. The link and code no longer work.');
+if(STATE=='new-admin'){H.members[2].role='admin';tell2('members','Theo is now an admin')}
+if(STATE=='refused')tell2('members',"Your role in this HQ doesn't allow that.",1);
+if(STATE=='loading'||STATE=='cant-load')$('main').innerHTML=STATE=='loading'?`<h1>${H.name}</h1><p class="sr" role="status">Loading...</p><div class="cols2 bones"><div class="stack"><span class="bone" style="height:200px;border-radius:18px"></span><span class="bone" style="width:55%;height:26px"></span><span class="bone" style="height:240px;border-radius:18px"></span></div><div class="stack"><span class="bone" style="width:35%;height:22px"></span>${'<span class="bone" style="height:56px;border-radius:14px"></span>'.repeat(5)}</div></div>`
+:`<h1>${H.name}</h1><div class="note bad" style="margin-top:14px">${I('warn')}<p role="alert">You need a connection to see your HQ.</p><button type="button" class="btn" data-do="load">Try again</button></div>`;
+else draw();
+if(STATE=='copy-blocked')blocked('link');
+if(STATE=='copy-code-blocked')blocked('code');
+if(told.p=='members')document.querySelector('.sec .told').scrollIntoView({block:'center'});
+const S={'new-invite':'invite',manage:'manage:2','manage-admin':'manage:1',remove:'remove:2',rename:'rename','hand-over':'handOver','hand-over-alone':'handOver',delete:'delete',leave:'leave'}[STATE];
+if(S)ask(S);
+if(STATE=='failed'){ask('rename','You need a connection to rename the HQ.');$('nm').value='The Paper Lanterns Band';$('go').disabled=false}
+}
+</script>
+</body>
+</html>

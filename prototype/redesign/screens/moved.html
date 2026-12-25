@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stereo Set has a new address</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+main.split{--top:0px;--sc:320px;--rg:148px;--cr:124px}@media(min-width:900px){main.split{--rgd:300px}}
+</style>
+</head>
+<body data-shell="none">
+<main class="split"><div class="boxp" id="box"><h1>Stereo Set has a new address</h1><p>Your stage notes and settings on this phone come with you. Save your gigs for offline again there.</p><div class="acts"><a class="btn y wide big" href="welcome.html">Go to the new address</a></div></div><div class="scene " id="scene"><div class="ring" id="ring"></div></div></main>
+<script src="kit.js"></script>
+<script>
+{
+/* what stands in the ring: the logo's bolt, an icon, or a letter */
+const inRing=x=>{document.getElementById('ring').innerHTML=x=='bolt'?mark():`<svg viewBox="38 38 438 438" aria-hidden="true">${RING}</svg>${ICONS[x]?I(x):`<span aria-hidden="true">${x}</span>`}`};
+inRing('bolt');
+}
+</script>
+</body>
+</html>

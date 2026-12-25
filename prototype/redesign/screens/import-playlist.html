@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import Playlist</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.page{padding-bottom:calc(var(--tab) + var(--safe) + 100px)}body.told .page{padding-bottom:calc(var(--tab) + var(--safe) + 230px)}
+.lead{display:flex;align-items:center;gap:14px;margin-bottom:18px}.lead p{color:var(--so);font-size:15px;margin-top:4px;overflow-wrap:anywhere}
+.lead h1{font-size:27px}.pic{width:60px;height:60px;border-radius:14px;overflow:hidden;flex:none}
+.dock{position:fixed;left:0;right:0;bottom:calc(var(--tab) + var(--safe));z-index:12;background:var(--bg);border-top:1px solid var(--li);padding:10px 16px;display:grid;gap:10px}
+.dock .btns{display:grid;grid-template-columns:1fr 2fr;gap:10px}.dock .note{padding:10px 14px}
+/* what gets the focus stays clear of the message at the bottom */
+html:has(body.told){scroll-padding-bottom:310px}
+.from{display:grid;gap:14px}
+.or{justify-self:start}
+.found{margin-top:22px}
+.wait{border:2px dashed var(--li);border-radius:var(--r);min-height:380px;display:none;place-content:center;justify-items:center;gap:14px;color:var(--so)}
+@media(min-width:900px){html:has(body.told){scroll-padding-bottom:160px}
+.page,body.told .page{padding-top:12px;padding-bottom:56px}
+.bar{position:sticky;top:var(--top);z-index:11;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:8px 0 16px}
+.lead{flex:1;margin:0}.lead h1{font-size:36px}.pic{width:72px;height:72px}
+.dock{display:contents}.dock .btns{display:flex;order:1}.dock .btns .btn{min-width:130px}#msg{order:2;flex:1 0 100%}#msg:empty{display:none}
+.two{display:grid;grid-template-columns:420px minmax(0,1fr);gap:32px;align-items:start}.from{position:sticky;top:176px;padding:20px;background:var(--pa);border:1px solid var(--li);border-radius:var(--r)}.from textarea{min-height:240px}
+body.told .from{top:248px}
+.found{margin:0}.wait{display:grid}}
+@media(max-width:899.9px){.found .bones{margin-top:4px}}
+</style>
+</head>
+<body data-tab="gigs">
+<main class="page">
+  <a class="back" href="gig.html"><i data-i="chevronLeft"></i>Back to gig</a>
+  <div class="bar">
+    <div class="lead"><span class="pic" id="pic"></span><div class="grow"><h1>Import Playlist</h1><p id="sub"></p></div></div>
+    <div class="dock"><div id="msg"></div><div class="btns"><button type="button" class="btn" id="cancel">Cancel</button><button type="button" class="btn y" id="add" disabled>Add songs</button></div></div>
+  </div>
+  <div class="two">
+    <form class="from" id="from" novalidate>
+      <div class="field"><label for="link">Spotify playlist</label><div class="load"><input id="link" type="url" placeholder="https://open.spotify.com/playlist/..." autocomplete="off"><button type="submit" class="btn" id="load">Load</button></div></div>
+      <div id="err"></div>
+      <button type="button" class="btn or" id="paste"><i data-i="copy" data-s="18"></i>Paste track list</button>
+      <div class="field" id="box" hidden><label for="list">Paste track list</label><textarea id="list" rows="6" placeholder="One per line: Title - Artist"></textarea></div>
+    </form>
+    <section class="found" id="found" aria-label="Playlist"></section>
+  </div>
+</main>
+<dialog class="sheet" id="leave" aria-label="Leave without saving?"><h2>Leave without saving?</h2><p>The songs you chose aren't in the setlist yet.</p><button type="button" class="btn y wide" data-close>Keep editing</button><a class="btn bad wide" id="go" href="gig.html" data-sure>Leave without saving</a></dialog>
+
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),g=D.gigs[0],{key}=PL;
+const LIST={name:'New Year, all night',tracks:[['Switchboard','Dune Arcade'],['Halfway to Tuesday','The Marrow Kings'],['Corner Shop Lights','Tin Parade'],['Night Bus','The Marrow Kings'],['Slow Weather','Pella Voss'],['Last Ferry Home','Wren & Alder'],['Yellow Coat','Ines Calder'],['Postcards from Nowhere','Juna Field'],['Salt on the Radio','Dune Arcade'],['Blue Kettle','Tin Parade']]};
+const PASTED='Halfway to Tuesday - The Marrow Kings\nBlue Kettle - Tin Parade\nSwitchboard - Dune Arcade\nLast Ferry Home - Wren & Alder\nMidnight, More or Less';
+$('pic').innerHTML=ART.lamps;$('sub').innerHTML=`${g.name}<br class="phone"><span class="desktop"> · </span>${g.date} · ${g.songs} songs<span class="desktop"> · ${g.time} · ${g.place}</span>`;
+let loaded=null,pasting=false,loading=false,busy=false,fails=['failed','conflict'].includes(STATE)?STATE:'';const off=new Set;
+/* what a failed setlist save left behind: the new songs are in Songs by then; Reload brings what a bandmate added */
+const made=new Set,theirs=new Set;
+const status=t=>{const k=key(t),s=D.songs.find(s=>key([s.title,s.artist])==k);return theirs.has(k)||s&&D.setlist.some(x=>x.title==s.title)?'in setlist':s||made.has(k)?'in Songs':'new'};
+const tracks=()=>PL.once(pasting?PL.parse($('list').value):loaded?.tracks||[]);
+const ticked=()=>tracks().filter(t=>status(t)!='in setlist'&&!off.has(key(t)));
+/* too many: said while choosing, and nothing can be added until it fits */
+const full=()=>PL.full(ticked().length,g.songs+theirs.size);
+const buttons=()=>{const n=ticked().length;tell2(said);$('add').textContent=n?`Add ${n} ${n==1?'song':'songs'}`:'Add songs';$('add').disabled=busy||!n||!!full();$('cancel').disabled=busy;$('load').disabled=busy||loading||!$('link').value.trim();$('load').textContent=loading?'Loading...':'Load';for(const i of['link','list','paste'])$(i).disabled=busy};
+const draw=()=>{const T=tracks();$('box').hidden=!pasting;$('paste').hidden=pasting;
+$('found').innerHTML=loading?PL.bones():!T.length?`<div class="wait">${I('list',40)}<p>The playlist's songs show here.</p></div>`:PL.list({name:!pasting&&LIST.name,more:loaded?.more,tracks:T,status,off,busy});buttons()};
+$('found').addEventListener('change',e=>{const k=e.target.value;e.target.checked?off.delete(k):off.add(k);buttons()});
+const err=t=>{$('err').innerHTML=t?`<div class="note bad" role="alert">${I('warn')}<p>${t}</p></div>`:'';$('err').hidden=!t};err('');
+/* after any failure the paste box opens */
+const failed=t=>{loading=false;err(t);pasting=true;draw()};
+const got=()=>{loading=false;pasting=false;loaded=STATE=='truncated'?{tracks:PL.hundred(LIST.tracks),more:true}:{tracks:LIST.tracks};draw()};
+$('from').onsubmit=e=>{e.preventDefault();if(!$('link').value.trim()||loading||busy)return;loading=true;err('');draw();setTimeout(()=>PL.link($('link').value)?got():failed("That link isn't a Spotify playlist"),900)};
+$('link').oninput=buttons;$('list').oninput=()=>draw();$('paste').onclick=()=>{pasting=true;draw();$('list').focus()};
+/* a pasted list or changed ticks: ask before they are gone. A playlist that was only loaded is one press away again */
+const changed=()=>!busy&&!!(pasting&&$('list').value.trim()||off.size);
+$('cancel').onclick=()=>{if(!changed())return go('gig.html');$('go').setAttribute('href','gig.html');openSheet('leave')};
+document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||'sure'in a.dataset||!changed()||!/\.html/.test(a.getAttribute('href')))return;e.preventDefault();e.stopPropagation();a.closest('dialog')?.close();$('go').setAttribute('href',a.getAttribute('href'));openSheet('leave')},true);
+const half=()=>{if(fails=='conflict')for(const t of ticked())made.add(key(t))};
+let said='',now='';const tell2=k=>{said=k;const f=k?'':full(),was=$('msg').querySelector('[data-full] p');if(f&&was)return void(was.textContent=f);if(k&&k==now)return;now=k;$('msg').innerHTML=f?`<div class="note" data-full>${I('info')}<p role="status">${f}</p></div>`:k?`<div class="note bad" role="alert">${I('warn')}<p>${k=='conflict'?'Someone else changed this gig. Reload to see their changes.':'Could not import the playlist.'}</p>${k=='conflict'?'<button type="button" class="btn" id="reload">Reload</button>':''}</div>`:'';document.body.classList.toggle('told',!!(k||f))};
+$('add').onclick=()=>{busy=true;tell2('');draw();setTimeout(()=>{if(!fails)return go('gig.html');busy=false;half();draw();tell2(fails);if(fails=='failed')fails=''},900)};
+$('msg').onclick=e=>{if(e.target.closest('#reload')){fails='';tell2('');theirs.add(key(LIST.tracks[4]));draw()}};
+
+const URL_='https://open.spotify.com/playlist/7mXq2LanternsNYE';
+if(STATE)$('link').value=STATE=='not-playlist'?'https://open.spotify.com/album/4nightbus':STATE=='pasted'?'':URL_;
+draw();
+if(STATE=='loading'){loading=true;draw()}
+if(['loaded','truncated','adding','failed','conflict','leave'].includes(STATE)){off.add(key(LIST.tracks[7]));got()}
+if(STATE=='not-playlist')failed("That link isn't a Spotify playlist");
+if(STATE=='unreadable')failed("Couldn't read that playlist. Paste the track list instead.");
+if(STATE=='no-signal')failed('You need a connection to load a playlist.');
+if(STATE=='pasted'){$('list').value=PASTED;pasting=true;draw()}
+if(STATE=='leave')openSheet('leave');
+if(STATE=='adding'){busy=true;draw()}
+if(fails){half();draw();tell2(fails);if(fails=='failed')fails=''}
+}
+</script>
+</body>
+</html>

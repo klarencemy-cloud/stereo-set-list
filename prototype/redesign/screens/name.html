@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What should your band call you?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+</head>
+<body data-shell="out">
+<main class="split"><div class="boxp" id="box"><h1>What should your band call you?</h1>
+<form><div class="field"><label for="displayName">Display name</label><input id="displayName" name="displayName" type="text" autocomplete="nickname" required aria-describedby="displayName-hint" maxlength="40"><small class="hint" id="displayName-hint">Taken from Google. Change it if you like. Your bandmates never see your email.</small></div><div role="alert"></div><div role="status"></div><button type="submit" class="btn y wide big">Continue</button></form><div class="last"><button type="button" class="btn text" id="out">Log out</button></div></div><div class="scene " id="scene"><div class="ring" id="ring"></div></div></main>
+<script src="kit.js"></script>
+<script>
+{
+/* what stands in the ring: the logo's bolt, an icon, or a letter */
+const inRing=x=>{document.getElementById('ring').innerHTML=x=='bolt'?mark():`<svg viewBox="38 38 438 438" aria-hidden="true">${RING}</svg>${ICONS[x]?I(x):`<span aria-hidden="true">${x}</span>`}`};
+/* a form's one button: waits a moment, then does its work; told() says how it went, above the button */
+const told=(bad,good='')=>{const f=document.querySelector('.boxp form');f.querySelector('[role=alert]').innerHTML=bad&&`<div class="note bad">${I('warn')}<p>${bad}</p></div>`;f.querySelector('[role=status]').innerHTML=good&&`<div class="note good">${I('check')}<p>${good}</p></div>`;if(bad||good)f.querySelector('[type=submit]').scrollIntoView({block:'nearest'})};
+const wait=o=>{for(const e of document.querySelectorAll('.boxp button'))e.disabled=o};
+const send=work=>{told('');wait(true);setTimeout(()=>{wait(false);work()},700)};
+/* someone with no display name yet has nothing at the right of the top bar */
+document.querySelector('.top .btn').remove();
+const box=document.getElementById('displayName');
+/* the first letter of the name, as the Account button shows it */
+const letter=()=>{const l=[...box.value.trim()][0];inRing(l?l.toUpperCase().replace(/[<&]/,''):'bolt')};
+if(STATE=='no-name')document.getElementById('displayName-hint').textContent='Your bandmates see this name, never your email.';else box.value=D.me.name;
+if(STATE=='offline')told('You need a connection to save your name.');
+box.oninput=letter;letter();
+document.querySelector('form').onsubmit=e=>{e.preventDefault();if(!box.value.trim())return box.focus();send(()=>go('no-hq.html'))};
+document.getElementById('out').onclick=()=>go('welcome.html');
+}
+</script>
+</body>
+</html>

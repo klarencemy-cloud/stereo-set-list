@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tools</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+h1{margin-bottom:12px}
+.tool{padding:12px;display:grid;gap:12px;align-content:start}
+/* the blue display: a ring with the reading in its middle. The ring takes the dark colours in both modes, so that its green shows on blue */
+.show{position:relative;display:grid;place-items:center;padding:16px 12px 14px;overflow:hidden}
+.show h2{position:absolute;left:16px;top:14px}
+.live{position:absolute;right:14px;top:12px;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:500}
+.live::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--on)}
+.dial{position:relative;width:min(100%,312px);container-type:inline-size;aspect-ratio:400/346}
+.dial svg.d{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.dial text{fill:currentColor;font-size:20px;font-weight:500;text-anchor:middle}
+.note1{position:absolute;inset:0;display:grid;justify-items:center;align-content:start;text-align:center;font-weight:600;line-height:1}
+.nt{height:36cqw;margin-top:19cqw;font-size:36cqw;display:flex;align-items:center;letter-spacing:-.03em}
+.nt sub{font-size:12cqw;align-self:flex-end;margin:0 0 5cqw 1cqw;line-height:1;letter-spacing:0;font-weight:500}
+.ct{font-size:max(15px,5.4cqw);height:7cqw;margin-top:3cqw;font-weight:500;display:grid;place-items:center}
+.ad{display:flex;align-items:center;justify-content:center;gap:1.5cqw;font-size:7.8cqw;height:12cqw;margin-top:3.5cqw;max-width:62cqw;white-space:nowrap}
+.ad.long{font-size:max(17px,5.6cqw);line-height:1.25;white-space:normal;height:auto;margin-top:0;max-width:max(50cqw,130px)}
+.ad svg{width:7.8cqw;height:7.8cqw;stroke-width:3}
+/* in tune: the whole panel turns green, so it can be seen from across a room */
+.show{transition:background-color .15s}.show:has(.locked){background:#4cd07a}
+.locked .tk{opacity:0}
+.refr{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.refr>span{font-weight:500;font-size:15px;margin-right:auto}
+.hz{display:flex;align-items:center;gap:4px;min-height:44px;border:1px solid var(--ln);border-radius:12px;padding:0 8px;background:var(--pa)}
+.hz input{width:4ch!important;min-height:44px!important;padding:0!important;border:0!important;background:none!important;text-align:center;font-weight:600;outline:0;appearance:textfield}
+.hz:focus-within{outline:3px solid light-dark(#0f6a82,#99d9ea);outline-offset:2px}
+.hz input::-webkit-inner-spin-button{appearance:none;margin:0}
+.ib.line{font-size:20px}
+/* the metronome */
+.beatd{width:min(74%,max(210px,100dvh - 580px));aspect-ratio:1}
+.bpm{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1}
+.bpm b{font-size:36cqw;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.bpm span{font-size:max(14px,7cqw);font-weight:500}
+.sgm{stroke:rgba(28,28,30,.2)}.sgm.first{stroke:rgba(28,28,30,.42)}.sgm.lit{stroke:var(--on)}.sgm.first.lit{stroke:var(--ye);filter:var(--edge)}
+@media(prefers-reduced-motion:no-preference){
+.fl{animation:fl .2s ease-out}.fl.first{animation-name:fl1}
+@keyframes fl{from{fill:rgba(255,255,255,.3)}}@keyframes fl1{from{fill:color-mix(in srgb,var(--ye) 55%,transparent)}}
+.live::before{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.3}}}
+.tempo .ib{width:48px;height:48px}
+.bars{display:grid;gap:6px}.bars .seg>*{padding:0}
+.join{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:16px;margin-top:16px}
+.join .t{flex:1 1 210px}.join .ph{width:44px;height:44px}
+@media(max-width:300px){.show{padding-top:36px}}
+@media(max-width:899.9px){
+h1{font-size:27px;margin-bottom:8px}.tabs{margin-bottom:12px}
+.panel:not(.active){display:none}
+.join .btn{width:100%}#reset{order:1;margin-left:auto}}
+@media(min-width:900px){
+.tabs{display:none}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:20px}.panel{display:grid}
+.tool{padding:16px;gap:14px;display:flex;flex-direction:column}.show{flex:1}.tool>*{flex-shrink:0}
+.dial{width:min(100%,400px)}.beatd{width:min(100%,270px)}
+.show{padding:22px 16px 16px}
+.join{padding:16px 20px;margin-top:20px}}
+</style>
+</head>
+<body data-tab="tools">
+<script>if(/state=logged-out/.test(location.hash))document.body.dataset.shell='open';/* no HQ is open: no HQ and no menu in the bar */if(/state=no-hq/.test(location.hash))document.body.dataset.shell='none'</script>
+<main class="page">
+  <h1>Tools</h1>
+  <div class="seg tabs" role="tablist" aria-label="Tool"><button type="button" role="tab" id="tab-tuner" aria-controls="p-tuner" aria-selected="true">Tuner</button><button type="button" role="tab" id="tab-metronome" aria-controls="p-metronome" aria-selected="false">Metronome</button></div>
+  <div class="panels">
+    <div class="panel active" id="p-tuner" role="tabpanel" aria-label="Tuner panel"><section class="card tool" aria-label="Tuner">
+      <div class="show deep"><h2 class="desktop">Tuner</h2><span class="live" role="status" id="live" hidden>Listening</span><p class="sr" aria-live="polite" id="said"></p><div class="dial" id="dial"></div></div>
+      <div id="mic"></div>
+      <button type="button" class="btn big wide" id="go"></button>
+      <div class="refr"><span>Reference A4</span><button type="button" class="btn text" id="reset">Reset to 440</button><div class="row"><button type="button" class="ib line" id="lower" aria-label="Lower reference">−</button><label class="hz"><input type="number" inputmode="numeric" min="415" max="466" id="a4" aria-label="Reference pitch A4"><span class="so">Hz</span></label><button type="button" class="ib line" id="raise" aria-label="Raise reference">+</button></div></div>
+    </section></div>
+    <div class="panel" id="p-metronome" role="tabpanel" aria-label="Metronome panel"><section class="card tool" aria-label="Metronome">
+      <div class="show deep"><h2 class="desktop">Metronome</h2><div class="dial beatd" id="ring"></div><ol class="sr" aria-label="Beats in the bar" id="ol"></ol></div>
+      <div class="row tempo"><button type="button" class="ib line" id="slow" aria-label="Slower">−</button><input type="range" id="tempo" min="30" max="300" aria-label="Tempo"><button type="button" class="ib line" id="fast" aria-label="Faster">+</button></div>
+      <div class="bars"><span class="label" id="bl">Beats per bar</span><div class="seg" role="group" aria-labelledby="bl" id="bars"></div></div>
+      <div id="mute" hidden></div>
+      <div class="row"><button type="button" class="btn big grow" id="tap">Tap tempo</button><button type="button" class="btn big grow" id="start"></button></div>
+      <p class="hint">On iPhone, if you hear nothing, check the silent switch. Bluetooth headphones lag the click a little.</p>
+    </section></div>
+  </div>
+  <section class="card join" aria-label="Sign up" id="join" hidden><span class="ph" id="jb"></span><div class="t"><b>Playing in a band?</b><p class="so">Log in to see your gigs, songs and recordings.</p></div><a class="btn" href="welcome.html#state=signup">Sign up</a></section>
+</main>
+
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)');
+if(STATE=='no-hq')document.body.insertAdjacentHTML('afterbegin',`<header class="top"><span class="brand"><span class="ph">${bolt(23)}</span>Stereo Set</span><a class="me" href="account.html#state=no-hq" aria-label="Account"><span>${D.me.name[0]}</span></a></header>`);
+$('join').hidden=STATE!='logged-out';$('jb').innerHTML=bolt(26);
+
+/* ---- phone: one tool at a time; both go on, so switching never stops the microphone or the click ---- */
+const tab=k=>{for(const t of['tuner','metronome']){$('tab-'+t).ariaSelected=t==k;$('p-'+t).classList.toggle('active',t==k)}};
+$('tab-tuner').onclick=()=>tab('tuner');$('tab-metronome').onclick=()=>tab('metronome');
+
+/* an arc of a ring round 200,200; degrees clockwise from the top */
+const pt=(r,d)=>{const a=d*Math.PI/180;return(200+r*Math.sin(a)).toFixed(1)+' '+(200-r*Math.cos(a)).toFixed(1)};
+const arc=(r,a,b)=>`M${pt(r,a)}A${r} ${r} 0 ${b-a>180?1:0} 1 ${pt(r,b)}`;
+
+/* ================= tuner =================
+   The logo's ring, broken at the top. The gap is the target: a note in tune closes the ring. 1 cent = 2.4 degrees. */
+const D1=2.4,GAP=6,R=165;
+let on=false,starting=false,mic='',a4=440,heard=null,pos=null,phase='off',since=0;/* heard: {n:'A',o:2,c:cents at A4=440} */
+$('dial').innerHTML=`<svg class="d" viewBox="0 0 400 346" fill="none" aria-hidden="true">
+<g class="tk" stroke="rgba(28,28,30,.5)" stroke-width="3">${[-5,-4,-3,-2,-1,1,2,3,4,5].map(i=>`<path d="M${pt(142,i*10*D1)}L${pt(133,i*10*D1)}"/>`).join('')}<path stroke="var(--on)" stroke-width="5" d="M${pt(144,0)}L${pt(126,0)}"/></g>
+<path stroke="rgba(28,28,30,.2)" stroke-width="26" d="${arc(R,-50*D1,-GAP*D1)}${arc(R,GAP*D1,50*D1)}"/>
+<path id="zone" stroke="var(--on)" stroke-width="6" d="${arc(R+10,-GAP*D1+3,GAP*D1-3)}"/>
+<path id="span" stroke="var(--on)" stroke-width="26"/><path id="held" stroke="var(--on)"/>
+<g id="hand"><path stroke="var(--on)" stroke-width="22" stroke-linecap="round" d="M200 66V2"/><path stroke="currentColor" stroke-width="13" stroke-linecap="round" d="M200 62V10"/></g>
+<text x="42" y="318" id="fl">♭ −50</text><text x="358" y="318" id="sh">+50 ♯</text></svg><div class="note1" id="note1"></div>`;
+const cents=()=>heard?heard.c-1200*Math.log2(a4/440):null;
+const shown=c=>Math.abs(c)<.5?0:Math.sign(c)*Math.max(1,Math.round(Math.abs(c)));
+const UP='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg>',DOWN=UP.replace('M12 20V5M5 12l7-7 7 7','M12 4v15M5 12l7 7 7-7');
+/* why the tuner didn't start; all are said in the same place */
+const WHY={mic:'Microphone access was blocked. Allow the microphone for this site in your browser settings, then tap Start again.','no-mic':'No microphone was found on this device.','mic-busy':'The microphone is busy in another app. Close it and tap Start again.','mic-failed':'Could not start the microphone.','no-https':"This browser can't use the microphone here. Open the site over https in Chrome or Safari.",'no-analyse':"This browser can't analyse sound."};
+const bad=t=>t?`<div class="note bad" role="alert">${I('warn')}<p>${t}</p></div>`:'';
+let was='',fixed=null;
+const hand=()=>{const s=pos!==null,lock=phase=='locked',p=s?Math.max(-50,Math.min(50,pos)):0,far=s&&!lock&&Math.abs(p)>GAP;
+$('hand').style.display=s&&!lock?'':'none';$('hand').style.color=Math.abs(p)<=5?'#fff':'var(--ye)';$('hand').setAttribute('transform',`rotate(${p*D1} 200 200)`);
+$('span').setAttribute('d',far?p<0?arc(R,p*D1,-GAP*D1):arc(R,GAP*D1,p*D1):'M0 0')};
+const show=()=>{const c=cents(),n=c===null?null:shown(c),lock=n!==null&&phase=='locked',hold=n!==null&&phase=='holding',low=n!==null&&!lock&&!hold&&n<0,high=n!==null&&!lock&&!hold&&n>0;
+const how=!hold?0:fixed?.half?.5:Math.min(1,(performance.now()-since)/1000);
+$('held').setAttribute('d',lock?arc(R,-50*D1,50*D1):hold?arc(R,-GAP*D1,-GAP*D1+Math.max(.02,how)*2*GAP*D1):'M0 0');$('held').setAttribute('stroke-width',lock?32:26);
+const key=[on,starting,mic,a4,heard?.n,heard?.o,n,phase].join();if(key==was)return;was=key;
+$('zone').style.opacity=lock?0:n!==null&&Math.abs(n)<=5?1:.75;
+$('fl').style.fontWeight=low?700:500;$('sh').style.fontWeight=high?700:500;$('fl').style.opacity=high||lock?.75:1;$('sh').style.opacity=low||lock?.75:1;
+$('dial').classList.toggle('locked',lock);
+$('note1').innerHTML=n===null?on?`<div class="nt">—</div><div class="ct"></div><div class="ad long">Play a note</div>`:`<div class="nt">${bolt(100).replace(/width="[^"]*" height="[^"]*"/,'').replace('flex:none','height:34cqw')}</div><div class="ct"></div><div class="ad long">Tap Start, then play a note</div>`
+:`<div class="nt">${heard.n}<sub>${heard.o}</sub></div><div class="ct">${lock?'':`${n>0?'+':n<0?'−':''}${Math.abs(n)} cents`}</div><div class="ad">${lock?I('check')+'In tune':low?UP+'Tune up':high?DOWN+'Tune down':'Hold…'}</div>`;
+$('said').textContent=n===null?'':`${heard.n}${heard.o}, ${lock?'in tune':phase!='off'?'almost in tune':n<0?'tune up':'tune down'}`;
+$('live').hidden=!on;$('go').textContent=on?'Stop tuner':starting?'Starting…':'Start tuner';$('go').classList.toggle('y',!on);$('go').disabled=starting;
+$('mic').innerHTML=bad(mic);$('mic').hidden=!mic;
+if(document.activeElement!=$('a4'))$('a4').value=a4;$('lower').disabled=a4<=415;$('raise').disabled=a4>=466;$('reset').hidden=a4==440};
+/* the app's own rule: within 3 cents for a whole second is in tune, and stays so up to 4 */
+const judge=t=>{const c=cents();if(c===null){phase='off';return}const off=Math.abs(c);if(phase=='locked'&&off<=4)return;if(off<=3){if(phase!='holding'){phase='holding';since=t}else if(!fixed?.half&&t-since>=1000)phase='locked'}else phase=off<=5?'near':'off'};
+
+/* Made-up playing in place of a microphone: strings that start off and are turned until they are right. */
+const PLAY=[['A',2,-34],['D',3,22],['G',3,-15],['B',3,41],['E',4,-8],['E',2,-27]];
+let began=0,last=0;
+const pretend=t=>{if(fixed){heard={...fixed,c:fixed.c+(still.matches?0:Math.sin(t/420)*.8+Math.sin(t/170)*.3)};return}
+const e=t-began;if(e<1200){heard=null;return}const i=Math.floor((e-1200)/7500),q=(e-1200)%7500,[n,o,c]=PLAY[i%PLAY.length];
+if(q>7000){heard=null;return}
+if(still.matches){heard={n,o,c:q<2500?c:0};return}
+const k=Math.max(0,1-Math.max(0,q-900)/2600);heard={n,o,c:c*k*k+Math.sin(t/300)*.6}};
+const frame=t=>{if(on){pretend(t);judge(t);const c=cents();pos=c===null?null:pos===null||still.matches?c:pos+(c-pos)*(1-Math.exp(-Math.max(0,t-last)/80));hand();show()}last=t;requestAnimationFrame(frame)};
+const listen=o=>{on=o;starting=false;fixed=null;heard=null;pos=null;phase='off';began=performance.now();hand();show()};
+$('go').onclick=()=>{if(on)return listen(false);mic='';starting=true;show();setTimeout(()=>{listen(true);if(document.activeElement==document.body)$('go').focus()},500)};
+const ref=n=>{a4=Math.min(466,Math.max(415,Math.round(n)));phase='off';show()};
+$('lower').onclick=()=>ref(a4-1);$('raise').onclick=()=>ref(a4+1);$('reset').onclick=()=>{ref(440);$('raise').focus()};
+$('a4').oninput=e=>{const n=+e.target.value;if(Number.isInteger(n)&&n>=415&&n<=466)ref(n)};
+const commit=()=>{const v=$('a4').value;if(v.trim()&&isFinite(v))ref(+v);$('a4').value=a4};$('a4').onblur=commit;$('a4').onkeydown=e=>{if(e.key=='Enter')commit()};
+
+/* ================= metronome =================
+   The ring is broken into the beats of the bar; the first one is at the top. */
+let bpm=120,bar=4,run=false,beat=-1,next=0,taps=[];
+const beats=()=>{const w=360/bar,g=7;$('ring').innerHTML=`<svg class="d" viewBox="0 0 400 400" fill="none" aria-hidden="true"><circle id="flash" cx="200" cy="200" r="146" fill="transparent"/>${Array.from({length:bar},(_,i)=>`<path class="sgm${i?'':' first'}${i==beat?' lit':''}" stroke-width="${i==beat?38:i?22:30}" d="${arc(172,i*w-w/2+g,i*w+w/2-g)}"/>`).join('')}</svg><div class="bpm" aria-hidden="true"><b>${bpm}</b><span>BPM</span></div>`;
+$('ol').innerHTML=Array.from({length:bar},(_,i)=>`<li${i==beat?' aria-current="step"':''}></li>`).join('');
+/* never more than 3 flashes a second */
+if(beat>=0&&(bpm<=180||!beat))$('flash').setAttribute('class','fl'+(beat?'':' first'))};
+const set=v=>{bpm=Math.min(300,Math.max(30,Math.round(v)));$('ring').querySelector('.bpm b').textContent=bpm;$('tempo').value=bpm;$('tempo').ariaValueText=bpm+' BPM';$('slow').disabled=bpm<=30;$('fast').disabled=bpm>=300};
+const mdraw=()=>{beats();set(bpm);$('bars').innerHTML=[2,3,4,5,6,7].map(n=>`<button type="button" aria-pressed="${n==bar}" data-n="${n}">${n}</button>`).join('');$('start').textContent=run?'Stop':'Start';$('start').classList.toggle('y',!run)};
+setInterval(()=>{const t=performance.now();if(!run||t<next)return;beat=(beat+1)%bar;next=t-next>200?t+60000/bpm:next+60000/bpm;beats()},20);
+$('slow').onclick=()=>set(bpm-1);$('fast').onclick=()=>set(bpm+1);$('tempo').oninput=e=>set(+e.target.value);
+$('bars').onclick=e=>{const n=+e.target.dataset.n;if(n){bar=n;beat=-1;mdraw();$('bars').querySelector(`[data-n="${n}"]`).focus()}};
+$('start').onclick=()=>{$('mute').hidden=true;run=!run;beat=-1;next=performance.now();mdraw()};
+$('tap').onclick=()=>{const t=performance.now();if(taps.length&&t-taps.at(-1)>2000)taps=[];taps=[...taps,t].slice(-5);if(taps.length>1)set(60000*(taps.length-1)/(t-taps[0]))};
+
+/* ---- states ---- */
+const hear=(n,o,c,p='off',half)=>{on=true;fixed={n,o,c,half};heard=fixed;pos=c;phase=p};
+if(STATE=='listening'){on=true;began=performance.now()+1e12}
+if(STATE=='low')hear('A',2,-24);
+if(STATE=='high')hear('F#',3,17);
+if(STATE=='in-tune')hear('D',3,.4,'locked');
+if(STATE=='hold')hear('G',3,1.6,'holding',true);
+if(WHY[STATE])mic=WHY[STATE];
+if(STATE=='reference')a4=442;
+if(/^metronome/.test(STATE))tab('metronome');
+if(STATE=='metronome-on'){run=true;next=performance.now()}
+if(STATE=='metronome-no-sound'){$('mute').innerHTML=bad("This browser can't play sound.");$('mute').hidden=false}
+mdraw();hand();show();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

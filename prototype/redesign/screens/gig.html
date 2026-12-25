@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gig</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
+<style>
+.page{padding-top:8px}
+.item .t,.facts>span,.choice{min-width:0;overflow-wrap:anywhere}
+.barr{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.barr .ib{margin-right:-8px}
+.facts{display:flex;flex-wrap:wrap;gap:2px 14px}.facts>span{display:flex;align-items:flex-start;gap:6px}.facts svg{margin-top:.2em}
+.ltr{width:100%;height:100%;display:grid;place-items:center;background:var(--pad);color:var(--on);font-size:40px;font-weight:600}
+/* the gig itself */
+.gig{padding:14px;display:grid;grid-template-columns:88px 1fr;gap:14px;align-items:center;overflow:hidden}
+.gig .pic{width:88px;height:88px;border-radius:14px;overflow:hidden}
+.gig h1{font-size:26px}.gig .when{margin-top:6px;font-size:15px;line-height:1.5}
+.two{display:flex;flex-wrap:wrap;gap:8px}.two .btn{flex:1 1 auto;padding-inline:12px}.gig .two{grid-column:1/-1}
+@media(max-width:379px){.two .btn{font-size:15px;padding-inline:9px;gap:6px}}
+.gig>svg{display:none;filter:var(--edge)}
+.msgs{display:grid;gap:10px;margin-top:12px}.msgs:empty{display:none}
+/* the setlist */
+.set{margin-top:14px;overflow:hidden}.set .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px 10px 16px}
+.set li{border-top:1px solid var(--li)}.set .item{min-height:58px;padding:8px 14px 8px 16px;gap:10px}
+.set .item .tag{color:var(--so)}.set .brk{padding:9px 16px;font-weight:600;color:var(--ch);background:light-dark(#f4f9fb,#1a272d)}
+.set .empty{border-width:2px;margin:4px 16px 16px}
+.set .setl{flex:1}
+.note .btn{flex:none}@media(min-width:600px){.note:has(.btn)>svg{align-self:center;margin:0}}
+/* the actions: a sheet on a phone, panels at the right on desktop */
+.grp h2{font-size:16px;padding:10px 10px 6px}.choice{font-weight:500;min-height:48px;outline-offset:-3px}
+#more{gap:6px}#more .grp+.grp{border-top:1px solid var(--li);padding-top:4px}
+aside{display:none}
+@media(min-width:900px){.page{padding-top:14px}
+.gig{padding:0 34px 0 0;grid-template-columns:320px 1fr auto;grid-template-rows:1fr auto;gap:0 30px;min-height:212px}
+.gig .pic{width:auto;height:100%;border-radius:0;grid-row:1/3}.gig .ltr{font-size:72px}
+.gig h1{font-size:44px}.gig .wh{align-self:end;padding-top:22px}.gig .when{font-size:17px;margin-top:8px;display:flex;flex-wrap:wrap;gap:0 14px}
+.gig .two{grid-column:2;padding:18px 0 24px}.two .btn{flex:none;padding-inline:22px}
+.gig>svg{display:block;grid-column:3;grid-row:1/3;color:var(--ye)}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start;margin-top:18px}.set{margin:0}.msgs{margin-top:18px}
+.set .hd{padding:14px 18px 12px 24px}.set .item{min-height:52px;padding:6px 20px 6px 24px;gap:14px}.set .brk{padding:9px 24px 9px 60px}
+.set .setl{display:flex;align-items:center;gap:10px}.set .setl b{flex:0 1 46%}.set .setl small{flex:1;font-size:15px}.set .num{width:22px}
+aside{display:grid;gap:12px}aside .grp{background:var(--pa);border:1px solid var(--li);border-radius:var(--r);padding:6px 8px 8px}aside .choice{min-height:44px;padding-block:4px}}
+/* Edit details */
+.form{padding:16px;display:grid;gap:14px}.form h1{font-size:24px}.form .go{display:flex;justify-content:space-between;gap:8px}
+.opt{font-weight:400;color:var(--so)}.pickb>span{flex:1}.form+.two{margin-top:12px}
+@media(min-width:900px){.form{grid-template-columns:1fr 1fr;gap:14px 20px;padding:22px 24px}.form h1,.form .note,.form .go{grid-column:1/-1}.form h1{font-size:28px}.form .go{justify-content:flex-end}}
+/* the app's own time wheel: hours and minutes, in steps of five */
+.form .field{align-content:start}#wheel:empty{display:none}
+.wheel{text-align:center;padding-bottom:4px;scroll-margin:90px}
+.wheel .in{position:relative;display:flex;justify-content:center;gap:12px}
+.wheel .in::before{content:"";position:absolute;inset:80px 0 auto;height:40px;border-radius:12px;background:var(--ra)}
+.tc{position:relative;width:96px;height:200px;padding:80px 0;overflow-y:scroll;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:12px;cursor:pointer}
+.tc>div{display:grid;place-items:center;height:40px;scroll-snap-align:center;font-size:24px;font-variant-numeric:tabular-nums;user-select:none}
+.wheel .btn{margin-top:8px}
+/* Stage PDF */
+.prog{display:flex;align-items:center;gap:16px;min-height:72px}.prog svg{flex:none}
+.ring{color:var(--ch)}:root[data-theme=dark] .ring{color:var(--ye)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ring{color:var(--ye)}}
+</style>
+</head>
+<body data-tab="gigs">
+<main class="page" id="page"></main>
+
+<dialog class="sheet" id="more" aria-label="More actions"><div id="acts1" class="choices"></div><button type="button" class="btn wide" data-close>Cancel</button></dialog>
+
+<dialog class="sheet" id="print" aria-label="Print lyrics">
+  <div class="row title"><h2>Print lyrics</h2><button type="button" class="ib" data-close aria-label="Close"><i data-i="close"></i></button></div>
+  <button type="button" class="btn y wide" data-print="lyrics">Lyrics + chords</button><button type="button" class="btn wide" data-print="lyrics-only">Lyrics only</button>
+  <p class="so" role="status" id="prep" hidden>Preparing…</p>
+</dialog>
+
+<dialog class="sheet" id="pdf" aria-label="Stage PDF">
+  <div class="row title"><h2>Stage PDF</h2><button type="button" class="ib" data-close aria-label="Close"><i data-i="close"></i></button></div>
+  <p class="so">Every song in the setlist, as stage mode shows it on this phone.</p>
+  <div class="stack" id="pdfbody"></div>
+</dialog>
+
+<dialog class="sheet" id="ask" aria-labelledby="askt" aria-describedby="askp"><h2 id="askt"></h2><p id="askp"></p><div class="stack" style="gap:8px" id="askb"></div></dialog>
+
+<script src="kit.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`),HQ=D.hqs[0],is=(...s)=>s.includes(STATE);
+const G={...D.gigs[0],iso:'2026-12-31'};
+if(is('no-photo','letter','photo-failed','photo-not-saved'))G.art='';
+if(is('letter')){delete HQ.art;for(const e of document.querySelectorAll('.hqb .ph,#hqs [aria-current] .ph'))e.outerHTML=hqPhoto(HQ)}
+if(is('photo-replace'))G.art='harbour';
+const set=is('empty')?[]:D.setlist,songs=set.filter(s=>s.title),n=songs.length;
+/* a gig without its own photo shows the band cover photo, then the first letter of its HQ */
+const pic=()=>ART[G.art||HQ.art]||`<span class="ltr">${HQ.name[0]}</span>`;
+const count=n==0?'No songs yet':n==1?'1 song':n+' songs';
+const facts=()=>G.time||G.place?`<span class="facts">${G.time?`<span>${I('clock',16)}<span class="sr">Starts at </span>${G.time}</span>`:''}${G.place?`<span>${I('pin',16)}<span class="sr">Location: </span>${esc(G.place)}</span>`:''}</span>`:'';
+const bad=(t,more='')=>`<div class="note bad" role="alert">${I('warn')}<p>${t}</p>${more}</div>`;
+const good=t=>`<p class="note good" role="status">${I('check')}<span class="grow">${t}</span></p>`;
+const all=()=>`Saved ${n} ${n==1?'song':'songs'} for offline.`;
+const SOME='Saved 5 of 7 songs. Try again with better signal.';
+
+let editing=is('details','details-time','conflict','save-failed','leave'),saving=is('saving'),leaveTo='',photoBusy=false;
+const F={name:G.name,date:G.iso,time:G.time,place:G.place,wheel:is('details-time'),busy:false};
+if(is('conflict','save-failed','leave'))F.place='14 Mill Street, back door';
+/* what is said above the setlist: each kind of message has its place */
+const M={conflict:is('conflict')?1:0,save:is('save-failed')?'Could not save the gig.':is('photo-not-saved')?'Could not save the cover photo.':is('photo-not-removed')?'Could not remove the cover photo.':'',off:is('saved')?good(all()):is('saved-some')?`<p class="note" role="status">${I('info')}<span class="grow">${SOME}</span></p>`:is('offline-failed')?bad('Could not save for offline.'):is('offline-not-ready')?bad('Offline mode is still setting up. Reload the page and try again.'):'',
+ other:is('delete-failed')?'Could not delete the gig.':is('print-failed')?'Could not load the lyrics to print. Check your connection and try again.':is('photo-failed')?'Could not upload the photo.':is('photo-bad')?"Couldn't read that photo. Try a JPEG or PNG.":'',photo:is('photo-failed','photo-not-saved','photo-replace')};
+
+const buttons=()=>`<div class="two">${n?`<a class="btn y" href="stage.html">${I('monitor',18)}Stage mode</a>`:''}<button type="button" class="btn" data-a="offline"${saving?' disabled':''}>${I('download',18)}${saving?'Saving…':'Save for offline'}</button></div>`;
+const head=()=>editing?`<form class="card form" id="form" novalidate><h1>Edit details</h1><div class="field"><label for="name">Name</label><input id="name" value="${esc(F.name)}"${M.other&&!F.name.trim()?' aria-invalid="true"':''}></div><div class="field"><label for="date">Date</label><input id="date" type="date" value="${F.date}"${M.other&&!F.date?' aria-invalid="true"':''}></div>
+<div class="field"><span class="label" aria-hidden="true">Start time <span class="opt">(optional)</span></span><button type="button" class="pickb" id="time" data-a="time" aria-label="Start time" aria-expanded="false"><span></span>${I('clock')}</button><div id="wheel"></div></div>
+<div class="field"><label for="place">Location <span class="opt">(optional)</span></label><input id="place" maxlength="200" autocomplete="off" value="${esc(F.place)}"></div>
+${why()}<div class="go"><button type="button" class="btn" data-a="cancel"${F.busy?' disabled':''}>Cancel</button><button type="submit" id="save" class="btn y"${F.busy?' disabled':''}>Save</button></div></form>${buttons().replace('btn y','btn')}`
+:`<section class="deep gig" aria-label="Gig"><div class="pic">${pic()}</div><div class="wh"><h1>${esc(G.name)}</h1><div class="when"><span>${G.date} · ${count}</span>${facts()}</div></div>${buttons()}${mark(136)}</section>`;
+const act=(a,i,t,c='',h='')=>h?`<a class="choice" href="${h}">${I(i)}${t}</a>`:`<button type="button" class="choice ${c}" data-close data-a="${a}"${photoBusy&&/photo/.test(a)?' disabled':''}>${I(i)}${t}</button>`;
+const acts=()=>`${editing?'':`<section class="grp"><h2>Gig</h2>${act('details','pencil','Edit details')}${act('photo','image',G.art?'Change photo':'Add photo')}${G.art?act('nophoto','close','Remove photo'):''}</section>`}
+<section class="grp"><h2>Setlist</h2>${act('','list','Import Playlist','','import-playlist.html')}${n?act('','print','Print setlist','','print.html')+act('print','note','Print lyrics')+act('pdf','download','Save stage PDF'):''}</section>
+<section class="grp">${act('delete','trash','Delete gig','bad')}</section>`;
+const why=()=>`${M.conflict?bad('Someone else changed this gig. Reload to see their changes.','<button type="button" class="btn" data-a="reload">Reload</button>'):''}${M.save?bad(M.save):''}${M.other?bad(M.other):''}`;
+const msgs=()=>`${M.off}${editing?'':why()}${M.photo?`<div class="note"><p>Your new cover photo isn't saved.</p><button type="button" class="btn" data-a="again">Try again</button></div>`:''}`;
+let k=0;const setlist=`<section class="card set" aria-labelledby="sl"><div class="hd"><h2 id="sl">Setlist</h2>${n?'<a class="btn" href="setlist.html">Edit setlist</a>':''}</div>${n?`<ul>${set.map(s=>s.break?`<li class="brk">${s.break}</li>`:`<li><a class="item" href="song.html"><span class="num">${++k}.</span><span class="setl t"><b>${s.title}</b>${s.note?`<small>${s.note}</small>`:''}</span>${s.chords===false?'<span class="tag">No chords yet</span>':''}${s.key?`<span class="key"><span class="sr">Key: </span>${s.key}</span>`:''}</a></li>`).join('')}</ul>`:'<div class="empty"><p>No songs in the setlist yet.</p><a class="btn y" href="setlist.html">Edit setlist</a></div>'}</section>`;
+const back=is('calendar')?`<a class="back" href="calendar.html">${I('chevronLeft')}Calendar</a>`:`<a class="back" href="gigs.html">${I('chevronLeft')}All gigs</a>`;
+const bone=(w,h=16)=>`<span class="bone" style="width:${w};height:${h}px"></span>`;
+/* drawing again must not lose the focus: it goes back to the same control once that is there and on */
+let want='';const spot=()=>{const a=document.activeElement;return!$('page').contains(a)?'':a.id?'#'+a.id:a.dataset.a?`[data-a="${a.dataset.a}"]`:a.dataset.open?`[data-open="${a.dataset.open}"]`:''};
+const refocus=()=>{const e=want&&[...$('page').querySelectorAll(want)].find(e=>e.offsetParent&&!e.disabled);if(e){e.focus({preventScroll:true});want=''}};
+const draw=()=>{want=spot()||want;
+ if(is('load-failed')){$('page').innerHTML=`<div class="barr">${back}</div><h1 class="sr">Gig</h1>${bad('Could not load this gig.')}`;return}
+ if(is('loading')){$('page').innerHTML=`<div class="barr">${back}</div><h1 class="sr">Gig</h1><div role="status"><span class="sr">Loading</span><div class="card gig"><span class="bone pic"></span><div class="wh stack">${bone('70%',30)}${bone('50%')}</div><div class="two">${bone('130px',44)}${bone('168px',44)}</div></div><div class="cols2"><div class="card set"><div class="hd">${bone('80px',22)}${bone('110px',44)}</div><ul>${[52,38,61,45,56,34,48].map(w=>`<li><div class="item">${bone('16px')}<span class="t">${bone(w+'%')}</span>${bone('40px',28)}</div></li>`).join('')}</ul></div><aside>${[3,5].map(r=>`<div class="grp stack" style="padding:16px;gap:20px">${bone('70px')}${Array(r).fill(bone('65%')).join('')}</div>`).join('')}</aside></div></div>`;return}
+ $('page').innerHTML=`<div class="barr">${back}<button type="button" class="ib phone" data-open="more" aria-label="More actions" aria-haspopup="dialog">${I('more',24)}</button></div>${head()}<div class="msgs">${msgs()}</div><div class="cols2">${setlist}<aside aria-label="More actions">${acts()}</aside></div>`;$('acts1').innerHTML=acts();wheel();refocus()};
+
+/* ---- asking first; not for the print editor, which lies over this page ---- */
+const ask=(t,p,yes,cls,then)=>{$('askt').textContent=t;$('askp').textContent=p;$('askp').hidden=!p;$('askb').innerHTML=`<button type="button" class="btn ${cls} wide" id="yes">${yes}</button><button type="button" class="btn wide" data-close>Cancel</button>`;$('yes').onclick=()=>{$('ask').close();then()};openSheet('ask')};
+const changed=()=>{keep();return editing&&(F.name!=G.name||F.date!=G.iso||F.time!=G.time||F.place!=G.place)};
+const leave=to=>{ask('Leave without saving?','You have unsaved changes.','Leave without saving','bad',()=>{editing=false;go(to)});const b=$('askb').querySelector('[data-close]');b.textContent='Keep editing';b.classList.add('y');$('askb').prepend(b)};
+document.addEventListener('click',e=>{const a=e.target.closest('a[href]'),h=a?.getAttribute('href');if(a&&h!='#'&&!/^#|^print/.test(h)&&changed()){e.preventDefault();e.stopPropagation();leave(h)}},true);
+
+/* ---- Stage PDF ---- */
+const prog=(p,t)=>`<div class="prog"><span class="ring"><svg width="72" height="72" viewBox="0 0 50 50" fill="none" stroke-width="4" aria-hidden="true"><circle cx="25" cy="25" r="22" stroke="var(--ra)"/><circle cx="25" cy="25" r="22" stroke="currentColor" pathLength="100" stroke-dasharray="${p} 100" stroke-linecap="round" transform="rotate(-90 25 25)"/><svg x="14" y="13" width="22" height="24" viewBox="130 40 275 415">${BOLT}</svg></svg></span><p role="status">${t}</p></div><button type="button" class="btn wide" data-a="stop">Cancel</button>`;
+let timer;const pdf=(at,i=0)=>{clearTimeout(timer);const b=$('pdf').open&&$('pdfbody').contains(document.activeElement)&&document.activeElement.dataset.a;const soon=(f,ms)=>{if(!STATE.startsWith('pdf-')||pdf.live)timer=setTimeout(f,ms)};
+ $('pdfbody').innerHTML=at=='ready'?prog(0,'Getting ready…'):at=='load'?prog(i/7*50,`Loading songs… ${i} / 7`):at=='make'?prog(50+i/7*50,`Making PDF… ${i} / 7 songs`)
+ :at=='ask'?`<p>Second Sunrise has no lyrics or chords yet. Make the PDF anyway?</p><div class="row"><button type="button" class="btn grow" data-a="stop">Cancel</button><button type="button" class="btn y grow" data-a="make">Make PDF</button></div>`
+ :`${at=='done'?good('PDF saved. Gig also saved for offline.'):at=='only'?good('PDF saved.'):at=='error'?bad('Could not make the PDF. Try again.'):at=='failed'?bad("No PDF yet: 2 songs couldn't load (Night Bus and Glass Harbour). The rest are saved for offline. Try again with better signal."):at=='off'?good(all()):''}<button type="button" class="btn y wide" data-a="start">${at=='failed'||at=='error'?'Try again':`${I('download',18)}Save stage PDF`}</button><button type="button" class="btn wide" data-a="pdfoff"${at=='offing'?' disabled':''}>${at=='offing'?'Saving…':'Save for offline'}</button>`;
+ /* the focus stays in the sheet, on the same button when it is still there */
+ if(b!==false&&b!=null)($('pdfbody').querySelector(`[data-a=${b}]:enabled`)||$('pdf')).focus();
+ if(at=='ready')soon(()=>pdf('load',1),400);if(at=='load')soon(()=>i<7?pdf('load',i+1):pdf('ask'),220);if(at=='make')soon(()=>i<7?pdf('make',i+1):pdf('done'),220);if(at=='offing')soon(()=>pdf('off'),700)};
+$('pdf').addEventListener('close',()=>clearTimeout(timer));
+
+/* ---- the time wheel ---- */
+const glide=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',COPIES=5,two=n=>String(n).padStart(2,'0');
+const wheel=()=>{const w=$('wheel');if(!w)return;$('time').ariaExpanded=F.wheel;$('time').ariaLabel='Start time: '+(F.time||'Not set');$('time').firstElementChild.textContent=F.time||'Not set';
+ if(!F.wheel){w.className='';w.innerHTML='';return}
+ w.className='wheel';w.innerHTML=`<div class="in">${[['hour',24,1],['minutes',12,5]].map(([l,n,s])=>`<div class="tc" tabindex="0" role="spinbutton" aria-label="Start time, ${l}" aria-valuemin="0" aria-valuemax="${(n-1)*s}" data-n="${n}" data-s="${s}">${Array.from({length:n*COPIES},(_,i)=>`<div aria-hidden="true"><span>${two(i%n*s)}</span></div>`).join('')}</div>`).join('')}</div><button type="button" class="btn" data-a="notime">Remove time</button>`;
+ const cols=[...w.querySelectorAll('.tc')],now=F.time.split(':').map(Number);
+ cols.forEach((c,k)=>{const n=+c.dataset.n,s=+c.dataset.s;let at=Math.floor(now[k]/s),rest,typed='',when=0;
+  const curve=()=>{const p=c.scrollTop/40;for(let i=Math.max(0,Math.floor(p)-5);i<Math.min(c.children.length,p+6);i++){const f=i-p,e=c.children[i].firstElementChild;e.style.transform=`perspective(400px) rotateX(${Math.max(-80,Math.min(80,-f*24))}deg)`;e.style.opacity=Math.abs(f)<.5?1:Math.max(.25,.8-Math.abs(f)*.2)}};
+  const tellIt=()=>{now[k]=at*s;c.ariaValueNow=at*s;c.ariaValueText=two(at*s);F.time=two(now[0])+':'+two(now[1]);$('time').firstElementChild.textContent=F.time;$('time').ariaLabel='Start time: '+F.time};
+  const jump=()=>{c.scrollTop=(2*n+at)*40;curve()};jump();tellIt();
+  c.onscroll=()=>{curve();const a=Math.round(c.scrollTop/40)%n;if(a!=at){at=a;tellIt()}clearTimeout(rest);rest=setTimeout(jump,140)};
+  c.onclick=e=>{const d=e.target.closest('.tc>div');if(d)c.scrollTo({top:[...c.children].indexOf(d)*40,behavior:glide()})};
+  c.onkeydown=e=>{const by={ArrowDown:1,ArrowUp:-1,PageDown:3,PageUp:-3}[e.key];if(by){e.preventDefault();at=(at+by+n)%n;tellIt();jump()}
+  /* typing a number sets it: 2 then 1 is 21 */
+  else if(/^\d$/.test(e.key)){typed=Date.now()-when<1200?(typed+e.key).slice(-2):e.key;when=Date.now();if(+typed<n*s){at=Math.floor(typed/s);tellIt();jump()}}}});
+ w.scrollIntoView({block:'nearest'})};
+
+const keep=()=>{for(const k of['name','date','place'])if($(k))F[k]=$(k).value};
+const clear=()=>{M.off=M.save=M.other='';M.conflict=0;M.photo=false};
+const day=iso=>{const d=new Date(iso+'T00:00Z');return`${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]}, ${d.getUTCDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]} ${d.getUTCFullYear()}`};
+const newPhoto=()=>{clear();photoBusy=true;draw();setTimeout(()=>{photoBusy=false;G.art=G.art=='lamps'?'harbour':'lamps';draw()},700)};
+addEventListener('keydown',e=>{if(e.key=='Escape'&&F.wheel&&e.target.closest('#time,#wheel')){F.wheel=false;wheel();$('time').focus()}});
+/* back from Edit details: the control that opened it */
+const home=()=>{want='[data-a=details],[data-open=more]';refocus()};
+const does={details(){clear();Object.assign(F,{name:G.name,date:G.iso,time:G.time,place:G.place,wheel:false});editing=true;draw();scrollTo(0,0);$('name').focus()},cancel(){editing=false;F.wheel=false;clear();draw();home()},reload(){clear();editing=false;F.wheel=false;G.place='14 Mill Street, first floor';draw();home()},
+photo:newPhoto,nophoto(){clear();G.art='';draw();want='[data-a=photo],[data-open=more]';refocus()},again(){is('photo-replace')?ask('The cover photo has changed since you chose yours. Replace it?','','Replace photo','y',newPhoto):newPhoto()},
+offline(){M.off='';saving=true;keep();draw();setTimeout(()=>{keep();saving=false;M.off=good(all());draw()},900)},
+print(){openSheet('print')},pdf(){pdf.live=true;pdf('');openSheet('pdf')},start(){pdf.live=true;pdf('ready')},make(){pdf.live=true;pdf('make',1)},stop(){pdf('')},pdfoff(){pdf.live=true;pdf('offing')},
+delete(){ask(`Delete "${G.name}"?`,'This cannot be undone.','Delete gig','fullbad',()=>{editing=false;go(is('calendar')?'calendar.html':'gigs.html')})},
+time(){F.wheel=!F.wheel;if(F.wheel&&!F.time)F.time='19:00';wheel()},notime(){F.time='';F.wheel=false;wheel();$('time').focus()}};
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){e.target.closest('dialog#more')?.close();keep();does[b.dataset.a]()}
+ const p=e.target.closest('[data-print]');if(p){$('prep').hidden=false;for(const x of document.querySelectorAll('[data-print]'))x.disabled=true;setTimeout(()=>go('print.html#state='+p.dataset.print),500)}});
+addEventListener('submit',e=>{e.preventDefault();keep();clear();if(!F.name.trim()||!F.date){M.other='Enter a name and a date.';return draw()}F.busy=true;draw();setTimeout(()=>{Object.assign(G,{name:F.name.trim(),iso:F.date,date:day(F.date),time:F.time,place:F.place});F.busy=false;F.wheel=false;editing=false;draw();home()},600)});
+
+draw();
+if(is('more')&&innerWidth<900)openSheet('more');
+if(is('delete'))does.delete();
+if(is('leave'))leave('gigs.html');
+if(is('print'))openSheet('print');
+if(STATE.startsWith('pdf')){pdf({'pdf-ask':'ask','pdf-done':'done','pdf-failed':'failed','pdf-only':'only','pdf-error':'error'}[STATE]||'');if(is('pdf-making'))pdf('load',3);openSheet('pdf')}
+if(is('photo-replace'))does.again();
+}
+</script>
+</body>
+</html>
