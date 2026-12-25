@@ -21,7 +21,6 @@ import { loadGigAndSongs, loadSong, peekGig, peekGigAndSongs, rememberGig } from
 import { peekList, refreshList } from "../listCache";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
 import { usePanelFocus } from "../components/usePanelFocus";
-import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useShownRecord } from "../components/useShownRecord";
@@ -39,10 +38,6 @@ import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../compone
 export default function GigPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const here = useHere();
-  // Another gig can open on this same page.
-  const openId = useRef(id);
-  openId.current = id;
   const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
   // Importing, deleting, or a details form left blank. Load and save errors (and any conflict) are shown's own.
   const [error, setError] = useState("");
@@ -287,14 +282,13 @@ export default function GigPage() {
 
   async function removeGig() {
     if (!gig || !window.confirm(`Delete "${gig.name}"? This cannot be undone.`)) return;
-    const left = () => !here.current || openId.current !== gig.id;
     try {
       await api.deleteGig(gig.id);
-      if (left()) return;
+      if (!shown.stillOpen(gig.id)) return;
       allowNavigation();
       navigate(backTo);
     } catch (e) {
-      if (!left()) setError(messageOf(e, "Could not delete the gig."));
+      if (shown.stillOpen(gig.id)) setError(messageOf(e, "Could not delete the gig."));
     }
   }
 

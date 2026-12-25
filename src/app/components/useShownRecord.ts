@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { conflictOf, messageOf, saysNotFound } from "../api";
 import { isOlder, showThenRefresh } from "../cache";
+import { useHere } from "./useHere";
 
 interface Versioned {
   id: string;
@@ -54,6 +55,7 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
   // Cancel was pressed. Settled after the render, when it is known whether anything else is still held.
   const [cancelled, setCancelled] = useState(false);
   const latest = useRef<T | null>(record);
+  const here = useHere();
   // What holds the copy on show now, for a load that answers long after the effect that started it ran.
   const holding = useRef(false);
   holding.current = held || conflict !== null;
@@ -64,6 +66,11 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
   function show(r: T | null) {
     latest.current = r;
     setRecord(r);
+  }
+
+  /** For what comes back after an await: the page may be gone by then, or show another record (a swipe). */
+  function stillOpen(recordId: string) {
+    return here.current && latest.current?.id === recordId;
   }
 
   function clearFailure() {
@@ -123,18 +130,16 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     clearFailure();
     // Shown at once; the server's answer replaces it.
     show({ ...r, ...patch });
-    // The user may have moved to another record (a swipe) while this saved: leave that one alone.
-    const stillHere = () => latest.current?.id === r.id;
     try {
       const saved = await send(r.id, patch, r.updatedAt);
       remember(saved);
-      if (stillHere()) show(saved);
+      if (stillOpen(r.id)) show(saved);
       return true;
     } catch (e) {
       const theirs = conflictOf<T>(e);
       // Kept now, not on Reload: a second try without a signal, say, forgets the conflict but not their version.
       if (theirs) remember(theirs);
-      if (stillHere()) {
+      if (stillOpen(r.id)) {
         show(r);
         // At once, not with the next render: a load may answer before it.
         if (theirs) holding.current = true;
@@ -163,5 +168,5 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     setCancelled(true);
   }
 
-  return { record, loadError, saving, error, conflict, save, reload, dismiss };
+  return { record, loadError, saving, error, conflict, save, reload, dismiss, stillOpen };
 }
