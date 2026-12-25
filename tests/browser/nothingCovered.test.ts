@@ -258,8 +258,8 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       inside: ".action-sheet",
       shows: ["Delete", "Cancel"],
     },
-    { what: "a new event", path: "/calendar/new", ready: ".event-main", shows: ["Close without saving", "Save event", "Title", "Date", "LOCATION", "NOTES"] },
-    { what: "an event with its time wheel open", path: "/calendar/new", ready: ".event-main", opens: () => press('[aria-label^="Ends: "]'), shows: ["Starts: 19:00", "No end", "LOCATION"] },
+    { what: "a new event", path: "/calendar/new", ready: ".event-main", shows: ["Close without saving", "Save event", "Title", "Date", "Location", "Notes"] },
+    { what: "an event with its time wheel open", path: "/calendar/new", ready: ".event-main", opens: () => press('[aria-label^="Ends: "]'), shows: ["Starts: 19:00", "No end", "Location"] },
     { what: "an event's open category menu", path: "/calendar/new", ready: ".event-main", opens: () => press(".event-category"), inside: ".event-menu", shows: ["Rehearsal", "Recording", "Add a category"] },
     {
       what: "an event with a category being added",
