@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { newPhone, openChrome, settled } from "./chrome";
+import { newPhone, openChrome } from "./chrome";
 import { HQ_ID, INVITED_HQ, INVITE_CODE, PERSON, startApp } from "./server";
 
 // Browsers keep a page that was left in memory, and Back shows it again just as it was. The app's own page loads leave
@@ -218,8 +218,8 @@ it("a page left for another site comes back as it was, for the same person", asy
   await phoneOf(PERSON);
   await open("/songs");
   await page.locator('input[type="search"]').fill("typed");
-  // Chrome doesn't keep a page in memory when something still reaches it just after it was left.
-  await settled(page);
+  // As pressing a link does. Chrome sometimes doesn't keep a page in memory when a text box on it still had the focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await open("/api/auth/google");
   loads = [];
   expect(await goBack()).toBe("/songs");
