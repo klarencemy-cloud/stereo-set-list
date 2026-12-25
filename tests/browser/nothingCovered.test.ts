@@ -1,9 +1,9 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
-import { openChrome } from "./chrome";
+import { logIn, newPhone, openChrome } from "./chrome";
 import { findCovered } from "./covered";
-import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME, startApp } from "./server";
+import { INVITE_CODE, PERSON, UNBROKEN_NAME, startApp } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
 // opens the built app in the Chrome on this computer. It has happened three times: the next song's title over the Speed
@@ -32,17 +32,11 @@ afterAll(async () => {
   await browser?.close();
   app?.stop();
 });
-// A context of its own, so nothing one test saves on "the phone" reaches the next.
 beforeEach(async () => {
-  context = await browser.createBrowserContext();
-  page = await context.newPage();
-  page.setDefaultTimeout(10_000);
+  ({ context, page } = await newPhone(browser));
   // The same on every computer, whatever its own setting.
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
-  await page.evaluateOnNewDocument((id, me) => {
-    localStorage.setItem("stereo-set:hq", id);
-    localStorage.setItem("stereo-set:me", me);
-  }, HQ_ID, JSON.stringify(PERSON));
+  await logIn(page);
   // No offline copies: every page comes from this run's build.
   await page.evaluateOnNewDocument(() => void Reflect.deleteProperty(Navigator.prototype, "serviceWorker"));
 });

@@ -1,4 +1,5 @@
-import puppeteer, { type Browser } from "puppeteer-core";
+import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import { HQ_ID, PERSON } from "./server";
 
 /**
  * The Chrome on this computer. `remembersPages`: keeps a page that was left in memory, for Back, as it does for people.
@@ -16,3 +17,18 @@ export function openChrome({ remembersPages = false } = {}): Promise<Browser> {
     ],
   });
 }
+
+/** A phone of its own, so nothing one test saves on it reaches the next. */
+export async function newPhone(browser: Browser) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  return { context, page };
+}
+
+/** Every page opened from now on finds PERSON logged in, with their HQ open. */
+export const logIn = (page: Page) =>
+  page.evaluateOnNewDocument((id, me) => {
+    localStorage.setItem("stereo-set:hq", id);
+    localStorage.setItem("stereo-set:me", me);
+  }, HQ_ID, JSON.stringify(PERSON));

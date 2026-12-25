@@ -95,7 +95,7 @@ describe("songs", () => {
       { sourceUrl: 7 },
       { title: "x".repeat(201) },
       { artist: "x".repeat(201) },
-      { sourceUrl: "https://x/" + "a".repeat(500) },
+      { sourceUrl: "https://x.com/" + "a".repeat(500) },
       { content: "x".repeat(100_001) },
     ];
     for (const over of bad) {
@@ -112,6 +112,48 @@ describe("songs", () => {
     }
     await expect(repo.updateSong(s.id, { bandKey: undefined })).rejects.toBeInstanceOf(ValidationError);
     expect((await repo.getSong(s.id))!.bandKey).toBe("Em");
+  });
+
+  it("puts https:// in front of a chords link that lacks it, on create and on update", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song({ sourceUrl: " a.com/one " }));
+    expect(s.sourceUrl).toBe("https://a.com/one");
+    expect((await repo.updateSong(s.id, { sourceUrl: "a.com/two" })).sourceUrl).toBe("https://a.com/two");
+    expect((await repo.updateSong(s.id, { sourceUrl: " http://a.com/three " })).sourceUrl).toBe("http://a.com/three");
+    expect((await repo.getSong(s.id))!.sourceUrl).toBe("http://a.com/three");
+  });
+
+  it("refuses a chords link that isn't a web link", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song({ sourceUrl: "https://a.com" }));
+    for (const sourceUrl of ["javascript:alert(1)", "hello not a link"]) {
+      await expect(repo.createSong(song({ sourceUrl })), sourceUrl).rejects.toBeInstanceOf(ValidationError);
+      await expect(repo.updateSong(s.id, { sourceUrl }), sourceUrl).rejects.toBeInstanceOf(ValidationError);
+    }
+    expect((await repo.getSong(s.id))!.sourceUrl).toBe("https://a.com");
+  });
+
+  it("takes null, or empty text, as no chords link", async () => {
+    const repo = makeRepo(memoryKV());
+    for (const sourceUrl of [null, "", "  "]) {
+      const s = await repo.createSong(song({ sourceUrl: "https://a.com" }));
+      expect((await repo.updateSong(s.id, { sourceUrl })).sourceUrl).toBeNull();
+    }
+  });
+
+  it("counts the 500 characters of a chords link once it is finished", async () => {
+    const repo = makeRepo(memoryKV());
+    const bare = "a.com/".padEnd(492, "x");
+    expect((await repo.createSong(song({ sourceUrl: `  ${bare}  ` }))).sourceUrl).toBe(`https://${bare}`);
+    await expect(repo.createSong(song({ sourceUrl: `${bare}x` }))).rejects.toThrow("too long");
+  });
+
+  it("still changes the rest of a song whose stored chords link is odd, and leaves that link alone", async () => {
+    const kv = memoryKV();
+    const repo = makeRepo(kv);
+    const s = await repo.createSong(song());
+    await kv.setText(`songs/${s.id}`, JSON.stringify({ ...s, sourceUrl: "hello not a link" }));
+    expect(await repo.updateSong(s.id, { title: "Renamed" })).toMatchObject({ title: "Renamed", sourceUrl: "hello not a link" });
   });
 
   it("accepts edge values", async () => {

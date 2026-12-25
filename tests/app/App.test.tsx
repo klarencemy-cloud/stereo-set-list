@@ -269,6 +269,17 @@ describe("which page opens", () => {
     },
   );
 
+  it("an address with no page says so, and leads back to all gigs", async () => {
+    await visit("/nowhere", alex(h1), "h1");
+    expect(screen.getByText("This page doesn't exist. The address may be wrong.")).toBeInTheDocument();
+    expect(screen.queryByText(/coming soon/i)).toBeNull();
+    const back = screen.getByRole("link", { name: "All gigs" });
+    expect(back).toHaveAttribute("href", "/");
+    fireEvent.click(back);
+    await settle();
+    expect(title()).toBe("Gigs");
+  });
+
   // A new phone.
   it("with one HQ and nothing remembered, that HQ opens", async () => {
     await visit("/", alex(h1));

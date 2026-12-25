@@ -489,6 +489,80 @@ describe("SongFormPage Spotify link", () => {
   });
 });
 
+describe("SongFormPage chords link", () => {
+  const HELP = "Paste a web link, or leave this empty.";
+  const box = () => screen.getByLabelText("Link");
+  const save = () => screen.getByRole("button", { name: "Save" });
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const chordsTab = () => screen.getByRole("tab", { name: /^Chords/ });
+
+  async function edit(sourceUrl: string | null) {
+    mocked.getSong.mockResolvedValue({ ...stored, sourceUrl });
+    mocked.updateSong.mockResolvedValue(stored);
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+  }
+
+  it.each([["fixed", "example.com/tab"], ["emptied", ""]])("won't save text that isn't a link, until the box is %s", async (_, better) => {
+    await edit(null);
+    type("Link", "hello not a link");
+    expect(screen.getByRole("alert")).toHaveTextContent(HELP);
+    expect(box()).toHaveAttribute("aria-invalid", "true");
+    expect(box()).toHaveAccessibleDescription(HELP);
+    expect(chordsTab()).toHaveAccessibleName("Chords, needs fixing");
+    expect(save()).toBeDisabled();
+
+    type("Link", better);
+    expect(screen.queryByText(HELP)).toBeNull();
+    expect(box()).toHaveAttribute("aria-invalid", "false");
+    expect(box()).not.toHaveAccessibleDescription();
+    expect(chordsTab()).toHaveAccessibleName("Chords");
+    expect(save()).toBeEnabled();
+  });
+
+  it("adds https:// when saving, not while typing", async () => {
+    await edit(null);
+    type("Link", "example.com/tab");
+    expect(box()).toHaveValue("example.com/tab");
+    fireEvent.click(save());
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledWith("s1", { sourceUrl: "https://example.com/tab" }, "x"));
+  });
+
+  it("never stops, or sends, an old odd link nobody touched", async () => {
+    await edit("hello not a link");
+    expect(screen.queryByText(HELP)).toBeNull();
+    type("Title", "Renamed");
+    fireEvent.click(save());
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenCalledWith("s1", { title: "Renamed" }, "x"));
+  });
+
+  it("takes the link a Reload brings as untouched too", async () => {
+    await edit(null);
+    const theirs = { ...stored, sourceUrl: "their odd link", updatedAt: "y" };
+    mocked.updateSong.mockRejectedValueOnce(new ApiError(409, "Someone else changed this song. Reload to see their changes.", theirs));
+    type("Link", "example.com/mine");
+    fireEvent.click(save());
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    expect(box()).toHaveValue("their odd link");
+    expect(screen.queryByText(HELP)).toBeNull();
+    type("Title", "Renamed");
+    fireEvent.click(save());
+    await waitFor(() => expect(mocked.updateSong).toHaveBeenLastCalledWith("s1", { title: "Renamed" }, "y"));
+  });
+
+  it.each([
+    ["the finished link", " tabs.ultimate-guitar.com/tab/123 ", "https://tabs.ultimate-guitar.com/tab/123"],
+    ["text that isn't a link as typed", " hello not a link ", "hello not a link"],
+  ])("imports from %s", async (_, typed, sent) => {
+    mocked.importSong.mockRejectedValue(new ApiError(422, "That link isn't an Ultimate Guitar chords page"));
+    renderForm();
+    type("Link", typed);
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(await screen.findByText("That link isn't an Ultimate Guitar chords page")).toBeInTheDocument();
+    expect(mocked.importSong).toHaveBeenCalledWith(sent);
+  });
+});
+
 describe("SongFormPage reference videos", () => {
   const A = "dQw4w9WgXcQ";
   const B = "9bZkp7q19f0";
@@ -971,7 +1045,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
   ])("says why an import failed %s", async (_when, error, words) => {
     mocked.importSong.mockRejectedValue(error);
     await edit();
-    type("Link", "https://x");
+    type("Link", "https://example.com");
     press("Import");
     expect((await screen.findByRole("alert")).textContent).toBe(words);
   });
@@ -984,7 +1058,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     type("Title", "Mine");
     press("Save");
     await screen.findByText(/Someone else changed this song/);
-    type("Link", "https://x");
+    type("Link", "https://example.com");
     press("Import");
     expect((await screen.findByText("Couldn't read that page.")).querySelector("button")).toBeNull();
     press("Delete song");
@@ -1003,11 +1077,11 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     type("Title", "Mine");
     press("Save");
     await screen.findByRole("button", { name: "Reload" });
-    type("Link", "https://x");
+    type("Link", "https://example.com");
     press("Import");
     expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
-    await found.answer({ title: "", artist: "", originalKey: "", capo: 0, content: "", sourceUrl: "https://x" });
+    await found.answer({ title: "", artist: "", originalKey: "", capo: 0, content: "", sourceUrl: "https://example.com" });
     expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
   });
 

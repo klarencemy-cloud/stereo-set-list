@@ -4,6 +4,7 @@ import { fillMissingFields, SONG_FIELDS, withKeys } from "../shared/song";
 import { spotifyTrackIdFrom, spotifyTrackUrl } from "../shared/spotify";
 import { isSameKey } from "../shared/transpose";
 import type { ImportedSong, ReferenceVideo, Song, SongInput } from "../shared/types";
+import { webLinkFrom } from "../shared/webLink";
 
 /** What the boxes hold, as typed: numbers and links are read only when they are needed. */
 export interface SongFormBoxes {
@@ -108,6 +109,16 @@ function parseSpotifyLink(text: string): string | undefined {
   return text.trim() ? spotifyTrackIdFrom(text) ?? undefined : "";
 }
 
+/**
+ * The chords link to store: null when there is none, undefined when the text isn't a web link. A box nobody changed
+ * keeps what is stored, whatever that is: an old link mustn't stop someone fixing the title, or count as a change.
+ */
+function chordsLinkOf({ link, loaded }: SongForm): string | null | undefined {
+  // Without the spaces around it: a link box drops them itself once it is typed in.
+  if (loaded && link.trim() === (loaded.sourceUrl ?? "").trim()) return loaded.sourceUrl ?? null;
+  return webLinkFrom(link);
+}
+
 export function isUnsaved(form: SongForm): boolean {
   return boxesOf(form) !== boxesOf(form.loaded ? formOf(form.loaded) : newForm());
 }
@@ -117,13 +128,14 @@ function boxesOf({ loaded, sheet, ...boxes }: SongForm): string {
   return JSON.stringify(boxes);
 }
 
-export type SongFormProblem = "title" | "tempo" | "spotify" | "videoLink";
+export type SongFormProblem = "title" | "tempo" | "link" | "spotify" | "videoLink";
 
 /** What has to be put right before the song can be saved. Only a title is required; the rest may stay empty. */
 export function problemsOf(form: SongForm): SongFormProblem[] {
   const problems: SongFormProblem[] = [];
   if (form.title.trim() === "") problems.push("title");
   if (parseBpm(form.bpm) === undefined) problems.push("tempo");
+  if (chordsLinkOf(form) === undefined) problems.push("link");
   if (parseSpotifyLink(form.spotify) === undefined) problems.push("spotify");
   // Being checked, or not a video: it isn't in the list yet, so saving would drop it.
   if (form.videoLink.trim() !== "") problems.push("videoLink");
@@ -137,7 +149,7 @@ export function inputOf(form: SongForm): SongInput {
   return withKeys({
     title: form.title.trim(),
     artist: form.artist.trim(),
-    sourceUrl: form.link.trim() || null,
+    sourceUrl: chordsLinkOf(form) ?? null,
     originalKey: form.originalKey,
     bandKey: form.bandKey,
     capo: form.capo,

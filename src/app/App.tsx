@@ -2,7 +2,6 @@ import { useState } from "react";
 import { RouterProvider, Route, Routes, ScrollRestoration, createBrowserRouter, useLocation } from "react-router-dom";
 import AccessBar, { useLeftAfterLoss } from "./components/AccessBar";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { usePageTitle } from "./components/usePageTitle";
 import { NowPlayingProvider } from "./components/NowPlaying";
 import JoinedNote from "./components/JoinedNote";
 import TopBar from "./components/TopBar";
@@ -25,21 +24,12 @@ import WelcomePage from "./pages/WelcomePage";
 import EmailLinkPage from "./pages/EmailLinkPage";
 import NamePage from "./pages/NamePage";
 import NoHqPage from "./pages/NoHqPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import CreateHqPage from "./pages/CreateHqPage";
 import JoinPage from "./pages/JoinPage";
 import HqPage from "./pages/HqPage";
 import AccountPage from "./pages/AccountPage";
 import { DeletedHqPage, LostHqPage } from "./pages/LostHqPage";
-
-function Placeholder({ title }: { title: string }) {
-  usePageTitle(title);
-  return (
-    <main className="page">
-      <h1>{title}</h1>
-      <p className="muted">Coming soon.</p>
-    </main>
-  );
-}
 
 /** Nobody is known on this phone, and the site can't be asked who it is. */
 function CantReachSite({ onRetry }: { onRetry: () => Promise<void> }) {
@@ -79,7 +69,7 @@ function otherwise(me: Me | null, hq: HqSummary | "lost" | null) {
   if (!me.displayName) return <NamePage me={me} />;
   if (!hq) return <NoHqPage me={me} />;
   if (hq === "lost") return <LostHqPage me={me} />;
-  return hq.deleted ? <DeletedHqPage me={me} hq={hq} /> : <Placeholder title="Not found" />;
+  return hq.deleted ? <DeletedHqPage me={me} hq={hq} /> : <NotFoundPage />;
 }
 
 export function AppRoutes() {

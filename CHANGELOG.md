@@ -2,6 +2,15 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: Small fixes
+
+### Fixed
+
+- **A chords link works without `https://`.** Type or paste one without it and it's added when you save, and links saved that way before show on their song again. The form tells you when what you typed isn't a web link.
+- **Search finds names with accents.** "senorita" finds "Señorita", and the other way round, on Songs and when adding songs to a setlist.
+- **The icon in Save for offline keeps its size** on narrow phones, and the button moves under Stage mode when the two don't fit side by side.
+- **A wrong address says the page doesn't exist**, with a link back to your gigs, instead of "Coming soon."
+
 ## Unreleased: Editing a song leaves you where you are
 
 ### Fixed

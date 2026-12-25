@@ -44,6 +44,7 @@ import type { PrintJob } from "../components/PrintEditor";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
 import { fillMissingFields, shownSheet } from "../../shared/song";
+import { webLinkFrom } from "../../shared/webLink";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 
@@ -197,7 +198,7 @@ export default function SongPage() {
   const { content, keyUnknown } = shownSheet(song, spelling);
   const shownKey = spellKey(song.bandKey, song.originalKey, spelling) || "?";
   const showsFlats = usesFlats(spelling);
-  const source = song.sourceUrl && /^https?:\/\//i.test(song.sourceUrl) ? song.sourceUrl : null;
+  const source = webLinkFrom(song.sourceUrl ?? "");
   // An older copy may lack these: that reads as not filled in, so no tempo and no players.
   const { bpm, spotifyTrackId, referenceVideos } = fillMissingFields(song);
 

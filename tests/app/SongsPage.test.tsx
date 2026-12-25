@@ -92,6 +92,15 @@ describe("SongsPage search and list (as on main)", () => {
     expect(screen.getByText("No matches.")).toBeInTheDocument();
   });
 
+  it('finds "Señorita" when "senorita" is typed', async () => {
+    mocked.listSongs.mockResolvedValue([regular, { ...base, id: "s3", title: "Se\u00f1orita" }]);
+    renderPage();
+    await screen.findByText("Wonderwall");
+    fireEvent.change(screen.getByLabelText("Search songs"), { target: { value: "senorita" } });
+    expect(screen.getByText("Se\u00f1orita")).toBeInTheDocument();
+    expect(screen.queryByText("Wonderwall")).not.toBeInTheDocument();
+  });
+
   it("says when there are no songs yet", async () => {
     mocked.listSongs.mockResolvedValue([]);
     renderPage();
