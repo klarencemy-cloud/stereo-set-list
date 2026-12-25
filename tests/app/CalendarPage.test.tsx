@@ -10,6 +10,7 @@ vi.mock("../../src/app/api", async () => ({
 
 import { api, ApiError } from "../../src/app/api";
 import type { CalendarState } from "../../src/app/calendarPlace";
+import { changeList, withoutRow } from "../../src/app/listCache";
 import CalendarPage from "../../src/app/pages/CalendarPage";
 import { aGig, anEvent, loseInternet, setOnline, startCalendar } from "./calendarBand";
 
@@ -123,6 +124,17 @@ describe("an event", () => {
     fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
     fireEvent.click(sheet().getByRole("button", { name: "Delete" }));
     expect(await screen.findByText('Deleted "New set".')).toBeInTheDocument();
+  });
+
+  it("closes its sheet when someone else deleted it, and the focus goes back to the day", async () => {
+    open();
+    const opener = await day(TODAY);
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(sheet().getByRole("button", { name: /New set/ }));
+    act(() => changeList("events", (rows) => withoutRow(rows, "e1")));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await day("Friday 25 December (today). nothing on")).toHaveFocus();
   });
 
   it("stays, with the reason, when deleting fails", async () => {

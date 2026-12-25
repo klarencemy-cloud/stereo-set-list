@@ -262,8 +262,12 @@ export default function HqPage() {
   const reading = useSend();
   const { photo, reading: readingPhoto, pick, remove, setReading } = usePickedPhoto();
   // A photo being read is sent as soon as it is ready: nothing else may be on its way then.
-  const page = usePageSend<Part, Sheet>(readingPhoto);
-  const { sending, sheet, setSheet, ask, closeSheet, heading } = page;
+  const page = usePageSend<Part, Sheet>({
+    waiting: readingPhoto,
+    // One that asks for something this person can't do any more closes, and the page says why.
+    stillAsks: (open) => !!hq && stillAsks(open, hq),
+  });
+  const { sending, sheet, ask, closeSheet, heading } = page;
   const sure = useSure();
   const online = useOnline();
   const now = useNowUntil(hq?.invite?.expiresAt);
@@ -274,10 +278,8 @@ export default function HqPage() {
   const show = useCallback((next: HqDetails) => {
     latest.current++;
     setHq(next);
-    // One that asks for something this person can't do any more closes, and the page says why.
-    setSheet((open) => (open && stillAsks(open, next) ? open : null));
     hqChanged(next);
-  }, [setSheet]);
+  }, []);
   const read = useCallback(async () => {
     const mine = ++latest.current;
     const next = await api.hq.get(id);
@@ -292,10 +294,6 @@ export default function HqPage() {
   useEffect(() => {
     if (!hq) loadLatest.current();
   }, [online, hq]);
-  // There is nothing to ask about once the invite has run out.
-  useEffect(() => {
-    if (!invite) setSheet((open) => (open?.asks === "invite" ? null : open));
-  }, [invite, setSheet]);
 
   /** Says in `where` how `work` went. After a refusal the HQ is read again: it isn't as this page had it. */
   async function send(where: Part, what: Parameters<Sending["send"]>[0]): Promise<void> {
@@ -314,8 +312,6 @@ export default function HqPage() {
   }
 
   async function change({ part: where, toDo, work, done, says }: Change): Promise<void> {
-    const from = sheet;
-    let worked = false;
     await send(where, {
       toDo,
       says,
@@ -324,12 +320,9 @@ export default function HqPage() {
           const seen = await read();
           return done(seen) ? seen : null;
         });
-        worked = true;
         show(next);
       },
     });
-    // Only the one it was asked in: another can have been opened since.
-    if (worked) setSheet((open) => (open === from ? null : open));
   }
 
   function end(how: "left" | "deleted", toDo: string, work: () => Promise<void>) {

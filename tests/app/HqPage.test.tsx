@@ -670,6 +670,19 @@ it("Escape and a press beside a sheet close it, and the focus goes back", async 
   expect(sheet()).toBeNull();
 });
 
+it("closing a sheet that another one led to puts the focus back on what opened the first", async () => {
+  await openHq(hqAs("owner"));
+  const opener = screen.getByRole("button", { name: /^Manage Max/ });
+  opener.focus();
+  fireEvent.click(opener);
+  const remove = within(sheet()!).getByRole("button", { name: "Remove from HQ" });
+  remove.focus();
+  fireEvent.click(remove);
+  fireEvent.click(within(sheet()!).getByRole("button", { name: "Cancel" }));
+  expect(sheet()).toBeNull();
+  expect(document.activeElement).toBe(opener);
+});
+
 it("losing access while a sheet is open keeps the reason in sight, and the announcement", async () => {
   await openHq(hqAs("admin"));
   const LOST: Answer = [403, { message: "You're no longer in this HQ.", code: "not-member" }];

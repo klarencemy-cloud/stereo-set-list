@@ -14,8 +14,8 @@ import { DaySheet, DeleteEventSheet, EventSheet } from "../components/CalendarSh
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PlusIcon, TicketIcon } from "../components/Icons";
 import { CalendarSkeleton } from "../components/Skeleton";
 import { useOnline } from "../components/useOnline";
+import { usePageSend } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
-import { useSend } from "../components/useSend";
 
 type Sheet = { asks: "day"; date: string } | { asks: "event" | "delete"; id: string };
 
@@ -29,14 +29,22 @@ export default function CalendarPage() {
   const { list: gigs, error: gigsError } = useList("gigs");
   const { list: events, error: eventsError } = useList("events");
   const { list: categories, error: categoriesError } = useList("categories");
+  // Not `says`: this floats for a few seconds, and the same words twice in a row have to show twice.
   const [status, setStatus] = useState({ text: asked?.status ?? "" });
-  const [asksFor, setSheet] = useState<Sheet | null>(null);
-  const sending = useSend();
-  // A failure that came after the sheet it was about was closed.
-  const [lateError, setLateError] = useState("");
-  const heading = useRef<HTMLHeadingElement>(null);
-  // What the first sheet was opened from: a sheet can lead to another, whose own opener is then gone.
-  const opener = useRef<HTMLElement | null>(null);
+  const items = useMemo(() => (gigs && events && categories ? calendarItems(gigs, events, categories) : null), [gigs, events, categories]);
+  const days = useMemo(() => byDate(items ?? []), [items]);
+  const today = todayISO();
+
+  const eventOf = (sheet: Sheet | null) =>
+    sheet && sheet.asks !== "day" ? items?.find((i): i is EventItem => i.kind === "event" && i.id === sheet.id) : undefined;
+  const { sending, at, sheet, ask, closeSheet, heading } = usePageSend<"page", Sheet>({
+    // Someone else can delete the event a sheet is about: that closes it.
+    stillAsks: (open) => open.asks === "day" || !!eventOf(open),
+  });
+  const event = eventOf(sheet);
+  const error = gigsError || eventsError || categoriesError || at("page").error;
+  const open = (next: Sheet) => ask("page", next);
+  const openEvent = (id: string) => open({ asks: "event", id });
 
   useEffect(() => {
     if (!asked) return;
@@ -45,39 +53,7 @@ export default function CalendarPage() {
     // Only for what this page was opened with.
   }, []);
 
-  const items = useMemo(() => (gigs && events && categories ? calendarItems(gigs, events, categories) : null), [gigs, events, categories]);
-  const days = useMemo(() => byDate(items ?? []), [items]);
-  const today = todayISO();
-
-  const event = asksFor && asksFor.asks !== "day" ? items?.find((i): i is EventItem => i.kind === "event" && i.id === asksFor.id) : undefined;
-  // Someone else can delete the event a sheet is about: that closes it.
-  const sheet = asksFor?.asks === "day" || event ? asksFor : null;
-  // For what comes back after an await: by then another sheet can be open.
-  const showing = useRef(sheet);
-  showing.current = sheet;
-  const error = gigsError || eventsError || categoriesError || lateError;
-
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (!sheet && wasOpen.current && document.activeElement === document.body) {
-      (opener.current?.isConnected ? opener.current : heading.current)?.focus({ preventScroll: true });
-    }
-    wasOpen.current = !!sheet;
-  }, [sheet]);
-
-  function open(next: Sheet) {
-    if (!sheet) {
-      opener.current = document.activeElement as HTMLElement | null;
-      setLateError("");
-    }
-    sending.refuse("");
-    setSheet(next);
-  }
-  const openEvent = (id: string) => open({ asks: "event", id });
-  const close = () => setSheet(null);
-
   function remove({ id, title }: EventItem) {
-    const sent = sheet;
     void sending.send({
       toDo: "delete an event",
       work: async () => {
@@ -87,18 +63,10 @@ export default function CalendarPage() {
           // Someone else deleted it first: it is gone, as asked.
           if (!saysNotFound(e)) throw e;
         }
-        if (showing.current === sent) {
-          opener.current = null;
-          close();
-        }
         changeList("events", (rows) => withoutRow(rows, id));
         setStatus({ text: `Deleted "${title}".` });
       },
-      late: (failure) => {
-        if (showing.current === sent) return false;
-        setLateError(`Could not delete "${title}". ${failure}`);
-        return true;
-      },
+      failed: `Could not delete "${title}".`,
     });
   }
 
@@ -141,9 +109,9 @@ export default function CalendarPage() {
           </div>
         </>
       )}
-      {sheet?.asks === "day" && <DaySheet key={sheet.date} date={sheet.date} today={today} items={days.get(sheet.date) ?? []} sending={sending} onEvent={openEvent} onClose={close} />}
-      {event && sheet?.asks === "event" && <EventSheet key="event" event={event} sending={sending} onDelete={() => open({ asks: "delete", id: event.id })} onClose={close} />}
-      {event && sheet?.asks === "delete" && <DeleteEventSheet key="delete" event={event} sending={sending} onDelete={() => remove(event)} onClose={close} />}
+      {sheet?.asks === "day" && <DaySheet key={sheet.date} date={sheet.date} today={today} items={days.get(sheet.date) ?? []} sending={sending} onEvent={openEvent} onClose={closeSheet} />}
+      {event && sheet?.asks === "event" && <EventSheet key="event" event={event} sending={sending} onDelete={() => open({ asks: "delete", id: event.id })} onClose={closeSheet} />}
+      {event && sheet?.asks === "delete" && <DeleteEventSheet key="delete" event={event} sending={sending} onDelete={() => remove(event)} onClose={closeSheet} />}
     </main>
   );
 }

@@ -1,51 +1,135 @@
 import { useEffect, useRef, useState } from "react";
-import { useSend, type Sending } from "./useSend";
+import { howItWent, useOneAtATime, type Sending, type ToSend } from "./useSend";
+
+export interface ToSendFromPage extends Omit<ToSend, "explain"> {
+  /** As in `ToSend`. `stillOpen`: the sheet it came from is there to show it. */
+  explain?: (e: unknown, stillOpen: boolean) => string | null | undefined;
+  /**
+   * What failed, for when its sheet is no longer there to show it: "Could not delete Rehearsal." For a page where another
+   * sheet can be opened meanwhile, so it isn't clear by itself.
+   */
+  failed?: string;
+  /** Where the focus goes once this closed its sheet, instead of back to what opened that. */
+  goTo?: () => HTMLElement | null | undefined;
+}
+
+/** Sending as an open sheet, or one part of the page, sees it. */
+export interface PageSending extends Sending {
+  send: (what: ToSendFromPage) => Promise<void>;
+}
+
+/** One opening of a sheet: the same sheet opened again is another one. */
+interface Opened<Part, Sheet> {
+  sheet: Sheet;
+  part: Part;
+}
+
+/** Also when the one was closed and opened again. */
+const sameSheet = <Part, Sheet>(a: Opened<Part, Sheet> | null, b: Opened<Part, Sheet> | null) =>
+  JSON.stringify(a?.sheet) === JSON.stringify(b?.sheet);
 
 /**
  * Sending for a page whose parts and sheets each change something: one change at a time for all of it, so none is sent
- * twice and the answers can't come back in another order. How it went is said in the open sheet, or once that is closed
- * in the part of the page it belongs to. `waiting` holds everything back while something isn't ready to be sent yet.
+ * twice and the answers can't come back in another order.
+ *
+ * A change asked for in a sheet closes that sheet once it worked, and no other: one can be opened while another's change
+ * is on its way. A failure is said in the sheet it came from while that is open, anything else in the part of the page it
+ * belongs to.
  */
-export function usePageSend<Part extends string, Sheet>(waiting = false) {
-  const inner = useSend();
-  const sending: Sending = { ...inner, busy: inner.busy || waiting };
-  const [part, setPart] = useState<Part | null>(null);
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+export function usePageSend<Part extends string, Sheet>({ waiting = false, stillAsks = () => true }: {
+  /** Holds everything back while something isn't ready to be sent yet. */
+  waiting?: boolean;
+  /** Whether a sheet still has something to ask, with things as they are now. One that hasn't is closed. */
+  stillAsks?: (sheet: Sheet) => boolean;
+} = {}) {
+  type Open = Opened<Part, Sheet>;
+  const { busy: underway, run } = useOneAtATime();
+  const busy = underway || waiting;
+  const [asked, setAsked] = useState<Open | null>(null);
+  const open = asked && stillAsks(asked.sheet) ? asked : null;
+  const [failures, setFailures] = useState<{ from: Open | null; part: Part; error: string; failed?: string }[]>([]);
+  const [said, setSaid] = useState<{ part: Part; text: string } | null>(null);
 
-  /** Whether the open sheet is there now, for work that began before it was closed. */
-  const sheetOpen = useRef(false);
-  sheetOpen.current = sheet !== null;
+  // For what comes back after an await: by then the sheet can be closed, or another one open.
+  const showing = useRef(open);
+  showing.current = open;
+
+  useEffect(() => {
+    if (asked && !open) setAsked(null);
+  }, [asked, open]);
 
   // What opened the sheet may be gone or switched off by now: then the focus would be nowhere.
   const heading = useRef<HTMLHeadingElement>(null);
   const hadSheet = useRef(false);
+  const goTo = useRef<ToSendFromPage["goTo"]>();
   useEffect(() => {
-    if (hadSheet.current && !sheet && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
-    hadSheet.current = sheet !== null;
-  }, [sheet]);
+    if (hadSheet.current && !open) {
+      goTo.current?.()?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+    }
+    goTo.current = undefined;
+    hadSheet.current = open !== null;
+  }, [open]);
 
-  function send(where: Part, what: Parameters<Sending["send"]>[0]): Promise<void> {
-    if (!inner.busy) setPart(where);
-    return inner.send(what);
+  /** Takes away what was said before. An open sheet takes only its own: what the page says may not have been seen yet. */
+  function startAfresh() {
+    setFailures((all) => (open ? all.filter((f) => f.from !== open) : []));
+    if (!open) setSaid(null);
   }
-  /** Says what is wrong in `where` without sending anything. */
-  function refuse(where: Part, problem: string) {
-    setPart(where);
-    inner.refuse(problem);
+  function send(part: Part, { failed, goTo: next, explain, ...what }: ToSendFromPage): Promise<void> {
+    const stillOpen = () => open !== null && showing.current === open;
+    return run(async () => {
+      startAfresh();
+      const how = await howItWent({ ...what, explain: (e) => explain?.(e, stillOpen()) });
+      if (how === "leaving") return how;
+      if (how.error) setFailures((all) => [...all, { from: open, part, error: how.error, failed }]);
+      if (!how.worked) return;
+      setSaid({ part, text: how.said });
+      // The same change can have failed before, after its sheet was closed.
+      setFailures((all) => all.filter((f) => f.failed !== failed || !sameSheet(f.from, open)));
+      if (!stillOpen()) return;
+      goTo.current = next;
+      setAsked(null);
+    });
   }
-  function ask(where: Part, next: Sheet) {
-    if (sending.busy) return;
-    refuse(where, "");
-    setSheet(next);
+  /** Says what is wrong in `part`, or in the open sheet, without sending anything. */
+  function refuse(part: Part, problem: string) {
+    startAfresh();
+    if (problem) setFailures((all) => [...all, { from: open, part, error: problem }]);
+  }
+  /** Opens a sheet that belongs to `part`. */
+  function ask(part: Part, sheet: Sheet) {
+    startAfresh();
+    setAsked({ sheet, part });
   }
   function closeSheet() {
-    setSheet(null);
-    if (!inner.busy) inner.refuse("");
+    setFailures((all) => all.filter((f) => f.from !== open));
+    setAsked(null);
   }
+
   /** Sending as one part of the page sees it. */
-  function at(where: Part): Sending {
-    const here = !sheet && part === where;
-    return { ...sending, error: here ? inner.error : "", said: here ? inner.said : "", send: (what) => send(where, what) };
+  function at(part: Part): PageSending {
+    const last = failures.filter((f) => f.part === part && (!f.from || f.from !== open)).at(-1);
+    return {
+      busy,
+      error: last ? (last.from && last.failed ? `${last.failed} ${last.error}` : last.error) : "",
+      said: said?.part === part ? said.text : "",
+      refuse: (problem) => refuse(part, problem),
+      send: (what) => send(part, what),
+    };
   }
-  return { sending, send, refuse, at, sheet, setSheet, ask, closeSheet, sheetOpen, heading };
+  /** Sending as the open sheet sees it. */
+  const sending: PageSending = {
+    busy,
+    error: (open && failures.filter((f) => f.from === open).at(-1)?.error) || "",
+    said: "",
+    refuse: (problem) => {
+      if (open) refuse(open.part, problem);
+    },
+    send: async (what) => {
+      if (open) await send(open.part, what);
+    },
+  };
+
+  return { sending, send, refuse, at, sheet: open?.sheet ?? null, ask, closeSheet, heading };
 }

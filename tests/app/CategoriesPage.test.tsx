@@ -91,6 +91,18 @@ describe("CategoriesPage", () => {
     await act(async () => saved({ ...REHEARSAL, name: "Practice" }));
     expect(sheet().getByLabelText("Name")).toHaveValue("Recording");
     expect(screen.getByRole("button", { name: /^Practice/, hidden: true })).toBeInTheDocument();
+    expect(sheet().queryByText("Rehearsal is now called Practice.")).toBeNull();
+    expect(screen.getByText("Rehearsal is now called Practice.")).toBeInTheDocument();
+  });
+
+  it("goes back to the row when deleting it is cancelled", async () => {
+    open();
+    const opener = await row("Rehearsal");
+    opener.focus();
+    fireEvent.click(opener);
+    press("Delete category");
+    press("Cancel");
+    expect(opener).toHaveFocus();
   });
 
   it("says that a change was lost to a bandmate's when its sheet is already closed", async () => {

@@ -12,11 +12,14 @@ import Outcome from "../components/Outcome";
 import { CategoriesSkeleton } from "../components/Skeleton";
 import { useHere } from "../components/useHere";
 import { useOnline } from "../components/useOnline";
+import { usePageSend, type PageSending } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
-import { useSend, type Sending } from "../components/useSend";
 import { changeList, useList, withRow, withoutRow } from "../listCache";
 
 type Sheet = { asks: "add" } | { asks: "edit" | "delete"; category: Category };
+
+/** The row of a category on the page: the focus goes there once a change to it is done. */
+type RowOf = (id: string) => HTMLElement | null | undefined;
 
 const eventsText = (n: number) => (n === 1 ? "1 event" : `${n} events`);
 const DELETED = "Someone else deleted this category.";
@@ -26,34 +29,10 @@ export default function CategoriesPage() {
   const online = useOnline();
   const { list: categories, error: categoriesError, reload } = useList("categories");
   const { list: events, error: eventsError, reload: reloadEvents } = useList("events");
-  const [sheet, setSheet] = useState<Sheet | null>(null);
-  // For what comes back after an await: by then another sheet can be open.
-  const showing = useRef(sheet);
-  showing.current = sheet;
-  const sending = useSend();
-  // A failure that came after the sheet it was about was closed.
-  const [lateError, setLateError] = useState("");
+  const { sending, at, sheet, ask, closeSheet, heading } = usePageSend<"page", Sheet>();
   const rows = useRef<HTMLUListElement>(null);
-  // The row to go to once the sheet is closed: the one the change was about.
-  const goTo = useRef("");
-
-  useEffect(() => {
-    if (sheet || !goTo.current) return;
-    rows.current?.querySelector<HTMLElement>(`[data-id="${goTo.current}"]`)?.focus({ preventScroll: true });
-    goTo.current = "";
-  }, [sheet, categories]);
-
-  function open(next: Sheet) {
-    if (!sheet) setLateError("");
-    sending.refuse("");
-    setSheet(next);
-  }
-  /** Closes the sheet that did it, if it is still the one that shows, and goes to the row it was about. */
-  function done(sent: Sheet, rowId: string) {
-    if (showing.current !== sent) return;
-    goTo.current = rowId;
-    setSheet(null);
-  }
+  const open = (next: Sheet) => ask("page", next);
+  const rowOf = (id: string) => rows.current?.querySelector<HTMLElement>(`[data-id="${id}"]`);
   /** Someone else changed something first: what is on the page is out of date. */
   const lookAgain = () => void Promise.all([reload(), reloadEvents()]);
 
@@ -69,7 +48,7 @@ export default function CategoriesPage() {
         </Link>
       </div>
       <div className="row category-head">
-        <h1>Categories</h1>
+        <h1 ref={heading} tabIndex={-1}>Categories</h1>
         <button type="button" className="btn primary" disabled={!online || !categories} onClick={() => open({ asks: "add" })}>
           <PlusIcon size={18} />
           Add a category
@@ -77,7 +56,7 @@ export default function CategoriesPage() {
       </div>
       <p className="muted">Every event has a category. Any member can change them. Gigs don't need one.</p>
       {!online && <OfflineNote />}
-      <Outcome sending={{ said: sending.said, error: lateError }} />
+      <Outcome sending={at("page")} />
       {error && <p className="error" role="alert">{error}</p>}
       {!(categories && events) && !error && <CategoriesSkeleton />}
       {categories && events && (
@@ -102,14 +81,11 @@ export default function CategoriesPage() {
           category={sheet.asks === "edit" ? sheet.category : null}
           categories={categories}
           sending={sending}
-          onSaved={(saved) => {
-            changeList("categories", (all) => withRow(all, saved));
-            done(sheet, saved.id);
-          }}
-          onLate={setLateError}
+          rowOf={rowOf}
+          onSaved={(saved) => changeList("categories", (all) => withRow(all, saved))}
           onOutdated={lookAgain}
           onDelete={(category) => open({ asks: "delete", category })}
-          onClose={() => setSheet(null)}
+          onClose={closeSheet}
         />
       )}
       {categories && sheet?.asks === "delete" && (
@@ -123,11 +99,10 @@ export default function CategoriesPage() {
             changeList("categories", (all) => withoutRow(all, id));
             if (movedTo) changeList("events", (all) => all.map((e) => (categoryOf(e, categories).id === id ? { ...e, categoryId: movedTo } : e)));
             void reloadEvents();
-            done(sheet, movedTo || categories.find((c) => c.id !== id)!.id);
           }}
-          onLate={setLateError}
+          rowOf={rowOf}
           onOutdated={lookAgain}
-          onClose={() => setSheet(null)}
+          onClose={closeSheet}
         />
       )}
     </main>
@@ -141,14 +116,13 @@ function changeText(before: Category | null, { name, colour }: CategoryInput): s
   return before.colour === colour ? undefined : `${name} is now ${colour}.`;
 }
 
-function EditSheet({ category, categories, sending, onSaved, onLate, onOutdated, onDelete, onClose }: {
+function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, onDelete, onClose }: {
   /** null adds one. */
   category: Category | null;
   categories: Category[];
-  sending: Sending;
+  sending: PageSending;
+  rowOf: RowOf;
   onSaved: (saved: Category) => void;
-  /** Given a failure that came after this was closed. */
-  onLate: (failure: string) => void;
   onOutdated: () => void;
   onDelete: (category: Category) => void;
   onClose: () => void;
@@ -175,9 +149,13 @@ function EditSheet({ category, categories, sending, onSaved, onLate, onOutdated,
     const says = changeText(base, input);
     if (base && !says) return onClose();
     setConflict(null);
+    let saved: Category;
     void sending.send({
       toDo: base ? "change a category" : "add a category",
-      work: async () => onSaved(await (base ? api.updateCategory(base.id, input, base.updatedAt) : api.createCategory(input))),
+      work: async () => {
+        saved = await (base ? api.updateCategory(base.id, input, base.updatedAt) : api.createCategory(input));
+        onSaved(saved);
+      },
       says,
       explain: (e) => {
         const theirs = conflictOf<Category>(e);
@@ -194,11 +172,8 @@ function EditSheet({ category, categories, sending, onSaved, onLate, onOutdated,
         onOutdated();
         return DELETED;
       },
-      late: (failure) => {
-        if (here.current) return false;
-        onLate(`${base ? `Could not change ${base.name}` : `Could not add ${input.name}`}. ${failure}`);
-        return true;
-      },
+      failed: base ? `Could not change ${base.name}.` : `Could not add ${input.name}.`,
+      goTo: () => rowOf(saved.id),
     });
   }
 
@@ -252,22 +227,20 @@ function EditSheet({ category, categories, sending, onSaved, onLate, onOutdated,
   );
 }
 
-function DeleteSheet({ category, others, used, sending, onDeleted, onLate, onOutdated, onClose }: {
+function DeleteSheet({ category, others, used, sending, rowOf, onDeleted, onOutdated, onClose }: {
   category: Category;
   others: Category[];
   /** How many events use it. */
   used: number;
-  sending: Sending;
+  sending: PageSending;
   /** Given the category its events went to; "" when it had none. */
   onDeleted: (movedTo: string) => void;
-  /** Given a failure that came after this was closed. */
-  onLate: (failure: string) => void;
+  rowOf: RowOf;
   onOutdated: () => void;
   onClose: () => void;
 }) {
   const [moveTo, setMoveTo] = useState("");
   const group = useId();
-  const here = useHere();
   const online = useOnline();
   const target = others.find((c) => c.id === moveTo);
   const [events, them] = used === 1 ? ["event", "it"] : ["events", "them"];
@@ -285,11 +258,8 @@ function DeleteSheet({ category, others, used, sending, onDeleted, onLate, onOut
         onOutdated();
         return saysNotFound(e) ? DELETED : undefined;
       },
-      late: (failure) => {
-        if (here.current) return false;
-        onLate(`Could not delete ${category.name}. ${failure}`);
-        return true;
-      },
+      failed: `Could not delete ${category.name}.`,
+      goTo: () => rowOf((used && target ? target : others[0]).id),
     });
   }
 
