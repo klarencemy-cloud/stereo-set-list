@@ -9,12 +9,12 @@ import { Field, SendForm } from "../components/LoginParts";
 import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
 import { useSend } from "../components/useSend";
-import { asUs, explain } from "../components/useSure";
+import { asUs } from "../components/useSure";
 import { invitePhotoUrl } from "../cover";
 import { enterHq } from "../enterHq";
 import { CANT_SWITCH, currentHqId } from "../hq";
 import { addHq, checkedMe, memoryMe, useLoss, useMe } from "../me";
-import { failureOf } from "../noSignal";
+import { explain, failureOf } from "../noSignal";
 import WelcomePage, { type LoginState } from "./WelcomePage";
 
 function EnterCode() {

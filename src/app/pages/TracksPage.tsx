@@ -2,13 +2,12 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { changeList, useList, withRowIfThere, withoutRow } from "../listCache";
-import { failureOf } from "../noSignal";
+import { explain, failureOf } from "../noSignal";
 import { downloadTrack, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend } from "../components/useSend";
-import { explain } from "../components/useSure";
 import { useNowPlaying } from "../components/NowPlaying";
 import { TracksSkeleton } from "../components/Skeleton";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
@@ -59,16 +58,22 @@ export default function TracksPage() {
     player.play(t);
   };
 
-  const onDownload = async (t: Track) => {
+  /** Resolves whether `work` worked, and says so when it didn't. Not `useSend`: a slow download would hold up the rest. */
+  const attempt = async (toDo: string, work: () => Promise<void>): Promise<boolean> => {
     setError("");
-    setLoadingId(t.id);
     try {
-      await downloadTrack(t);
+      await work();
+      return true;
     } catch (err) {
-      setError(failureOf(err, "download a recording"));
-    } finally {
-      setLoadingId("");
+      setError(failureOf(err, toDo));
+      return false;
     }
+  };
+
+  const onDownload = async (t: Track) => {
+    setLoadingId(t.id);
+    await attempt("download a recording", () => downloadTrack(t));
+    setLoadingId("");
   };
 
   const onRename = async (t: Track) => {
@@ -76,40 +81,32 @@ export default function TracksPage() {
       setError("Enter a title.");
       return;
     }
-    setError("");
-    try {
+    await attempt("rename a song", async () => {
       const updated = await api.updateTrack(t.id, draft.trim());
       changeList("tracks", (rows) => withRowIfThere(rows, updated));
       player.retitle(t.id, updated.title);
       setRenamingId("");
-    } catch (err) {
-      setError(failureOf(err, "rename a song"));
-    }
+    });
   };
 
   // Tracks uploaded before songs were linked get their song page the first time they are opened.
   const onOpen = async (t: Track) => {
-    setError("");
     setOpeningId(t.id);
-    try {
+    const opened = await attempt("open a song", async () => {
       const song = await api.linkTrackSong(t.id);
       if (here.current) navigate(`/songs/${song.id}`);
-    } catch (err) {
-      setError(failureOf(err, "open a song"));
-      setOpeningId("");
-    }
+    });
+    if (!opened) setOpeningId("");
   };
 
   const onDelete = async (t: Track) => {
     if (!window.confirm(`Delete "${t.title}"? This also deletes its song page, lyrics and chords.`)) return;
-    try {
+    await attempt("delete a song", async () => {
       await api.deleteTrack(t.id);
       if (player.now?.trackId === t.id) player.stop();
       changeList("tracks", (rows) => withoutRow(rows, t.id));
       await reload();
-    } catch (err) {
-      setError(failureOf(err, "delete a song"));
-    }
+    });
   };
 
   const shownError = error || loadError;

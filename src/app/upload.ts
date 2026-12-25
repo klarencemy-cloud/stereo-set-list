@@ -1,6 +1,6 @@
 import { api } from "./api";
-import { Told } from "./components/useSure";
 import { hqAddress } from "./hq";
+import { Told } from "./noSignal";
 import { CHUNK_SIZE, MAX_AUDIO_BYTES } from "../shared/types";
 import type { Track } from "../shared/types";
 

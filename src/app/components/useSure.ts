@@ -2,11 +2,7 @@ import { useCallback, useRef } from "react";
 import type { Me } from "../../shared/hq";
 import { ApiError, api } from "../api";
 import { LOGGED_OUT, isThisPerson, loginIsOurs } from "../me";
-
-/** What went wrong, in the words to say. */
-export class Told extends Error {}
-/** For `useSend`: a Told says its own words, anything else the usual ones. */
-export const explain = (e: unknown) => (e instanceof Told ? e.message : undefined);
+import { Told } from "../noSignal";
 
 /** Whether the site may have done what it was asked although no useful answer came. */
 export const mayHaveWorked = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
