@@ -6,7 +6,6 @@ import { timePlaceOf, type TimePlace } from "../timePlace";
 import { ClockIcon, PinIcon } from "./Icons";
 import { TimePicker } from "./TimePicker";
 
-
 /** The start time and location of a gig in a form. */
 export function GigTimePlaceFields({ value, onChange }: { value: TimePlace; onChange: (value: TimePlace) => void }) {
   const [open, setOpen] = useState(false);

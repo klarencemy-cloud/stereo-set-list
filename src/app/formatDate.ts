@@ -2,6 +2,9 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const short = (name: string) => name.slice(0, 3);
 
+/** "Mon" to "Sun". */
+export const WEEK_FROM_MONDAY = [...WEEKDAYS.slice(1), WEEKDAYS[0]].map(short);
+
 export const twoDigits = (n: number) => String(n).padStart(2, "0");
 
 /** 19, 5 -> "19:05". */
