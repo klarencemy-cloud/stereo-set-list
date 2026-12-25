@@ -46,3 +46,6 @@ const rules = parse(readFileSync("src/app/styles.css", "utf8").replace(/\/\*[\s\
 export function styleOf(selector: string, media = ""): Record<string, string> {
   return Object.assign({}, ...rules.filter((r) => r.media === media && r.selectors.includes(selector)).map((r) => r.declarations));
 }
+
+/** Every rule of styles.css, in order. */
+export const allRules: readonly Rule[] = rules;
