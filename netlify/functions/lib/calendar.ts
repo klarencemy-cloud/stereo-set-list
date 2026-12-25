@@ -112,11 +112,15 @@ export function calendarPart(kv: KV) {
 
   const allEvents = () => readAll<CalendarEvent>(kv, EVENTS);
 
+  /** The categories are read after the events: one added a moment ago would else seem gone. */
+  async function eventsThenCategories(): Promise<[CalendarEvent[], Category[]]> {
+    const events = await allEvents();
+    return [events, await listCategories()];
+  }
+
   /** The events that count for a category, also those it only shows for because their own is gone. */
   async function eventsIn(id: string): Promise<CalendarEvent[]> {
-    const events = await allEvents();
-    // Read after them: a category added a moment ago would else seem gone.
-    const categories = await listCategories();
+    const [events, categories] = await eventsThenCategories();
     return events.filter((e) => categoryOf(e, categories).id === id);
   }
 
@@ -133,7 +137,7 @@ export function calendarPart(kv: KV) {
 
   return {
     async listEvents(): Promise<CalendarEvent[]> {
-      const [events, categories] = await Promise.all([allEvents(), listCategories()]);
+      const [events, categories] = await eventsThenCategories();
       return events.map((e) => shown(e, categories)).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
     },
     /** One event for the date asked for and one for each further week. All of them, or none when a write fails. */
@@ -154,15 +158,17 @@ export function calendarPart(kv: KV) {
     },
     async updateEvent(id: string, patch: Partial<EventInput> & BaseVersion): Promise<CalendarEvent> {
       const base = checkBaseVersion(patch);
-      const categories = await listCategories();
-      const next = await modify<CalendarEvent>(kv, eventKey(id), (cur) => {
-        checkVersion(cur.updatedAt, base, "event", shown(cur, categories));
-        const clean = cleanEvent(patch, shown(cur, categories));
+      const next = await modify<CalendarEvent>(kv, eventKey(id), async (stored) => {
+        // Read after the event, as in eventsThenCategories.
+        const categories = await listCategories();
+        const cur = shown(stored, categories);
+        checkVersion(cur.updatedAt, base, "event", cur);
+        const clean = cleanEvent(patch, cur);
         assertCategoryExists(clean.categoryId, categories);
         return { id, ...clean, updatedAt: nextStamp(cur.updatedAt) };
       });
       if (!next) throw new NotFoundError("event not found");
-      return shown(next, categories);
+      return next;
     },
     async deleteEvent(id: string): Promise<void> {
       if ((await readJson(kv, eventKey(id))) === null) throw new NotFoundError("event not found");

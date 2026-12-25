@@ -36,13 +36,13 @@ export async function readAll<T>(kv: KV, prefix: string): Promise<T[]> {
  * and keep getting in each other's way. `change` returns null to leave the record alone, or throws to stop.
  * Resolves null when the record doesn't exist.
  */
-export async function modify<T>(kv: KV, key: string, change: (cur: T) => T | null): Promise<T | null> {
+export async function modify<T>(kv: KV, key: string, change: (cur: T) => T | null | Promise<T | null>): Promise<T | null> {
   const start = waiting.now();
   for (let attempt = 1; ; attempt++) {
     const got = await kv.getTextTagged(key);
     if (!got) return null;
     const cur = JSON.parse(got.value) as T;
-    const next = change(cur);
+    const next = await change(cur);
     if (next === null) return cur;
     if (await kv.setTextIfMatch(key, JSON.stringify(next), got.etag)) return next;
     const pause = waiting.random() * Math.min(MAX_PAUSE_MS, FIRST_PAUSE_MS * 2 ** (attempt - 1));
