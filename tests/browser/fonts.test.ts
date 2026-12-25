@@ -58,3 +58,10 @@ it("a printed setlist keeps its own letters", async () => {
   await press("::-p-xpath(//button[contains(., 'Print setlist')])");
   expect(await writing(".pe-page")).toEqual({ font: "Arial Black", lineHeight: 1.15, letterSpacing: "normal" });
 });
+
+it("a printed lyric sheet's title keeps its own letters", async () => {
+  await open(`/songs/${app.songIds[0]}`);
+  await press(button("Print lyrics"));
+  await press(button("Lyrics only"));
+  expect(await writing(".print-song-title")).toEqual({ font: "Arial", lineHeight: 1.15, letterSpacing: "normal" });
+});

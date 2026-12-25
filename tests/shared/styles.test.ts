@@ -16,7 +16,8 @@ describe("the floating song bar", () => {
 describe("boxes to type in", () => {
   // An iPhone zooms the page in on a box whose text is under 16px, and stays zoomed.
   it.each([".list-row.editing .setlist-note-edit .input", ".tuner-ref-input", ".stage-note-panel input"])("%s has text of 16px or more", (selector) => {
-    expect(px(styleOf(selector)["font-size"])).toBeGreaterThanOrEqual(16);
+    const size = styleOf(selector)["font-size"];
+    expect(px(styleOf(":root")[size.match(/^var\((--[\w-]+)\)$/)?.[1] ?? ""] ?? size)).toBeGreaterThanOrEqual(16);
   });
 });
 
@@ -47,7 +48,6 @@ describe("room under a page while a band recording plays", () => {
 });
 
 describe("colours", () => {
-  type Rgb = number[];
   const DARK = "(prefers-color-scheme: dark)";
   const MODES = [["light", {}], ["dark", styleOf(":root", DARK)]] as const;
 
@@ -60,7 +60,7 @@ describe("colours", () => {
     return value;
   }
   function luminance(hex: string): number {
-    const rgb: Rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const [r, g, b] = rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
@@ -103,6 +103,11 @@ describe("colours", () => {
       .filter((r) => Object.values(r.declarations).some((v) => /#[0-9a-f]{3,8}\b|rgba?\(/i.test(v)))
       .map((r) => r.selectors.join(", "));
     expect(own).toEqual([]);
+  });
+
+  it("are the same for text of the same size: 12 to 20px is a variable too", () => {
+    const written = allRules.filter((r) => /^(1[2-9]|20)px$|rem$/.test(r.declarations["font-size"] ?? ""));
+    expect(written.map((r) => r.selectors.join(", "))).toEqual([]);
   });
 
   it("aren't faded further: Start of set and End of set", () => {
