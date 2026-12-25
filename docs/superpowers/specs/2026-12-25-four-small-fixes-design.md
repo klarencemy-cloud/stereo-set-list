@@ -111,7 +111,8 @@ The button's text can't wrap (`.btn { white-space: nowrap; }`, `src/app/styles.c
 
 - One rule beside the `.btn` rules: `.btn .icon { flex: none; }`. An icon in any button keeps its size.
 - Remove an older `flex: none` rule only where it covers nothing but icons in a `.btn`, so that the new rule replaces it exactly. Leave the others.
-- No change to padding, text or layout. Measured in Chrome on this computer with the built stylesheet:
+- **Stage mode** and **Save for offline** sit side by side while the words of both fit, and under each other when they don't. Added after the review: the site uses each device's own font, and with the wider one on GitHub's computer the words ran past the button's edge at 360 px.
+- No other change to padding, text or layout: in this computer's font the two buttons look as they do in this table. Measured in Chrome on this computer with the built stylesheet:
 
 | Screen | Icon today | Icon with the rule | Room left at each side |
 |---|---|---|---|

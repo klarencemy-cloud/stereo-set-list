@@ -18,13 +18,20 @@ afterAll(async () => {
   app?.stop();
 });
 
-it.each([360, 375])("the icons in a gig's buttons keep their size on a phone %i px wide", async (width) => {
+// Phones and computers differ in how wide the site's font is. Space between the letters stands in for a wide one.
+it.each([
+  [360, "this computer's font", "normal"],
+  [375, "this computer's font", "normal"],
+  [360, "a wide font", "3px"],
+  [375, "a wide font", "3px"],
+])("a gig's buttons hold their icons and words on a phone %i px wide, in %s", async (width, _font, letterSpacing) => {
   const { context, page } = await newPhone(browser);
   try {
     await page.setViewport({ width, height: 667, isMobile: true, hasTouch: true });
     await logIn(page);
     await page.goto(`${app.url}/gigs/${app.gigId}`);
     await page.waitForSelector(".setlist-row");
+    await page.addStyleTag({ content: `.btn { letter-spacing: ${letterSpacing}; }` });
 
     const icons = await page.$$eval(".btn .icon", (all) =>
       all
