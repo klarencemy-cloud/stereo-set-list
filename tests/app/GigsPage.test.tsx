@@ -82,6 +82,8 @@ describe("GigsPage playlist import", () => {
     expect(mocked.createGig).toHaveBeenCalledWith({
       name: "Pub",
       date: "2099-12-31",
+      start: "",
+      location: "",
       setlist: [{ type: "song", songId: "s1" }, { type: "song", songId: "s2" }],
     });
   });
@@ -102,7 +104,22 @@ describe("GigsPage playlist import", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     await screen.findByText("gig page");
     expect(mocked.importSongs).not.toHaveBeenCalled();
-    expect(mocked.createGig).toHaveBeenCalledWith({ name: "Pub", date: "2099-12-31", setlist: [] });
+    expect(mocked.createGig).toHaveBeenCalledWith({ name: "Pub", date: "2099-12-31", start: "", location: "", setlist: [] });
+  });
+
+  it("saves the start time and location, and shows them on the gigs that have them", async () => {
+    mocked.listGigs.mockResolvedValue([
+      { id: "g1", name: "Next", date: "2099-01-01", setlist: [], start: "22:00", location: "Riverside Hall" },
+      { id: "g2", name: "Later", date: "2099-01-02", setlist: [], start: "17:30", location: "" },
+    ]);
+    await openForm();
+    expect(screen.getByText("Riverside Hall")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Later/ })).toHaveTextContent("Starts at 17:30");
+    fireEvent.click(screen.getByRole("button", { name: "Start time: Not set" }));
+    fireEvent.keyDown(screen.getByRole("spinbutton", { name: "Start time, hour" }), { key: "ArrowDown" });
+    fireEvent.change(screen.getByLabelText(/^Location/), { target: { value: "Old Town" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    await waitFor(() => expect(mocked.createGig).toHaveBeenCalledWith(expect.objectContaining({ start: "20:00", location: "Old Town" })));
   });
 
   it("keeps everything when the gig can't be saved, and trying again works", async () => {

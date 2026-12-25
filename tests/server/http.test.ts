@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { guard, HttpError, json } from "../../netlify/functions/lib/http";
-import { NotFoundError } from "../../netlify/functions/lib/repo";
+import { NotFoundError } from "../../netlify/functions/lib/checks";
 
 /** A band's things are for its members, so no answer may turn up in search results. */
 const PRIVATE = { "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff" };

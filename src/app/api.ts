@@ -1,3 +1,4 @@
+import type { CalendarEvent, Category, CategoryInput, EventInput, NewEvents } from "../shared/calendar";
 import type { HqDetails, InviteView, Me, Role } from "../shared/hq";
 import type { PlaylistResult, PlaylistTrack } from "../shared/playlist";
 import type { Gig, GigInput, ImportedSong, Song, SongInput, SongSummary, Track } from "../shared/types";
@@ -134,14 +135,16 @@ function send(method: string, body: unknown): RequestInit {
 }
 
 /**
- * What a change on the server made stale: song ids, gig ids (their setlists) and band recording
- * ids, or "all". `deleted` names the ones that no longer exist at all.
+ * What a change on the server made stale: the ids of songs, gigs (their setlists), band recordings, events and
+ * categories, or "all". `deleted` names the ones that no longer exist at all.
  */
 export interface Change {
   songs?: string[] | "all";
   setlists?: string[] | "all";
   tracks?: string[] | "all";
-  deleted?: { songs?: string[]; gigs?: string[]; tracks?: string[] };
+  events?: string[] | "all";
+  categories?: string[] | "all";
+  deleted?: { songs?: string[]; gigs?: string[]; tracks?: string[]; events?: string[]; categories?: string[] };
 }
 
 const listeners = new Set<(change: Change) => void>();
@@ -176,10 +179,12 @@ const memberAddress = (hqId: string, personId: string) => addressIn(hqId, `/memb
 /** Where "Continue with Google" leads: a page to open, not a request. `join` is the invite code someone came with. */
 export const googleLoginUrl = (join?: string) => `/api/auth/google${join ? `?join=${encodeURIComponent(join)}` : ""}`;
 
+const freshly = (opts?: { fresh?: boolean }): RequestInit | undefined => (opts?.fresh ? { headers: { [FRESH_HEADER]: "1" } } : undefined);
+
 export const api = {
   listSongs: () => hqJson<SongSummary[]>("/songs"),
   getSong: (id: string, opts?: { fresh?: boolean }) =>
-    hqJson<Song>(`/songs/${id}`, opts?.fresh ? { headers: { [FRESH_HEADER]: "1" } } : undefined),
+    hqJson<Song>(`/songs/${id}`, freshly(opts)),
   createSong: (input: SongInput) =>
     changing((s: Song) => ({ songs: [s.id] }), () => hqJson<Song>("/songs", send("POST", input))),
   // Reusing a song can give it its Spotify link, so saved copies of the songs it returns are stale.
@@ -209,6 +214,29 @@ export const api = {
   deleteGig: (id: string): Promise<void> =>
     changing({ setlists: [id], deleted: { gigs: [id] } }, async () => {
       await hqRequest(`/gigs/${id}`, { method: "DELETE" });
+    }),
+
+  listEvents: (opts?: { fresh?: boolean }) => hqJson<CalendarEvent[]>("/events", freshly(opts)),
+  /** The event, and with `weeks` the same one for that many more weeks: all the events it made. */
+  createEvents: (input: NewEvents) =>
+    changing((made: CalendarEvent[]) => ({ events: made.map((e) => e.id) }), () => hqJson<CalendarEvent[]>("/events", send("POST", input))),
+  /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the event changed since. */
+  updateEvent: (id: string, patch: Partial<EventInput>, baseVersion?: string) =>
+    changing({ events: [id] }, () => hqJson<CalendarEvent>(`/events/${id}`, send("PUT", { ...patch, baseVersion }))),
+  deleteEvent: (id: string): Promise<void> =>
+    changing({ events: [id], deleted: { events: [id] } }, async () => {
+      await hqRequest(`/events/${id}`, { method: "DELETE" });
+    }),
+
+  listCategories: (opts?: { fresh?: boolean }) => hqJson<Category[]>("/categories", freshly(opts)),
+  createCategory: (input: CategoryInput) =>
+    changing((c: Category) => ({ categories: [c.id] }), () => hqJson<Category>("/categories", send("POST", input))),
+  updateCategory: (id: string, patch: Partial<CategoryInput>, baseVersion?: string) =>
+    changing({ categories: [id] }, () => hqJson<Category>(`/categories/${id}`, send("PUT", { ...patch, baseVersion }))),
+  /** Its events move to the category `moveTo`; the server refuses when events use it and none is given. */
+  deleteCategory: (id: string, moveTo?: string): Promise<void> =>
+    changing({ categories: [id], events: "all", deleted: { categories: [id] } }, async () => {
+      await hqRequest(`/categories/${id}${moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : ""}`, { method: "DELETE" });
     }),
   /**
    * Stores a (shrunk) cover photo and resolves its id, for a gig save's `cover`. Upload it again for each save:

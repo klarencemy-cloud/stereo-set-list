@@ -9,7 +9,7 @@ import { useMe, useOpenHq } from "../me";
 import { isOpenPage } from "../openPages";
 import ChoiceLink from "./ChoiceLink";
 import HqPhoto from "./HqPhoto";
-import { CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon } from "./Icons";
+import { CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon, TicketIcon } from "./Icons";
 import { usePanelFocus } from "./usePanelFocus";
 
 /** Between logging in and Tools, which needs no login. */
@@ -31,8 +31,12 @@ function MainMenu() {
   return (
     <nav className="bottom-nav" aria-label="Main">
       <NavLink to="/" end>
-        <CalendarIcon />
+        <TicketIcon />
         <span>Gigs</span>
+      </NavLink>
+      <NavLink to="/calendar">
+        <CalendarIcon />
+        <span>Calendar</span>
       </NavLink>
       <NavLink to="/songs">
         <NoteIcon />

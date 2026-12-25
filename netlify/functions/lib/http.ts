@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError, ValidationError } from "./repo.js";
+import { ConflictError, NotFoundError, ValidationError } from "./checks.js";
 
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -11,12 +11,12 @@ export const methodNotAllowed = () => json({ message: "Method not allowed" }, 40
  * /api/hq/<id>/<resource>, with what follows it. Only letters, digits, "-" and "_" may follow: Netlify Blobs puts a key
  * in a web address, where an id holding "../" would lead out of the HQ's own data and into another's.
  */
-const BAND_ADDRESS = /^\/api\/hq\/([^/]+)\/(?:songs|gigs|tracks|covers)((?:\/[\w-]+)*)\/?$/;
+const BAND_ADDRESS = /^\/api\/hq\/([^/]+)\/(songs|gigs|tracks|covers|events|categories)((?:\/[\w-]+)*)\/?$/;
 
-/** The HQ id and the segments after the resource, in the address of something of a band's; null for any other address. */
-export function bandAddress(req: Request): { hqId: string; parts: string[] } | null {
+/** The HQ id, the resource and the segments after it, in the address of something of a band's; null for any other address. */
+export function bandAddress(req: Request): { hqId: string; resource: string; parts: string[] } | null {
   const match = BAND_ADDRESS.exec(new URL(req.url).pathname);
-  return match && { hqId: match[1], parts: match[2].split("/").filter(Boolean) };
+  return match && { hqId: match[1], resource: match[2], parts: match[3].split("/").filter(Boolean) };
 }
 
 /** Path segments after `/api/<resource>` or `/api/hq/<id>/<resource>`, e.g. /api/hq/x/tracks/abc/parts/2 -> ["abc","parts","2"]. */

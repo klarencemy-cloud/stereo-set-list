@@ -51,6 +51,7 @@ describe("supabaseKV when Supabase is failing", () => {
         () => kv.setText(key, "x"),
         () => kv.getTextTagged(key),
         () => kv.setTextIfMatch(key, "x", "1"),
+        () => kv.setTextIfNew(key, "x"),
         () => kv.delete(key),
         () => kv.list(key),
         () => kv.getAllText(key),

@@ -64,6 +64,16 @@ export function kvContract(name: string, make: () => KV | Promise<KV>): void {
       expect(await kv.getText("songs/k")).toBe("new");
     });
 
+    it("setTextIfNew writes only when nothing is stored under the key", async () => {
+      const kv = await make();
+      expect(await kv.setTextIfNew("songs/k", "a")).toBe(true);
+      expect(await kv.setTextIfNew("songs/k", "b")).toBe(false);
+      expect(await kv.getText("songs/k")).toBe("a");
+      await kv.delete("songs/k");
+      expect(await kv.setTextIfNew("songs/k", "c")).toBe(true);
+      expect(await kv.getText("songs/k")).toBe("c");
+    });
+
     it("setText changes the etag", async () => {
       const kv = await make();
       await kv.setText("songs/k", "a");

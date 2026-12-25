@@ -157,7 +157,7 @@ it("no file in src/ outside hq.ts builds a band data address itself", () => {
   const found = files.flatMap((file) =>
     readFileSync(join("src", file), "utf8")
       .split("\n")
-      .flatMap((line, i) => (/\/api\/(songs|gigs|tracks|covers)/.test(line) ? [`${file}:${i + 1} ${line.trim()}`] : [])),
+      .flatMap((line, i) => (/\/api\/(songs|gigs|tracks|covers|events|categories)/.test(line) ? [`${file}:${i + 1} ${line.trim()}`] : [])),
   );
   expect(found).toEqual([]);
 });

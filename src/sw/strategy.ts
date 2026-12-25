@@ -38,7 +38,7 @@ function inHq(path: string): { hq: string; rest: string } {
 }
 
 // What is kept, by the `rest` of its address.
-const CACHED_API = /^(songs|gigs)(\/[^/]+)?$/;
+const CACHED_API = /^(?:(songs|gigs)(\/[^/]+)?|events|categories)$/;
 
 /** A gig cover photo. Its id changes whenever the photo does, so a saved copy never goes out of date. */
 const COVER = /^covers\/[^/]+$/;
@@ -48,9 +48,12 @@ const TRACK_AUDIO = /^tracks\/[^/]+\/audio$/;
 /** Changes to a recording: they also change its song page and the song list. */
 const TRACK_CHANGE = /^tracks\/[^/]+(\/(song|parts\/\d+))?$/;
 
+/** Changes to one event or category: they are kept only as part of their list. */
+const CALENDAR_CHANGE = /^(events|categories)\/[^/]+$/;
+
 export function routeFor(method: string, url: URL, isNavigation: boolean, origin: string): Route {
   if (url.origin !== origin) return "pass";
-  // Songs and gigs are cached: tracks are large mp3s, and import goes to another site.
+  // Songs, gigs and the calendar are cached: tracks are large mp3s, and import goes to another site.
   // Changing a track still counts as a mutation, so the saved songs it touches are marked outdated.
   const { rest } = inHq(url.pathname);
   const cachedApi = CACHED_API.test(rest);
@@ -58,7 +61,7 @@ export function routeFor(method: string, url: URL, isNavigation: boolean, origin
   // logging in with Google goes there and back that way, and is the browser's own business.
   const isApi = url.pathname.startsWith("/api/");
   const notKept = isApi && !isNavigation ? "watch" : "pass";
-  if (method !== "GET") return cachedApi || TRACK_CHANGE.test(rest) ? "mutate" : notKept;
+  if (method !== "GET") return cachedApi || TRACK_CHANGE.test(rest) || CALENDAR_CHANGE.test(rest) ? "mutate" : notKept;
   if (url.pathname.startsWith("/assets/")) return "asset";
   if (LOGOS.includes(url.pathname)) return "logo";
   if (COVER.test(rest)) return "cover";
@@ -193,6 +196,9 @@ async function othersStaleAfter(method: string, path: string, answer: Response, 
   const { hq, rest } = inHq(path);
   const [songs, gigs] = [`${hq}songs`, `${hq}gigs`];
   if (rest.startsWith("gigs")) return [gigs];
+  if (rest.startsWith("events")) return [`${hq}events`];
+  // The events of a deleted category move to another one.
+  if (rest.startsWith("categories")) return [`${hq}categories`, ...(method === "DELETE" ? [`${hq}events`] : [])];
   if (method === "DELETE") {
     // A deleted song leaves every setlist. A deleted recording takes its song along, and nothing here says which one.
     const anySong = TRACK_CHANGE.test(rest);

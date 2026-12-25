@@ -2,7 +2,8 @@ import type { Config } from "@netlify/functions";
 import { inHq } from "./lib/access.js";
 import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http.js";
 import { parseRange } from "./lib/range.js";
-import { ValidationError, type Repo } from "./lib/repo.js";
+import { ValidationError } from "./lib/checks.js";
+import type { Repo } from "./lib/repo.js";
 
 const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000;
 

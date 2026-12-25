@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
+import { cameFromCalendar } from "../calendarPlace";
 import { confirmReplace } from "../confirmReplace";
 import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
+import { GigTimePlaceFields, GigTimePlaceLine } from "../components/GigTimePlace";
+import { NO_TIME_PLACE, sameTimePlace, timePlaceOf } from "../timePlace";
 import { GigSkeleton } from "../components/Skeleton";
 import SaveNotice from "../components/SaveNotice";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
@@ -44,6 +47,7 @@ export default function GigPage() {
   const [editingDetails, setEditingDetails] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
+  const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
   const [importing, setImporting] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -90,13 +94,18 @@ export default function GigPage() {
     if (unknownSongs) refreshSongs();
   }, [gig?.updatedAt]);
   const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(setlist);
-  const detailsChanged = editingDetails && gig !== null && (name !== gig.name || date !== gig.date);
+  const detailsChanged =
+    editingDetails &&
+    gig !== null &&
+    (name !== gig.name || date !== gig.date || !sameTimePlace(timePlace, timePlaceOf(gig)));
   const { allowNavigation } = useUnsavedChanges(setlistChanged || detailsChanged);
 
+  const fromCalendar = cameFromCalendar(useLocation().state);
+  const backTo = fromCalendar ? "/calendar" : "/";
   const backLink = (
-    <Link className="back-link" to="/">
+    <Link className="back-link" to={backTo}>
       <ChevronLeftIcon />
-      All gigs
+      {fromCalendar ? "Calendar" : "All gigs"}
     </Link>
   );
 
@@ -239,6 +248,7 @@ export default function GigPage() {
     if (!gig) return;
     setName(gig.name);
     setDate(gig.date);
+    setTimePlace(timePlaceOf(gig));
     setError("");
     setEditingDetails(true);
   }
@@ -257,7 +267,7 @@ export default function GigPage() {
     }
     setError("");
     // The form stays open, with what was typed, until the save went through.
-    if (await shown.save({ name: name.trim(), date }, "Could not save the gig.")) setEditingDetails(false);
+    if (await shown.save({ name: name.trim(), date, ...timePlace }, "Could not save the gig.")) setEditingDetails(false);
   }
 
   /** Reload after a conflict: the bandmate's gig replaces the form too. */
@@ -275,7 +285,7 @@ export default function GigPage() {
     try {
       await api.deleteGig(gig.id);
       allowNavigation();
-      navigate("/");
+      navigate(backTo);
     } catch (e) {
       setError(messageOf(e, "Could not delete the gig."));
     }
@@ -313,6 +323,7 @@ export default function GigPage() {
             Date
             <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
+          <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />
           <div className="row">
             <button type="button" className="btn" disabled={shown.saving} onClick={cancelDetails}>
               Cancel
@@ -330,6 +341,7 @@ export default function GigPage() {
               {" · "}
               <span>{songCountText(ids.length)}</span>
             </p>
+            <GigTimePlaceLine gig={gig} />
           </div>
         </div>
       )}

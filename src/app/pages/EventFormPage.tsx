@@ -1,0 +1,441 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { categoryNameProblem, categoryOf, isDate, MAX_MORE_WEEKS, type CalendarEvent, type Category } from "../../shared/calendar";
+import { LIMITS } from "../../shared/types";
+import { api, conflictOf } from "../api";
+import { isNextDay } from "../calendarItems";
+import type { CalendarState } from "../calendarPlace";
+import { changesOf, endProblem, firstEnd, formOf, inputOf, lastDate, newForm, withStart, type EventForm } from "../eventForm";
+import { formatDateNear, formatDayMonth, formatShortDate, todayISO } from "../formatDate";
+import { editList, loadFresh, replaceRow, useList, withRow } from "../listCache";
+import { failureOf } from "../noSignal";
+import { colourAs, freeColour } from "../components/CalendarBits";
+import CategoryFields from "../components/CategoryFields";
+import CategoryMenu from "../components/CategoryMenu";
+import FieldError from "../components/FieldError";
+import { CheckIcon, CloseIcon, ListIcon, PinIcon } from "../components/Icons";
+import SaveNotice from "../components/SaveNotice";
+import { EventFormSkeleton } from "../components/Skeleton";
+import { TimePicker } from "../components/TimePicker";
+import { useHere } from "../components/useHere";
+import { usePageTitle } from "../components/usePageTitle";
+import { useSend } from "../components/useSend";
+import { useUnsavedChanges } from "../components/useUnsavedChanges";
+
+/** What is still wrong with one of the boxes. */
+type Problem = "title" | "date" | "end" | "newCategory";
+
+export default function EventFormPage() {
+  const { id } = useParams();
+  const title = id ? "Edit event" : "New event";
+  usePageTitle(title);
+  const navigate = useNavigate();
+  const asked = (useLocation().state as CalendarState | null)?.show;
+  // Looked at again when saving: the form can stay open past midnight.
+  const [today, setToday] = useState(todayISO);
+  const { list: categories, setList: setCategories, edit: editCategories, error: categoriesError, reload: reloadCategories } = useList("categories");
+  const [form, setForm] = useState<EventForm | null>(() => (id ? null : newForm(asked && asked >= today ? asked : today)));
+  const [start, setStart] = useState(form);
+  const [loaded, setLoaded] = useState<CalendarEvent | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [conflict, setConflict] = useState<CalendarEvent | null>(null);
+  const [titleMissing, setTitleMissing] = useState(false);
+  const [wheel, setWheel] = useState<"start" | "end" | null>(null);
+  // The name of the category being added; null while none is.
+  const [newName, setNewName] = useState<string | null>(null);
+  const [newProblem, setNewProblem] = useState("");
+
+  const here = useHere();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const page = useRef<HTMLElement>(null);
+  const categoryButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+
+  function show(event: CalendarEvent) {
+    const boxes = formOf(event);
+    setLoaded(event);
+    setForm(boxes);
+    setStart(boxes);
+  }
+
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    // Not saved copies: Save compares against the event and sends its version.
+    Promise.all([loadFresh("events"), loadFresh("categories")]).then(
+      ([events, latest]) => {
+        if (!alive) return;
+        setCategories(latest);
+        const event = events.find((e) => e.id === id);
+        if (event) show(event);
+        else setLoadError("This event was deleted.");
+      },
+      (e) => alive && setLoadError(failureOf(e, "change an event")),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, attempt, setCategories]);
+
+  const dirty = !!newName?.trim() || JSON.stringify(form) !== JSON.stringify(start);
+  const { allowNavigation } = useUnsavedChanges(dirty);
+
+  function goBack(state: CalendarState) {
+    navigate("/calendar", { state, replace: true });
+  }
+
+  // The form's page stays the way out while nothing of it can show.
+  const bar = (save: ReactNode) => (
+    <div className="event-bar">
+      <button type="button" className="round-btn" aria-label="Close without saving" onClick={() => goBack({})}>
+        <CloseIcon />
+      </button>
+      <h1 ref={heading} tabIndex={-1}>{title}</h1>
+      {save}
+    </div>
+  );
+  const missing = loadError || (categories ? "" : categoriesError);
+  if (!form || !categories || missing) {
+    return (
+      <main className="page event-page">
+        {bar(null)}
+        {!missing && <EventFormSkeleton />}
+        {missing && (
+          <>
+            <p className="error" role="alert">{missing}</p>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setLoadError("");
+                setAttempt(attempt + 1);
+                if (!categories) void reloadCategories();
+              }}
+            >
+              Try again
+            </button>
+          </>
+        )}
+      </main>
+    );
+  }
+
+  const change = (boxes: Partial<EventForm>) => setForm((now) => now && { ...now, ...boxes });
+  const category = categoryOf(form, categories);
+  const isPast = (date: string, now: string) => !id && date < now;
+  const inPast = isPast(form.date, today);
+  const wrongEnd = endProblem(form);
+
+  function firstProblem(boxes: EventForm, now: string): Problem | null {
+    if (newName !== null) return "newCategory";
+    if (!boxes.title.trim()) return "title";
+    if (isPast(boxes.date, now)) return "date";
+    return wrongEnd ? "end" : null;
+  }
+
+  async function save(boxes: EventForm) {
+    if (saving) return;
+    const now = todayISO();
+    setToday(now);
+    const problem = firstProblem(boxes, now);
+    if (problem) {
+      if (problem === "title") setTitleMissing(true);
+      if (problem === "newCategory") setNewProblem("Add this category or cancel it first.");
+      page.current?.querySelector<HTMLElement>(`[data-box="${problem}"] :is(input, button)`)?.focus();
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setConflict(null);
+    try {
+      const status = await store(boxes);
+      if (!here.current) return;
+      allowNavigation();
+      goBack({ show: boxes.date, status });
+    } catch (e) {
+      if (!here.current) return;
+      // Everything typed stays in the form; Reload is the user's choice.
+      setConflict(conflictOf<CalendarEvent>(e));
+      setError(failureOf(e, "save an event"));
+      setSaving(false);
+      // Its category may have been deleted meanwhile.
+      void reloadCategories();
+      window.scrollTo(0, 0);
+    }
+  }
+
+  /** Resolves what to say about it. */
+  async function store(boxes: EventForm): Promise<string | undefined> {
+    // Left alone, it stays the event's own, even one that is unknown and shows as another.
+    const categoryId = loaded && boxes.categoryId === loaded.categoryId ? loaded.categoryId : category.id;
+    const input = inputOf(boxes, categoryId);
+    if (loaded) {
+      const changes = changesOf(input, loaded);
+      if (Object.keys(changes).length === 0) return undefined;
+      replaceRow("events", await api.updateEvent(loaded.id, changes, loaded.updatedAt));
+      return "Saved.";
+    }
+    const made = await api.createEvents({ ...input, weeks: boxes.weeks });
+    editList("events", (events) => [...events, ...made]);
+    return boxes.weeks
+      ? `Added ${made.length} events, up to ${formatDayMonth(lastDate(boxes))}.`
+      : `Added on ${formatShortDate(boxes.date)}.`;
+  }
+
+  function takeTheirs(theirs: CalendarEvent) {
+    show(theirs);
+    setConflict(null);
+    setError("");
+    setTitleMissing(false);
+    setWheel(null);
+    heading.current?.focus({ preventScroll: true });
+  }
+
+  function changeNewName(name: string | null) {
+    setNewName(name);
+    setNewProblem("");
+  }
+
+  function closeNew() {
+    changeNewName(null);
+    categoryButton.current?.focus();
+  }
+
+  return (
+    <main className="page event-page" ref={page}>
+      {bar(
+        <button type="button" className="round-btn save" aria-label="Save event" disabled={saving} onClick={() => void save(form)}>
+          <CheckIcon />
+        </button>,
+      )}
+      <SaveNotice error={error} conflict={conflict} onReload={() => conflict && takeTheirs(conflict)} />
+      <div className="event-main" {...colourAs(category.colour)}>
+        <div className="event-card" data-box="title">
+          <input
+            className="event-text event-title"
+            aria-label="Title"
+            placeholder="Title"
+            aria-required="true"
+            aria-invalid={titleMissing}
+            aria-describedby={titleMissing ? "event-title-problem" : undefined}
+            maxLength={LIMITS.eventTitle}
+            autoComplete="off"
+            value={form.title}
+            onChange={(e) => {
+              change({ title: e.target.value });
+              setTitleMissing(false);
+            }}
+          />
+          {titleMissing && <FieldError id="event-title-problem">Enter a title.</FieldError>}
+        </div>
+        <div className="event-card">
+          <CategoryMenu
+            categories={categories}
+            chosen={category}
+            button={categoryButton}
+            onChoose={(categoryId) => {
+              change({ categoryId });
+              changeNewName(null);
+            }}
+            onAdd={() => changeNewName("")}
+          />
+          {newName !== null && (
+            <NewCategory
+              categories={categories}
+              name={newName}
+              problem={newProblem}
+              onName={changeNewName}
+              onAdded={(made, stillOpen) => {
+                editCategories((rows) => withRow(rows, made));
+                if (!stillOpen) return;
+                change({ categoryId: made.id });
+                closeNew();
+              }}
+              onCancel={closeNew}
+            />
+          )}
+        </div>
+        <div className="event-card">
+          <div className="event-row" data-box="date">
+            <span aria-hidden="true">Date</span>
+            <span className="event-pill">
+              <span aria-hidden="true">{formatDateNear(form.date, today)}</span>
+              {/* Not controlled: a date half typed has no value, and would be put back at every key. */}
+              <input
+                key={loaded?.updatedAt}
+                type="date"
+                aria-label="Date"
+                aria-invalid={inPast}
+                aria-describedby={inPast ? "event-date-problem" : undefined}
+                min={id ? undefined : today}
+                defaultValue={form.date}
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker();
+                  } catch {
+                    // Typing the date still works.
+                  }
+                }}
+                onChange={(e) => isDate(e.target.value) && change({ date: e.target.value })}
+                onBlur={(e) => {
+                  e.target.value = form.date;
+                }}
+              />
+            </span>
+          </div>
+          {inPast && <FieldError id="event-date-problem">The date can't be in the past.</FieldError>}
+          <div className="event-row">
+            <label className="event-switch">
+              All day
+              <input
+                type="checkbox"
+                role="switch"
+                checked={form.allDay}
+                onChange={(e) => {
+                  change({ allDay: e.target.checked });
+                  setWheel(null);
+                }}
+              />
+              <span className="switch-face" />
+            </label>
+          </div>
+          {!form.allDay && (
+            <>
+              <TimePicker
+                label="Starts"
+                value={form.start}
+                onChange={(time) => setForm((now) => now && withStart(now, time))}
+                first={form.start}
+                open={wheel === "start"}
+                onOpen={(open) => setWheel(open ? "start" : null)}
+                buttonClass="event-pill"
+                row={(button) => (
+                  <div className="event-row">
+                    <span aria-hidden="true">Starts</span>
+                    {button}
+                  </div>
+                )}
+              />
+              <TimePicker
+                label="Ends"
+                value={form.end}
+                onChange={(end) => change({ end })}
+                first={firstEnd(form)}
+                none="No end"
+                unset="No end"
+                describedBy={wrongEnd ? "event-end-problem" : "event-end-note"}
+                open={wheel === "end"}
+                onOpen={(open) => setWheel(open ? "end" : null)}
+                buttonClass="event-pill"
+                row={(button) => (
+                  <div className="event-row" data-box="end">
+                    <span aria-hidden="true">Ends</span>
+                    <span className="event-end">
+                      <span className="muted" id="event-end-note">{!wrongEnd && isNextDay(form.start, form.end) && "the next day"}</span>
+                      {button}
+                    </span>
+                  </div>
+                )}
+              />
+              {wrongEnd && <FieldError id="event-end-problem">{wrongEnd}</FieldError>}
+            </>
+          )}
+          {!id && (
+            <>
+              <div className="event-row">
+                <label htmlFor="event-weeks">Also add for the next</label>
+                <select id="event-weeks" className="event-pill" value={form.weeks} onChange={(e) => change({ weeks: Number(e.target.value) })}>
+                  {Array.from({ length: MAX_MORE_WEEKS + 1 }, (_, n) => (
+                    <option key={n} value={n}>{n === 0 ? "None" : n === 1 ? "1 week" : `${n} weeks`}</option>
+                  ))}
+                </select>
+              </div>
+              <p className="event-makes muted" aria-live="polite">
+                {form.weeks ? `Makes ${form.weeks + 1} separate events, up to ${formatDayMonth(lastDate(form))}.` : "Makes 1 event."}
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+      <label className="section-label" htmlFor="event-location">Location</label>
+      <div className="event-card with-icon">
+        <PinIcon size={20} />
+        <input
+          id="event-location"
+          className="event-text"
+          placeholder="Where it is"
+          maxLength={LIMITS.location}
+          autoComplete="off"
+          value={form.location}
+          onChange={(e) => change({ location: e.target.value })}
+        />
+      </div>
+      <label className="section-label" htmlFor="event-notes">Notes</label>
+      <div className="event-card with-icon">
+        <ListIcon size={20} />
+        <textarea
+          id="event-notes"
+          className="event-text"
+          placeholder="Anything the band should know"
+          maxLength={LIMITS.eventNotes}
+          value={form.notes}
+          onChange={(e) => change({ notes: e.target.value })}
+        />
+      </div>
+    </main>
+  );
+}
+
+/** Adds a category without leaving the event. */
+function NewCategory({ categories, name, problem, onName, onAdded, onCancel }: {
+  categories: Category[];
+  name: string;
+  problem: string;
+  onName: (name: string) => void;
+  /** `stillOpen` is false when this was cancelled while the category was on its way. */
+  onAdded: (made: Category, stillOpen: boolean) => void;
+  onCancel: () => void;
+}) {
+  const [colour, setColour] = useState(() => freeColour(categories));
+  const { busy, error, refuse, send } = useSend();
+  const here = useHere();
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => box.current?.focus(), []);
+  const wrong = problem || error;
+
+  function add() {
+    const input = { name: name.trim(), colour };
+    const refused = categoryNameProblem(input.name, categories);
+    if (refused) {
+      refuse(refused);
+      box.current?.focus();
+      return;
+    }
+    void send({ toDo: "add a category", work: async () => onAdded(await api.createCategory(input), here.current) });
+  }
+
+  return (
+    <div className="new-category" data-box="newCategory">
+      <CategoryFields
+        label="Name of the new category"
+        box={box}
+        value={{ name, colour }}
+        onChange={(next) => {
+          onName(next.name);
+          setColour(next.colour);
+          refuse("");
+        }}
+        describedBy={wrong ? "new-category-problem" : undefined}
+        onEnter={add}
+      />
+      {wrong && <FieldError id="new-category-problem">{wrong}</FieldError>}
+      <div className="new-category-buttons">
+        <button type="button" className="btn primary" disabled={busy} onClick={add}>Add category</button>
+        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}

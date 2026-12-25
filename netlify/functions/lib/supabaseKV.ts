@@ -111,6 +111,16 @@ export function supabaseKV(opts: SupabaseKVOptions): KV {
       );
       return (data ?? []).length === 1;
     },
+    async setTextIfNew(k, v) {
+      const data = check(
+        "conditional write",
+        k,
+        await table()
+          .upsert({ namespace: ns, key: k, value: v, is_bytes: false }, { onConflict: "namespace,key", ignoreDuplicates: true })
+          .select("key"),
+      );
+      return (data ?? []).length === 1;
+    },
     async getBytes(k) {
       // The row says whether the object exists, so Storage's not-found errors never need parsing.
       const r = await row(k);

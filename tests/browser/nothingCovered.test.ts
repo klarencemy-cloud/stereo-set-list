@@ -16,6 +16,9 @@ const SCREENS = [
   { screen: "computer", width: 1280, height: 800 },
 ];
 
+const REHEARSAL_ROW = '::-p-xpath(.//button[contains(., "Made Up Rehearsal")])';
+const STATUS = "Added 13 events, up to 19 March.";
+
 let app: Awaited<ReturnType<typeof startApp>>;
 let browser: Browser;
 let context: BrowserContext;
@@ -249,6 +252,106 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(small).toBe(0);
   });
 
+  const today = () => press('.cal-day[aria-current="date"]');
+  const rehearsal = () => press(`.action-sheet ${REHEARSAL_ROW}`);
+  it.each<{ what: string; path?: string; ready: string; opens?: () => Promise<void>; inside?: string; shows: string[] }>([
+    { what: "the calendar's month", ready: ".cal-month", shows: ["Calendar", "New event", "Month", "List", "Today", "Next month", "Edit categories"] },
+    { what: "the calendar's list", ready: ".cal-month", opens: () => press(button("List")), shows: ["New event", "Month", "Show past", "Made Up Photos", "Edit categories"] },
+    { what: "a full day of the calendar", ready: ".cal-month", opens: today, inside: ".action-sheet", shows: ["Made Up Photos", "New event on this day", "Close"] },
+    {
+      what: "an event's details",
+      ready: ".cal-month",
+      opens: async () => {
+        await today();
+        await rehearsal();
+        await page.waitForSelector(".cal-facts");
+      },
+      inside: ".action-sheet",
+      shows: ["Rehearsal", "A Made Up Studio In A Very Long Street 123", "Edit", "Delete", "Close"],
+    },
+    {
+      what: "deleting an event",
+      ready: ".cal-month",
+      opens: async () => {
+        await today();
+        await rehearsal();
+        await press(button("Delete"));
+        await page.waitForSelector("::-p-text(This cannot be undone)");
+      },
+      inside: ".action-sheet",
+      shows: ["Delete", "Cancel"],
+    },
+    { what: "a new event", path: "/calendar/new", ready: ".event-main", shows: ["Close without saving", "Save event", "Title", "Date", "LOCATION", "NOTES"] },
+    { what: "an event with its time wheel open", path: "/calendar/new", ready: ".event-main", opens: () => press('[aria-label^="Ends: "]'), shows: ["Starts: 19:00", "No end", "LOCATION"] },
+    { what: "an event's open category menu", path: "/calendar/new", ready: ".event-main", opens: () => press(".event-category"), inside: ".event-menu", shows: ["Rehearsal", "Recording", "Add a category"] },
+    {
+      what: "an event with a category being added",
+      path: "/calendar/new",
+      ready: ".event-main",
+      opens: async () => {
+        await press(".event-category");
+        await press(".event-menu .add");
+      },
+      shows: ["Name of the new category", "Cancel", "Save event"],
+    },
+    { what: "Categories", path: "/calendar/categories", ready: ".category-row", shows: ["Calendar", "Add a category"] },
+    { what: "changing a category", path: "/calendar/categories", ready: ".category-row", opens: () => press(".category-row"), inside: ".action-sheet", shows: ["Name", "Save", "Delete category", "Cancel"] },
+    {
+      what: "deleting a category in use",
+      path: "/calendar/categories",
+      ready: ".category-row",
+      opens: async () => {
+        await press(".category-row");
+        await press(button("Delete category"));
+      },
+      inside: ".action-sheet",
+      shows: ["Move events and delete", "Cancel"],
+    },
+    { what: "a new gig with its time wheel open", path: "/", ready: ".next-gig", opens: () => press(button("New gig")).then(() => press(".time-field")), shows: ["Start time: 19:00", "Remove time"] },
+  ])("$what", async ({ path = "/calendar", ready, opens, inside = "main", shows }) => {
+    await open(path);
+    await page.waitForSelector(ready);
+    await opens?.();
+    await page.waitForSelector(inside);
+    const { checked, problems } = await look(inside === "main" ? undefined : inside);
+    expect(problems).toEqual([]);
+    for (const name of shows) expect(checked.join("\n")).toContain(name);
+    expect(await sideways()).toBe(0);
+    expect(await spilling(inside)).toEqual([]);
+    expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
+  });
+
+  it("the calendar's month, with each bar and its time whole within its day", async () => {
+    await open("/calendar");
+    await page.waitForSelector(".cal-bar-time");
+    const cut = await page.$$eval(".cal-bar, .cal-bar-time, .cal-more", (parts) =>
+      parts
+        .filter((part) => {
+          const { width, right, bottom } = part.getBoundingClientRect();
+          const day = part.closest(".cal-day")!.getBoundingClientRect();
+          return !width || right > day.right + 1 || bottom > day.bottom + 1;
+        })
+        .map((part) => part.textContent),
+    );
+    expect(cut).toEqual([]);
+  });
+
+  // A phone on its side has no room for the days, those words and Now playing.
+  const saysOver = [{ over: "the calendar", plays: false }, ...(height > 500 ? [{ over: "the calendar and Now playing", plays: true }] : [])];
+  it.each(saysOver)("$over, while it says what was just done", async ({ plays }) => {
+    if (plays) await playRecording();
+    else await open("/tracks");
+    // As the event form does after saving.
+    await page.evaluate((status) => {
+      history.pushState({ usr: { status }, key: "made-up", idx: 1 }, "", "/calendar");
+      dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    }, STATUS);
+    await page.waitForSelector(`::-p-text(${STATUS})`);
+    const { checked, problems } = await look();
+    expect(problems).toEqual([]);
+    expect(checked).toEqual(expect.arrayContaining([STATUS, "New event", ...(plays ? ["Mute"] : [])]));
+  });
+
   const OWNER = { name: UNBROKEN_NAME, role: "owner" } as const;
   const ADMIN = { role: "admin", cover: "square" } as const;
   const pressRow = (title: string) => press(`::-p-xpath(//main//button[contains(., "${title}")])`);
@@ -332,6 +435,61 @@ describe("Continue, after losing access", () => {
     });
     expect(await continueAndCount()).toBe(1);
     expect(await page.$(".access-bar")).not.toBeNull();
+  });
+});
+
+describe("the calendar's list", () => {
+  const scrolled = () => page.evaluate(() => Math.round(scrollY));
+  const scrollBy = (y: number) => page.evaluate((y) => void window.scrollBy(0, y), y);
+  const shownMonth = () => page.$eval(".cal-nav h2", (h) => h.textContent);
+
+  beforeEach(async () => {
+    await page.setViewport({ width: 375, height: 667, isMobile: true, hasTouch: true });
+    await open("/calendar");
+    await press(button("List"));
+    await page.waitForSelector(".cal-list");
+  });
+
+  it("is where it was left after opening a gig and coming back", async () => {
+    await press(button("Show past"));
+    await scrollBy(120);
+    await settled();
+    const left = await scrolled();
+    expect(left).toBeGreaterThan(0);
+    // Not with a press by Puppeteer, which may scroll first.
+    await page.$eval('a.cal-item[href^="/gigs/"]', (row) => (row as HTMLElement).click());
+    await page.waitForFunction(() => location.pathname.startsWith("/gigs/"));
+    await settled();
+    await page.goBack();
+    await page.waitForSelector(".cal-list");
+    await settled();
+    expect(await scrolled()).toBe(left);
+  });
+
+  it("keeps its bar in sight, and the month opens at the one the list was at", async () => {
+    const months = await page.$$eval("[data-month] h2", (all) => all.map((h) => h.textContent));
+    expect(months.length).toBeGreaterThan(2);
+    await page.$$eval("[data-month]", (all) => window.scrollTo(0, all[1].getBoundingClientRect().top + scrollY - 60));
+    await settled();
+    expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(0);
+    await page.$$eval(".cal-switch button", (all) => (all[0] as HTMLElement).click());
+    await page.waitForSelector(".cal-month");
+    expect(await shownMonth()).toBe(months[1]);
+  });
+
+  it("opens at the month that was showing", async () => {
+    await press(button("Month"));
+    await press(button("Next month"));
+    await press(button("Next month"));
+    const month = await shownMonth();
+    await press(button("List"));
+    await page.waitForSelector(".cal-list");
+    await settled();
+    const top = await page.evaluate((month) => {
+      const heading = [...document.querySelectorAll("[data-month] h2")].find((h) => h.textContent === month)!;
+      return heading.getBoundingClientRect().top - document.querySelector(".cal-tools")!.getBoundingClientRect().bottom;
+    }, month);
+    expect(Math.abs(top)).toBeLessThan(12);
   });
 });
 

@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { routeParts } from "../../netlify/functions/lib/http";
 
 // Every function stands behind the checks in lib/access.ts: inHq for a band's own data, loggedIn for the rest. They also
 // open the storage, which STORAGE_BACKEND picks through storeKV(). A function that exported its handler bare would answer
@@ -17,6 +18,17 @@ it("every function is behind the login or membership check", () => {
   const checked = functions.filter(({ name }) => !OWN_CHECKS.includes(name));
   expect(checked.map(({ name }) => name)).toEqual(expect.arrayContaining(["covers.ts", "gigs.ts", "songs.ts", "tracks.ts"])); // the scan really found them
   expect(checked.filter(({ source }) => !CHECKED.test(source)).map(({ name }) => name)).toEqual([]);
+});
+
+it("a band's own data is found at its HQ's address", () => {
+  const resources = functions
+    .filter(({ source }) => source.includes("export default inHq("))
+    .flatMap(({ source }) => [...source.matchAll(/"\/api\/hq\/:hqId\/(\w+)/g)].map(([, resource]) => resource));
+  expect(resources).toEqual(expect.arrayContaining(["songs", "events", "categories"])); // the scan really found them
+  for (const resource of resources) {
+    const parts = routeParts(new Request(`https://band.test/api/hq/h1/${resource}/abc`));
+    expect([resource, parts]).toEqual([resource, ["abc"]]);
+  }
 });
 
 it("a band's own data is behind the membership check", () => {

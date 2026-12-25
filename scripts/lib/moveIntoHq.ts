@@ -2,13 +2,14 @@ import type { HqRecord } from "../../netlify/functions/lib/hqs";
 import type { KV } from "../../netlify/functions/lib/kv";
 import { HQS } from "../../netlify/functions/lib/keys";
 import { readJson } from "../../netlify/functions/lib/records";
-import { BAND_PREFIXES, kindOfKey, UUID } from "../../netlify/functions/lib/repo";
+import { UUID } from "../../netlify/functions/lib/checks";
+import { BAND_PREFIXES, kindOfKey } from "../../netlify/functions/lib/repo";
 import { hqDataPrefix, scopedKV } from "../../netlify/functions/lib/scopedKV";
 import { mirrorStore, type MirrorReport, type MirrorSource } from "./mirror";
 
 const START_AGAIN = "The originals are untouched: create a new HQ and move into that";
 
-const WHAT: Record<string, string> = { "songs/": "a song", "gigs/": "a gig", "tracks/": "a recording", "covers/": "a cover photo", "audio/": "part of a recording" };
+const WHAT: Record<string, string> = { "songs/": "a song", "gigs/": "a gig", "tracks/": "a recording", "covers/": "a cover photo", "audio/": "part of a recording", "events/": "an event", "categories/": "the categories" };
 
 /**
  * Copies the data of the band that used the site before it had HQs (at the top of the store) into the HQ `hqId`, ids and

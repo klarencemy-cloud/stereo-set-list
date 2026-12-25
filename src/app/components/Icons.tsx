@@ -238,6 +238,65 @@ export function PeopleIcon(p: IconProps) {
   );
 }
 
+export function TicketIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z" />
+      <path d="M14 6v12" />
+    </Icon>
+  );
+}
+
+export function PinIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.500 7 12 7 12z" />
+      <circle cx="12" cy="9" r="2.500" />
+    </Icon>
+  );
+}
+
+export function ClockIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </Icon>
+  );
+}
+
+export function ListIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+    </Icon>
+  );
+}
+
+export function TrashIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6" />
+    </Icon>
+  );
+}
+
+export function UpDownIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />
+    </Icon>
+  );
+}
+
+export function DotIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <circle cx="12" cy="12" r="4" fill="currentColor" />
+    </Icon>
+  );
+}
+
 export function CopyIcon(p: IconProps) {
   return (
     <Icon {...p}>

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { makeCategoriesHandler, makeEventsHandler } from "../../netlify/functions/calendar";
 import { makeGigsHandler } from "../../netlify/functions/gigs";
 import { memoryKV } from "../../netlify/functions/lib/kv";
 import { makeRepo } from "../../netlify/functions/lib/repo";
@@ -65,6 +66,8 @@ async function setup() {
     songs: makeSongsHandler(repo),
     gigs: makeGigsHandler(repo),
     tracks: makeTracksHandler(repo),
+    events: makeEventsHandler(repo),
+    categories: makeCategoriesHandler(repo),
   };
   const server = (req: Request) => handlers[new URL(req.url).pathname.split("/")[4]](req);
 
@@ -77,6 +80,10 @@ async function setup() {
   const setlist = [song.id, recordingSong.id].map((songId) => ({ type: "song" as const, songId, note: "" }));
   const gig = await repo.createGig({ name: "Gig", date: "2026-12-31", setlist });
   const otherGig = await repo.createGig({ name: "Other gig", date: "2027-01-01", setlist: [] });
+
+  const [category, otherCategory] = await repo.listCategories();
+  const eventInput = { title: "Event", categoryId: category.id, date: "2026-12-31", start: "", end: "", location: "", notes: "" };
+  const [event] = await repo.createEvents(eventInput);
 
   /** Paths the app asked for since this was last emptied. */
   const asked: string[] = [];
@@ -93,6 +100,8 @@ async function setup() {
   const nameOf: Record<string, string> = {
     "/api/hq/h1/songs": "songs list",
     "/api/hq/h1/gigs": "gigs list",
+    "/api/hq/h1/events": "events list",
+    "/api/hq/h1/categories": "categories list",
     [`/api/hq/h1/songs/${song.id}`]: "song",
     [`/api/hq/h1/songs/${otherSong.id}`]: "other song",
     [`/api/hq/h1/songs/${recordingSong.id}`]: "recording's song",
@@ -105,6 +114,8 @@ async function setup() {
     Promise.all([
       loadList("songs"),
       loadList("gigs"),
+      loadList("events"),
+      loadList("categories"),
       ...[song, otherSong, recordingSong].map((s) => loadSong(s.id).catch(() => {})),
       ...[gig, otherGig].map((g) => loadGig(g.id).catch(() => {})),
     ]);
@@ -121,7 +132,7 @@ async function setup() {
   };
 
   return {
-    repo, song, recording, unfinished, gig,
+    repo, song, recording, unfinished, gig, event, eventInput, category, otherCategory,
     /** Copies the worker no longer hands out as they were: marked, gone, or replaced by the server's answer. */
     workerOutdated: () => which(async (p) => isMarked(p) || (await textOf(p)) !== before.get(p)),
     /** Copies that differ from what the server says now, with nothing to show for it. */
@@ -178,6 +189,25 @@ const CHANGES: Row[] = [
     outdated: ["gig", "gigs list"],
   },
   { change: "deleteGig", run: ({ gig }) => api.deleteGig(gig.id), outdated: ["gig", "gigs list"] },
+  { change: "createEvents", run: ({ eventInput }) => api.createEvents({ ...eventInput, weeks: 1 }), outdated: ["events list"] },
+  { change: "updateEvent", run: ({ event }) => api.updateEvent(event.id, { title: "Renamed" }, event.updatedAt), outdated: ["events list"] },
+  {
+    change: "updateEvent",
+    when: " when a bandmate saved first (409)",
+    run: async ({ repo, event }) => {
+      await repo.updateEvent(event.id, { title: "Their title" });
+      await expect(api.updateEvent(event.id, { title: "Renamed" }, event.updatedAt)).rejects.toMatchObject({ status: 409 });
+    },
+    outdated: ["events list"],
+  },
+  { change: "deleteEvent", run: ({ event }) => api.deleteEvent(event.id), outdated: ["events list"] },
+  { change: "createCategory", run: () => api.createCategory({ name: "New", colour: "pink" }), outdated: ["categories list"] },
+  { change: "updateCategory", run: ({ category }) => api.updateCategory(category.id, { name: "Renamed" }, category.updatedAt), outdated: ["categories list"] },
+  {
+    change: "deleteCategory",
+    run: ({ category, otherCategory }) => api.deleteCategory(category.id, otherCategory.id),
+    outdated: ["categories list", "events list"],
+  },
   {
     change: "createTrack",
     run: () => api.createTrack("New", 3),
@@ -196,7 +226,7 @@ const CHANGES: Row[] = [
 
 /** The methods of api.ts that change nothing this phone keeps a copy of. */
 const NOT_CHANGES: (keyof typeof api)[] = [
-  "listSongs", "getSong", "lookupVideo", "listGigs", "getGig", "uploadCover", "getCover",
+  "listSongs", "getSong", "lookupVideo", "listGigs", "getGig", "listEvents", "listCategories", "uploadCover", "getCover",
   "listTracks", "getTrack", "getTrackPart", "importSong", "readPlaylist",
   // People, logins, HQs and invites are never kept. What they make this phone forget: tests/sw/forget.test.ts.
   "me", "saveMe", "deleteMe", "auth", "hq", "invites",
