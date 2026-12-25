@@ -218,6 +218,8 @@ it("a page left for another site comes back as it was, for the same person", asy
   await phoneOf(PERSON);
   await open("/songs");
   await page.locator('input[type="search"]').fill("typed");
+  // As pressing a link does. Chrome sometimes doesn't keep a page in memory when a text box on it still had the focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await open("/api/auth/google");
   loads = [];
   expect(await goBack()).toBe("/songs");

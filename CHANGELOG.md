@@ -2,6 +2,14 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: A new look, part 1
+
+### Changed
+
+- **New letters and new colours on every page**, on a phone and on a computer, in light and in dark. Pages keep their layout and everything works as before. The shapes of buttons, cards and menus follow in the next parts.
+- **The letters come with the site**, so they show with no signal too.
+- **Chord sheets, Stage's slides and floor sheets keep their own letters**, so every chord stays above its word.
+
 ## Unreleased: A playlist that doesn't fit
 
 ### Fixed

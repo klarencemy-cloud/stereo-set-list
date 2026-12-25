@@ -46,3 +46,12 @@ const rules = parse(readFileSync("src/app/styles.css", "utf8").replace(/\/\*[\s\
 export function styleOf(selector: string, media = ""): Record<string, string> {
   return Object.assign({}, ...rules.filter((r) => r.media === media && r.selectors.includes(selector)).map((r) => r.declarations));
 }
+
+/** What a value comes to: "var(--x)" as what --x is among `vars`, following a variable that names another one. */
+export function valueOf(value: string, vars = styleOf(":root")): string {
+  const name = value?.match(/^var\((--[\w-]+)\)$/)?.[1];
+  return name ? valueOf(vars[name], vars) : value;
+}
+
+/** Every rule of styles.css, in order. */
+export const allRules: readonly Rule[] = rules;

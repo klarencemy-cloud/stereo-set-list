@@ -23,7 +23,7 @@ export async function pictureOf(el: HTMLElement, size: { width: number; height: 
     pixelRatio: Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1),
     quality: JPEG_QUALITY,
     backgroundColor: getComputedStyle(el).backgroundColor,
-    // Stage uses the device's own fonts: nothing to fetch, which also keeps it working offline.
+    // What the PDF shows of Stage is in the device's own fonts: nothing to fetch, which also keeps it working offline.
     skipFonts: true,
   });
 }

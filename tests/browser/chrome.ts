@@ -1,5 +1,13 @@
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import { inject } from "vitest";
 import { HQ_ID, PERSON } from "./server";
+
+declare module "vitest" {
+  export interface ProvidedContext {
+    /** What the phone is set to. The checks run once for each (vitest.browser.workspace.ts). */
+    look: "light" | "dark";
+  }
+}
 
 /**
  * The Chrome on this computer. `remembersPages`: keeps a page that was left in memory, for Back, as it does for people.
@@ -23,6 +31,8 @@ export async function newPhone(browser: Browser) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
+  // Never what this computer itself is set to.
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: inject("look") }]);
   return { context, page };
 }
 

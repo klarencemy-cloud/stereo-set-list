@@ -8,6 +8,9 @@
     <link rel="icon" href="/logo-64.png" type="image/png" />
     <link rel="apple-touch-icon" href="/logo-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The service worker keeps for offline what this page names: the font has to be here, not only in styles.css. -->
+    <link rel="preload" as="font" type="font/woff2" href="/src/app/fonts/rubik-latin.woff2" crossorigin />
+    <link rel="prefetch" as="font" type="font/woff2" href="/src/app/fonts/rubik-latin-ext.woff2" crossorigin />
     <title>Stereo Set</title>
   </head>
   <body>

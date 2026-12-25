@@ -35,8 +35,6 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   ({ context, page } = await newPhone(browser));
-  // The same on every computer, whatever its own setting.
-  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
   await logIn(page);
   // No offline copies: every page comes from this run's build.
   await page.evaluateOnNewDocument(() => void Reflect.deleteProperty(Navigator.prototype, "serviceWorker"));

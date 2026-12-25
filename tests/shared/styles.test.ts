@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { styleOf } from "./stylesheet";
+import { allRules, styleOf, valueOf } from "./stylesheet";
 
 const px = (v: string | undefined) => {
   expect(v).toMatch(/^[\d.]+px$/);
@@ -15,7 +16,7 @@ describe("the floating song bar", () => {
 describe("boxes to type in", () => {
   // An iPhone zooms the page in on a box whose text is under 16px, and stays zoomed.
   it.each([".list-row.editing .setlist-note-edit .input", ".tuner-ref-input", ".stage-note-panel input"])("%s has text of 16px or more", (selector) => {
-    expect(px(styleOf(selector)["font-size"])).toBeGreaterThanOrEqual(16);
+    expect(px(valueOf(styleOf(selector)["font-size"]))).toBeGreaterThanOrEqual(16);
   });
 });
 
@@ -45,38 +46,83 @@ describe("room under a page while a band recording plays", () => {
   });
 });
 
-describe("text colours", () => {
-  type Rgb = number[];
-  const hex = (c: string): Rgb => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-  /** A colour such as rgba(0, 114, 163, 0.12) laid over `under`. */
-  function over(rgba: string, under: Rgb): Rgb {
-    const [r, g, b, a] = rgba.match(/[\d.]+/g)!.map(Number);
-    return [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
-  }
-  function luminance(c: Rgb): number {
-    const [r, g, b] = c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+describe("colours", () => {
+  const DARK = "(prefers-color-scheme: dark)";
+  const MODES = [["light", {}], ["dark", styleOf(":root", DARK)]] as const;
+
+  function luminance(hex: string): number {
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const [r, g, b] = rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
-  function contrast(a: Rgb, b: Rgb): number {
+  function contrast(a: string, b: string): number {
     const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (hi + 0.05) / (lo + 0.05);
   }
 
-  describe.each([
-    ["light", ""],
-    ["dark", "(prefers-color-scheme: dark)"],
-  ])("in %s mode", (_, media) => {
-    const vars = styleOf(":root", media);
-    const grounds = ["--bg", "--surface", "--raised"].map((name) => hex(vars[name]));
+  describe.each(MODES)("in %s mode", (mode, changed) => {
+    const vars = { ...styleOf(":root"), ...changed };
+    /** The colour this mode gives a value of the stylesheet, such as "var(--text)". */
+    function shown(value: string): string {
+      const colour = valueOf(value, vars);
+      expect(colour, value).toMatch(/^#[0-9a-f]{6}$/);
+      return colour;
+    }
+    const of = (name: string) => shown(`var(${name})`);
+    const GROUNDS = ["--bg", "--surface", "--raised"];
 
-    it("can be read (4.5:1) on every background", () => {
-      for (const ground of grounds) {
-        expect(contrast(hex(vars["--muted"]), ground)).toBeGreaterThanOrEqual(4.5);
-        // "In tune"
-        expect(contrast(hex(vars["--good"]), ground)).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(hex(vars["--key-text"]), over(vars["--key-bg"], ground))).toBeGreaterThanOrEqual(4.5);
-      }
+    it.each(["--text", "--muted", "--accent-ink", "--error", "--good"])("%s can be read as text (4.5:1) on every background", (name) => {
+      for (const ground of GROUNDS) expect(contrast(of(name), of(ground)), ground).toBeGreaterThanOrEqual(4.5);
     });
+
+    it("a key can be read on its chip", () => {
+      expect(contrast(of("--accent-ink"), of("--key-bg"))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("the band's yellow and blue are its own, with near-black text", () => {
+      expect([of("--brand-yellow"), of("--brand-blue"), of("--accent"), of("--accent-text")]).toEqual(["#fff200", "#99d9ea", "#fff200", "#1c1c1e"]);
+    });
+
+    it("the line around a button, box or chip can be seen (3:1)", () => {
+      for (const ground of ["--bg", "--surface"]) expect(contrast(of("--outline"), of(ground)), ground).toBeGreaterThanOrEqual(3);
+    });
+
+    it("Stage's chosen option can be told from the others (3:1), and read", () => {
+      const chosen = styleOf('.stage-panel .pill-split button[aria-pressed="true"]');
+      expect(contrast(shown(chosen.background), of("--surface"))).toBeGreaterThanOrEqual(3);
+      expect(contrast(shown(chosen.background), shown(chosen.color))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each([".audio-card-close", ".audio-card-mute"])("%s changes colour under a mouse", (selector) => {
+      expect(shown(styleOf(`${selector}:hover`).background)).not.toBe(shown(styleOf(".audio-card").background));
+    });
+
+    it("the browser's own bar has the page's colour", () => {
+      const tag = readFileSync("index.html", "utf8").match(new RegExp(`<meta name="theme-color" content="(#[0-9a-f]{6})" media="\\(prefers-color-scheme: ${mode}\\)"`));
+      expect(tag?.[1]).toBe(of("--bg"));
+    });
+  });
+
+  it("are written once, as variables: only paper and the Stage slides, the same in light and dark, have their own", () => {
+    const paperOrSlide = /^(:root|\.pe-(page|active-page)|\.print-|\.stage-view|html[.:].*print-|body.*print-)/;
+    const own = allRules
+      .filter((r) => !r.selectors.every((s) => paperOrSlide.test(s)))
+      .filter((r) => Object.values(r.declarations).some((v) => /#[0-9a-f]{3,8}\b|rgba?\(/i.test(v)))
+      .map((r) => r.selectors.join(", "));
+    expect(own).toEqual([]);
+  });
+
+  it.each(["confirm-sign-up", "reset-password"])("are the main button's in the email %s too, which can't use variables", (name) => {
+    const button = readFileSync(`supabase/templates/${name}.html`, "utf8").match(/<td [^>]*bgcolor="([^"]*)" style="([^"]*)">\s*<a [^>]*style="([^"]*)"/);
+    const yellow = valueOf("var(--accent)");
+    expect(button?.[1]).toBe(yellow);
+    expect(button?.[2]).toContain(`background-color:${yellow};border:1px solid ${valueOf("var(--accent-line)")};`);
+    expect(button?.[3]).toContain(`color:${valueOf("var(--accent-text)")};`);
+  });
+
+  it("are the same for text of the same size: 12 to 20px is a variable too", () => {
+    const written = allRules.filter((r) => /^(1[2-9]|20)px$|rem$/.test(r.declarations["font-size"] ?? ""));
+    expect(written.map((r) => r.selectors.join(", "))).toEqual([]);
   });
 
   it("aren't faded further: Start of set and End of set", () => {
