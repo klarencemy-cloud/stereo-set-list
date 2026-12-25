@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { matchesSearch } from "../../shared/songSearch";
 import type { SongSummary } from "../../shared/types";
 import { shownBandKey } from "./useSpelling";
 
@@ -15,8 +16,7 @@ export default function AddSongsPicker({ songs, busy, onAdd }: Props) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
 
-  const q = query.trim().toLowerCase();
-  const shown = songs.filter((s) => !q || s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q));
+  const shown = songs.filter((s) => matchesSearch(s, query));
 
   function toggle(id: string) {
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));

@@ -5,6 +5,7 @@ import { usePageTitle } from "../components/usePageTitle";
 import { shownBandKey } from "../components/useSpelling";
 import { ChevronRightIcon, PlusIcon, SearchIcon } from "../components/Icons";
 import { SongsSkeleton } from "../components/Skeleton";
+import { matchesSearch } from "../../shared/songSearch";
 import type { SongSummary } from "../../shared/types";
 
 const FILTERS = [
@@ -22,10 +23,9 @@ export default function SongsPage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
 
-  const q = query.trim().toLowerCase();
   const keep = FILTERS.find((f) => f.key === filter)!.keep;
   const shown = (songs ?? [])
-    .filter((s) => !q || s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q))
+    .filter((s) => matchesSearch(s, query))
     .filter(keep)
     .sort((a, b) => a.title.localeCompare(b.title));
 

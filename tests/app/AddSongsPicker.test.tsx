@@ -23,6 +23,13 @@ describe("AddSongsPicker", () => {
     expect(screen.getByRole("checkbox", { name: "Gamma — A" })).toBeInTheDocument();
   });
 
+  it('finds "Señorita" when "senorita" is typed', () => {
+    render(<AddSongsPicker songs={[mk("s1", "Alpha"), mk("s2", "Se\u00f1orita")]} busy={false} onAdd={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "senorita" } });
+    expect(screen.getByRole("checkbox", { name: "Se\u00f1orita — A" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Alpha — A" })).not.toBeInTheDocument();
+  });
+
   it("adds the ticked songs in the order they were ticked", () => {
     const { onAdd } = setup();
     fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — A" }));
