@@ -136,6 +136,33 @@ describe("GigPage playlist import", () => {
     expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled();
   });
 
+  it("adds nothing while the ticked songs don't fit in the setlist, and says how many do", async () => {
+    // Alpha and Beta are in the setlist, with 96 other songs: room for two more.
+    const others = Array.from({ length: 96 }, (_, i) => mk(`o${i}`, `Other ${i}`, "C"));
+    mocked.listSongs.mockResolvedValue([...songs, ...others]);
+    mocked.getGig.mockResolvedValue({ ...gig, setlist: sl("s1", "s2", ...others.map((s) => s.id)) });
+    mocked.importSongs.mockResolvedValue([songs[2], newSong]);
+    await openAndLoad([
+      { title: "Alpha", artist: "A" },
+      { title: "Gamma", artist: "A" },
+      { title: "Yellow", artist: "Coldplay" },
+      { title: "Clocks", artist: "Coldplay" },
+    ]);
+    const box = (text: string) => within(screen.getByText(text).closest("label")!).getByRole("checkbox");
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 songs" }));
+    expect(mocked.importSongs).not.toHaveBeenCalled();
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+    expect(screen.getByText("Only 2 more songs fit in this setlist. Untick 1 song to go on.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add 3 songs" })).toBeDisabled();
+    for (const text of ["Gamma — A", "Yellow — Coldplay", "Clocks — Coldplay"]) expect(box(text)).toBeChecked();
+
+    fireEvent.click(box("Clocks — Coldplay"));
+    expect(screen.queryByText(/to go on/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
+    expect(mocked.importSongs).toHaveBeenCalledWith([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }]);
+  });
+
   it("keeps the panel when the songs can't be imported", async () => {
     mocked.importSongs.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
     await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);

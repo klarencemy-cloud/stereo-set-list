@@ -2,6 +2,12 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: A playlist that doesn't fit
+
+### Fixed
+
+- **A playlist that takes a setlist over 100 songs adds nothing until it fits.** Before, the setlist was refused but the playlist's songs were already in Songs. Now Import Playlist and New gig say how many songs fit and how many to untick, and your ticks stay.
+
 ## Unreleased: Small fixes
 
 ### Fixed

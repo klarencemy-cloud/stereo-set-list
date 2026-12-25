@@ -19,7 +19,7 @@ import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
 import { loadGigAndSongs, loadSong, peekGig, peekGigAndSongs, rememberGig } from "../songCache";
 import { peekList, refreshList } from "../listCache";
-import { setlistOf, songIdsOf } from "../../shared/setlist";
+import { setlistOf, songIdsOf, songsThatFit } from "../../shared/setlist";
 import { usePanelFocus } from "../components/usePanelFocus";
 import { usePageTitle } from "../components/usePageTitle";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
@@ -121,6 +121,7 @@ export default function GigPage() {
   const byId = new Map(songs.map((s) => [s.id, s]));
   const items = setlist.filter((item) => item.type === "break" || byId.has(item.songId));
   const ids = songIdsOf(items);
+  const canAddTicked = ticked.length > 0 && ticked.length <= songsThatFit(setlist);
 
   // The editor works on a draft: nothing is saved until Save setlist, and Cancel throws the draft away.
   const editorItems = draft ?? setlist;
@@ -178,7 +179,7 @@ export default function GigPage() {
 
   /** Adds the ticked playlist tracks to the end of the setlist; the panel stays open until it saved. */
   async function addFromPlaylist() {
-    if (ticked.length === 0 || importBusy || shown.saving) return;
+    if (!canAddTicked || importBusy || shown.saving) return;
     setImportBusy(true);
     setError("");
     try {
@@ -397,7 +398,7 @@ export default function GigPage() {
         <section className="playlist-panel" aria-label="Import Playlist">
           <PlaylistImport
             songs={songs}
-            inSetlist={new Set(ids)}
+            setlist={setlist}
             onTicked={setTicked}
             onCover={setPlaylistCover}
             disabled={importBusy || shown.saving}
@@ -409,7 +410,7 @@ export default function GigPage() {
             <button
               type="button"
               className="btn primary"
-              disabled={importBusy || shown.saving || ticked.length === 0}
+              disabled={importBusy || shown.saving || !canAddTicked}
               onClick={addFromPlaylist}
             >
               {ticked.length === 0 ? "Add songs" : `Add ${ticked.length} ${ticked.length === 1 ? "song" : "songs"}`}

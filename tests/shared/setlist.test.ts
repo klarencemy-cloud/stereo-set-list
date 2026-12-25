@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromSongIds, itemKey, moveItem, reorderByKeys, setlistOf, songIdsOf } from "../../src/shared/setlist";
+import { fromSongIds, itemKey, moveItem, reorderByKeys, setlistOf, songIdsOf, songsThatFit } from "../../src/shared/setlist";
 import type { SetlistItem } from "../../src/shared/types";
 
 const song = (songId: string, note?: string): SetlistItem =>
@@ -18,6 +18,20 @@ describe("setlistOf", () => {
 
   it("is empty for a gig with neither", () => {
     expect(setlistOf({})).toEqual([]);
+  });
+});
+
+describe("songsThatFit", () => {
+  const songs = (n: number) => Array.from({ length: n }, (_, i) => song(`s${i}`));
+  const breaks = (n: number) => Array.from({ length: n }, (_, i) => brk(`b${i}`, "Break"));
+
+  it.each([
+    { what: "an empty setlist", items: [], fits: 100 },
+    { what: "songs and a few breaks, which take no song's room", items: [...songs(97), ...breaks(3)], fits: 3 },
+    { what: "a full setlist", items: songs(100), fits: 0 },
+    { what: "so many breaks that the 150 items run out first", items: [...songs(80), ...breaks(60)], fits: 10 },
+  ])("counts the room in $what", ({ items, fits }) => {
+    expect(songsThatFit(items)).toBe(fits);
   });
 });
 

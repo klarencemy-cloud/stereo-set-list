@@ -18,7 +18,11 @@ import { gigSongIds, songCountText } from "../components/gigSongs";
 import { stageEntry } from "../components/songInGig";
 import { ChevronRightIcon, MonitorIcon, PlusIcon } from "../components/Icons";
 import type { PlaylistTrack } from "../../shared/playlist";
-import type { Gig, GigInput, SongSummary } from "../../shared/types";
+import { songsThatFit } from "../../shared/setlist";
+import type { Gig, GigInput, SetlistItem, SongSummary } from "../../shared/types";
+
+/** The setlist a new gig starts with. */
+const EMPTY_SETLIST: SetlistItem[] = [];
 
 export default function GigsPage() {
   usePageTitle("Gigs");
@@ -40,6 +44,7 @@ export default function GigsPage() {
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverError, setCoverError] = useState("");
   const [showPast, setShowPast] = useState(false);
+  const tooManyTicked = showPlaylist && ticked.length > songsThatFit(EMPTY_SETLIST);
   const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
 
   function openPlaylist() {
@@ -54,7 +59,7 @@ export default function GigsPage() {
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    if (saving || reading) return;
+    if (saving || reading || tooManyTicked) return;
     if (!name.trim() || !date) {
       setFormError("Enter a name and a date.");
       return;
@@ -122,14 +127,14 @@ export default function GigsPage() {
           </label>
           <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />
           {showPlaylist ? (
-            <PlaylistImport songs={allSongs ?? []} onTicked={setTicked} onCover={setPlaylistCover} disabled={saving} />
+            <PlaylistImport songs={allSongs ?? []} setlist={EMPTY_SETLIST} onTicked={setTicked} onCover={setPlaylistCover} disabled={saving} />
           ) : (
             <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
           )}
           {formError && <p className="error" role="alert">{formError}</p>}
           <div className="row">
             <button type="button" className="btn" disabled={saving} onClick={() => setCreating(false)}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={saving || reading}>Create gig</button>
+            <button type="submit" className="btn primary" disabled={saving || reading || tooManyTicked}>Create gig</button>
           </div>
         </form>
       )}
