@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
-import { useList } from "../listCache";
+import { changeList, useList, withRowIfThere, withoutRow } from "../listCache";
 import { downloadTrack, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 import { usePageTitle } from "../components/usePageTitle";
@@ -11,7 +11,7 @@ import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icon
 
 export default function TracksPage() {
   usePageTitle("Original Songs");
-  const { list: tracks, setList: setTracks, error: loadError, reload } = useList("tracks");
+  const { list: tracks, error: loadError, reload } = useList("tracks");
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -38,11 +38,12 @@ export default function TracksPage() {
     setUploading(true);
     setProgress(0);
     try {
-      await uploadTrack(file, title.trim(), setProgress);
+      const track = await uploadTrack(file, title.trim(), setProgress);
       setTitle("");
       setFile(null);
       autoTitle.current = "";
       if (fileInput.current) fileInput.current.value = "";
+      changeList("tracks", (rows) => [track, ...withoutRow(rows, track.id)]);
       await reload();
     } catch (err) {
       setUploadError((err as Error).message);
@@ -76,7 +77,7 @@ export default function TracksPage() {
     setError("");
     try {
       const updated = await api.updateTrack(t.id, draft.trim());
-      setTracks((list) => (list ?? []).map((x) => (x.id === t.id ? { ...x, title: updated.title } : x)));
+      changeList("tracks", (rows) => withRowIfThere(rows, updated));
       player.retitle(t.id, updated.title);
       setRenamingId("");
     } catch (err) {
@@ -102,6 +103,7 @@ export default function TracksPage() {
     try {
       await api.deleteTrack(t.id);
       if (player.now?.trackId === t.id) player.stop();
+      changeList("tracks", (rows) => withoutRow(rows, t.id));
       await reload();
     } catch (err) {
       setError((err as Error).message);

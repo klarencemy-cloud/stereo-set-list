@@ -3,10 +3,10 @@ import { render, screen, waitFor, fireEvent, within } from "@testing-library/rea
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
-  return { ...actual, api: { listTracks: vi.fn(), getTrackPart: vi.fn(), linkTrackSong: vi.fn(), deleteTrack: vi.fn(), updateTrack: vi.fn() } };
+  return { ...actual, api: { listTracks: vi.fn(), getTrackPart: vi.fn(), linkTrackSong: vi.fn(), deleteTrack: vi.fn(), updateTrack: vi.fn(), createTrack: vi.fn(), putTrackPart: vi.fn() } };
 });
 
-import { api } from "../../src/app/api";
+import { api, ApiError } from "../../src/app/api";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import TracksPage from "../../src/app/pages/TracksPage";
 import { clearLists } from "../../src/app/listCache";
@@ -215,6 +215,75 @@ describe("TracksPage song links", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("lyrics and chords"));
     confirm.mockRestore();
+  });
+});
+
+describe("TracksPage after a change", () => {
+  const NO_SIGNAL = new ApiError(0, "Can't reach the server.");
+  beforeEach(() => {
+    Object.values(mocked).forEach((f) => f.mockReset());
+    mocked.listTracks.mockResolvedValueOnce([{ ...track }]).mockRejectedValue(NO_SIGNAL);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows a new title at once after leaving and coming back", async () => {
+    mocked.updateTrack.mockResolvedValue({ ...track, title: "Better" });
+    const first = renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
+    fireEvent.change(screen.getByLabelText("Title for Demo Song"), { target: { value: "Better" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Better");
+    first.unmount();
+    renderPage();
+    expect(screen.getByText("Better")).toBeInTheDocument();
+    expect(screen.queryByText("Demo Song")).toBeNull();
+  });
+
+  it("takes a deleted recording away, also when the list can't be asked for again", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocked.deleteTrack.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
+    await waitFor(() => expect(mocked.listTracks).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Demo Song")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("puts an uploaded recording first, also when the list can't be asked for again", async () => {
+    mocked.createTrack.mockResolvedValue({ ...track, id: "t2", title: "Fresh take", uploadedParts: 0 });
+    mocked.putTrackPart.mockResolvedValue(undefined);
+    renderPage();
+    await screen.findByText("Demo Song");
+    fireEvent.click(screen.getByRole("button", { name: "Upload recording" }));
+    const file = new File(["abc"], "Fresh take.mp3", { type: "audio/mpeg" });
+    fireEvent.change(screen.getByLabelText("mp3 file (max 25 MB)"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    await waitFor(() => expect(mocked.listTracks).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByRole("button", { name: /^Play / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Play Fresh take", "Play Demo Song"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows an uploaded recording once on a page opened while its last part was on its way", async () => {
+    const fresh = { ...track, id: "t2", title: "Fresh take" };
+    let stored!: () => void;
+    mocked.createTrack.mockResolvedValue({ ...fresh, uploadedParts: 0 });
+    mocked.putTrackPart.mockReturnValue(new Promise<void>((resolve) => (stored = resolve)));
+    const left = renderPage();
+    await screen.findByText("Demo Song");
+    fireEvent.click(screen.getByRole("button", { name: "Upload recording" }));
+    const file = new File(["abc"], "Fresh take.mp3", { type: "audio/mpeg" });
+    fireEvent.change(screen.getByLabelText("mp3 file (max 25 MB)"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    await waitFor(() => expect(mocked.putTrackPart).toHaveBeenCalled());
+    left.unmount();
+    // The real upload calls make the saved list out of date.
+    clearLists();
+    mocked.listTracks.mockReset().mockResolvedValueOnce([fresh, { ...track }]).mockRejectedValue(NO_SIGNAL);
+    renderPage();
+    await screen.findByText("Fresh take");
+    stored();
+    await waitFor(() => expect(mocked.listTracks).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByRole("button", { name: /^Play / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Play Fresh take", "Play Demo Song"]);
   });
 });
 

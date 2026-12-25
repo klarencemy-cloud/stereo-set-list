@@ -7,7 +7,7 @@ import { isNextDay } from "../calendarItems";
 import type { CalendarState } from "../calendarPlace";
 import { changesOf, endProblem, firstEnd, formOf, inputOf, lastDate, newForm, withStart, type EventForm } from "../eventForm";
 import { formatDateNear, formatDayMonth, formatShortDate, todayISO } from "../formatDate";
-import { editList, loadFresh, replaceRow, useList, withRow } from "../listCache";
+import { changeList, loadFresh, useList, withRow, withRowIfThere } from "../listCache";
 import { failureOf } from "../noSignal";
 import { colourAs, freeColour } from "../components/CalendarBits";
 import CategoryFields from "../components/CategoryFields";
@@ -35,7 +35,7 @@ export default function EventFormPage() {
   const asked = (useLocation().state as CalendarState | null)?.show;
   // Looked at again when saving: the form can stay open past midnight.
   const [today, setToday] = useState(todayISO);
-  const { list: categories, setList: setCategories, edit: editCategories, error: categoriesError, reload: reloadCategories } = useList("categories");
+  const { list: categories, error: categoriesError, reload: reloadCategories } = useList("categories");
   const [form, setForm] = useState<EventForm | null>(() => (id ? null : newForm(asked && asked >= today ? asked : today)));
   const [start, setStart] = useState(form);
   const [loaded, setLoaded] = useState<CalendarEvent | null>(null);
@@ -68,9 +68,8 @@ export default function EventFormPage() {
     let alive = true;
     // Not saved copies: Save compares against the event and sends its version.
     Promise.all([loadFresh("events"), loadFresh("categories")]).then(
-      ([events, latest]) => {
+      ([events]) => {
         if (!alive) return;
-        setCategories(latest);
         const event = events.find((e) => e.id === id);
         if (event) show(event);
         else setLoadError(DELETED);
@@ -80,7 +79,7 @@ export default function EventFormPage() {
     return () => {
       alive = false;
     };
-  }, [id, attempt, setCategories]);
+  }, [id, attempt]);
 
   const dirty = !!newName?.trim() || JSON.stringify(form) !== JSON.stringify(start);
   const { allowNavigation } = useUnsavedChanges(dirty);
@@ -176,11 +175,13 @@ export default function EventFormPage() {
     if (loaded) {
       const changes = changesOf(input, loaded);
       if (Object.keys(changes).length === 0) return undefined;
-      replaceRow("events", await api.updateEvent(loaded.id, changes, loaded.updatedAt));
+      const saved = await api.updateEvent(loaded.id, changes, loaded.updatedAt);
+      changeList("events", (events) => withRowIfThere(events, saved));
       return "Saved.";
     }
     const made = await api.createEvents({ ...input, weeks: boxes.weeks });
-    editList("events", (events) => [...events, ...made]);
+    // The calendar can be open by now, with a list that has them already.
+    changeList("events", (events) => made.reduce(withRow, events));
     return boxes.weeks
       ? `Added ${made.length} events, up to ${formatDayMonth(lastDate(boxes))}.`
       : `Added on ${formatShortDate(boxes.date)}.`;
@@ -250,7 +251,7 @@ export default function EventFormPage() {
               problem={newProblem}
               onName={changeNewName}
               onAdded={(made, stillOpen) => {
-                editCategories((rows) => withRow(rows, made));
+                changeList("categories", (rows) => withRow(rows, made));
                 if (!stillOpen) return;
                 change({ categoryId: made.id });
                 closeNew();

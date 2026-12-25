@@ -135,6 +135,49 @@ describe("CategoriesPage", () => {
     expect(screen.queryByRole("button", { name: /^Rehearsal/ })).toBeNull();
   });
 
+  it("says once that there is no signal", async () => {
+    open();
+    fireEvent.click(await row("Recording"));
+    press("Delete category");
+    const noSignal = new ApiError(0, "Can't reach the server. Check your connection.");
+    for (const fn of Object.values(mocked)) fn.mockRejectedValue(noSignal);
+    press("Delete category");
+    await waitFor(() => expect(mocked.listEvents).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.getAllByRole("alert", { hidden: true })).toHaveLength(1);
+    expect(sheet().getByRole("alert")).toBeInTheDocument();
+  });
+
+  it("counts the moved events for their new category, also when they can't be asked for again", async () => {
+    mocked.deleteCategory.mockResolvedValue(undefined);
+    mocked.listCategories.mockResolvedValue([{ ...REHEARSAL, id: "c0", name: "Other" }, REHEARSAL, RECORDING]);
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    press("Delete category");
+    fireEvent.click(sheet().getByRole("radio", { name: "Recording" }));
+    mocked.listEvents.mockRejectedValue(new ApiError(0, "Can't reach the server."));
+    press("Move events and delete");
+    await screen.findByText("Deleted Rehearsal. 2 events moved to Recording.");
+    expect(await row("Recording")).toHaveTextContent("2 events");
+    expect(await row("Other")).toHaveTextContent("Not used yet");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("moves an event whose own category is unknown along with those of the one it shows as", async () => {
+    mocked.deleteCategory.mockResolvedValue(undefined);
+    mocked.listCategories.mockResolvedValue([REHEARSAL, { ...REHEARSAL, id: "c0", name: "Other" }, RECORDING]);
+    mocked.listEvents.mockResolvedValue([anEvent({ categoryId: "gone" }), anEvent({ id: "e2" })]);
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    press("Delete category");
+    fireEvent.click(sheet().getByRole("radio", { name: "Recording" }));
+    mocked.listEvents.mockRejectedValue(new ApiError(0, "Can't reach the server."));
+    press("Move events and delete");
+    await screen.findByText("Deleted Rehearsal. 2 events moved to Recording.");
+    expect(await row("Recording")).toHaveTextContent("2 events");
+    expect(await row("Other")).toHaveTextContent("Not used yet");
+  });
+
   it("deletes an unused one without asking where to", async () => {
     mocked.deleteCategory.mockResolvedValue(undefined);
     open();

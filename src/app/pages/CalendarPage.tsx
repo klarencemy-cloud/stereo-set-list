@@ -6,7 +6,7 @@ import { byDate, calendarItems, monthStart, type CalendarItem, type EventItem } 
 import { calendarPlace, type CalendarState } from "../calendarPlace";
 import { monthInSight, placeOf, stickPoint } from "../calendarScroll";
 import { formatMonth, todayISO } from "../formatDate";
-import { useList } from "../listCache";
+import { changeList, useList, withoutRow } from "../listCache";
 import { ChangeLink, Dot, OfflineNote } from "../components/CalendarBits";
 import CalendarList from "../components/CalendarList";
 import CalendarMonth from "../components/CalendarMonth";
@@ -27,7 +27,7 @@ export default function CalendarPage() {
   // What the page that led here asked for, once.
   const [asked] = useState(() => location.state as CalendarState | null);
   const { list: gigs, error: gigsError } = useList("gigs");
-  const { list: events, edit: editEvents, error: eventsError } = useList("events");
+  const { list: events, error: eventsError } = useList("events");
   const { list: categories, error: categoriesError } = useList("categories");
   const [status, setStatus] = useState({ text: asked?.status ?? "" });
   const [asksFor, setSheet] = useState<Sheet | null>(null);
@@ -91,7 +91,7 @@ export default function CalendarPage() {
           opener.current = null;
           close();
         }
-        editEvents((rows) => rows.filter((row) => row.id !== id));
+        changeList("events", (rows) => withoutRow(rows, id));
         setStatus({ text: `Deleted "${title}".` });
       },
       late: (failure) => {

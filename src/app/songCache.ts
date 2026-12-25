@@ -1,6 +1,6 @@
 import { api, onChange } from "./api";
 import { createStore, forEachId, isOlder } from "./cache";
-import { loadList, peekList, refreshList, replaceRow } from "./listCache";
+import { loadList, peekList, refreshList, changeList, withRowIfThere } from "./listCache";
 import { setlistOf, songIdsOf } from "../shared/setlist";
 import { toSongSummary } from "../shared/song";
 import type { Gig, Song, SongSummary } from "../shared/types";
@@ -27,7 +27,7 @@ export interface LoadedSetlist {
 const songs = createStore<string, Song>((id) => api.getSong(id));
 const gigs = createStore<string, Gig>((id) => api.getGig(id));
 
-// api.ts reports every successful change; forget exactly what it made stale. Pages don't clear
+// api.ts reports every change that made copies out of date; forget exactly those. Pages don't clear
 // this cache themselves, so a new feature that saves through api.ts can't forget to. (A forgotten
 // song or gig may have been deleted, so unlike a list it isn't kept on show.)
 onChange((change) => {
@@ -61,7 +61,7 @@ export async function prefetchSong(id: string): Promise<boolean> {
 /** Keeps the song a save sent back, and puts it in the Songs list too. */
 export function rememberSong(song: Song): void {
   songs.remember(song.id, song);
-  replaceRow("songs", toSongSummary(song));
+  changeList("songs", (rows) => withRowIfThere(rows, toSongSummary(song)));
 }
 
 export function loadGig(id: string): Promise<Gig> {
@@ -79,7 +79,7 @@ export function peekGig(id: string): Gig | undefined {
 /** Keeps the gig a save sent back, and puts it in the Gigs list too. */
 export function rememberGig(gig: Gig): void {
   gigs.remember(gig.id, gig);
-  replaceRow("gigs", gig);
+  changeList("gigs", (rows) => withRowIfThere(rows, gig));
 }
 
 /** Songs a gig named that a songs list asked for since didn't have: gone, so there is no use asking for them again. */

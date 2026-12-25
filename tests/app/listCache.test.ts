@@ -3,21 +3,21 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
-  return { ...actual, api: { ...actual.api, listSongs: vi.fn(), listGigs: vi.fn(), listTracks: vi.fn() } };
+  return { ...actual, api: { ...actual.api, listSongs: vi.fn(), listGigs: vi.fn(), listTracks: vi.fn(), listEvents: vi.fn(), listCategories: vi.fn() } };
 });
 
 import { api, ApiError } from "../../src/app/api";
-import { clearLists, loadList, peekList, useList } from "../../src/app/listCache";
+import { changeList, clearLists, loadFresh, loadList, peekList, useList, withRow, withRowIfThere } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const summary = (id: string) => ({
-  id, title: id, artist: "", sourceUrl: null, originalKey: "", bandKey: "", capo: 0, updatedAt: "x",
+  id, title: id, artist: "", sourceUrl: null, originalKey: "", bandKey: "", capo: 0, bpm: null, beatsPerBar: null, updatedAt: "x",
 });
 
 beforeEach(() => {
   clearLists();
-  for (const name of ["listSongs", "listGigs", "listTracks"]) mocked[name].mockReset();
+  for (const name of ["listSongs", "listGigs", "listTracks", "listEvents", "listCategories"]) mocked[name].mockReset();
   mocked.listSongs.mockResolvedValue([summary("s1")]);
   mocked.listGigs.mockResolvedValue([]);
   mocked.listTracks.mockResolvedValue([]);
@@ -123,6 +123,137 @@ describe("useList", () => {
   });
 });
 
+/** An answer that comes when the test says so. */
+function later() {
+  let answer!: (rows: unknown) => void;
+  const promise = new Promise((resolve) => (answer = resolve));
+  return { promise, answer: (rows: unknown) => act(async () => answer(rows)) };
+}
+
+describe("changeList", () => {
+  const renamed = { ...summary("s1"), title: "New" };
+  const rename = () => act(() => changeList("songs", (rows) => withRowIfThere(rows, renamed)));
+
+  it("changes the open page and the saved list together", async () => {
+    const h = renderHook(() => useList("songs"));
+    await waitFor(() => expect(h.result.current.list).not.toBeNull());
+    rename();
+    expect(h.result.current.list).toEqual([renamed]);
+    expect(peekList("songs")).toEqual([renamed]);
+    h.unmount();
+    expect(renderHook(() => useList("songs")).result.current.list).toEqual([renamed]);
+  });
+
+  it("leaves the other lists alone", async () => {
+    const h = renderHook(() => useList("gigs"));
+    await waitFor(() => expect(h.result.current.list).toEqual([]));
+    rename();
+    expect(h.result.current.list).toEqual([]);
+  });
+
+  it("makes no list where there is none", () => {
+    changeList("songs", (rows) => withRow(rows, renamed));
+    expect(peekList("songs")).toBeUndefined();
+  });
+
+  it("an answer asked for before the change is ignored, on the page and in the saved list", async () => {
+    const h = renderHook(() => useList("songs"));
+    await waitFor(() => expect(h.result.current.list).not.toBeNull());
+    const old = later();
+    mocked.listSongs.mockReturnValueOnce(old.promise);
+    let reloading!: Promise<void>;
+    act(() => void (reloading = h.result.current.reload()));
+    rename();
+    await old.answer([summary("s1")]);
+    await reloading;
+    expect(h.result.current.list).toEqual([renamed]);
+    expect(peekList("songs")).toEqual([renamed]);
+  });
+
+  it("a change made before the first answer is not missing: the server is asked again", async () => {
+    const old = later();
+    mocked.listSongs.mockReturnValueOnce(old.promise).mockResolvedValue([renamed]);
+    const h = renderHook(() => useList("songs"));
+    rename();
+    await old.answer([summary("s1")]);
+    await waitFor(() => expect(h.result.current.list).toEqual([renamed]));
+    expect(peekList("songs")).toEqual([renamed]);
+    expect(mocked.listSongs).toHaveBeenCalledTimes(2);
+  });
+
+  it("says why when asking again after such a change fails, and never shows the list without it", async () => {
+    const old = later();
+    mocked.listSongs.mockReturnValueOnce(old.promise).mockRejectedValue(new ApiError(0, "offline"));
+    const h = renderHook(() => useList("songs"));
+    rename();
+    await old.answer([summary("s1")]);
+    await waitFor(() => expect(h.result.current.error).toBe("offline"));
+    expect(h.result.current.list).toBeNull();
+  });
+
+  it("an answer asked for after the change shows", async () => {
+    const h = renderHook(() => useList("songs"));
+    await waitFor(() => expect(h.result.current.list).not.toBeNull());
+    rename();
+    mocked.listSongs.mockResolvedValue([summary("s2")]);
+    await act(() => h.result.current.reload());
+    expect(h.result.current.list).toEqual([summary("s2")]);
+  });
+});
+
+describe("a reload that fails", () => {
+  it("says nothing while a list is showing", async () => {
+    const h = renderHook(() => useList("songs"));
+    await waitFor(() => expect(h.result.current.list).not.toBeNull());
+    mocked.listSongs.mockRejectedValue(new ApiError(0, "offline"));
+    await act(() => h.result.current.reload());
+    expect(h.result.current.error).toBe("");
+    expect(h.result.current.list).toEqual([summary("s1")]);
+  });
+
+  it("gives the reason when there is no list to show, until one arrives", async () => {
+    mocked.listSongs.mockRejectedValue(new ApiError(0, "offline"));
+    const h = renderHook(() => useList("songs"));
+    await waitFor(() => expect(h.result.current.error).toBe("offline"));
+    mocked.listSongs.mockRejectedValue(new ApiError(0, "still offline"));
+    await act(() => h.result.current.reload());
+    expect(h.result.current.error).toBe("still offline");
+    mocked.listSongs.mockResolvedValue([summary("s1")]);
+    await act(() => h.result.current.reload());
+    expect(h.result.current.error).toBe("");
+  });
+});
+
+describe("loadFresh", () => {
+  const event = (id: string) => ({ id });
+
+  it("shows the server's answer on the open page and saves it, even when an older answer comes later", async () => {
+    const old = later();
+    mocked.listEvents.mockReturnValueOnce(old.promise).mockResolvedValueOnce([event("e2")]);
+    const h = renderHook(() => useList("events"));
+    await act(async () => expect(await loadFresh("events")).toEqual([event("e2")]));
+    expect(mocked.listEvents).toHaveBeenLastCalledWith({ fresh: true });
+    expect(h.result.current.list).toEqual([event("e2")]);
+    await old.answer([event("e1")]);
+    expect(h.result.current.list).toEqual([event("e2")]);
+    expect(peekList("events")).toEqual([event("e2")]);
+  });
+
+  it("doesn't undo a change made while it was on its way", async () => {
+    mocked.listEvents.mockResolvedValueOnce([event("e1")]);
+    const h = renderHook(() => useList("events"));
+    await waitFor(() => expect(h.result.current.list).not.toBeNull());
+    const old = later();
+    mocked.listEvents.mockReturnValueOnce(old.promise);
+    const loading = loadFresh("events");
+    act(() => changeList("events", () => []));
+    await old.answer([event("e1")]);
+    await loading;
+    expect(h.result.current.list).toEqual([]);
+    expect(peekList("events")).toEqual([]);
+  });
+});
+
 describe("a change through api.ts", () => {
   async function cacheAll() {
     for (const name of ["songs", "gigs", "tracks"] as const) {
@@ -205,6 +336,30 @@ describe("a change through api.ts", () => {
     expect(peekList("songs")).toBeUndefined();
     // The page that asked still shows what it got.
     expect(h.result.current.list).toEqual([summary("s1")]);
+  });
+
+  it("a record the server no longer has leaves the saved list at once, and an open page keeps it", async () => {
+    mocked.listEvents.mockResolvedValue([{ id: "e1" }, { id: "e2" }]);
+    const h = renderHook(() => useList("events"));
+    await waitFor(() => expect(h.result.current.list).not.toBeNull());
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ message: "event not found" }, { status: 404 })));
+    await expect(api.updateEvent("e1", {})).rejects.toMatchObject({ status: 404 });
+    expect(peekList("events")).toEqual([{ id: "e2" }]);
+    expect(h.result.current.list).toHaveLength(2);
+    await loadList("events");
+    expect(mocked.listEvents).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["updateTrack", () => api.updateTrack("t1", "New")],
+    ["linkTrackSong", () => api.linkTrackSong("t1")],
+    ["deleteTrack", () => api.deleteTrack("t1")],
+  ])("%s of a recording that is gone takes it out of the saved list", async (_name, run) => {
+    mocked.listTracks.mockResolvedValue([{ id: "t1" }, { id: "t2" }]);
+    await cacheAll();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ message: "track not found" }, { status: 404 })));
+    await expect(run()).rejects.toMatchObject({ status: 404 });
+    expect(peekList("tracks")).toEqual([{ id: "t2" }]);
   });
 
   it("a page that is open keeps its list after a change", async () => {

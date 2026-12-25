@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
 import { api, onChange } from "./api";
 import type { Change } from "./api";
 import { createStore, showThenRefresh } from "./cache";
@@ -30,6 +29,16 @@ const fetchers: { [N in ListName]: (opts?: { fresh?: boolean }) => Promise<Lists
 };
 const lists = createStore<ListName, Lists[ListName]>((name) => fetchers[name]());
 
+/** A page that is open and shows a list. */
+interface OpenPage {
+  apply(change: (rows: Lists[ListName]) => Lists[ListName]): void;
+  /** To be called when asking the server: what it returns shows the answer, unless the page has something newer by then. */
+  ask(): (rows: Lists[ListName]) => void;
+}
+const openPages: { [N in ListName]: Set<OpenPage> } = {
+  songs: new Set(), gigs: new Set(), tracks: new Set(), events: new Set(), categories: new Set(),
+};
+
 const touches = (ids: string[] | "all" | undefined) => ids === "all" || (ids?.length ?? 0) > 0;
 
 /**
@@ -49,12 +58,12 @@ export function staleLists(change: Change): ListName[] {
   return NAMES.filter((name) => stale[name]);
 }
 
-// api.ts reports every successful change. The old list stays on show (minus anything deleted)
+// api.ts reports every change that made lists out of date. The old list stays on show (minus anything deleted)
 // until the new one arrives; a page that is open keeps what it shows.
 onChange((change) => {
   for (const name of NAMES) {
-    const gone = new Set(change.deleted?.[name] ?? []);
-    if (gone.size > 0) lists.edit(name, (rows) => (rows as { id: string }[]).filter((row) => !gone.has(row.id)) as typeof rows);
+    const gone = change.deleted?.[name] ?? [];
+    if (gone.length > 0) lists.edit(name, (rows) => gone.reduce(withoutRow, rows as { id: string }[]) as typeof rows);
   }
   for (const name of staleLists(change)) lists.markStale(name);
 });
@@ -80,37 +89,42 @@ export function refreshList<N extends ListName>(name: N): Promise<Lists[N]> {
 
 /**
  * The server's list for a form, whose Save compares against it: never a copy the service worker saved, nor the answer
- * to something asked before. Kept for the other pages.
+ * to something asked before. The saved list and the open pages get it too, unless the list changed meanwhile.
  */
 export async function loadFresh<N extends "events" | "categories">(name: N): Promise<Lists[N]> {
-  const rows = await fetchers[name]({ fresh: true });
-  lists.remember(name, rows);
+  const answers = [...openPages[name]].map((page) => page.ask());
+  const rows = (await lists.refreshWith(name, () => fetchers[name]({ fresh: true }))) as Lists[N];
+  for (const show of answers) show(rows);
   return rows;
 }
 
+/** `rows` with `row` in place of the one with its id, if there is one. */
+export const withRowIfThere = <T extends { id: string }>(rows: readonly T[], row: T): T[] => rows.map((r) => (r.id === row.id ? row : r));
+
 /** `rows` with `row` in place of the one with its id, or else as the last. */
 export const withRow = <T extends { id: string }>(rows: readonly T[], row: T): T[] =>
-  rows.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row];
+  rows.some((r) => r.id === row.id) ? withRowIfThere(rows, row) : [...rows, row];
 
-/** Changes the saved list, if there is one, e.g. to put in a row a save sent back. */
-export function editList<N extends ListName>(name: N, change: (rows: Lists[N]) => Lists[N]): void {
-  lists.edit(name, change as unknown as (rows: Lists[ListName]) => Lists[ListName]);
-}
+/** `rows` without the one with this id. */
+export const withoutRow = <T extends { id: string }>(rows: readonly T[], id: string): T[] => rows.filter((r) => r.id !== id);
 
-/** Puts `row` in place of the saved list's row with its id (if the list has one). */
-export function replaceRow<N extends ListName>(name: N, row: Lists[N][number]): void {
-  editList(name, (rows) => rows.map((r) => (r.id === row.id ? row : r)) as Lists[N]);
+/**
+ * Changes a list everywhere it is: the saved one and the one on every open page. Where there is none yet, none is made.
+ * The only way for the rest of the app to change a list, so that it can't change one and forget the other. (What api.ts
+ * reports as deleted leaves only the saved list: see onChange above.) An answer asked for before it is ignored in both.
+ */
+export function changeList<N extends ListName>(name: N, change: (rows: Lists[N]) => Lists[N]): void {
+  const changeRows = change as unknown as (rows: Lists[ListName]) => Lists[ListName];
+  lists.edit(name, changeRows);
+  for (const page of openPages[name]) page.apply(changeRows);
 }
 
 export interface ListState<T> {
   /** null until the first load arrives. */
   list: T | null;
-  setList: Dispatch<SetStateAction<T | null>>;
-  /** Changes the rows, on this page and in the saved list. */
-  edit: (change: (rows: T) => T) => void;
   /** Why the list couldn't be loaded, when there is no list to show. */
   error: string;
-  /** Asks the server again, e.g. after this page changed something. */
+  /** Asks the server again, e.g. after this page changed something. Quiet when it fails while a list is showing. */
   reload: () => Promise<void>;
 }
 
@@ -118,45 +132,53 @@ export interface ListState<T> {
 export function useList<N extends ListName>(name: N): ListState<Lists[N]> {
   const [list, setShown] = useState<Lists[N] | null>(() => peekList(name) ?? null);
   const [error, setError] = useState("");
-  const changes = useRef(0);
+  // Asks and changes are numbered in the order they happen; `shownFrom` is the number of what shows now.
+  const latest = useRef(0);
+  const shownFrom = useRef(0);
+  const showing = useRef(list !== null);
 
-  const setList = useCallback((next: SetStateAction<Lists[N] | null>) => {
-    changes.current++;
-    setShown(next);
-  }, []);
-
-  const edit = useCallback(
-    (change: (rows: Lists[N]) => Lists[N]) => {
-      setList((now) => now && change(now));
-      editList(name, change);
-    },
-    [name, setList],
-  );
-
-  /** Shows an answer asked for now, unless the page changes its list before it comes: then it is from before the change. */
-  const answers = useCallback(() => {
-    const before = changes.current;
-    return (value: Lists[N]) => {
-      const overtaken = changes.current !== before;
-      setShown((now) => (overtaken && now ? now : value));
+  const ask = useCallback(() => {
+    const mine = ++latest.current;
+    return (rows: Lists[ListName]) => {
+      if (mine < shownFrom.current) {
+        // With no list to apply it to, the change that overtook this answer shows nowhere yet.
+        if (!showing.current) void reload();
+        return;
+      }
+      shownFrom.current = mine;
+      showing.current = true;
+      setShown(rows as Lists[N]);
     };
-  }, []);
+  }, [name]);
+
+  // Before the effect that loads, which shows the saved list again: so no change falls between the two.
+  useEffect(() => {
+    const page: OpenPage = {
+      ask,
+      apply(change) {
+        shownFrom.current = ++latest.current;
+        setShown((now) => now && (change(now) as Lists[N]));
+      },
+    };
+    openPages[name].add(page);
+    return () => void openPages[name].delete(page);
+  }, [name, ask]);
 
   const reload = useCallback(() => {
-    const show = answers();
+    const show = ask();
     return refreshList(name).then(
-      (value) => {
-        show(value);
+      (rows) => {
+        show(rows);
         setError("");
       },
       (e: Error) => setError(e.message),
     );
-  }, [name, answers]);
+  }, [name, ask]);
 
   useEffect(
-    () => showThenRefresh(peekList(name), () => loadList(name), answers(), (e) => setError((e as Error).message)),
-    [name, answers],
+    () => showThenRefresh(peekList(name), () => loadList(name), ask(), (e) => setError((e as Error).message)),
+    [name, ask],
   );
 
-  return { list, setList, edit, error, reload };
+  return { list, error: list ? "" : error, reload };
 }

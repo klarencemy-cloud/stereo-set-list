@@ -16,9 +16,11 @@ export interface Store<K, V> {
   load(key: K): Promise<V>;
   /** Always asks the server (once, however many pages ask at the same time) and saves its answer. */
   refresh(key: K): Promise<V>;
+  /** Asks with `load` instead, also while the server is being asked already: that answer is then no longer saved. */
+  refreshWith(key: K, load: () => Promise<V>): Promise<V>;
   /** Saves a copy this page got from the server itself, such as what a save returned. */
   remember(key: K, value: V): void;
-  /** Changes the saved copy, if there is one, without making it any fresher. */
+  /** Changes the saved copy, if there is one, without making it any fresher. An answer still on its way is from before the change: it isn't saved. */
   edit(key: K, change: (value: V) => V): void;
   /** Keeps the copy on show but fetches a new one next time. */
   markStale(key: K): void;
@@ -29,7 +31,7 @@ export interface Store<K, V> {
 export function createStore<K, V>(fetch: (key: K) => Promise<V>): Store<K, V> {
   const saved = new Map<K, { at: number; value: V }>();
   // A load only saves its answer if it is still the one in here: a change, a remember or a clear
-  // since it started takes it out, so an answer from before can't overwrite what came after.
+  // since it started takes it out (as does a newer load), so an answer from before can't overwrite what came after.
   const loading = new Map<K, Promise<V>>();
 
   const isFresh = (key: K) => {
@@ -40,10 +42,9 @@ export function createStore<K, V>(fetch: (key: K) => Promise<V>): Store<K, V> {
   const store: Store<K, V> = {
     peek: (key) => saved.get(key)?.value,
     load: (key) => (isFresh(key) ? Promise.resolve(saved.get(key)!.value) : store.refresh(key)),
-    refresh(key) {
-      const pending = loading.get(key);
-      if (pending) return pending;
-      const promise = fetch(key);
+    refresh: (key) => loading.get(key) ?? store.refreshWith(key, () => fetch(key)),
+    refreshWith(key, load) {
+      const promise = load();
       loading.set(key, promise);
       // A failed load is not saved: the copy before it stays, and the next ask tries again.
       promise.then(
@@ -63,6 +64,7 @@ export function createStore<K, V>(fetch: (key: K) => Promise<V>): Store<K, V> {
       saved.set(key, { at: Date.now(), value });
     },
     edit(key, change) {
+      loading.delete(key);
       const entry = saved.get(key);
       if (entry) saved.set(key, { at: entry.at, value: change(entry.value) });
     },

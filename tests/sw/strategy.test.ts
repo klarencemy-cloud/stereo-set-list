@@ -497,6 +497,16 @@ describe("afterChange: what a save does to the copies kept for offline", () => {
     });
   });
 
+  it("when the song is gone (404), its old copy counts as outdated but is kept, not replaced by the refusal", async () => {
+    const { cache, store } = setup(GIG);
+    await afterChange("PUT", u("/api/hq/h1/songs/s1"), new Response('{"message":"song not found"}', { status: 404 }), cache);
+    expect(await (await networkFirst("/api/hq/h1/songs/s1", cache, offline)).text()).toBe("one");
+    for (const path of ["songs/s1", "songs", "gigs", "gigs/g1"]) {
+      expect(store.get(`/api/hq/h1/${path}`)!.headers.has(OUTDATED_HEADER), path).toBe(true);
+    }
+    expect(store.get("/api/hq/h1/songs/s2")!.headers.has(OUTDATED_HEADER)).toBe(false);
+  });
+
   it("keeps a saved copy's own headers when marking it", async () => {
     const { store, change } = setup({});
     store.set("/api/hq/h1/songs", new Response("[]", { headers: { "Content-Type": "application/json" } }));
