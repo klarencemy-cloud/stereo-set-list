@@ -75,7 +75,7 @@ function SongFormFor({ id }: {
     async function failed(songId: string, e: unknown) {
       // The link may be from another HQ of theirs: then it opens there.
       const open = saysNotFound(e) ? await elsewhere(songId) : null;
-      if (alive && !open?.()) setLoadError(failureOf(e, "change a song"));
+      if (alive && !open?.()) setLoadError(saysNotFound(e) ? DELETED : failureOf(e, "change a song"));
     }
     // Fresh, not a saved offline copy: Save compares against it and sends its version.
     api.getSong(id, { fresh: true }).then(
@@ -117,7 +117,7 @@ function SongFormFor({ id }: {
   const videoLinkLeft = problems.includes("videoLink");
   const canSave = form !== null && problems.length === 0 && !sending.busy;
 
-  /** Once it is stored: goes on to `path`, unless the form was left meanwhile. */
+  /** Goes on to `path`, unless the form was left meanwhile. */
   function goOn(path: string): "leaving" | void {
     if (!here.current) return;
     allowNavigation();
@@ -127,7 +127,7 @@ function SongFormFor({ id }: {
 
   function explain(e: unknown): string | null | undefined {
     const theirs = conflictOf<Song>(e);
-    if (!theirs) return saysNotFound(e) ? DELETED : undefined;
+    if (!theirs) return id && saysNotFound(e) ? DELETED : undefined;
     // Everything typed stays in the form; Reload is the user's choice.
     setConflict({ message: messageOf(e, ""), theirs });
     return null;
@@ -153,7 +153,7 @@ function SongFormFor({ id }: {
     });
   }
 
-  async function removeSong() {
+  function removeSong() {
     if (!id || !form) return;
     const isOriginal = Boolean(form.loaded?.trackId);
     if (!window.confirm(
@@ -161,15 +161,17 @@ function SongFormFor({ id }: {
       )) return;
     setDeleting(true);
     importing.refuse("");
-    await sending.send({
+    void sending.send({
       toDo: "delete a song",
       work: async () => {
         await api.deleteSong(id);
         return goOn(isOriginal ? "/tracks" : "/songs");
       },
-      explain,
+      explain: (e) => {
+        setDeleting(false);
+        return explain(e);
+      },
     });
-    setDeleting(false);
   }
 
   const TABS = [

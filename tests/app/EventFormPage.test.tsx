@@ -11,6 +11,7 @@ import { api, ApiError } from "../../src/app/api";
 import { changeList, loadList, useList } from "../../src/app/listCache";
 import EventFormPage from "../../src/app/pages/EventFormPage";
 import { anEvent, RECORDING, REHEARSAL, startCalendar } from "./calendarBand";
+import { later } from "./later";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 beforeEach(() => startCalendar(mocked, { events: [anEvent()] }));
@@ -34,12 +35,6 @@ async function open(path = "/calendar/new", show?: string) {
 }
 const title = () => screen.findByRole("textbox", { name: "Title" });
 const type = async (text: string) => fireEvent.change(await title(), { target: { value: text } });
-/** An answer that comes when the test says so. */
-function later<T>() {
-  let answer!: (value: T) => void;
-  const promise = new Promise<T>((resolve) => (answer = resolve));
-  return { promise, answer: (value: T) => act(async () => answer(value)) };
-}
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save event" }));
 const calendar = async () => JSON.parse((await screen.findByTestId("calendar")).textContent!);
 const rollHour = (label: string, key: string) => {
@@ -382,15 +377,15 @@ describe("editing an event", () => {
   it("keeps one event's answers off another event's form", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     mocked.listEvents.mockResolvedValue([anEvent(), anEvent({ id: "e2", title: "Second", updatedAt: "e2-v1" })]);
-    let refuse!: (e: unknown) => void;
-    mocked.updateEvent.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    const saved = later();
+    mocked.updateEvent.mockReturnValue(saved.promise);
     const router = await edit();
     await type("My set");
     save();
     await act(() => router.navigate("/calendar/events/e2"));
     await waitFor(async () => expect(await title()).toHaveValue("Second"));
     expect(screen.getByRole("button", { name: "Save event" })).toBeEnabled();
-    await act(async () => refuse(new ApiError(409, "Someone else changed this event.", anEvent({ title: "Their set", updatedAt: "e1-v2" }))));
+    await saved.fail(new ApiError(409, "Someone else changed this event.", anEvent({ title: "Their set", updatedAt: "e1-v2" })));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(await title()).toHaveValue("Second");
   });

@@ -18,6 +18,7 @@ import SongFormPage from "../../src/app/pages/SongFormPage";
 import { UNSAVED_MESSAGE } from "../../src/app/components/useUnsavedChanges";
 import { clearSongCache } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
+import { later } from "./later";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -875,13 +876,6 @@ describe("SongFormPage chords from an import", () => {
 });
 
 describe("SongFormPage when an answer comes late, or not at all", () => {
-  /** An answer that comes when the test says so. */
-  function later() {
-    let resolve!: (value: unknown) => void;
-    let reject!: (e: unknown) => void;
-    const promise = new Promise((yes, no) => ([resolve, reject] = [yes, no]));
-    return { promise, answer: (value?: unknown) => act(async () => resolve(value)), fail: (e: unknown) => act(async () => reject(e)) };
-  }
   const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
   const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const theirs = { ...stored, title: "Their title", updatedAt: "y" };
@@ -924,7 +918,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     const router = await edit();
     press("Delete song");
     await act(() => router.navigate("/tracks"));
-    await deleted.answer();
+    await deleted.answer(undefined);
     expect(router.state.location.pathname).toBe("/tracks");
   });
 
@@ -936,6 +930,21 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     await deleted.fail(new ApiError(500, "Could not delete"));
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("says so when the song to edit was deleted", async () => {
+    mocked.getSong.mockRejectedValue(new ApiError(404, "Not found"));
+    renderEdit();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^This song was deleted\.$/);
+  });
+
+  it("doesn't call a song deleted that was never added", async () => {
+    renderForm();
+    press("Paste chords");
+    type("Title", "New one");
+    mocked.createSong.mockRejectedValue(new ApiError(404, "Not found"));
+    press("Save");
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("deleted");
   });
 
   it.each([
