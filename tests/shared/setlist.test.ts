@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromSongIds, itemKey, moveItem, reorderByKeys, setlistOf, songIdsOf } from "../../src/shared/setlist";
+import { fromSongIds, itemKey, moveItem, reorderByKeys, setlistOf, songIdsOf, songsOver, songsThatFit } from "../../src/shared/setlist";
 import type { SetlistItem } from "../../src/shared/types";
 
 const song = (songId: string, note?: string): SetlistItem =>
@@ -18,6 +18,32 @@ describe("setlistOf", () => {
 
   it("is empty for a gig with neither", () => {
     expect(setlistOf({})).toEqual([]);
+  });
+});
+
+describe("songsThatFit", () => {
+  const songs = (n: number) => Array.from({ length: n }, (_, i) => song(`s${i}`));
+  const breaks = (n: number) => Array.from({ length: n }, (_, i) => brk(`b${i}`, "Break"));
+
+  it.each([
+    { what: "an empty setlist", items: [], fits: 100 },
+    { what: "songs and a few breaks, which take no song's room", items: [...songs(97), ...breaks(3)], fits: 3 },
+    { what: "a full setlist", items: songs(100), fits: 0 },
+    { what: "so many breaks that the 150 items run out first", items: [...songs(80), ...breaks(60)], fits: 10 },
+  ])("counts the room in $what", ({ items, fits }) => {
+    expect(songsThatFit(items)).toBe(fits);
+  });
+});
+
+describe("songsOver", () => {
+  const nearlyFull = Array.from({ length: 98 }, (_, i) => song(`s${i}`));
+
+  it.each([
+    { more: 0, over: 0 },
+    { more: 2, over: 0 },
+    { more: 5, over: 3 },
+  ])("is $over for $more more songs where two fit", ({ more, over }) => {
+    expect(songsOver(more, nearlyFull)).toBe(over);
   });
 });
 

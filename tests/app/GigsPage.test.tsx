@@ -137,6 +137,28 @@ describe("GigsPage playlist import", () => {
     expect(mocked.createGig).toHaveBeenCalledTimes(2);
   });
 
+  it("creates nothing while more songs are ticked than a setlist holds, and says how many to untick", async () => {
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste track list" }));
+    const lines = Array.from({ length: 101 }, (_, i) => `Song ${i} - Band`);
+    fireEvent.change(screen.getByLabelText("Paste track list"), { target: { value: lines.join("\n") } });
+    const create = screen.getByRole("button", { name: "Create gig" });
+    fireEvent.submit(create.closest("form")!);
+    expect(mocked.importSongs).not.toHaveBeenCalled();
+    expect(mocked.createGig).not.toHaveBeenCalled();
+    expect(screen.getByText("A setlist can hold 100 songs. Untick 1 song to go on.")).toBeInTheDocument();
+    expect(create).toBeDisabled();
+    const last = within(screen.getByText("Song 100 — Band").closest("label")!).getByRole("checkbox");
+    expect(last).toBeChecked();
+
+    fireEvent.click(last);
+    expect(screen.queryByText(/to go on/)).toBeNull();
+    fireEvent.click(create);
+    await screen.findByText("gig page");
+    expect(mocked.importSongs.mock.calls[0][0]).toHaveLength(100);
+  });
+
   it("does not create the gig when the songs can't be imported", async () => {
     mocked.importSongs.mockRejectedValue(new ApiError(400, "title is required"));
     await openForm();

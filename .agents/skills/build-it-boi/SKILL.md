@@ -22,23 +22,27 @@ Typing `/build-it-boi` is the user's explicit go-ahead to commit, push and open 
 
 5. **Verify.** Run `npm test` and `npm run build`, plus `npm run check:covered` when the diff changes anything on screen. Fix what fails and re-run until all pass.
 
-6. **Review.** Call the Skill tool with "code-review", with `origin/main` as the fixed point and the spec from step 1. Settle every finding one of three ways:
-   - **Fixed:** you reproduced it, it is a real breach of a documented standard or of the spec, or it is a judgement call that affects the future of the codebase.
-   - **Rejected:** it doesn't reproduce, or is a judgement call with no lasting effect or whose fix would make the code worse. Keep the reason.
-   - **Open:** fixing it would change a decision the user made, or means reworking code this feature doesn't touch.
+6. **Review.** Go round until a review of the last commit brings nothing to fix:
+   1. **Review the whole diff afresh.** Call the Skill tool with "code-review", with `origin/main` as the fixed point and the spec from step 1. Start new reviewers every round, and ask them for every finding however small, with no word limit. Give them only the diff, the standards and the spec: a reviewer told what is "already settled" can't tell you that you settled it wrong.
+   2. **Settle every finding. Fixing is the default**, judgement calls included: "minor" and "optional" are the reviewer's labels, and you still decide.
+      - **Fixed:** everything that isn't rejected or open. Reproduce a claimed bug first. This includes a small fix in code the feature doesn't touch, and any comment or doc (`CLAUDE.md` too) that the change made untrue.
+      - **Rejected:** only with proof. Either you tried to reproduce it and couldn't, or the fix would break a documented rule, the spec or a decision of the user, or you can name the concrete harm it does to the code. "Taste", "no lasting effect", "harmless" and "it was like that before" are not proof: fix those.
+      - **Open:** only the user can decide it, or the fix is a rework of its own. Word it as a question the user can answer with yes or no.
+   3. **Raised again after you rejected it?** Fix it, unless the proof was a failed reproduction or a broken rule, spec or decision, and still holds.
+   4. If you fixed anything, commit, repeat step 5 and start the next round.
 
-   Decide judgement calls for the **future of the codebase**, not for the quickest PR: would leaving it make the next change harder, let two copies of a rule drift apart, mislead the next reader, or get copied as a pattern? If yes, fix it now, even when the code works today. When unsure, fix it.
+   Done when a round ends with every finding rejected or open. After a fourth round, fix what it found, repeat step 5 and go on, and say in the PR that those last fixes weren't reviewed.
 
-   If you fixed anything, commit, repeat step 5, and review once more. **At most two review rounds**; fix what the second finds, repeat step 5, and go on.
+7. **PR.** Call the Skill tool with "pr" for the body, push the branch, and run `gh pr create`. The body also carries the glossary and ADR outcome from step 3, the real results from step 5, the rejected and open findings with reasons, and `Closes #N` when there is an issue.
 
-7. **PR.** Call the Skill tool with "pr" for the body, push the branch, and run `gh pr create`. The body also carries the glossary and ADR outcome from step 3, the real results from step 5, the rejected and open findings with reasons, and `Closes #N` when there is an issue. Give the user the PR link, and say what is still open and what they should try by hand.
+   Then wait for GitHub's own checks (`gh pr checks --watch`): its machines have other fonts and speeds, so a check can pass here and fail there. Fix what fails, repeat step 5 and push. Done when every check on the PR's last commit passes. Give the user the PR link, the open questions, and what they should try by hand.
 
 ## Surviving a compaction
 
 The conversation may be compacted at any point in a run. Keep a progress file at `<git dir>/build-it-boi-<slug>.md` (`git rev-parse --git-dir`; git never commits what is in there), and update it at the end of every step and after each finished piece of the build. It holds: the spec path or issue, the branch, the step you are on, what is built and what is left, the glossary and ADR outcome, the review rounds used, and every rejected or open finding with its reason.
 
-After a compaction, read that file, the spec, `git status` and `git log origin/main..HEAD`, then carry on from the step it names without asking the user. Delete the file once the PR is open.
+After a compaction, read that file, the spec, `git status` and `git log origin/main..HEAD`, then carry on from the step it names without asking the user. Delete the file once the PR's checks pass.
 
 ## Stopping early
 
-Stop early, and leave the branch as it is, only when: the spec contradicts itself or lacks a decision only the user can make; the work turns out to be a big change (see the rule of thumb in `docs/agents/workflow.md`); or a check still fails after real attempts to fix it. Say which it was and show the output. Never open a PR with a failing check.
+Stop early, and leave the branch as it is, only when: the spec contradicts itself or lacks a decision only the user can make; the work turns out to be a big change (see the rule of thumb in `docs/agents/workflow.md`); or a check still fails after real attempts to fix it. Say which it was and show the output. Never open a PR with a failing check; if one fails only on GitHub and you can't fix it, say so first, before anything else about the PR.

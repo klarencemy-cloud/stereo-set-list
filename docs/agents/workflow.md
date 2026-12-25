@@ -30,7 +30,7 @@ Every skill here is user-invoked, so you type each one. Your part is the grillin
 
 On the small-change route, the agreed decisions are the spec: once grilling ends, save them to `docs/superpowers/specs/<date>-<topic>.md`, and update that file whenever a decision changes. `code-review` reads it from there.
 
-`/build-it-boi` goes all the way to an open PR: branch, glossary and ADR check, build, checks, `code-review`, fixes, PR. It never merges. Plain `/implement` still builds, reviews and commits to the current branch, with no PR.
+`/build-it-boi` goes all the way to an open PR: branch, glossary and ADR check, build, checks, `code-review` and fixes until a fresh review finds nothing more to fix (at most 4 rounds), PR, GitHub's checks. It never merges. Plain `/implement` still builds, reviews and commits to the current branch, with no PR.
 
 `/implement-spec` runs the tests and `code-review`; the CLAUDE.md rule adds `npm run build` before any PR, and CI runs both on every PR into `main`.
 
