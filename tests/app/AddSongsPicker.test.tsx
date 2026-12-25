@@ -1,15 +1,19 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import AddSongsPicker from "../../src/app/components/AddSongsPicker";
+import type { SetlistItem } from "../../src/shared/types";
 
 const mk = (id: string, title: string, artist = "Band") => ({
   id, title, artist, sourceUrl: null, originalKey: "A", bandKey: "A", capo: 0, bpm: null, beatsPerBar: null, updatedAt: "x",
 });
 const songs = [mk("s1", "Alpha"), mk("s4", "Delta"), mk("s3", "Gamma", "Zed")];
 
-function setup(props: { busy?: boolean } = {}) {
+const setlistOfSongs = (n: number): SetlistItem[] =>
+  Array.from({ length: n }, (_, i) => ({ type: "song", songId: `in${i}` }));
+
+function setup(props: { busy?: boolean; setlist?: SetlistItem[] } = {}) {
   const onAdd = vi.fn();
-  const view = render(<AddSongsPicker songs={songs} busy={props.busy ?? false} onAdd={onAdd} />);
+  const view = render(<AddSongsPicker songs={songs} setlist={props.setlist ?? []} busy={props.busy ?? false} onAdd={onAdd} />);
   return { onAdd, ...view };
 }
 
@@ -24,7 +28,7 @@ describe("AddSongsPicker", () => {
   });
 
   it('finds "Señorita" when "senorita" is typed', () => {
-    render(<AddSongsPicker songs={[mk("s1", "Alpha"), mk("s2", "Se\u00f1orita")]} busy={false} onAdd={() => {}} />);
+    render(<AddSongsPicker songs={[mk("s1", "Alpha"), mk("s2", "Se\u00f1orita")]} setlist={[]} busy={false} onAdd={() => {}} />);
     fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "senorita" } });
     expect(screen.getByRole("checkbox", { name: "Se\u00f1orita — A" })).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "Alpha — A" })).not.toBeInTheDocument();
@@ -58,6 +62,19 @@ describe("AddSongsPicker", () => {
     expect(screen.getByRole("button", { name: "Add 1 song" })).toBeDisabled();
   });
 
+  it("adds nothing while the ticked songs don't fit in the setlist, and says how many to untick", () => {
+    const { onAdd } = setup({ setlist: setlistOfSongs(98) });
+    for (const name of ["Alpha — A", "Delta — A", "Gamma — A"]) fireEvent.click(screen.getByRole("checkbox", { name }));
+    expect(screen.getByRole("status")).toHaveTextContent("Only 2 more songs fit in this setlist. Untick 1 song to go on.");
+    expect(screen.getByRole("button", { name: "Add 3 songs" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Alpha — A" })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Alpha — A" }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
+    expect(onAdd).toHaveBeenCalledWith(["s4", "s3"]);
+  });
+
   it("clears the selection and the search after adding", () => {
     setup();
     fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "gam" } });
@@ -69,13 +86,14 @@ describe("AddSongsPicker", () => {
   });
 
   it("says so when every song is already in the setlist", () => {
-    render(<AddSongsPicker songs={[]} busy={false} onAdd={() => {}} />);
+    render(<AddSongsPicker songs={[]} setlist={[]} busy={false} onAdd={() => {}} />);
     expect(screen.getByText("Every song is already in the setlist.")).toBeInTheDocument();
   });
   it("marks songs with no chords yet, but not older copies that don't say", () => {
     render(
       <AddSongsPicker
         songs={[{ ...mk("a", "Empty"), hasChords: false }, { ...mk("b", "Full"), hasChords: true }, mk("c", "Old")]}
+        setlist={[]}
         busy={false}
         onAdd={vi.fn(async () => true)}
       />,

@@ -10,6 +10,7 @@ vi.mock("../../src/app/api", async () => {
 import { api, ApiError } from "../../src/app/api";
 import PlaylistImport from "../../src/app/components/PlaylistImport";
 import type { PlaylistTrack } from "../../src/shared/playlist";
+import type { SetlistItem } from "../../src/shared/types";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const summary = (id: string, title: string, artist: string) => ({
@@ -18,11 +19,13 @@ const summary = (id: string, title: string, artist: string) => ({
 const songs = [summary("s1", "Wonderwall", "Oasis"), summary("s2", "Creep", "Radiohead")];
 const LINK = "https://open.spotify.com/playlist/abc";
 
+const inSetlist = (songId: string): SetlistItem[] => [{ type: "song", songId }];
+
 let ticked: PlaylistTrack[][] = [];
 const last = () => ticked[ticked.length - 1];
 
 function renderIt(props: Partial<Parameters<typeof PlaylistImport>[0]> = {}) {
-  return render(<PlaylistImport songs={songs} onTicked={(t) => ticked.push(t)} {...props} />);
+  return render(<PlaylistImport songs={songs} setlist={[]} onTicked={(t) => ticked.push(t)} {...props} />);
 }
 
 async function load(tracks: PlaylistTrack[], truncated = false) {
@@ -59,13 +62,20 @@ describe("PlaylistImport", () => {
   });
 
   it("can't tick a song that is already in the setlist", async () => {
-    renderIt({ inSetlist: new Set(["s2"]) });
+    renderIt({ setlist: inSetlist("s2") });
     await load([{ title: "Creep", artist: "Radiohead" }, { title: "Yellow", artist: "Coldplay" }]);
     const row = rowOf("Creep — Radiohead");
     expect(within(row).getByText("in setlist")).toBeInTheDocument();
     expect(within(row).getByRole("checkbox")).not.toBeChecked();
     expect(within(row).getByRole("checkbox")).toBeDisabled();
     expect(last()).toEqual([{ title: "Yellow", artist: "Coldplay" }]);
+  });
+
+  it("says a full setlist is full, instead of asking to untick songs", async () => {
+    const full = Array.from({ length: 100 }, (_, i) => inSetlist(`full${i}`)).flat();
+    renderIt({ setlist: full });
+    await load([{ title: "Yellow", artist: "Coldplay" }]);
+    expect(screen.getByRole("status")).toHaveTextContent(/^This setlist is full, so no more songs fit\.$/);
   });
 
   it("shows a repeated track once", async () => {
@@ -93,7 +103,7 @@ describe("PlaylistImport", () => {
     expect(last()).toEqual([{ title: "Yellow", artist: "Coldplay" }, { title: "Creep", artist: "Radiohead" }]);
   });
 
-  it("settles when the parent keeps the ticked list in state and passes a new setlist set each render", async () => {
+  it("settles when the parent keeps the ticked list in state and passes a new setlist each render", async () => {
     let calls = 0;
     function Parent() {
       const [t, setT] = useState<PlaylistTrack[]>([]);
@@ -101,7 +111,7 @@ describe("PlaylistImport", () => {
         <>
           <PlaylistImport
             songs={songs}
-            inSetlist={new Set(["s2"])}
+            setlist={inSetlist("s2")}
             onTicked={(x) => {
               calls++;
               setT(x);
@@ -126,7 +136,7 @@ describe("PlaylistImport", () => {
   it("marks a track by the same copy of a duplicate song the server picks (smallest id)", async () => {
     // Title-sorted list with the larger id last: a "last one wins" lookup would pick dup-b.
     const dupes = [summary("dup-a", "Wonderwall", "Oasis"), summary("dup-b", "Wonderwall", "Oasis")];
-    render(<PlaylistImport songs={dupes} inSetlist={new Set(["dup-a"])} onTicked={(t) => ticked.push(t)} />);
+    render(<PlaylistImport songs={dupes} setlist={inSetlist("dup-a")} onTicked={(t) => ticked.push(t)} />);
     await load([{ title: "Wonderwall", artist: "Oasis" }]);
     expect(within(rowOf("Wonderwall — Oasis")).getByText("in setlist")).toBeInTheDocument();
     expect(last()).toEqual([]);

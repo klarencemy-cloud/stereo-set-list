@@ -1,21 +1,26 @@
 import { useState } from "react";
+import { songsOver } from "../../shared/setlist";
 import { matchesSearch } from "../../shared/songSearch";
-import type { SongSummary } from "../../shared/types";
+import type { SetlistItem, SongSummary } from "../../shared/types";
+import TooManySongs from "./TooManySongs";
 import { shownBandKey } from "./useSpelling";
 
 interface Props {
   /** Songs not in the setlist yet, sorted by title. */
   songs: SongSummary[];
+  /** The setlist as it is being edited: the ticked songs have to fit in it. */
+  setlist: SetlistItem[];
   busy: boolean;
   /** Reports the ticked songs, in the order they were ticked. Not a save: the page holds them until Save setlist. */
   onAdd: (ids: string[]) => void;
 }
 
 /** Search + checkboxes, so several songs can go into the setlist in one go. */
-export default function AddSongsPicker({ songs, busy, onAdd }: Props) {
+export default function AddSongsPicker({ songs, setlist, busy, onAdd }: Props) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
 
+  const canAdd = !busy && picked.length > 0 && songsOver(picked.length, setlist) === 0;
   const shown = songs.filter((s) => matchesSearch(s, query));
 
   function toggle(id: string) {
@@ -23,7 +28,7 @@ export default function AddSongsPicker({ songs, busy, onAdd }: Props) {
   }
 
   function add() {
-    if (picked.length === 0 || busy) return;
+    if (!canAdd) return;
     onAdd(picked);
     setPicked([]);
     setQuery("");
@@ -53,7 +58,8 @@ export default function AddSongsPicker({ songs, busy, onAdd }: Props) {
         ))}
         {shown.length === 0 && <li className="muted">No matches.</li>}
       </ul>
-      <button type="button" className="btn primary" disabled={busy || picked.length === 0} onClick={add}>
+      <TooManySongs tickedCount={picked.length} setlist={setlist} />
+      <button type="button" className="btn primary" disabled={!canAdd} onClick={add}>
         {picked.length === 0 ? "Add songs" : `Add ${picked.length} ${picked.length === 1 ? "song" : "songs"}`}
       </button>
     </div>
