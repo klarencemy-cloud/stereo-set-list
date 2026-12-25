@@ -181,7 +181,7 @@ export function TimePicker({ label, value, onChange, first, none, open, onOpen, 
           {none && (
             <button
               type="button"
-              className="btn small"
+              className="btn"
               onClick={() => {
                 onChange("");
                 leave();

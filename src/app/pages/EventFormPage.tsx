@@ -458,7 +458,7 @@ function NewCategory({ categories, name, problem, onName, onAdded, onCancel }: {
       />
       {wrong && <FieldError id="new-category-problem">{wrong}</FieldError>}
       <div className="new-category-buttons">
-        <button type="button" className="btn primary" disabled={busy} onClick={add}>Add category</button>
+        <button type="button" className="btn" disabled={busy} onClick={add}>Add category</button>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </div>

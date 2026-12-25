@@ -98,7 +98,7 @@ export default function GigsPage() {
       <div className="row">
         <h1>Gigs</h1>
         {!creating && (
-          <button type="button" className="btn primary" onClick={() => setCreating(true)}>
+          <button type="button" className={next ? "btn" : "btn primary"} onClick={() => setCreating(true)}>
             <PlusIcon size={18} />
             New gig
           </button>
@@ -147,7 +147,7 @@ export default function GigsPage() {
           {next && (
             <section className="gigs-section" aria-labelledby="gigs-next">
               <h2 id="gigs-next" className="section-label">Next up</h2>
-              <NextGigCard gig={next} today={today} />
+              <NextGigCard gig={next} today={today} quiet={creating} />
             </section>
           )}
           {(!next || later.length > 0) && (
@@ -190,21 +190,22 @@ function whenLabel(date: string, today: string): string {
   return days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
 }
 
-function NextGigCard({ gig, today }: { gig: Gig; today: string }) {
+/** `quiet` while the page's main action is somewhere else. */
+function NextGigCard({ gig, today, quiet }: { gig: Gig; today: string; quiet: boolean }) {
   const stage = stageEntry(gig);
   return (
     <article className="card next-gig">
       <Link className="next-gig-main" to={`/gigs/${gig.id}`}>
         <GigCover src={gigCoverSrc(gig)} size={140} wide />
         <span className="next-gig-text">
-          <span className="key-chip when-chip">{whenLabel(gig.date, today)}</span>
+          <span className="badge">{whenLabel(gig.date, today)}</span>
           <h3>{gig.name}</h3>
           <span className="muted">{formatGigDate(gig.date)} · {songCount(gig)}</span>
           <GigTimePlaceLine gig={gig} />
         </span>
       </Link>
       <div className="next-gig-actions">
-        <Link className="btn primary" to={`/gigs/${gig.id}`}>Open setlist</Link>
+        <Link className={quiet ? "btn" : "btn primary"} to={`/gigs/${gig.id}`}>Open setlist</Link>
         {stage && (
           <Link className="btn" to={stage.to} state={stage.state}>
             <MonitorIcon size={18} />
@@ -218,10 +219,10 @@ function NextGigCard({ gig, today }: { gig: Gig; today: string }) {
 
 function GigRows({ gigs }: { gigs: Gig[] }) {
   return (
-    <ul className="gig-rows">
+    <ul className="list">
       {gigs.map((g) => (
         <li key={g.id}>
-          <Link className="gig-row" to={`/gigs/${g.id}`}>
+          <Link className="list-row" to={`/gigs/${g.id}`}>
             <GigCover src={gigCoverSrc(g)} size={56} />
             <span className="grow">
               <strong>{g.name}</strong>

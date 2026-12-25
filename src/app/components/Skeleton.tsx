@@ -84,9 +84,9 @@ export function GigsSkeleton() {
       </div>
       <div className="gigs-section">
         <Bone w={78} h={12} style={{ marginBottom: 12 }} />
-        <div className="gig-rows">
+        <div className="list">
           {TITLES.slice(0, 3).map((w) => (
-            <div key={w} className="gig-row">
+            <div key={w} className="list-row">
               <Bone w={56} h={56} className="gig-cover" />
               <TwoLines w={w} />
               <Chevron />
@@ -134,9 +134,9 @@ export function EventFormSkeleton() {
 
 export function CategoriesSkeleton() {
   return (
-    <Skeleton className="category-rows">
+    <Skeleton className="list">
       {TITLES.slice(0, 2).map((w) => (
-        <div key={w} className="category-row">
+        <div key={w} className="list-row category-row">
           <Bone w={14} h={14} style={{ borderRadius: "50%" }} />
           <TwoLines w={w} />
         </div>
@@ -161,9 +161,9 @@ export function SongsSkeleton() {
 
 export function TracksSkeleton() {
   return (
-    <Skeleton className="track-list">
+    <Skeleton className="list">
       {TITLES.slice(0, 5).map((w) => (
-        <div key={w} className="track-card card">
+        <div key={w} className="list-row track-card">
           <Bone w={44} h={44} className="track-play" />
           <span className="grow track-title">
             <Bone w={w} h={16} />

@@ -19,7 +19,7 @@ export default function ToolsPage() {
   return (
     <main className="page tools-page">
       <h1>Tools</h1>
-      <div className="tool-tabs" role="tablist" aria-label="Tool">
+      <div className="seg tool-tabs" role="tablist" aria-label="Tool">
         {TOOLS.map((t) => (
           <button
             key={t.key}

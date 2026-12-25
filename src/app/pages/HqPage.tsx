@@ -149,9 +149,7 @@ function InviteCard({ invite, now, sending, onSend, onNew, onCancel, children }:
       {children}
       <div className="invite-other">
         <TextButton disabled={sending.busy} onClick={onNew}>New invite</TextButton>
-        <span className="danger">
-          <TextButton disabled={sending.busy} onClick={onCancel}>Cancel invite</TextButton>
-        </span>
+        <TextButton disabled={sending.busy} onClick={onCancel}>Cancel invite</TextButton>
       </div>
     </div>
   );
@@ -470,7 +468,7 @@ export default function HqPage() {
                 <div key={m.id} className="choice member">
                   <Person member={m} />
                   {canManage(hq.role, m) && (
-                    <button type="button" className="btn small" aria-label={`Manage ${m.name}`} disabled={sending.busy} onClick={() => ask("members", { asks: "manage", id: m.id })}>
+                    <button type="button" className="btn" aria-label={`Manage ${m.name}`} disabled={sending.busy} onClick={() => ask("members", { asks: "manage", id: m.id })}>
                       Manage
                     </button>
                   )}

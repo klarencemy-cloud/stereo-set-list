@@ -130,7 +130,7 @@ export default function StageDownload(props: { hidden: boolean; gigId: string | 
           )}
         </>
       )}
-      {!busy && offline.report && (offline.report.ok ? <p role="status">{offline.report.text}</p> : <p role="alert">{offline.report.text}</p>)}
+      {!busy && offline.report && <p role={offline.report.kind === "bad" ? "alert" : "status"}>{offline.report.text}</p>}
       {pdf.kind === "done" && <p role="status">{pdf.text}</p>}
       {pdf.kind === "failed" && <p role="alert">{pdf.text}</p>}
     </div>

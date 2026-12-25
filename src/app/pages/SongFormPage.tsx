@@ -192,13 +192,13 @@ function SongFormFor({ id }: {
 
   const formBar = (
     <div className="form-bar">
-      <Link className="btn quiet small" to={id ? songPath(id, gigId) : "/songs"}>
+      <Link className="btn quiet" to={id ? songPath(id, gigId) : "/songs"}>
         Cancel
       </Link>
       <h1>{editing ? "Edit song" : "Add song"}</h1>
       <button
         type="button"
-        className="btn primary small"
+        className="btn primary"
         disabled={!canSave}
         aria-describedby={needsTitle ? "song-needs-title" : undefined}
         onClick={save}
@@ -381,10 +381,10 @@ function SongFormFor({ id }: {
           <div className="chords-tools">
             {!editing && (
               <div className="seg" role="group" aria-label="How to add">
-                <button type="button" className={mode === "link" ? "active" : ""} onClick={() => setMode("link")}>
+                <button type="button" aria-pressed={mode === "link"} onClick={() => setMode("link")}>
                   Import from link
                 </button>
-                <button type="button" className={mode === "paste" ? "active" : ""} onClick={() => setMode("paste")}>
+                <button type="button" aria-pressed={mode === "paste"} onClick={() => setMode("paste")}>
                   Paste chords
                 </button>
               </div>
@@ -411,7 +411,7 @@ function SongFormFor({ id }: {
             {wrongLink && <FieldError id="song-link-error">Paste a web link, or leave this empty.</FieldError>}
             {showsWrite && (
               <div className="chords-switch">
-                <div className="seg-mini" role="group" aria-label="Chords view">
+                <div className="seg" role="group" aria-label="Chords view">
                   <button type="button" aria-pressed={chordsView === "write"} onClick={() => setChordsView("write")}>
                     Write
                   </button>

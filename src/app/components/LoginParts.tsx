@@ -72,7 +72,7 @@ export function SendForm({ sending, onSend, action, quiet, danger, waits = false
     >
       {children}
       <Outcome sending={sending} errorId={errorId} />
-      <button type="submit" className={danger ? "btn danger" : quiet ? "btn" : "btn primary"} disabled={sending.busy || waits}>
+      <button type="submit" className={danger ? "btn danger full" : quiet ? "btn" : "btn primary"} disabled={sending.busy || waits}>
         {action}
       </button>
     </form>

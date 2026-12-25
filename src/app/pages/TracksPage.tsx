@@ -120,7 +120,7 @@ export default function TracksPage() {
         <h1>Original Songs</h1>
         <button
           type="button"
-          className="btn primary"
+          className={uploadOpen || renamingId ? "btn" : "btn primary"}
           aria-expanded={uploadOpen}
           aria-controls="upload-form"
           disabled={uploading}
@@ -165,9 +165,9 @@ export default function TracksPage() {
       <Note kind="bad">{shownError}</Note>
       {tracks === null && !shownError && <TracksSkeleton />}
       {tracks !== null && tracks.length === 0 && <p className="muted">No songs yet. Upload the first one.</p>}
-      <ul className="track-list">
+      <ul className="list">
         {(tracks ?? []).map((t) => (
-          <li key={t.id} className={player.now?.trackId === t.id ? "track-card card playing" : "track-card card"}>
+          <li key={t.id} className={player.now?.trackId === t.id ? "list-row track-card playing" : "list-row track-card"}>
             <button
               type="button"
               className="track-play"
@@ -192,7 +192,7 @@ export default function TracksPage() {
                   onChange={(e) => setDraft(e.target.value)}
                 />
                 <button type="button" className="btn" onClick={() => { setRenamingId(""); setError(""); }}>Cancel</button>
-                <button type="submit" className="btn primary">Save</button>
+                <button type="submit" className={uploadOpen ? "btn" : "btn primary"}>Save</button>
               </form>
             ) : (
               <span className="grow track-title">
@@ -238,14 +238,14 @@ export default function TracksPage() {
               {renamingId !== t.id && (
                 <button
                   type="button"
-                  className="btn small"
+                  className="btn"
                   onClick={() => { setDraft(t.title); setError(""); setRenamingId(t.id); }}
                   aria-label={`Rename ${t.title}`}
                 >
                   Rename
                 </button>
               )}
-              <button type="button" className="btn small danger" onClick={() => onDelete(t)} aria-label={`Delete ${t.title}`}>
+              <button type="button" className="btn danger" onClick={() => onDelete(t)} aria-label={`Delete ${t.title}`}>
                 Delete
               </button>
             </div>

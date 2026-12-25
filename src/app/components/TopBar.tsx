@@ -16,7 +16,7 @@ import Note from "./Note";
 /** Between logging in and Tools, which needs no login. */
 function LoggedOutLink() {
   return isOpenPage(useLocation().pathname) ? (
-    <Link className="btn small topbar-end" to="/">
+    <Link className="btn topbar-end" to="/">
       Log in
     </Link>
   ) : (

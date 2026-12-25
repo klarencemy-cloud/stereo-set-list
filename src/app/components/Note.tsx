@@ -30,11 +30,11 @@ export default function Note({ kind = "plain", icon = SIGNS[kind], id, children,
   );
 }
 
-/** Says that something went well. Always there, so what comes into it is read out. */
-export function Said({ children }: { children: ReactNode }) {
+/** Says how something went that didn't fail. Always there, so what comes into it is read out. */
+export function Said({ kind = "good", children }: { kind?: "good" | "plain"; children: ReactNode }) {
   return (
     <div role="status">
-      <Note kind="good">{children}</Note>
+      <Note kind={kind}>{children}</Note>
     </div>
   );
 }

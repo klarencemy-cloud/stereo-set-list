@@ -15,8 +15,20 @@ describe("the floating song bar", () => {
 
 describe("boxes to type in", () => {
   // An iPhone zooms the page in on a box whose text is under 16px, and stays zoomed.
-  it.each([".list-row.editing .setlist-note-edit .input", ".tuner-ref-input", ".stage-note-panel input"])("%s has text of 16px or more", (selector) => {
+  it.each([".input", ".tuner-ref-input", ".stage-note-panel input"])("%s has text of 16px or more", (selector) => {
     expect(px(valueOf(styleOf(selector)["font-size"]))).toBeGreaterThanOrEqual(16);
+  });
+});
+
+describe("the broken ring", () => {
+  it("fills up without gliding on a device set to reduce motion", () => {
+    expect(styleOf(".ring-fill").transition).toBeUndefined();
+    expect(styleOf(".ring-fill", "(prefers-reduced-motion: no-preference)").transition).toContain("stroke-dasharray");
+  });
+
+  it("is as big as what it is in says, and its number with it", () => {
+    expect(styleOf(".ring").width).toBe("var(--ring, 98px)");
+    expect(styleOf(".ring b")["font-size"]).toBe("calc(var(--ring, 98px) * 0.36)");
   });
 });
 
@@ -81,6 +93,32 @@ describe("colours", () => {
 
     it("the band's yellow and blue are its own, with near-black text", () => {
       expect([of("--brand-yellow"), of("--brand-blue"), of("--accent"), of("--accent-text")]).toEqual(["#fff200", "#99d9ea", "#fff200", "#1c1c1e"]);
+    });
+
+    it.each([
+      ["a note about what went wrong", ".note.bad"],
+      ["a note about what went well", ".note.good"],
+      ["a plain note", ".note"],
+      ["a button for the last yes to deleting", ".btn.danger.full"],
+      ["a pressed chip", '.chip[aria-pressed="true"]'],
+      ["an unknown key", ".key-chip.unknown"],
+      ["a badge", ".badge"],
+      ["the chosen side of a switch", '.seg > [aria-pressed="true"]'],
+      ["the main button", ".btn.primary"],
+      ["a part on the band's blue", ".deep"],
+    ])("%s can be read (4.5:1)", (_what, selector) => {
+      const { background, color = "var(--text)" } = styleOf(selector);
+      expect(contrast(shown(color), shown(background))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("a button in a note about what went wrong isn't in the note's red", () => {
+      expect(contrast(shown(styleOf(".note.bad .btn").color), of("--surface"))).toBeGreaterThanOrEqual(4.5);
+      expect(shown(styleOf(".note.bad .btn").color)).not.toBe(of("--error"));
+    });
+
+    it("on the band's blue the yellow button has a dark line around it (3:1)", () => {
+      const line = styleOf(".deep .btn.primary")["border-color"];
+      for (const beside of ["--brand-blue", "--brand-yellow"]) expect(contrast(shown(line), of(beside)), beside).toBeGreaterThanOrEqual(3);
     });
 
     it("the line around a button, box or chip can be seen (3:1)", () => {

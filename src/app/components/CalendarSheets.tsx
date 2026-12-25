@@ -35,7 +35,7 @@ export function DaySheet({ date, today, items, sending, onEvent, onClose }: {
       close="Close"
     >
       {items.length ? (
-        <ul className="gig-rows">
+        <ul className="cal-items">
           {items.map((item) => (
             <CalendarItemRow key={`${item.kind}-${item.id}`} item={item} more={item.kind === "gig" ? "Open gig" : undefined} onEvent={onEvent} />
           ))}

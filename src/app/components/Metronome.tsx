@@ -87,12 +87,11 @@ export function MetronomeControls({
           +
         </button>
       </div>
-      <div className="seg" role="group" aria-label="Beats per bar">
+      <div className="seg metro-beats" role="group" aria-label="Beats per bar">
         {BEATS_PER_BAR.map((n) => (
           <button
             key={n}
             type="button"
-            className={n === beatsPerBar ? "active" : ""}
             aria-pressed={n === beatsPerBar}
             onClick={() => onChange({ beatsPerBar: n })}
           >

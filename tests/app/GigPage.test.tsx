@@ -280,6 +280,7 @@ describe("GigPage offline saving", () => {
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Save for offline" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved 2 of 3 songs. Try again with better signal."));
+    expect(document.querySelector(".note")).not.toHaveClass("good");
   });
 
   it("shows the not-ready message", async () => {

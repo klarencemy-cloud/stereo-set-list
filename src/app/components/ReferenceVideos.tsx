@@ -33,7 +33,7 @@ export default function ReferenceVideos({ videos }: { videos: ReferenceVideo[] }
                 <button
                   key={v.videoId}
                   type="button"
-                  className="pill"
+                  className="chip"
                   aria-pressed={v === current}
                   onClick={() => setPicked(i)}
                 >

@@ -207,7 +207,7 @@ function Views({ days, today, show, onDay, onEvent }: {
     <>
       <div ref={before} />
       <div className="cal-tools" ref={bar}>
-        <div className="cal-switch" role="group" aria-label="Show as">
+        <div className="seg cal-switch" role="group" aria-label="Show as">
           {views.map(({ is, name, Icon }) => (
             <button key={is} type="button" aria-pressed={view === is} onClick={() => switchTo(is)}>
               <Icon size={18} />

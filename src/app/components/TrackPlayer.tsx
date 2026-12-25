@@ -41,11 +41,11 @@ export default function TrackPlayer({ trackId }: { trackId: string }) {
 
   return (
     <div className="track-player">
-      <div className="pill-row">
-        <button type="button" className="pill" onClick={play}>
+      <div className="actions">
+        <button type="button" className="btn" onClick={play}>
           Play
         </button>
-        <button type="button" className="pill" disabled={busy} onClick={download}>
+        <button type="button" className="btn" disabled={busy} onClick={download}>
           {busy ? "Downloading…" : "Download"}
         </button>
       </div>

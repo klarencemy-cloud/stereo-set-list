@@ -110,7 +110,7 @@ export default function WelcomePage({ invite, start }: { invite?: { code: string
       )}
       <div className="seg" role="group" aria-label="Log in or sign up">
         {([["login", "Log in"], ["signup", "Sign up"]] as const).map(([key, label]) => (
-          <button key={key} type="button" className={view === key ? "active" : undefined} aria-pressed={view === key} disabled={sending.busy} onClick={() => show(key)}>
+          <button key={key} type="button" aria-pressed={view === key} disabled={sending.busy} onClick={() => show(key)}>
             {label}
           </button>
         ))}
