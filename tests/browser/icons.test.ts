@@ -1,7 +1,7 @@
 import type { Browser } from "puppeteer-core";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { openChrome } from "./chrome";
-import { HQ_ID, PERSON, startApp } from "./server";
+import { logIn, newPhone, openChrome } from "./chrome";
+import { startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed instead. The service worker
 // stays on here, unlike in nothingCovered: without one the gig page has no Save for offline.
@@ -19,15 +19,10 @@ afterAll(async () => {
 });
 
 it.each([360, 375])("the icons in a gig's buttons keep their size on a phone %i px wide", async (width) => {
-  const context = await browser.createBrowserContext();
+  const { context, page } = await newPhone(browser);
   try {
-    const page = await context.newPage();
-    page.setDefaultTimeout(10_000);
     await page.setViewport({ width, height: 667, isMobile: true, hasTouch: true });
-    await page.evaluateOnNewDocument((id, me) => {
-      localStorage.setItem("stereo-set:hq", id);
-      localStorage.setItem("stereo-set:me", me);
-    }, HQ_ID, JSON.stringify(PERSON));
+    await logIn(page);
     await page.goto(`${app.url}/gigs/${app.gigId}`);
     await page.waitForSelector(".setlist-row");
 

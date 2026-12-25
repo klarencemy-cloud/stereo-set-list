@@ -49,7 +49,7 @@ npm test
 npm run build
 ```
 
-With Chrome installed, `npm run check:covered` also checks that nothing on the screen covers a button or a line of a song.
+With Chrome installed, `npm run check:covered` also checks that nothing on the screen covers a button or a line of a song, and that icons in buttons keep their size.
 
 ## Deploy on Vercel (free Hobby plan)
 

@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { openChrome } from "./chrome";
+import { newPhone, openChrome } from "./chrome";
 import { HQ_ID, INVITED_HQ, INVITE_CODE, PERSON, startApp } from "./server";
 
 // Browsers keep a page that was left in memory, and Back shows it again just as it was. The app's own page loads leave
@@ -27,9 +27,7 @@ afterAll(async () => {
   app?.stop();
 });
 beforeEach(async () => {
-  context = await browser.createBrowserContext();
-  page = await context.newPage();
-  page.setDefaultTimeout(10_000);
+  ({ context, page } = await newPhone(browser));
   loads = [];
   page.on("request", (request) => void (request.isNavigationRequest() && loads.push(new URL(request.url()).pathname)));
   await page.evaluateOnNewDocument(() => {

@@ -40,7 +40,7 @@ function checkReferenceVideos(v: unknown): ReferenceVideo[] {
   });
 }
 
-/** Finished here too, for a phone still running an older app: it sends the link as typed. */
+/** Finished here too, for a phone still running an older app: it sends the link as typed. The limit is for the finished link. */
 function checkSourceUrl(v: unknown): string | null {
   const link = webLinkFrom(checkString("sourceUrl", v, Infinity));
   if (link === undefined) throw new ValidationError("sourceUrl must be a web link");
