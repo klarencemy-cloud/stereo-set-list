@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, onChange } from "./api";
 import type { Change } from "./api";
 import { createStore, showThenRefresh } from "./cache";
+import { failureOf } from "./noSignal";
 import type { CalendarEvent, Category } from "../shared/calendar";
 import type { Gig, SongSummary, Track } from "../shared/types";
 
@@ -26,6 +27,14 @@ const fetchers: { [N in ListName]: (opts?: { fresh?: boolean }) => Promise<Lists
   tracks: () => api.listTracks(),
   events: (opts) => api.listEvents(opts),
   categories: (opts) => api.listCategories(opts),
+};
+/** What a page can't do without its list, for failureOf. */
+const toSee: Record<ListName, string> = {
+  songs: "see the songs",
+  gigs: "see the gigs",
+  tracks: "see the original songs",
+  events: "see the events",
+  categories: "see the categories",
 };
 const lists = createStore<ListName, Lists[ListName]>((name) => fetchers[name]());
 
@@ -171,12 +180,12 @@ export function useList<N extends ListName>(name: N): ListState<Lists[N]> {
         show(rows);
         setError("");
       },
-      (e: Error) => setError(e.message),
+      (e) => setError(failureOf(e, toSee[name])),
     );
   }, [name, ask]);
 
   useEffect(
-    () => showThenRefresh(peekList(name), () => loadList(name), ask(), (e) => setError((e as Error).message)),
+    () => showThenRefresh(peekList(name), () => loadList(name), ask(), (e) => setError(failureOf(e, toSee[name]))),
     [name, ask],
   );
 
