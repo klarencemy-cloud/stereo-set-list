@@ -90,7 +90,7 @@ It asks you questions one at a time until the change is clear. Answer them. This
 ```text
 /build-it-boi
 ```
-Then leave it alone. It creates a `feat/<slug>` branch, adds any glossary terms and ADRs the plan still needs, builds the change test-first, runs the checks and code review (at most 2 rounds), fixes the real findings, and opens the PR. It never merges. It only stops to ask if a decision is missing, the change turns out to be big, or a check won't pass. If the conversation gets long, Claude Code compacts it and the run carries on from its progress notes. To make that happen near 200k tokens, put `"autoCompactEnabled": true` and `"autoCompactWindow": 200000` in `.claude/settings.json` (not in git, so set it once per computer).
+Then leave it alone. It creates a `feat/<slug>` branch, adds any glossary terms and ADRs the plan still needs, builds the change test-first, runs the checks, then reviews and fixes until a fresh review finds nothing more to fix (at most 4 rounds), opens the PR, and waits for GitHub's checks to pass. It fixes judgement calls too, and rejects a finding only with proof. It never merges. It only stops to ask if a decision is missing, the change turns out to be big, or a check won't pass. If the conversation gets long, Claude Code compacts it and the run carries on from its progress notes. To make that happen near 200k tokens, put `"autoCompactEnabled": true` and `"autoCompactWindow": 200000` in `.claude/settings.json` (not in git, so set it once per computer).
 
 ### Big feature
 
