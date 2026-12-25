@@ -259,6 +259,12 @@ describe("SongPage", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  it("shows the Source link of a song saved without https://, with it added", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, sourceUrl: "tabs.ultimate-guitar.com/tab/123" });
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Source" })).toHaveAttribute("href", "https://tabs.ultimate-guitar.com/tab/123");
+  });
+
   it("has no Source link without a source URL or with a non-web URL", async () => {
     renderPage();
     await screen.findByText("[Intro]");

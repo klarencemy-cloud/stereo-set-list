@@ -21,6 +21,7 @@ import { SongFormSkeleton } from "../components/Skeleton";
 import { MAX_CAPO, type Song } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
 import { isSpotifyShortLink } from "../../shared/spotify";
+import { webLinkFrom } from "../../shared/webLink";
 
 const ALL_KEYS = KEYS.flatMap((k) => [k, `${k}m`]);
 
@@ -99,7 +100,8 @@ function SongFormFor({ id }: {
     void importing.send({
       toDo: "import chords",
       work: async () => {
-        const found = await api.importSong(form.link.trim());
+        // Text that isn't a link goes as typed: the server's answer says what it needs.
+        const found = await api.importSong(webLinkFrom(form.link) ?? form.link.trim());
         // Nothing is stored until Save.
         setForm((now) => now && withImport(now, found, form));
       },
@@ -115,6 +117,7 @@ function SongFormFor({ id }: {
   const problems = form ? problemsOf(form) : [];
   const needsTitle = problems.includes("title");
   const wrongTempo = problems.includes("tempo");
+  const wrongLink = problems.includes("link");
   const wrongSpotify = problems.includes("spotify");
   const videoLinkLeft = problems.includes("videoLink");
   const canSave = form !== null && problems.length === 0 && !sending.busy;
@@ -178,7 +181,7 @@ function SongFormFor({ id }: {
 
   const TABS = [
     { key: "details", label: "Details", needsFix: wrongTempo },
-    { key: "chords", label: "Chords", needsFix: false },
+    { key: "chords", label: "Chords", needsFix: wrongLink },
     { key: "links", label: "Links", needsFix: wrongSpotify || videoLinkLeft },
   ] as const;
   const panelClass = (key: typeof tab, extra: string) => `form-panel ${extra}${tab === key ? " active" : ""}`;
@@ -395,6 +398,8 @@ function SongFormFor({ id }: {
                   className="input"
                   type="url"
                   value={form.link}
+                  aria-invalid={wrongLink}
+                  aria-describedby={wrongLink ? "song-link-error" : undefined}
                   onChange={(e) => change({ link: e.target.value })}
                   placeholder="https://tabs.ultimate-guitar.com/..."
                 />
@@ -405,6 +410,7 @@ function SongFormFor({ id }: {
                 </button>
               )}
             </div>
+            {wrongLink && <FieldError id="song-link-error">Paste a web link, or leave this empty.</FieldError>}
             {showsWrite && (
               <div className="chords-switch">
                 <div className="seg-mini" role="group" aria-label="Chords view">

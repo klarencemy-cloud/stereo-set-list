@@ -6,6 +6,7 @@ import { isValidKey } from "../../../src/shared/transpose.js";
 import { BEATS_PER_BAR, isTempo, MAX_BPM, MIN_BPM } from "../../../src/shared/metronome.js";
 import { songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistTrack } from "../../../src/shared/playlist.js";
 import { isSpotifyTrackId } from "../../../src/shared/spotify.js";
+import { webLinkFrom } from "../../../src/shared/webLink.js";
 import { isYoutubeVideoId, MAX_START } from "../../../src/shared/youtube.js";
 import { calendarPart, CATEGORIES, EVENTS } from "./calendar.js";
 import { checkBaseVersion, checkDate, checkLocation, checkString, checkTime, checkVersion, ConflictError, nextStamp, NotFoundError, UUID, ValidationError } from "./checks.js";
@@ -39,6 +40,13 @@ function checkReferenceVideos(v: unknown): ReferenceVideo[] {
   });
 }
 
+/** Finished here too, for a phone still running an older app: it sends the link as typed. */
+function checkSourceUrl(v: unknown): string | null {
+  const link = webLinkFrom(checkString("sourceUrl", v, Infinity));
+  if (link === undefined) throw new ValidationError("sourceUrl must be a web link");
+  return link && checkString("sourceUrl", link, LIMITS.sourceUrl);
+}
+
 function checkSongField(field: keyof SongInput, v: unknown): unknown {
   switch (field) {
     case "title":
@@ -49,7 +57,7 @@ function checkSongField(field: keyof SongInput, v: unknown): unknown {
     case "content":
       return checkString(field, v, LIMITS.content);
     case "sourceUrl":
-      return v === null ? null : checkString(field, v, LIMITS.sourceUrl);
+      return v === null ? null : checkSourceUrl(v);
     case "originalKey":
     case "bandKey":
       // "" means "no key yet"; withKeys decides whether the song may have no key.

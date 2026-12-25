@@ -72,6 +72,24 @@ describe("what Save sends", () => {
     });
   });
 
+  it("puts https:// in front of a chords link typed without it", () => {
+    const link = " tabs.ultimate-guitar.com/tab/123 ";
+    expect(changesOf({ ...formOf(song), link })).toEqual({ sourceUrl: "https://tabs.ultimate-guitar.com/tab/123" });
+    expect(inputOf({ ...newForm(), title: "New", link }).sourceUrl).toBe("https://tabs.ultimate-guitar.com/tab/123");
+  });
+
+  it.each(["example.com/tab", " https://example.com/tab ", "hello not a link", "javascript:alert(1)", "", "  "])(
+    "leaves an untouched chords link as it is stored: '%s'",
+    (sourceUrl) => {
+      const form = formOf({ ...song, sourceUrl });
+      expect(problemsOf(form)).toEqual([]);
+      expect(changesOf(form)).toEqual({});
+      expect(changesOf({ ...form, title: "Renamed" })).toEqual({ title: "Renamed" });
+      // A link box drops the spaces around its text once it is typed in.
+      expect(changesOf({ ...form, link: sourceUrl.trim() })).toEqual({});
+    },
+  );
+
   it("sends a Spotify share link as the track it points to", () => {
     const spotify = "https://open.spotify.com/intl-de/track/0000000000000000000009?si=abc123";
     expect(changesOf({ ...formOf(song), spotify })).toEqual({ spotifyTrackId: "0000000000000000000009" });
@@ -258,6 +276,15 @@ describe("what stops Save", () => {
     "is a Spotify link to anything but one song: %s",
     (spotify) => expect(problemsOf({ ...formOf(song), spotify })).toEqual(["spotify"]),
   );
+
+  it.each(["hello not a link", "localhost:3000", "javascript:alert(1)", "a@b.com"])("is a chords link that isn't a web link: %s", (link) => {
+    expect(problemsOf({ ...formOf(song), link })).toEqual(["link"]);
+    expect(() => changesOf({ ...formOf(song), link })).toThrow(/link/);
+  });
+
+  it.each(["", " ", "example.com/tab", "http://example.com"])("isn't a chords link of '%s'", (link) => {
+    expect(problemsOf({ ...formOf(song), link })).toEqual([]);
+  });
 
   it("is a YouTube link still in its box, which saving would drop", () => {
     expect(problemsOf({ ...formOf(song), videoLink: "https://youtu.be/dQw4w9WgXcQ" })).toEqual(["videoLink"]);
