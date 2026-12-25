@@ -7,7 +7,8 @@ import { Field, SendForm, TextButton } from "../components/LoginParts";
 import { LOG_OUT_HERE } from "../components/logOutHere";
 import { useBoxes } from "../components/useBoxes";
 import { useSend } from "../components/useSend";
-import { Told, asUs, explain } from "../components/useSure";
+import { asUs } from "../components/useSure";
+import { Told, explain } from "../noSignal";
 
 /** Someone logged in with no display name yet. The address stays, so an invite they opened comes after. */
 export default function NamePage({ me }: { me: Me }) {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
+import { failureOf } from "../noSignal";
 import { downloadTrack, trackAudioUrl } from "../upload";
 import AudioCard from "./AudioCard";
 import { useNowPlaying } from "./NowPlaying";
@@ -31,7 +32,7 @@ export default function TrackPlayer({ trackId }: { trackId: string }) {
     try {
       await downloadTrack(await api.getTrack(trackId));
     } catch (e) {
-      if (here.current) setError((e as Error).message);
+      if (here.current) setError(failureOf(e, "download a recording"));
     } finally {
       if (here.current) setBusy(false);
     }

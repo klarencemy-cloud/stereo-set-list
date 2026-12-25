@@ -284,10 +284,11 @@ export default function GigPage() {
     if (!gig || !window.confirm(`Delete "${gig.name}"? This cannot be undone.`)) return;
     try {
       await api.deleteGig(gig.id);
+      if (!shown.stillOpen(gig.id)) return;
       allowNavigation();
       navigate(backTo);
     } catch (e) {
-      setError(messageOf(e, "Could not delete the gig."));
+      if (shown.stillOpen(gig.id)) setError(messageOf(e, "Could not delete the gig."));
     }
   }
 

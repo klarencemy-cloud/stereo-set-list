@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, messageOf } from "../api";
+import { api } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
+import { failureOf } from "../noSignal";
+import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import PlaylistImport from "../components/PlaylistImport";
 import { GigsSkeleton } from "../components/Skeleton";
@@ -21,6 +23,7 @@ import type { Gig, GigInput, SongSummary } from "../../shared/types";
 export default function GigsPage() {
   usePageTitle("Gigs");
   const navigate = useNavigate();
+  const here = useHere();
   const { list: gigs, error } = useList("gigs");
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -73,9 +76,9 @@ export default function GigsPage() {
       // The server uses it only when no photo was added.
       if (showPlaylist && playlistCover) input.spotifyCover = playlistCover;
       const gig = await api.createGig(input);
-      navigate(`/gigs/${gig.id}`);
+      if (here.current) navigate(`/gigs/${gig.id}`);
     } catch (err) {
-      setFormError(messageOf(err, "Could not create the gig."));
+      setFormError(failureOf(err, "create a gig"));
       setSaving(false);
     }
   }
@@ -125,7 +128,7 @@ export default function GigsPage() {
           )}
           {formError && <p className="error" role="alert">{formError}</p>}
           <div className="row">
-            <button type="button" className="btn" onClick={() => setCreating(false)}>Cancel</button>
+            <button type="button" className="btn" disabled={saving} onClick={() => setCreating(false)}>Cancel</button>
             <button type="submit" className="btn primary" disabled={saving || reading}>Create gig</button>
           </div>
         </form>

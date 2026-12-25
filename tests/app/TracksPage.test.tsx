@@ -80,7 +80,7 @@ describe("TracksPage rename", () => {
   });
 
   it("shows the error and stays in edit mode when saving fails", async () => {
-    mocked.updateTrack.mockRejectedValue(new Error("nope"));
+    mocked.updateTrack.mockRejectedValue(new ApiError(500, "nope"));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
     fireEvent.change(screen.getByLabelText("Title for Demo Song"), { target: { value: "X" } });
@@ -115,10 +115,10 @@ describe("TracksPage download", () => {
   });
 
   it("shows an error when the download fails", async () => {
-    mocked.getTrackPart.mockRejectedValue(new Error("offline"));
+    mocked.getTrackPart.mockRejectedValue(new ApiError(500, "Server is down"));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Download Demo Song" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server is down");
     expect(created).toHaveLength(0);
   });
 });
@@ -201,7 +201,7 @@ describe("TracksPage song links", () => {
 
   it("shows an error if linking fails", async () => {
     mocked.listTracks.mockResolvedValue([{ ...track }]);
-    mocked.linkTrackSong.mockRejectedValue(new Error("nope"));
+    mocked.linkTrackSong.mockRejectedValue(new ApiError(500, "nope"));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Open Demo Song" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("nope");

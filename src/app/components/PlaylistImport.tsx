@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
+import { failureOf } from "../noSignal";
 import { SPOTIFY_PAGE_TRACKS, parseTrackList, songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistResult, type PlaylistTrack } from "../../shared/playlist";
 import type { SongSummary } from "../../shared/types";
 
@@ -72,7 +73,7 @@ export default function PlaylistImport({ songs, inSetlist, onTicked, onCover, di
       setLoaded(await api.readPlaylist(link.trim()));
       setPasting(false);
     } catch (e) {
-      setError((e as Error).message);
+      setError(failureOf(e, "load a playlist"));
       setPasting(true);
     } finally {
       setLoading(false);

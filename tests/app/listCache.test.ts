@@ -75,14 +75,28 @@ describe("useList", () => {
   it("shows the error when there is no list to show", async () => {
     mocked.listSongs.mockRejectedValue(new ApiError(0, "offline"));
     const { result } = renderHook(() => useList("songs"));
-    await waitFor(() => expect(result.current.error).toBe("offline"));
+    await waitFor(() => expect(result.current.error).toBe("You need a connection to see the songs."));
     expect(result.current.list).toBeNull();
+  });
+
+  it.each([
+    ["songs", "listSongs", "You need a connection to see the songs."],
+    ["gigs", "listGigs", "You need a connection to see the gigs."],
+    ["tracks", "listTracks", "You need a connection to see the original songs."],
+    ["events", "listEvents", "You need a connection to see the events."],
+    ["categories", "listCategories", "You need a connection to see the categories."],
+  ] as const)("says in plain words why there is no list of %s", async (name, call, noSignal) => {
+    mocked[call].mockRejectedValueOnce(new ApiError(0, "offline")).mockRejectedValueOnce(new TypeError("network error"));
+    const { result } = renderHook(() => useList(name));
+    await waitFor(() => expect(result.current.error).toBe(noSignal));
+    await act(() => result.current.reload());
+    expect(result.current.error).toBe("Something went wrong. Try again.");
   });
 
   it("a failed load is not remembered: the next visit tries again", async () => {
     mocked.listSongs.mockRejectedValueOnce(new ApiError(0, "offline"));
     const first = renderHook(() => useList("songs"));
-    await waitFor(() => expect(first.result.current.error).toBe("offline"));
+    await waitFor(() => expect(first.result.current.error).toBe("You need a connection to see the songs."));
     first.unmount();
 
     const again = renderHook(() => useList("songs"));
@@ -181,7 +195,7 @@ describe("changeList", () => {
     const h = renderHook(() => useList("songs"));
     rename();
     await old.answer([summary("s1")]);
-    await waitFor(() => expect(h.result.current.error).toBe("offline"));
+    await waitFor(() => expect(h.result.current.error).toBe("You need a connection to see the songs."));
     expect(h.result.current.list).toBeNull();
   });
 
@@ -208,10 +222,10 @@ describe("a reload that fails", () => {
   it("gives the reason when there is no list to show, until one arrives", async () => {
     mocked.listSongs.mockRejectedValue(new ApiError(0, "offline"));
     const h = renderHook(() => useList("songs"));
-    await waitFor(() => expect(h.result.current.error).toBe("offline"));
-    mocked.listSongs.mockRejectedValue(new ApiError(0, "still offline"));
+    await waitFor(() => expect(h.result.current.error).toBe("You need a connection to see the songs."));
+    mocked.listSongs.mockRejectedValue(new ApiError(500, "Server is down"));
     await act(() => h.result.current.reload());
-    expect(h.result.current.error).toBe("still offline");
+    expect(h.result.current.error).toBe("Server is down");
     mocked.listSongs.mockResolvedValue([summary("s1")]);
     await act(() => h.result.current.reload());
     expect(h.result.current.error).toBe("");

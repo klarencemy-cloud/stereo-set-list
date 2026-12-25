@@ -2,9 +2,12 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { changeList, useList, withRowIfThere, withoutRow } from "../listCache";
+import { explain, failureOf } from "../noSignal";
 import { downloadTrack, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
+import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
+import { useSend } from "../components/useSend";
 import { useNowPlaying } from "../components/NowPlaying";
 import { TracksSkeleton } from "../components/Skeleton";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
@@ -15,9 +18,8 @@ export default function TracksPage() {
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [uploadError, setUploadError] = useState("");
+  const { busy: uploading, error: uploadError, send } = useSend();
   const [loadingId, setLoadingId] = useState("");
   const [openingId, setOpeningId] = useState("");
   const [renamingId, setRenamingId] = useState("");
@@ -26,30 +28,29 @@ export default function TracksPage() {
   const [showUpload, setShowUpload] = useState(false);
   const [menuId, setMenuId] = useState("");
   const navigate = useNavigate();
+  const here = useHere();
   const player = useNowPlaying();
   const fileInput = useRef<HTMLInputElement>(null);
   // The title we filled in from a file name; only that (or an empty title) may be replaced by a later pick.
   const autoTitle = useRef("");
 
-  const onUpload = async (e: React.FormEvent) => {
+  const onUpload = (e: React.FormEvent) => {
     e.preventDefault();
     if (!file || !title.trim() || uploading) return;
-    setUploadError("");
-    setUploading(true);
     setProgress(0);
-    try {
-      const track = await uploadTrack(file, title.trim(), setProgress);
-      setTitle("");
-      setFile(null);
-      autoTitle.current = "";
-      if (fileInput.current) fileInput.current.value = "";
-      changeList("tracks", (rows) => [track, ...withoutRow(rows, track.id)]);
-      await reload();
-    } catch (err) {
-      setUploadError((err as Error).message);
-    } finally {
-      setUploading(false);
-    }
+    void send({
+      toDo: "upload a recording",
+      explain,
+      work: async () => {
+        const track = await uploadTrack(file, title.trim(), setProgress);
+        setTitle("");
+        setFile(null);
+        autoTitle.current = "";
+        if (fileInput.current) fileInput.current.value = "";
+        changeList("tracks", (rows) => [track, ...withoutRow(rows, track.id)]);
+        await reload();
+      },
+    });
   };
 
   const onPlay = (t: Track) => {
@@ -57,16 +58,22 @@ export default function TracksPage() {
     player.play(t);
   };
 
-  const onDownload = async (t: Track) => {
+  /** Resolves whether `work` worked, and says so when it didn't. Not `useSend`: a slow download would hold up the rest. */
+  const attempt = async (toDo: string, work: () => Promise<void>): Promise<boolean> => {
     setError("");
-    setLoadingId(t.id);
     try {
-      await downloadTrack(t);
+      await work();
+      return true;
     } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setLoadingId("");
+      setError(failureOf(err, toDo));
+      return false;
     }
+  };
+
+  const onDownload = async (t: Track) => {
+    setLoadingId(t.id);
+    await attempt("download a recording", () => downloadTrack(t));
+    setLoadingId("");
   };
 
   const onRename = async (t: Track) => {
@@ -74,40 +81,32 @@ export default function TracksPage() {
       setError("Enter a title.");
       return;
     }
-    setError("");
-    try {
+    await attempt("rename a song", async () => {
       const updated = await api.updateTrack(t.id, draft.trim());
       changeList("tracks", (rows) => withRowIfThere(rows, updated));
       player.retitle(t.id, updated.title);
       setRenamingId("");
-    } catch (err) {
-      setError((err as Error).message);
-    }
+    });
   };
 
   // Tracks uploaded before songs were linked get their song page the first time they are opened.
   const onOpen = async (t: Track) => {
-    setError("");
     setOpeningId(t.id);
-    try {
+    const opened = await attempt("open a song", async () => {
       const song = await api.linkTrackSong(t.id);
-      navigate(`/songs/${song.id}`);
-    } catch (err) {
-      setError((err as Error).message);
-      setOpeningId("");
-    }
+      if (here.current) navigate(`/songs/${song.id}`);
+    });
+    if (!opened) setOpeningId("");
   };
 
   const onDelete = async (t: Track) => {
     if (!window.confirm(`Delete "${t.title}"? This also deletes its song page, lyrics and chords.`)) return;
-    try {
+    await attempt("delete a song", async () => {
       await api.deleteTrack(t.id);
       if (player.now?.trackId === t.id) player.stop();
       changeList("tracks", (rows) => withoutRow(rows, t.id));
       await reload();
-    } catch (err) {
-      setError((err as Error).message);
-    }
+    });
   };
 
   const shownError = error || loadError;
