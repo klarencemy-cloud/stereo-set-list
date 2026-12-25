@@ -171,6 +171,54 @@ describe("categories", () => {
     expect((await events())[0].categoryId).toBe(made.id);
   });
 
+  describe("moved to a category added just now", () => {
+    /** The answer to a request whose read of the events comes just after a bandmate did that. */
+    async function answerTo(method: string, path: (id: string) => string, body?: (event: CalendarEvent) => unknown) {
+      const kv = memoryKV();
+      let act: null | (() => Promise<unknown>) = null;
+      const first = async () => {
+        const now = act;
+        act = null;
+        await now?.();
+      };
+      const store: KV = {
+        ...kv,
+        getAllText: async (prefix) => {
+          if (prefix.startsWith("events/")) await first();
+          return kv.getAllText(prefix);
+        },
+        getTextTagged: async (key) => {
+          if (key.startsWith("events/")) await first();
+          return kv.getTextTagged(key);
+        },
+      };
+      const { call, event } = await withRehearsal({}, store);
+      let photos!: Category;
+      act = async () => {
+        photos = (await call("POST", "categories", { name: "Photos", colour: "purple" })).body;
+        await call("PUT", `events/${event.id}`, { categoryId: photos.id });
+      };
+      const answer = await call(method, path(event.id), body?.(event));
+      return { ...answer, photos };
+    }
+
+    it("is listed in it", async () => {
+      const { body, photos } = await answerTo("GET", () => "events");
+      expect(body[0].categoryId).toBe(photos.id);
+    });
+
+    it("stays in it when something else of the event is changed", async () => {
+      const { body, photos } = await answerTo("PUT", (id) => `events/${id}`, () => ({ title: "New set" }));
+      expect(body).toMatchObject({ title: "New set", categoryId: photos.id });
+    });
+
+    it("is in it in what a conflict shows", async () => {
+      const { status, body, photos } = await answerTo("PUT", (id) => `events/${id}`, (event) => ({ title: "New set", baseVersion: event.updatedAt }));
+      expect(status).toBe(409);
+      expect(body.current.categoryId).toBe(photos.id);
+    });
+  });
+
   /** A store where `act` happens just before the next write to the categories. */
   function interrupted() {
     const kv = memoryKV();

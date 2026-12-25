@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { categoryNameProblem, categoryOf, isDate, MAX_MORE_WEEKS, type CalendarEvent, type Category } from "../../shared/calendar";
 import { LIMITS } from "../../shared/types";
-import { api, conflictOf } from "../api";
+import { api, conflictOf, saysNotFound } from "../api";
 import { isNextDay } from "../calendarItems";
 import type { CalendarState } from "../calendarPlace";
 import { changesOf, endProblem, firstEnd, formOf, inputOf, lastDate, newForm, withStart, type EventForm } from "../eventForm";
@@ -24,6 +24,8 @@ import { useUnsavedChanges } from "../components/useUnsavedChanges";
 
 /** What is still wrong with one of the boxes. */
 type Problem = "title" | "date" | "end" | "newCategory";
+
+const DELETED = "This event was deleted.";
 
 export default function EventFormPage() {
   const { id } = useParams();
@@ -71,7 +73,7 @@ export default function EventFormPage() {
         setCategories(latest);
         const event = events.find((e) => e.id === id);
         if (event) show(event);
-        else setLoadError("This event was deleted.");
+        else setLoadError(DELETED);
       },
       (e) => alive && setLoadError(failureOf(e, "change an event")),
     );
@@ -157,9 +159,8 @@ export default function EventFormPage() {
       goBack({ show: boxes.date, status });
     } catch (e) {
       if (!here.current) return;
-      // Everything typed stays in the form; Reload is the user's choice.
       setConflict(conflictOf<CalendarEvent>(e));
-      setError(failureOf(e, "save an event"));
+      setError(loaded && saysNotFound(e) ? DELETED : failureOf(e, "save an event"));
       setSaving(false);
       // Its category may have been deleted meanwhile.
       void reloadCategories();

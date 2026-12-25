@@ -1,10 +1,10 @@
 import type { CSSProperties } from "react";
 import { categoryWord, monthStart, monthWeeks, timeWords, type CalendarItem } from "../calendarItems";
+import { WEEK_FROM_MONDAY } from "../formatDate";
 import { dayName, ItemBar } from "./CalendarBits";
 
 /** How many gigs and events a day has room for. */
 const SHOWN = 2;
-
 
 function dayWords(date: string, today: string, items: readonly CalendarItem[]): string {
   const on = items.map((item) => [`${categoryWord(item)}: ${item.title}`, timeWords(item)].filter(Boolean).join(", "));
@@ -27,7 +27,7 @@ export default function CalendarMonth({ month, today, days, onDay }: {
   return (
     <div className="cal-month">
       <div className="cal-weekdays" aria-hidden="true">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => (
+        {WEEK_FROM_MONDAY.map((name) => (
           <span key={name}>{name}</span>
         ))}
       </div>

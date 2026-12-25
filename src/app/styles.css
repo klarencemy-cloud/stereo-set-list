@@ -1653,7 +1653,7 @@ body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 .cal-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .cal-ticket { flex: none; display: flex; padding: 2px 4px; border-radius: 5px; background: var(--accent); color: var(--accent-text); }
 .action-sheet > .gig-rows { margin: 10px 0 12px; }
-.action-sheet > .cal-offline { margin: 10px 0 0; font-size: 14px; }
+.action-sheet .cal-offline { margin: 10px 0 0; font-size: 14px; }
 .cal-facts { display: grid; gap: 10px; margin: 12px 0 18px; }
 .cal-facts p { display: flex; align-items: flex-start; gap: 12px; margin: 0; }
 .cal-facts p > .icon { flex: none; margin-top: 2px; color: var(--muted); }
