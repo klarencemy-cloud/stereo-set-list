@@ -23,6 +23,7 @@ import { useSend } from "../components/useSend";
 import { useQuestion } from "../components/useQuestion";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 /** What is still wrong with one of the boxes. */
 type Problem = "title" | "date" | "end" | "newCategory";
@@ -118,6 +119,7 @@ function EventFormFor({ id }: {
     return (
       <main className="page event-page">
         {bar(null)}
+        <OfflineNote loaded={false} />
         {!missing && <EventFormSkeleton allDay={!!known && formOf(known).allDay} />}
         {missing && (
           <Note
@@ -237,6 +239,7 @@ function EventFormFor({ id }: {
           <CheckIcon />
         </button>,
       )}
+      <OfflineNote loaded={false} />
       <SaveNotice
         error={conflict?.message ?? sending.error}
         conflict={conflict}

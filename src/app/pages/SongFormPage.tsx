@@ -26,6 +26,7 @@ import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
 import { isSpotifyShortLink } from "../../shared/spotify";
 import { webLinkFrom } from "../../shared/webLink";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 const ALL_KEYS = KEYS.flatMap((k) => [k, `${k}m`]);
 
@@ -224,6 +225,7 @@ function SongFormFor({ id }: {
     return (
       <main className="page song-form">
         {formBar}
+        <OfflineNote loaded={false} />
         {loadError ? (
           <Note kind="bad" action={<button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}>
             {loadError}
@@ -240,6 +242,7 @@ function SongFormFor({ id }: {
   return (
     <main className="page song-form">
       {formBar}
+      <OfflineNote loaded={false} />
       {dirty && <p className="unsaved-note">Not saved yet</p>}
       {needsTitle && <p id="song-needs-title" className="muted">To save, give the song a title.</p>}
 

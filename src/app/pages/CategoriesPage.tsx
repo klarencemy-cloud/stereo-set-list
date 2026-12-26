@@ -4,7 +4,7 @@ import { cantDeleteCategory, categoryNameProblem, categoryOf, FIRST_START, type 
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import type { ItemLooks } from "../calendarItems";
 import ActionSheet from "../components/ActionSheet";
-import { colourAs, Dot, freeColour, ItemBar, ItemFace, NeedsInternet, OfflineNote } from "../components/CalendarBits";
+import { colourAs, Dot, freeColour, ItemBar, ItemFace, NeedsInternet } from "../components/CalendarBits";
 import CategoryFields from "../components/CategoryFields";
 import ConflictNotice from "../components/ConflictNotice";
 import { ChevronLeftIcon, PencilIcon, PlusIcon } from "../components/Icons";
@@ -16,6 +16,7 @@ import { usePageSend, type PageSending } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
 import { changeList, useList, withRow, withoutRow } from "../listCache";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 type Sheet = { asks: "add" } | { asks: "edit" | "delete"; category: Category };
 
@@ -56,7 +57,7 @@ export default function CategoriesPage() {
         </button>
       </div>
       <p className="muted">Every event has a category. Any member can change them. Gigs don't need one.</p>
-      {!online && <OfflineNote />}
+      <OfflineNote loaded={!error} />
       <Outcome sending={at("page")} />
       <Note kind="bad">{error}</Note>
       {!(categories && events) && !error && <CategoriesSkeleton />}

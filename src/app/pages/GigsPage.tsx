@@ -21,6 +21,7 @@ import type { PlaylistTrack } from "../../shared/playlist";
 import { songsOver } from "../../shared/setlist";
 import type { Gig, GigInput, SetlistItem, SongSummary } from "../../shared/types";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 /** What the ticked songs have to fit in: a new gig has nothing in its setlist yet. */
 const EMPTY_SETLIST: SetlistItem[] = [];
@@ -105,6 +106,7 @@ export default function GigsPage() {
           </button>
         )}
       </div>
+      <OfflineNote loaded={!error} />
       {creating && (
         <form onSubmit={create} noValidate>
           <div className="gig-head">

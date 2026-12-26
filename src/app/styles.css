@@ -269,6 +269,9 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 :is(.access-bar, .joined-note) > :is(.icon, .btn) { flex: none; }
 @media print { .access-bar, .joined-note { display: none; } }
 
+/* Always there, for screen readers: empty, it takes no room. */
+.offline-note:empty { position: absolute; }
+
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
 
 /* A page that is one short message or form and what to do next (BoxPage): narrow, its buttons under each other. A card on
@@ -1339,7 +1342,7 @@ body.stage { padding-bottom: 0; }
 
 @media (min-width: 900px) {
   .gig-page { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 32px; align-items: start; }
-  .gig-page > .page-bar { grid-column: 1 / -1; }
+  .gig-page > :is(.page-bar, .offline-note) { grid-column: 1 / -1; }
   .gig-page .more-btn, .gig-page .menu-backdrop, .gig-page .menu-cancel { display: none; }
   .gig-page .gig-head h1 { font-size: 34px; }
   .gig-actions,
@@ -1699,9 +1702,9 @@ body.stage .now-playing { display: none; }
   border-color: var(--accent-line);
 }
 
-/* The new floating parts never go on paper (the browser's own Print of a page). */
+/* The floating parts, and that there is no internet, never go on paper (the browser's own Print of a page). */
 @media print {
-  .song-bar, .now-playing, .sheet-backdrop, .bottom-sheet { display: none !important; }
+  .song-bar, .now-playing, .sheet-backdrop, .bottom-sheet, .offline-note { display: none !important; }
 }
 
 /* The calendar and its categories. Whatever has data-colour is coloured by it, with all that is in it. */

@@ -15,6 +15,7 @@ What's new on Stereo Set, newest first.
 - **Switch HQ shows each band's cover photo as a circle.**
 - **The bar that says you're logged out, no longer in the HQ, or that the HQ was deleted is blue, with a sign beside its words.** The one that welcomes you after joining is green, with the band cover photo and a tick.
 - **While a page loads, its grey shapes stand where its parts will be**, so much less jumps when it arrives. What the site can't know yet, such as how many gigs or members there are, can still move things a little. The HQ page and an invite have them now too. They fade softly, and stay still on a phone set to less motion.
+- **Every page where you can change something says so when your phone has no internet**: "Changes need internet." Before, only the calendar and its categories did, and elsewhere you found out when saving failed. The note goes away by itself once the internet is back. It never shows on stage.
 
 ### Fixed
 

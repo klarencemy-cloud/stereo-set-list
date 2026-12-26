@@ -5,6 +5,7 @@ import { ApiError, api, saysLoggedOut } from "../api";
 import ActionSheet from "../components/ActionSheet";
 import { ChoiceButton } from "../components/ChoiceLink";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 import { Field, SendForm, TextButton } from "../components/LoginParts";
 import { LOG_OUT_HERE } from "../components/logOutHere";
 import Outcome from "../components/Outcome";
@@ -152,6 +153,7 @@ export default function AccountPage() {
   return (
     <main className="page account-page">
       <h1 ref={heading} tabIndex={-1}>Account</h1>
+      <OfflineNote loaded={false} />
       <section className="card">
         <NameForm me={me} sending={at("name")} />
       </section>

@@ -39,6 +39,7 @@ import { songCountText } from "../components/gigSongs";
 import { songPath, stageEntry } from "../components/songInGig";
 import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../components/Icons";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 import OfflineReport from "../components/OfflineReport";
 
 export default function GigPage() {
@@ -129,6 +130,7 @@ export default function GigPage() {
     return (
       <main className="page gig-page">
         <div className="page-bar">{backLink}</div>
+        <OfflineNote loaded={!shown.loadError} />
         {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <GigSkeleton known={peekGig(id)} offline={offline.available} />}
         {question.sheet}
       </main>
@@ -351,6 +353,7 @@ export default function GigPage() {
           <MoreIcon />
         </button>
       </div>
+      <OfflineNote />
       <div className="gig-main">
       {editingDetails ? (
         <form onSubmit={saveDetails}>

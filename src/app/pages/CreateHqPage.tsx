@@ -18,6 +18,7 @@ import { enterHq } from "../enterHq";
 import { CANT_SWITCH } from "../hq";
 import { addHq, memoryMe } from "../me";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 const NOT_CREATED = "Your HQ wasn't created. Try again.";
 const CANT_TELL = "We can't tell if your HQ was created. Check again when you have a connection.";
@@ -100,6 +101,7 @@ export default function CreateHqPage() {
     const photoMissing = photo && !made.cover ? photo : null;
     return (
       <BoxPage title={`${made.name} is ready`}>
+        <OfflineNote loaded={false} />
         {preview}
         <Note kind="bad">{sending.error}</Note>
         <div className="actions">
@@ -129,6 +131,7 @@ export default function CreateHqPage() {
   return (
     <BoxPage title="Name your HQ">
       <p className="muted">Usually your band's name. You can change it later.</p>
+      <OfflineNote loaded={false} />
       <SendForm sending={sending} action={cantTell ? "Check again" : "Create HQ"} waits={reading} onSend={send}>
         <Field boxes={boxes} name="hqName" label="HQ name" maxLength={LIMITS.hqName} autoComplete="off" />
         <div className="field" role="group" aria-labelledby="hq-photo-label">

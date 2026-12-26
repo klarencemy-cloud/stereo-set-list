@@ -17,6 +17,7 @@ import { TracksSkeleton } from "../components/Skeleton";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
 import DeleteButton from "../components/DeleteButton";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 export default function TracksPage() {
   usePageTitle("Original Songs");
@@ -164,6 +165,7 @@ export default function TracksPage() {
           Upload recording
         </button>
       </div>
+      <OfflineNote loaded={!loadError} />
       {uploadOpen && (
         <form id="upload-form" className="card upload-card" onSubmit={onUpload}>
           <label className="field">

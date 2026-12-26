@@ -7,6 +7,7 @@ import { Field, SendForm, TextButton } from "../components/LoginParts";
 import { LOG_OUT_HERE } from "../components/logOutHere";
 import { useBoxes } from "../components/useBoxes";
 import { useSend } from "../components/useSend";
+import OfflineNote from "../components/OfflineNote";
 import { asUs } from "../components/useSure";
 import { Told, explain } from "../noSignal";
 
@@ -29,6 +30,7 @@ export default function NamePage({ me }: { me: Me }) {
 
   return (
     <BoxPage title="What should your band call you?">
+      <OfflineNote loaded={false} />
       <SendForm sending={sending} action="Continue" onSend={save}>
         <Field
           boxes={boxes}
