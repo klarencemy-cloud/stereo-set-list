@@ -335,7 +335,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .scene-last p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--size-small); }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-.scene { position: relative; display: grid; place-items: center; align-content: center; gap: 12px; height: var(--scene-h); padding-bottom: var(--scene-end); overflow: hidden; text-align: center; }
+.scene { position: relative; display: grid; place-items: center; align-content: center; gap: 12px; height: var(--scene-h); padding-bottom: var(--scene-end); overflow: hidden; text-align: center; isolation: isolate; }
 .scene-lights, .scene-crowd { position: absolute; left: 0; width: 100%; }
 .scene-lights { top: 0; height: 100%; fill: var(--scene-light); }
 .scene-crowd { bottom: 0; height: var(--crowd-h); color: var(--scene-crowd); }

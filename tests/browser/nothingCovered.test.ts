@@ -349,6 +349,15 @@ describe("the scene of a page about logging in", () => {
     await settled(page);
     expect(await rect(".scene .hq-banner")).toEqual(await rect(".scene"));
     expect(await middle()).toBe("hq-banner");
+    // On a phone the form's round top lies over it.
+    if (width < 900) {
+      expect(
+        await page.evaluate(() => {
+          const { left, width, top } = document.querySelector(".scene-form")!.getBoundingClientRect();
+          return !!document.elementFromPoint(left + width / 2, top + 4)!.closest(".scene-form");
+        }),
+      ).toBe(true);
+    }
 
     await page.setRequestInterception(true);
     page.on("request", (request) => void (request.url().endsWith("/photo") ? request.abort() : request.continue()));
