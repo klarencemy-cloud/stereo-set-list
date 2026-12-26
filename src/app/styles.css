@@ -336,7 +336,8 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .scene-lights, .scene-crowd { position: absolute; left: 0; width: 100%; }
 .scene-lights { top: 0; height: 100%; fill: var(--scene-light); }
 .scene-crowd { bottom: 0; height: var(--crowd-h); color: var(--scene-crowd); }
-.scene .ring-in { font-size: calc(var(--ring) * 0.42); font-weight: 600; }
+/* Over the drawing of the ring and the crowd. */
+.scene .ring-in { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: calc(var(--ring) * 0.42); font-weight: 600; }
 .scene .ring .icon { display: block; width: calc(var(--ring) * 0.46); height: calc(var(--ring) * 0.46); }
 /* Where the logo has it. */
 .scene .ring .bolt { position: absolute; left: 21%; top: 0.46%; width: 62.8%; height: 94.7%; color: var(--brand-yellow); filter: var(--edge); }
