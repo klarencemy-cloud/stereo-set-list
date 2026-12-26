@@ -1,5 +1,6 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from "vitest";
+import { findBadButtons } from "./buttons";
 import { button, logIn, newPhone, openChrome, settled } from "./chrome";
 import { startApp } from "./server";
 
@@ -54,7 +55,7 @@ const place = () =>
 
 const slide = () => page.$eval(".stage-slide", (element) => ({ ...element.getBoundingClientRect().toJSON(), words: element.textContent }));
 
-/** The number of the last line on each slide, turning them with the clicker's key. */
+/** Turns to the last slide, and gives the number of the last line on each: with the clicker's key. */
 async function lastLines(): Promise<number[]> {
   const ends: number[] = [];
   for (;;) {
@@ -124,6 +125,58 @@ it.each([
   expect({ height, top }).toEqual({ height: before.height, top: before.top });
 });
 
+// With Notes on, the lines get the room the controls leave: a second row of them cuts the song into other slides.
+it.each([
+  { width: 375, height: 667 },
+  { width: 390, height: 844 },
+  { width: 540, height: 320 },
+  { width: 844, height: 390 },
+  { width: 1040, height: 800 },
+])("at $width by $height, the bar keeps to one row, with everything in it inside", async (size) => {
+  await openStage({ ...size, gig: true });
+  const { height, outside } = await page.$eval(".stage-bar", (bar) => {
+    const { left, right, height } = bar.getBoundingClientRect();
+    const inside = (part: Element) => part.getBoundingClientRect().left >= left && part.getBoundingClientRect().right <= right + 0.5;
+    return { height, outside: [...bar.querySelectorAll("button, .stage-count")].filter((part) => !inside(part)).map((part) => part.textContent) };
+  });
+  expect(height).toBeLessThanOrEqual(66);
+  expect(outside).toEqual([]);
+  expect(await page.evaluate(findBadButtons, ".stage-controls")).toEqual([]);
+});
+
+async function openColours() {
+  if (await page.$(".stage-tools-btn")) await press(button("Stage tools"));
+  await press(button("Colours"));
+  await page.waitForSelector(".stage-colours");
+  await settled(page);
+}
+
+it.each([390, 480, 600, 679, 680, 760, 820, 1040])("in a window %i px wide, every colour is at least 44 by 44 px to press", async (width) => {
+  await openStage({ width, height: 700 });
+  await openColours();
+  const sizes = await page.$$eval(".stage-swatch", (all) => all.map((one) => one.getBoundingClientRect()).map(({ width, height }) => Math.min(width, height)));
+  expect(sizes).toHaveLength(14);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
+});
+
+it.each([
+  { width: 320, height: 200 },
+  { width: 500, height: 200 },
+  { width: 1040, height: 150 },
+])("in a window of only $width by $height, everything in Colours can be scrolled to", async (size) => {
+  await openStage(size);
+  await openColours();
+  const outOfReach = await page.$$eval(".stage-colours button", (all) =>
+    all.filter((one) => {
+      one.scrollIntoView({ block: "center" });
+      const { left, top, width, height } = one.getBoundingClientRect();
+      return !one.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    }).map((one) => one.textContent || one.getAttribute("aria-label")),
+  );
+  expect(outOfReach).toEqual([]);
+  expect(await page.$eval(".stage-bar", (bar) => bar.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+});
+
 const hidden = () => page.$eval(".stage-view", (stage) => stage.classList.contains("stage-idle"));
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -133,7 +186,7 @@ it.runIf(inject("look") === "light")("the controls stay while the mouse is on a 
   await page.hover(button("Notes"));
   await wait(3400);
   expect(await hidden()).toBe(false);
-  await lastLines();
+  await lastLines(); // to the last slide, so the next press goes to the next song
   await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => document.querySelector(".stage-title")?.textContent?.includes("Title 2"));
   await wait(3400);

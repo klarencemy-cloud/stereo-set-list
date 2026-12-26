@@ -144,10 +144,14 @@ export default function SongPage() {
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [openStage]);
 
+  // Stage tools start closed each time stage is opened.
+  useEffect(() => {
+    stageTools.current = false;
+  }, [stage.on]);
+
   // Autoscroll moves the page, which stage covers: stop it on the way in. A band recording playing in the
   // Now playing card stops too: the stage is for playing live.
   useEffect(() => {
-    stageTools.current = false;
     if (!stage.on) return;
     setRunning(false);
     nowPlaying.stop();

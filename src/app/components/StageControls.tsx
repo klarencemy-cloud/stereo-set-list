@@ -5,7 +5,7 @@ import type { StageMode } from "../../shared/stage";
 import { ChevronUpIcon, DownloadIcon } from "./Icons";
 import { StageCount } from "./StageSlide";
 
-/** What is open over stage's bar, one at a time. A wide screen has Stage tools in the bar, so there `tools` counts as closed. */
+/** What is open over stage's bar, one at a time. A wide screen has Stage tools in the bar, so there it is never `tools`. */
 export type StageOpen = "tools" | "colours" | "save" | "notes";
 
 const MODE_NAMES: Record<StageMode, string> = { lyrics: "Lyrics", both: "Both", chords: "Chords" };
@@ -13,29 +13,27 @@ const MODE_NAMES: Record<StageMode, string> = { lyrics: "Lyrics", both: "Both", 
 /** From this width on (as in styles.css) the bar has room for Stage tools. */
 export const TOOLS_IN_BAR = "(min-width: 1040px)";
 
-export const STAGE_CONTROLS = ".stage-controls";
-
-/** What the button that opens Stage tools is called while one of these is open: it closes that one. */
+/** The name of the Stage tools button while one of these is open: a press on it closes that one. */
 const OPENER_NAMES = { tools: "Stage tools", colours: "Colours", save: "Save" };
 
-export interface StageToolsProps {
+interface StageToolsProps {
   mode: StageMode;
   onMode: (mode: StageMode) => void;
-  columns: 1 | 2;
-  /** False when no part of a song is showing. */
-  canChooseColumns: boolean;
-  onColumns: (n: 1 | 2) => void;
-  /** Null when the text is fitted to the screen. */
-  textSize: number | null;
-  /** The next size down and up; null at either end. */
-  smaller: number | null;
-  bigger: number | null;
-  onTextSize: (px: number | null) => void;
+  /** `onChoose` is null when no part of a song is showing. */
+  columns: { count: 1 | 2; onChoose: ((n: 1 | 2) => void) | null };
+  textSize: {
+    fitted: boolean;
+    /** The next size down and up; null at either end. */
+    smaller: number | null;
+    bigger: number | null;
+    /** Null fits the text to the screen. */
+    onChoose: (px: number | null) => void;
+  };
   canSave: boolean;
 }
 
-function StageTools({ open, onPanel, ...tools }: StageToolsProps & { open: StageOpen | null; onPanel: (panel: "colours" | "save") => void }) {
-  const { mode, onMode, columns, canChooseColumns, onColumns, textSize, smaller, bigger, onTextSize, canSave } = tools;
+function StageTools(props: StageToolsProps & { open: StageOpen | null; onPanel: (panel: "colours" | "save") => void }) {
+  const { mode, onMode, columns, textSize, canSave, open, onPanel } = props;
   return (
     <div className="stage-tools">
       <div className="seg stage-show" role="group" aria-label="Show">
@@ -51,22 +49,22 @@ function StageTools({ open, onPanel, ...tools }: StageToolsProps & { open: Stage
             key={n}
             type="button"
             aria-label={n === 1 ? "1 column" : "2 columns"}
-            aria-pressed={columns === n}
-            disabled={!canChooseColumns}
-            onClick={() => onColumns(n)}
+            aria-pressed={columns.count === n}
+            disabled={!columns.onChoose}
+            onClick={() => columns.onChoose?.(n)}
           >
             {`${n} col`}
           </button>
         ))}
       </div>
       <div className="seg" role="group" aria-label="Text size">
-        <button type="button" aria-label="Smaller text" disabled={smaller === null} onClick={() => onTextSize(smaller)}>
+        <button type="button" aria-label="Smaller text" disabled={textSize.smaller === null} onClick={() => textSize.onChoose(textSize.smaller)}>
           {"A\u2212"}
         </button>
-        <button type="button" aria-label="Fit text to the screen" aria-pressed={textSize === null} onClick={() => onTextSize(null)}>
+        <button type="button" aria-label="Fit text to the screen" aria-pressed={textSize.fitted} onClick={() => textSize.onChoose(null)}>
           Fit
         </button>
-        <button type="button" aria-label="Bigger text" disabled={bigger === null} onClick={() => onTextSize(bigger)}>
+        <button type="button" aria-label="Bigger text" disabled={textSize.bigger === null} onClick={() => textSize.onChoose(textSize.bigger)}>
           A+
         </button>
       </div>
@@ -87,7 +85,8 @@ function StageTools({ open, onPanel, ...tools }: StageToolsProps & { open: Stage
 
 /**
  * Stage's controls, in one block at the bottom of the screen: the bar that is always there, and above it Stage tools
- * (on a wide screen they are in the bar) or the open panel (`children`).
+ * (on a wide screen they are in the bar) or the open panel (`children`). The bar comes first here, so the Tab key goes
+ * from the button that opened something into it; styles.css draws it below.
  */
 export default function StageControls(props: {
   at: number;
@@ -109,17 +108,16 @@ export default function StageControls(props: {
       open={open}
       onPanel={(panel) => {
         toggle(panel);
-        // The button pressed goes with Stage tools; the one that takes its name has the focus from here.
+        // Stage tools close, and the button just pressed with them: the focus goes to the Stage tools button, which now
+        // has that button's name.
         toolsButton.current?.focus();
       }}
     />
   );
-  /** What is open above the bar by the Stage tools button. */
-  const opened = open === "notes" ? null : open;
+  /** What a press on the Stage tools button closes; null when it opens Stage tools. */
+  const toClose = open === "notes" ? null : open;
   return (
     <div className="stage-controls deep">
-      {!toolsInBar && open === "tools" && toolsShown}
-      {children}
       <div className="stage-bar">
         <StageCount at={at} of={of} className="stage-count" />
         {toolsInBar && toolsShown}
@@ -131,11 +129,11 @@ export default function StageControls(props: {
             type="button"
             ref={toolsButton}
             className="btn stage-tools-btn"
-            aria-expanded={opened !== null}
+            aria-expanded={toClose !== null}
             data-panel-toggle
-            onClick={() => onOpen(opened ? null : "tools")}
+            onClick={() => onOpen(toClose ? null : "tools")}
           >
-            {OPENER_NAMES[opened ?? "tools"]}
+            {OPENER_NAMES[toClose ?? "tools"]}
             <ChevronUpIcon size={16} />
           </button>
         )}
@@ -143,6 +141,8 @@ export default function StageControls(props: {
           Exit
         </button>
       </div>
+      {open === "tools" && toolsShown}
+      {children}
     </div>
   );
 }

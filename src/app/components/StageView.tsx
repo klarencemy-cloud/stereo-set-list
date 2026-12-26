@@ -5,14 +5,14 @@ import type { LineRef, StageNote } from "../../shared/stage";
 import { NO_BOX, cutStage, measureBox, shownStageNotes, viewFontSize } from "./stageCut";
 import type { StageBox } from "./stageCut";
 import StageColoursPanel from "./StageColoursPanel";
-import StageControls, { STAGE_CONTROLS, TOOLS_IN_BAR } from "./StageControls";
+import StageControls, { TOOLS_IN_BAR } from "./StageControls";
 import type { StageOpen } from "./StageControls";
 import StageSavePanel from "./StageSavePanel";
 import StageNotePanel from "./StageNotePanel";
 import StageSlide, { StageScreen } from "./StageSlide";
 import { randomId } from "../device";
 import { useMedia } from "./useMedia";
-import { useStageIdle } from "./useStageIdle";
+import { STAGE_CONTROLS, useStageIdle } from "./useStageIdle";
 import { tapTurn, useStageNav } from "./useStageNav";
 import { useOnline } from "./useOnline";
 import {
@@ -53,7 +53,7 @@ export interface StageViewProps {
   onNextSong: (() => void) | null;
   onPrevSong: (() => void) | null;
   onExit: () => void;
-  /** Whether Stage tools is open: kept outside, as every song has a stage of its own and they stay open into the next. */
+  /** Whether Stage tools are open: kept outside, as every song has a stage of its own and they stay open into the next. */
   toolsOpen: React.MutableRefObject<boolean>;
   /**
    * Set when the song isn't there to show: stage shows why on a screen of its own (then the breaks after it), and the
@@ -131,6 +131,8 @@ export default function StageView(props: StageViewProps) {
     toolsOpen.current = open === "tools";
   }, [open]);
   const toolsInBar = useMedia(TOOLS_IN_BAR);
+  /** What is open over the bar: not Stage tools that are in it. */
+  const shown = open === "tools" && toolsInBar ? null : open;
   /** Once opened, the Save panel is only hidden, never removed, so a PDF being made carries on behind another panel. */
   const [saveOpened, setSaveOpened] = useState(false);
   const [notes, setNotes] = useStageNotes(songId);
@@ -184,8 +186,7 @@ export default function StageView(props: StageViewProps) {
     showing.current = first ? { part: first.part, sourceIndex: first.sourceIndex } : null;
   }, [views, index]);
 
-  // The controls show on a mouse move or a tap in the middle, and hide (with the pointer) when left alone.
-  const { idle, wake, letGo } = useStageIdle(rootRef, open !== null && !(open === "tools" && toolsInBar));
+  const { idle, wake, letGo } = useStageIdle(rootRef, shown !== null);
 
   // Made afresh each render, so the clicker, swipes and taps always see the slide showing now.
   const nav = {
@@ -289,8 +290,8 @@ export default function StageView(props: StageViewProps) {
     function onDown(e: PointerEvent) {
       const t = e.target as Element | null;
       if (t?.closest?.(".stage-panel, [data-panel-toggle]")) return;
-      // Only a press on the slide itself is swallowed; a button still does what it does.
-      if (!t?.closest?.("button")) swallowedAt.current = performance.now();
+      // Only a press on the slide is swallowed; the controls still do what they do.
+      if (!t?.closest?.(STAGE_CONTROLS)) swallowedAt.current = performance.now();
       setOpen(null);
     }
     document.addEventListener("pointerdown", onDown, true);
@@ -306,13 +307,6 @@ export default function StageView(props: StageViewProps) {
       data-testid="stage"
       ref={rootRef}
       onClick={onTap}
-      onFocus={(e) => {
-        if ((e.target as HTMLElement).closest(STAGE_CONTROLS)) wake();
-      }}
-      onPointerMove={(e) => {
-        // A touch screen reports a move with every tap: only a mouse moving brings the controls back.
-        if (e.pointerType !== "touch") wake();
-      }}
       style={style}
       title={title}
       bodyRef={bodyRef}
@@ -321,7 +315,7 @@ export default function StageView(props: StageViewProps) {
         <StageControls
           at={index + 1}
           of={views.length}
-          open={open}
+          open={shown}
           onOpen={openOnly}
           canWriteNotes={slide !== null || writingNotes}
           onExit={onExit}
@@ -329,13 +323,8 @@ export default function StageView(props: StageViewProps) {
           tools={{
             mode,
             onMode: setMode,
-            columns: (slide && columns[slide.part]) ?? 1,
-            canChooseColumns: slide !== null,
-            onColumns: chooseColumns,
-            textSize,
-            smaller,
-            bigger,
-            onTextSize: setTextSize,
+            columns: { count: (slide && columns[slide.part]) ?? 1, onChoose: slide && chooseColumns },
+            textSize: { fitted: textSize === null, smaller, bigger, onChoose: setTextSize },
             // A song that didn't load, opened on its own, has nothing to save.
             canSave: !missing || gigId !== null,
           }}

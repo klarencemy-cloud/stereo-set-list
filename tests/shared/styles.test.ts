@@ -18,7 +18,7 @@ describe("the floating song bar", () => {
 describe("stage's controls", () => {
   it("change their shape at the widths where what is in them changes", () => {
     expect(styleOf(".stage-tools", TOOLS_IN_BAR)["flex-wrap"]).toBe("nowrap");
-    expect(styleOf(".stage-tools", AUTOMATIC_BESIDE).display).toBe("flex");
+    expect(styleOf(".stage-colours", `${AUTOMATIC_BESIDE} and (max-width: 679px)`)["grid-template-columns"]).toBe("1fr auto");
   });
 });
 

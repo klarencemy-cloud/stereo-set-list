@@ -15,16 +15,16 @@ const PREFIX = "stereo-set:stage-";
 /** The text sizes A− and A+ step through, in px, each about 15% bigger than the one before. */
 export const STAGE_TEXT_SIZES = [16, 18, 21, 24, 28, 32, 37, 42, 48, 56, 64, 74, 85, 98, 112] as const;
 
-/** The colours a tap gives the lyrics or the chords. */
-export const STAGE_COLOURS = [
+/** The colours a tap gives the lyrics or the chords. `whiteTick`: too dark for the black tick the others have. */
+export const STAGE_COLOURS: readonly { name: string; value: string; whiteTick?: boolean }[] = [
   { name: "White", value: "#ffffff" },
-  { name: "Black", value: "#000000", dark: true },
+  { name: "Black", value: "#000000", whiteTick: true },
   { name: "Yellow", value: "#fff200" },
   { name: "Red", value: "#ff3b30" },
   { name: "Orange", value: "#ff9500" },
   { name: "Green", value: "#34c759" },
   { name: "Blue", value: "#00a2e8" },
-] as const;
+];
 
 /** The stage background chosen in the Colours panel: "auto" follows the phone's light or dark look. */
 export const STAGE_BACKGROUNDS = ["auto", "white", "black"] as const;

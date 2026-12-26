@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { fakeDarkMode } from "./darkMode";
-import { fakeMedia } from "./media";
-import { AUTOMATIC_BESIDE } from "../../src/app/components/StageColoursPanel";
-import { control, fakeResizeObserver, key, longVerse, press, pressed, renderStage, slide, slideAreaIs, wideScreen } from "./stageHelpers";
+import { control, fakeResizeObserver, key, longVerse, press, pressed, renderStage, slide, screenIs, slideAreaIs } from "./stageHelpers";
 
 // Stage needs only its props and this device's settings: a request to the server fails the test. (The Save panel does
 // load songs; its tests are in StageViewSave.test.tsx.)
@@ -454,15 +452,27 @@ describe("StageView", () => {
       expect(chordsColour()).toBe("");
     });
 
+    it("closes with a press on the bar beside its buttons, and the tap after that on the slide still turns it", () => {
+      renderStage();
+      press("Colours");
+      const counter = screen.getByText("1 / 2");
+      fireEvent(counter, new MouseEvent("pointerdown", { bubbles: true }));
+      fireEvent.click(counter);
+      expect(screen.queryByRole("region", { name: "Colours" })).not.toBeInTheDocument();
+      expect(slide()).toHaveTextContent("[Verse 1]");
+      fireEvent.click(screen.getByTestId("stage"), { clientX: window.innerWidth - 10 });
+      expect(slide()).toHaveTextContent("[Chorus]");
+    });
+
     it.each([
-      ["last on a phone", false],
-      ["after the background, which it stands beside, on a wider screen", true],
-    ])("has Automatic %s", (_where, wide) => {
-      fakeMedia((query) => ({ matches: wide && query === AUTOMATIC_BESIDE }));
+      ["last on a phone", 390],
+      ["after the background, which it stands beside, on a wider screen", 844],
+    ])("has Automatic %s", (_where, width) => {
+      screenIs(width);
       renderStage();
       press("Colours");
       const names = [...document.querySelectorAll(".stage-colours button")].map((b) => b.getAttribute("aria-label") ?? b.textContent);
-      expect(names.indexOf("Automatic")).toBe(wide ? 3 : names.length - 1);
+      expect(names.indexOf("Automatic")).toBe(width > 390 ? 3 : names.length - 1);
     });
 
     it("on Auto follows the phone going dark while open, and a colour picked by day doesn't follow it", () => {
@@ -639,8 +649,8 @@ describe("StageView", () => {
       press("Stage tools");
       expect(button("Stage tools")).toHaveAttribute("aria-expanded", "true");
       expect(names()).toEqual([
-        "Lyrics", "Both", "Chords", "1 column", "2 columns", "Smaller text", "Fit text to the screen", "Bigger text", "Colours", "Save",
         "Notes", "Stage tools", "Exit stage",
+        "Lyrics", "Both", "Chords", "1 column", "2 columns", "Smaller text", "Fit text to the screen", "Bigger text", "Colours", "Save",
       ]);
       press("Stage tools");
       expect(names()).toEqual(["Notes", "Stage tools", "Exit stage"]);
@@ -697,7 +707,7 @@ describe("StageView", () => {
     });
 
     it("on a wide screen are all in the bar, with no button to open them", () => {
-      wideScreen();
+      screenIs(1280);
       renderStage();
       expect(button("Stage tools")).not.toBeInTheDocument();
       expect(button("Bigger text")).toBeInTheDocument();
@@ -728,6 +738,14 @@ describe("StageView", () => {
       fireEvent(stage(), ev);
     };
 
+    const exit = () => screen.getByRole("button", { name: "Exit stage" });
+    const tabToExit = () => {
+      act(() => exit().blur());
+      fireEvent.keyDown(document.body, { key: "Tab" });
+      act(() => exit().focus());
+      expect(stage()).not.toHaveClass("stage-idle");
+    };
+
     it("hides the controls after 3 seconds still, and shows them on a mouse move or a tap in the middle", () => {
       renderStage();
       pointerMove("mouse");
@@ -742,7 +760,7 @@ describe("StageView", () => {
       expect(slide()).toHaveTextContent("[Verse 1]");
     });
 
-    it("keeps the controls up while they are being used, so the next tap isn't taken for a slide turn", () => {
+    it("gives the controls their 3 seconds again after each tap on them, so the next tap isn't taken for a slide turn", () => {
       renderStage();
       tapMiddle();
       for (let i = 0; i < 3; i++) {
@@ -793,7 +811,7 @@ describe("StageView", () => {
       expect(stage()).not.toHaveClass("stage-idle");
     });
 
-    it("hides them after 3 seconds again once Stage tools is closed", () => {
+    it("hides them after 3 seconds again once Stage tools are closed", () => {
       renderStage();
       press("Stage tools");
       wait(10_000);
@@ -805,13 +823,6 @@ describe("StageView", () => {
     });
 
     it("keeps the controls up while the Tab key has reached one, until the slide is turned or something is tapped", () => {
-      const exit = () => screen.getByRole("button", { name: "Exit stage" });
-      const tabToExit = () => {
-        act(() => exit().blur());
-        fireEvent.keyDown(document.body, { key: "Tab" });
-        act(() => exit().focus());
-        expect(stage()).not.toHaveClass("stage-idle");
-      };
       renderStage();
       tabToExit();
       wait(10_000);
@@ -831,16 +842,13 @@ describe("StageView", () => {
     });
 
     it("gives the controls 3 seconds from the moment the Tab key's button is let go of", () => {
-      const exit = () => screen.getByRole("button", { name: "Exit stage" });
       const letGo: [string, () => void][] = [
         ["Tab goes on", () => act(() => exit().blur())],
         ["the slide turns", () => key("ArrowRight")],
       ];
       renderStage();
       for (const [how, go] of letGo) {
-        act(() => exit().blur());
-        fireEvent.keyDown(document.body, { key: "Tab" });
-        act(() => exit().focus());
+        tabToExit();
         wait(5900);
         go();
         wait(2999);

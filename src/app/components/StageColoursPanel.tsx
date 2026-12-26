@@ -18,7 +18,7 @@ export default function StageColoursPanel(props: { colours: StageColours; scheme
     </button>
   );
   return (
-    <div className="stage-panel stage-colours">
+    <div className="stage-panel stage-colours" role="region" aria-label="Colours">
       <div className="stage-background">
         <span>Background</span>
         <div className="seg" role="group" aria-label="Background">
@@ -37,7 +37,7 @@ export default function StageColoursPanel(props: { colours: StageColours; scheme
             <button
               key={c.value}
               type="button"
-              className={`stage-swatch${"dark" in c ? " stage-swatch-dark" : ""}`}
+              className={`stage-swatch${c.whiteTick ? " stage-swatch-white-tick" : ""}`}
               aria-label={c.name}
               aria-pressed={colours[scheme][which] === c.value}
               onClick={() => onChange(pickStageColour(colours, scheme, which, c.value))}

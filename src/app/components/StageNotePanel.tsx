@@ -10,7 +10,7 @@ export default function StageNotePanel(props: {
 }) {
   const { note, onChange, onDelete, onDone } = props;
   return (
-    <div className="stage-panel stage-note-panel">
+    <div className="stage-panel stage-note-panel" role="region" aria-label="Notes">
       {note ? (
         <>
           <input

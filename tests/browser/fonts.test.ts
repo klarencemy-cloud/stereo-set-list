@@ -1,7 +1,6 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from "vitest";
-import { findBadButtons } from "./buttons";
-import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+import { button, logIn, newPhone, openChrome } from "./chrome";
 import { startApp } from "./server";
 
 // The site is in Rubik. Chord sheets, stage's slides and printed pages are not: there, another font or line height moves
@@ -81,29 +80,6 @@ it("the slide counter in stage's PDF isn't in Rubik", async () => {
   );
   await press(button("Save stage PDF"));
   expect(await drawn).toEqual({ font: "system-ui", left: 8, bottom: 8 });
-});
-
-// With Notes on, the lines get the room the controls leave: a second row of them cuts the song into other slides.
-it.each([
-  { width: 375, height: 667 },
-  { width: 390, height: 844 },
-  { width: 540, height: 320 },
-  { width: 844, height: 390 },
-  { width: 1040, height: 800 },
-])("at $width by $height, stage's bar keeps to one row, with everything in it inside", async ({ width, height }) => {
-  await page.setViewport({ width, height });
-  await open(`/songs/${app.songIds[0]}?gig=${app.gigId}`);
-  await press(button("Stage"));
-  await page.waitForSelector(".stage-bar");
-  await settled(page);
-  const { height: tall, outside } = await page.$eval(".stage-bar", (bar) => {
-    const { left, right, height } = bar.getBoundingClientRect();
-    const inside = (part: Element) => part.getBoundingClientRect().left >= left && part.getBoundingClientRect().right <= right + 0.5;
-    return { height, outside: [...bar.querySelectorAll("button, .stage-count")].filter((part) => !inside(part)).map((part) => part.textContent) };
-  });
-  expect(tall).toBeLessThanOrEqual(66);
-  expect(outside).toEqual([]);
-  expect(await page.evaluate(findBadButtons, ".stage-controls")).toEqual([]);
 });
 
 it("a song's key is on pale blue on its own page, as it is in a setlist", async () => {

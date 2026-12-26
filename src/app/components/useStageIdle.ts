@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { mediaMatches } from "../media";
-import { STAGE_CONTROLS } from "./StageControls";
+
+/** The block with all of stage's controls. */
+export const STAGE_CONTROLS = ".stage-controls";
 
 /** The controls and the pointer hide after this long without a mouse move or a tap. */
-export const STAGE_IDLE_MS = 3000;
+const STAGE_IDLE_MS = 3000;
 
 /**
- * Whether stage's controls (and the pointer) are hidden: after 3 seconds without `wake`, but not while `open` (Stage
- * tools, a panel or a note), while the mouse is on one of their buttons, or while the Tab key has reached one.
+ * Whether stage's controls (and the pointer) are hidden: `STAGE_IDLE_MS` after the last `wake`, mouse move or
+ * focus on one of them, but not while `open` (Stage tools, a panel or a note), while the mouse is on one of their
+ * buttons, or while the Tab key has reached one.
  * `letGo` is for every turn of the slide: the button Tab reached no longer keeps them.
  */
 export function useStageIdle(root: RefObject<HTMLElement>, open: boolean): { idle: boolean; wake: () => void; letGo: () => void } {
@@ -28,7 +31,7 @@ export function useStageIdle(root: RefObject<HTMLElement>, open: boolean): { idl
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => (inUse() ? startTimer() : setIdle(true)), STAGE_IDLE_MS);
   }
-  /** The controls Tab kept have their 3 seconds from now on. */
+  /** The controls Tab kept have their time from now on. */
   function letGo() {
     if (tabbed.current) startTimer();
     tabbed.current = false;
@@ -38,7 +41,7 @@ export function useStageIdle(root: RefObject<HTMLElement>, open: boolean): { idl
     startTimer();
   }
 
-  // Closing gives the controls their 3 seconds again.
+  // Closing gives the controls their time again.
   useEffect(() => {
     wake();
   }, [open]);
@@ -50,16 +53,24 @@ export function useStageIdle(root: RefObject<HTMLElement>, open: boolean): { idl
     const onPointer = (e: PointerEvent) => {
       mouse.current = e.pointerType !== "touch";
       if (e.type === "pointerdown") tabbed.current = false;
+      // A touch screen reports a move with every tap: only a mouse moving brings the controls back.
+      else if (mouse.current) wake();
+    };
+    const onControls = (e: FocusEvent) => !!(e.target as Element).closest(STAGE_CONTROLS);
+    const onReach = (e: FocusEvent) => {
+      if (onControls(e)) wake();
     };
     const onLeave = (e: FocusEvent) => {
-      if (tabbed.current && (e.target as Element).closest(STAGE_CONTROLS)) startTimer();
+      if (tabbed.current && onControls(e)) startTimer();
     };
     const screen = root.current;
+    screen?.addEventListener("focusin", onReach);
     screen?.addEventListener("focusout", onLeave);
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", onPointer, true);
     document.addEventListener("pointermove", onPointer, true);
     return () => {
+      screen?.removeEventListener("focusin", onReach);
       screen?.removeEventListener("focusout", onLeave);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onPointer, true);
