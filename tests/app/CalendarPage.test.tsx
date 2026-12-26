@@ -106,6 +106,19 @@ describe("an event", () => {
     expect(sheet().getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/calendar/events/e1");
   });
 
+  it("only shows it, so it closes with an X and has nothing to cancel, like the day's sheet it came from", async () => {
+    open();
+    fireEvent.click(await day(TODAY));
+    expect(sheet().queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(sheet().getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(await day(TODAY));
+    fireEvent.click(sheet().getByRole("button", { name: /New set/ }));
+    expect(sheet().queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(sheet().getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("is deleted after asking", async () => {
     mocked.deleteEvent.mockResolvedValue(undefined);
     await openEvent();

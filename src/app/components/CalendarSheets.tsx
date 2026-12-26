@@ -7,7 +7,6 @@ import { CalendarIcon, ClockIcon, ListIcon, PencilIcon, PinIcon, PlusIcon, Trash
 import { useOnline } from "./useOnline";
 import type { Sending } from "./useSend";
 
-
 export function DaySheet({ date, today, items, sending, onEvent, onClose }: {
   date: string;
   today: string;
@@ -32,7 +31,7 @@ export function DaySheet({ date, today, items, sending, onEvent, onClose }: {
         )
       }
       onClose={onClose}
-      close="Close"
+      shows
     >
       {items.length ? (
         <ul className="cal-items">
@@ -69,7 +68,7 @@ export function EventSheet({ event, sending, onDelete, onClose }: { event: Event
         </>
       }
       onClose={onClose}
-      close="Close"
+      shows
     >
       <div className="cal-facts">
         <p>

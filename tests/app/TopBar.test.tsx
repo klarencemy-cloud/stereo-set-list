@@ -67,6 +67,15 @@ describe("the top bar", () => {
 });
 
 describe("the switcher", () => {
+  it("says what it is, and closes with its X", async () => {
+    await site.open("/");
+    openSwitcher();
+    expect(within(switcher()!).getByRole("heading", { name: "Switch HQ" })).toBeInTheDocument();
+    fireEvent.click(within(switcher()!).getByRole("button", { name: "Close" }));
+    expect(switcher()).toBeNull();
+    expect(switchButton()).toHaveFocus();
+  });
+
   it("the switcher lists every HQ with its role and marks the open one", async () => {
     await site.open("/");
     expect(switcher()).toBeNull();

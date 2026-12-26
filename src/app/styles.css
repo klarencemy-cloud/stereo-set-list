@@ -179,7 +179,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .choice-cards { display: grid; gap: 12px; margin: 16px 0; }
 .choice-cards .choice { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
 .choice-cards .choice > .icon { color: var(--muted); }
-.hq-list-open { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .icon-link { gap: 8px; }
 
 /* Welcomes someone to the HQ they just joined (JoinedNote). In the page's flow, never floating. */
@@ -220,13 +219,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .privacy-page a { color: var(--accent-ink); }
 .account-email { padding: 12px 0; }
 .account-email b, .account-email span { display: block; }
-/* Their sheets (ActionSheet): one button under the other, each as tall as a long name needs. */
-.action-sheet { overflow-wrap: anywhere; }
-.action-sheet h2 { margin: 4px 0 8px; font-size: var(--size-heading); }
-.action-sheet .btn { width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.action-sheet > .btn { margin-top: 10px; }
-.action-sheet .actions { margin-top: 16px; }
-.action-sheet [role="radiogroup"] { margin-bottom: 16px; }
 @media (min-width: 900px) {
   .page.hq-page { max-width: 960px; }
   .hq-columns { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0 24px; }
@@ -529,47 +521,47 @@ button.list-row:not(:disabled) { cursor: pointer; }
   text-align: center;
 }
 .key-chip.unknown { background: var(--raised); color: var(--muted); }
+
+/*
+ * A sheet: from the bottom on a phone, in the middle on a computer. What is in one has the same room between it. The gig's
+ * More menu and Listen are in their page all along, and are a sheet only while open.
+ */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: var(--backdrop); }
-.bottom-sheet,
-.gig-actions.open,
-.listen-sheet.open {
+.bottom-sheet, .gig-actions.open, .listen-sheet.open {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: auto 0 0;
   z-index: 41;
-  max-height: 85vh;
+  max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
-  padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
   background: var(--surface);
-  border-top: 1px solid var(--border);
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  overflow-wrap: anywhere;
 }
-.bottom-sheet::before,
-.gig-actions.open::before,
-.listen-sheet.open::before {
-  content: "";
-  display: block;
-  width: 40px;
-  height: 4px;
-  margin: 0 auto 10px;
-  border-radius: var(--radius-tiny);
-  background: var(--border);
-}
-.sheet-heading {
-  margin: 4px 0;
-  font-size: var(--size-note);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
+:is(.bottom-sheet, .gig-actions.open, .listen-sheet.open) > *, .action-sheet form > * { margin-block: 0; }
+:is(.bottom-sheet, .gig-actions.open, .listen-sheet.open) > * + *, .action-sheet form > * + :not(:empty) { margin-top: 12px; }
+.sheet-title { min-height: 44px; }
+.sheet-title h2 { min-width: 0; margin: 0; }
+.action-sheet .btn { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.choices { display: grid; gap: 2px; }
+.choices + .choices { padding-top: 12px; border-top: 1px solid var(--border); }
+.bottom-sheet .choice { min-height: 56px; padding: 8px 10px; border-radius: var(--radius-medium); }
+.bottom-sheet .choice[aria-current] { background: var(--raised); }
+@media (hover: hover) { .choices .choice:hover, .action:not(:disabled):hover { background: var(--raised); } }
+/* Whom it is about, in place of a title. */
+.bottom-sheet h2.choice { padding: 0; cursor: default; }
+.bottom-sheet h2 .choice-icon { width: 56px; height: 56px; font-size: var(--size-heading); }
+.bottom-sheet h2 b { font-size: var(--size-heading); line-height: 1.2; }
 @media (min-width: 900px) {
-  .bottom-sheet, .listen-sheet.open { left: 50%; right: auto; bottom: auto; top: 50%; width: min(480px, 92vw); transform: translate(-50%, -50%); border: 1px solid var(--border); border-radius: var(--radius-card); }
-  /* The switcher drops down from the HQ's name. */
-  .bottom-sheet.hq-list { top: 58px; left: 28px; width: 340px; max-height: calc(100vh - 74px); padding: 8px 14px; transform: none; }
-  .bottom-sheet.hq-list::before { display: none; }
-  .hq-list-backdrop { background: transparent; }
+  .bottom-sheet, .listen-sheet.open { inset: 0; width: 460px; height: fit-content; margin: auto; padding: 22px; border-radius: var(--radius-button); }
+  /* The switcher opens under the HQ's name. */
+  .bottom-sheet.hq-list { inset: 68px auto auto 28px; width: 340px; max-height: calc(100vh - 84px); margin: 0; padding: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bottom-sheet, .gig-actions.open, .listen-sheet.open { animation: sheet-in 0.2s ease-out; }
+  @keyframes sheet-in { from { translate: 0 24px; opacity: 0.4; } }
 }
 
 :focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
@@ -1172,17 +1164,18 @@ body.stage { padding-bottom: 0; }
 /* The gig's More menu: hidden until More opens it as a bottom sheet (phones); a side column on wide screens. */
 .gig-actions { display: none; }
 .gig-actions.open { display: block; }
-.action-group { display: flex; flex-direction: column; padding: 4px 0; }
-.action-group + .action-group { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
+.action-group { display: flex; flex-direction: column; }
+.action-group h2 { margin: 0; padding: 8px 10px; font-size: var(--size-text); }
+.gig-actions.open .action-group + .action-group { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .action,
 .gig-actions .cover-buttons .btn {
   display: flex;
   align-items: center;
   width: 100%;
   min-height: 48px;
-  padding: 0;
+  padding: 0 10px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-medium);
   background: none;
   color: var(--text);
   font: inherit;
@@ -1194,10 +1187,11 @@ body.stage { padding-bottom: 0; }
 .gig-actions .cover-buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
 .action.danger { color: var(--error); font-weight: 500; }
 .action:disabled { opacity: 0.5; cursor: not-allowed; }
-.menu-cancel { width: 100%; margin-top: 8px; }
+.menu-cancel { width: 100%; }
 .sheet-backdrop.solid { background: var(--bg); }
-.stage-pdf-sheet .row h2 { margin: 0; }
-.stage-pdf-sheet .stage-download { position: static; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; padding: 0; background: none; border: 0; }
+/* Nothing dark behind it, so it needs an edge. */
+.sheet-backdrop.solid + .bottom-sheet { border: 1px solid var(--border); }
+.stage-pdf-sheet .stage-download { position: static; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0; background: none; border: 0; }
 
 @media (min-width: 900px) {
   .gig-page { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 32px; align-items: start; }
@@ -1213,13 +1207,10 @@ body.stage { padding-bottom: 0; }
     max-height: none;
     padding: 0;
     background: none;
-    border: 0;
-    transform: none;
-    width: auto;
+    animation: none;
   }
-  .gig-actions.open::before { content: none; }
-  .action-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 12px 16px; }
-  .action-group + .action-group { margin-top: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+  .action-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 8px 6px; }
+  .gig-actions.open .action-group + .action-group { margin-top: 0; padding-top: 8px; }
 }
 /* The wide-screen side column must not turn the floor sheet into a grid. */
 @media print { .gig-page:has(> .print-setlist) { display: block; } }
@@ -1359,8 +1350,6 @@ body.stage { padding-bottom: 0; }
 /* Listen sheet: always mounted while the song is open; closing only hides it. */
 .listen-sheet { display: none; }
 .listen-sheet.open { display: block; }
-.listen-sheet .row h2 { margin: 0; font-size: var(--size-subheading); font-weight: 600; }
-.listen-sheet .original-recording, .listen-sheet .reference-videos { margin: 12px 0; }
 
 /* Song form: one form, one Save. Phones: tabs (all mounted, one showing). Wide screens: three columns. */
 .form-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 52px; margin: 0 -8px; }
@@ -1696,15 +1685,19 @@ body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 .cal-legend ul { display: flex; flex-wrap: wrap; flex: 1 1 200px; gap: 8px 16px; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--size-small); }
 .cal-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .cal-ticket { flex: none; display: flex; padding: 2px 4px; border-radius: var(--radius-tiny); background: var(--accent); color: var(--accent-text); }
-.action-sheet > .cal-items { margin: 10px 0 12px; }
-.action-sheet .cal-offline { margin: 10px 0 0; font-size: var(--size-small); }
-.cal-facts { display: grid; gap: 10px; margin: 12px 0 18px; }
+/* A day's items share one card there. */
+.action-sheet .cal-items { gap: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card); }
+.action-sheet .cal-items .cal-item { border: 0; border-radius: 0; }
+.action-sheet .cal-items > * + * { border-top: 1px solid var(--border); }
+.action-sheet .cal-items .cal-item:focus-visible { outline-offset: -3px; }
+.action-sheet .cal-offline { font-size: var(--size-small); }
+.cal-facts { display: grid; gap: 12px; }
 .cal-facts p { display: flex; align-items: flex-start; gap: 12px; margin: 0; }
 .cal-facts p > .icon { flex: none; margin-top: 2px; color: var(--muted); }
 .cal-facts .cal-dot { margin: 5px 4px 0; }
 .cal-facts span:last-child { min-width: 0; }
 .cal-notes { white-space: pre-line; }
-.cal-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.cal-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cal-status { margin: 0; }
 .cal-status:not(:empty) { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + var(--from-end)); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--text); color: var(--bg); overflow-wrap: anywhere; pointer-events: none; }
 @media (min-width: 900px) { .cal-status:not(:empty) { bottom: var(--from-end); } }

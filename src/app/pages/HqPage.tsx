@@ -207,7 +207,7 @@ function HandOverSheet({ hq, sending, onHandOver, onClose }: { hq: HqDetails; se
   return (
     <ActionSheet title={title} sending={sending} action={{ label: "Hand over", waits: !to, onSend: () => to && onHandOver(to) }} onClose={onClose}>
       <p>The new owner has the final say on admins and can hand the HQ over. You stay as an admin.</p>
-      <div role="radiogroup" aria-label="New owner">
+      <div className="choices" role="radiogroup" aria-label="New owner">
         {others.map((member) => (
           <label key={member.id} className="choice">
             <Person member={member} />

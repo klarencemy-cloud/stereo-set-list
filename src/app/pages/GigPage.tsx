@@ -30,6 +30,7 @@ import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
 import KeyChip from "../components/KeyChip";
 import { useSaveForOffline } from "../components/useSaveForOffline";
+import SheetTitle from "../components/SheetTitle";
 import StageDownload from "../components/StageDownload";
 import { songCountText } from "../components/gigSongs";
 import { songPath, stageEntry } from "../components/songInGig";
@@ -513,7 +514,7 @@ export default function GigPage() {
       >
         {!editingDetails && (
           <section className="action-group">
-            <h2 className="sheet-heading">Gig</h2>
+            <h2>Gig</h2>
             <button type="button" className="action" onClick={startEditDetails}>Edit details</button>
             <CoverButtons
               hasPhoto={!!gig.cover}
@@ -529,7 +530,7 @@ export default function GigPage() {
         )}
         {!editing && (!importing || ids.length > 0) && (
           <section className="action-group">
-            <h2 className="sheet-heading">Setlist</h2>
+            <h2>Setlist</h2>
             {!importing && (
               <button type="button" className="action" onClick={() => setImporting(true)}>
                 Import Playlist
@@ -576,10 +577,7 @@ export default function GigPage() {
           {/* Opaque: the PDF's pages are drawn underneath while it is made. */}
           <div className="sheet-backdrop solid" onClick={() => setStagePdfOpen(false)} />
           <div ref={stagePdfRef} className="bottom-sheet stage-pdf-sheet" role="dialog" aria-modal="true" aria-label="Stage PDF" tabIndex={-1}>
-            <div className="row">
-              <h2>Stage PDF</h2>
-              <button type="button" className="btn" onClick={() => setStagePdfOpen(false)}>Close</button>
-            </div>
+            <SheetTitle title="Stage PDF" onClose={() => setStagePdfOpen(false)} />
             <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
             <StageDownload hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
           </div>

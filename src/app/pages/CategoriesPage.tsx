@@ -276,7 +276,7 @@ function DeleteSheet({ category, others, used, sending, rowOf, onDeleted, onOutd
           <p>
             {eventsText(used)} {used === 1 ? "uses" : "use"} {category.name}. Choose another category for {them}. No event is deleted.
           </p>
-          <div role="radiogroup" aria-label={`Move ${them} to`}>
+          <div className="choices" role="radiogroup" aria-label={`Move ${them} to`}>
             <p className="category-looks" aria-hidden="true">Move {them} to</p>
             {others.map((c) => (
               <label key={c.id} className="choice">

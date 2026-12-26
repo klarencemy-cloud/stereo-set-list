@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { SendForm } from "./LoginParts";
+import SheetTitle from "./SheetTitle";
 import { usePanelFocus } from "./usePanelFocus";
 import type { Sending } from "./useSend";
 import Note from "./Note";
@@ -14,8 +15,8 @@ interface Props {
   /** Other buttons, below that one. */
   more?: ReactNode;
   onClose: () => void;
-  /** The words of the last button, where there is nothing to cancel. */
-  close?: string;
+  /** It only shows something, so there is nothing to cancel: an X at the top closes it. */
+  shows?: boolean;
   children?: ReactNode;
 }
 
@@ -23,14 +24,14 @@ interface Props {
  * Asks before something is done, or for what it needs. It can be closed while that is on its way: the page then says how
  * it went.
  */
-export default function ActionSheet({ title, heading, sending, action, more, onClose, close = "Cancel", children }: Props) {
+export default function ActionSheet({ title, heading, sending, action, more, onClose, shows = false, children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   usePanelFocus(panel, true, onClose);
   return (
     <>
       <div className="sheet-backdrop" onClick={onClose} />
       <div className="bottom-sheet action-sheet" ref={panel} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
-        {heading ?? <h2>{title}</h2>}
+        {shows ? <SheetTitle title={title} onClose={onClose} /> : (heading ?? <h2>{title}</h2>)}
         {action ? (
           <SendForm sending={sending} action={action.label} danger={action.danger} quiet={action.quiet} waits={action.waits} onSend={action.onSend}>
             {children}
@@ -42,9 +43,11 @@ export default function ActionSheet({ title, heading, sending, action, more, onC
           </>
         )}
         {more}
-        <button type="button" className="btn" onClick={onClose}>
-          {close}
-        </button>
+        {!shows && (
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+        )}
       </div>
     </>
   );
