@@ -209,13 +209,16 @@ it.each([
   expect(await badButtons()).toContain(line);
 });
 
-it.each<{ what: string; path: () => string; me?: null; shows: string; css: string; line: string }>([
+it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: null; shows: string; css: string; line: string }>([
   { what: "a switch that looks as usual when switched off", path: () => "/", me: null, shows: "Forgot password?", css: ".seg > button:disabled { opacity: 1; }", line: `"Sign up" doesn't look switched off` },
   { what: "the same of a button switched off by aria-disabled", path: () => `${song()}/edit`, shows: "Delete song", css: `.btn[aria-disabled="true"] { opacity: 1; }`, line: `"Delete song" doesn't look switched off` },
-])("notices $what", async ({ path, me, shows, css, line }) => {
+  { what: "the same of a button that is off when the page opens", path: () => "/tracks", opens: () => press("Upload recording"), shows: "Upload", css: ".btn:disabled { opacity: 1; }", line: `"Upload" doesn't look switched off` },
+  { what: "the same of a drag handle, which has both", path: gig, opens: () => press("Edit setlist"), shows: "Save setlist", css: ".drag-handle:disabled { opacity: 1; }", line: `"Drag Made Up Song With A Long Title 1" doesn't look switched off` },
+])("notices $what", async ({ path, opens, me, shows, css, line }) => {
   app.answerMe(me === null ? null : PERSON);
   if (me === null) await page.evaluateOnNewDocument(() => localStorage.clear());
   await open(path());
+  await opens?.();
   await page.waitForSelector(button(shows));
   await page.addStyleTag({ content: css });
   expect(await page.evaluate(findSameWhenOff)).toContain(line);

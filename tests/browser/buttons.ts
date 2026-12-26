@@ -70,9 +70,11 @@ export function findSecondYellow(): string[] {
 }
 
 /**
- * Runs inside the page, like findBadButtons. One line for each button that would look the same switched off. It switches
- * each off for a moment, by aria-disabled where the button has that attribute, and compares what can be seen of it and
- * of what is in it. The cursor doesn't count: a phone has none.
+ * Runs inside the page, like findBadButtons. One line for each button or "Add photo" label on screen that looks the same
+ * switched off as on: each is changed for a moment to the other of the two. A button that is on is switched off by
+ * `disabled` (with aria-disabled too, where it has that attribute), and again by aria-disabled alone. It compares the
+ * opacity, filter, background, border colours and the colour of words and icons, of it and what is in it, not of
+ * ::before and ::after. The cursor doesn't count: a phone has none.
  */
 export function findSameWhenOff(): string[] {
   // Or the style right after the change is still the old one.
@@ -90,20 +92,29 @@ export function findSameWhenOff(): string[] {
         return [style.opacity, style.filter, style.backgroundColor, drawn && style.color, borders];
       }),
     );
-  const same = [...document.querySelectorAll("button")]
-    // A recording's Play is disabled only while the recording loads, which isn't switched off: its card says "Loading…".
-    .filter((button) => !button.matches(':disabled, [aria-disabled="true"], .track-play') && button.checkVisibility({ visibilityProperty: true }))
-    .filter((button) => {
-      const before = look(button);
-      const aria = button.getAttribute("aria-disabled");
-      if (aria === null) button.disabled = true;
-      else button.setAttribute("aria-disabled", "true");
-      const unchanged = look(button) === before;
-      if (aria === null) button.disabled = false;
-      else button.setAttribute("aria-disabled", aria);
-      return unchanged;
+  const put = (part: Element, name: string, value: string | null) => (value === null ? part.removeAttribute(name) : part.setAttribute(name, value));
+  /** What it looks like with these attributes, which are then put back. */
+  const lookWith = (part: Element, attributes: Record<string, string | null>) => {
+    const kept = Object.keys(attributes).map((name) => [name, part.getAttribute(name)] as const);
+    for (const [name, value] of Object.entries(attributes)) put(part, name, value);
+    const seen = look(part);
+    for (const [name, value] of kept) put(part, name, value);
+    return seen;
+  };
+  /** The attributes that would turn it from on to off, or back. */
+  const others = (part: Element): Record<string, string | null>[] => {
+    // A label can't be disabled: it has a class instead.
+    if (part.matches(".file-btn")) return [{ class: part.classList.contains("disabled") ? part.className.replace(/\bdisabled\b/, "") : `${part.className} disabled` }];
+    if (part.matches(':disabled, [aria-disabled="true"]')) return [{ disabled: null, "aria-disabled": null }];
+    return [{ disabled: "", ...(part.hasAttribute("aria-disabled") && { "aria-disabled": "true" }) }, { "aria-disabled": "true" }];
+  };
+  const same = [...document.querySelectorAll("button, .file-btn")]
+    .filter((part) => part.checkVisibility({ visibilityProperty: true }))
+    .filter((part) => {
+      const now = look(part);
+      return others(part).some((attributes) => lookWith(part, attributes) === now);
     })
-    .map((button) => `"${button.getAttribute("aria-label") ?? button.textContent}" doesn't look switched off`);
+    .map((part) => `"${part.getAttribute("aria-label") ?? part.textContent}" doesn't look switched off`);
   still.remove();
   return same;
 }
