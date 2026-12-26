@@ -75,7 +75,7 @@ const smallestGap = (sheet: string) =>
   });
 
 /** How much of the screen the top bar takes while the page scrolls: none on a phone on its side, where it scrolls away. */
-const barStays = () => page.$eval(".topbar", (bar) => (innerHeight > 500 ? bar.getBoundingClientRect().height : 0));
+const barStays = () => page.$eval(".topbar", (bar) => (getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0));
 
 /** Opens the calendar with something just done, as the event form does after saving. */
 async function sayOnCalendar() {
@@ -95,6 +95,14 @@ async function openGigSong() {
   await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
   await press(`.setlist-row[href="/songs/${app.songIds[0]}?gig=${app.gigId}"]`);
   await page.waitForSelector(".song-bar .bar-next-title");
+}
+
+const LAST_RECORDING = button("Play Made Up Recording 8");
+const recordingsShown = () => page.waitForSelector(LAST_RECORDING);
+
+async function openList() {
+  await press(button("List"));
+  await page.waitForSelector(".cal-list");
 }
 
 async function playRecording() {
@@ -530,7 +538,9 @@ it("a long HQ name leaves the whole top bar on the narrowest phone", async () =>
   await page.setViewport({ width: 320, height: 568, isMobile: true, hasTouch: true });
   await open("/");
   const right = await (await page.waitForSelector(".account-link"))!.evaluate((link) => link.getBoundingClientRect().right);
-  expect(right).toBeLessThanOrEqual(320 - 14);
+  // The room the bar keeps at its sides.
+  const SIDE = 14;
+  expect(right).toBeLessThanOrEqual(320 - SIDE);
   expect(await sideways()).toBe(0);
 });
 
@@ -559,7 +569,7 @@ describe("the frame of the site", () => {
   it.each([375, 1280])("stays in sight at the top as the page moves (%d px)", async (width) => {
     await page.setViewport({ width, height: 600 });
     await open("/tracks");
-    await page.waitForSelector(button("Play Made Up Recording 8"));
+    await page.waitForSelector(LAST_RECORDING);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
     expect((await box(".topbar")).top).toBe(0);
@@ -568,9 +578,29 @@ describe("the frame of the site", () => {
   it("scrolls away on a phone on its side, which has no room for it", async () => {
     await page.setViewport({ width: 667, height: 375 });
     await open("/tracks");
-    await page.waitForSelector(button("Play Made Up Recording 8"));
+    await page.waitForSelector(LAST_RECORDING);
     await page.evaluate(() => window.scrollTo(0, 200));
     expect((await box(".topbar")).top).toBe(-200);
+  });
+
+  it("draws the line around what the keyboard is at in the menu within a phone's screen", async () => {
+    await page.setViewport({ width: 375, height: 667 });
+    await open("/");
+    await page.waitForSelector(".bottom-nav a");
+    await page.focus(".bottom-nav a");
+    // Back and forth, so it is the keyboard that got there.
+    await page.keyboard.press("Tab");
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("Tab");
+    await page.keyboard.up("Shift");
+    const line = await page.evaluate(() => {
+      const at = document.activeElement!;
+      const { left, bottom } = at.getBoundingClientRect();
+      const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(at);
+      const out = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+      return { at: at.textContent, drawn: outlineStyle !== "none", inside: left - out >= 0 && bottom + out <= innerHeight };
+    });
+    expect(line).toEqual({ at: "Gigs", drawn: true, inside: true });
   });
 
   it("leaves no room for a menu on a page without one", async () => {
@@ -616,17 +646,17 @@ describe("the frame of the site", () => {
   }
 
   it.each<{ what: string; path: Path; shows: string; lost?: true; opens?: () => Promise<unknown>; width?: number; height?: number }>([
-    { what: "Original Songs", path: "/tracks", shows: button("Play Made Up Recording 8") },
-    { what: "Original Songs, playing", path: "/tracks", shows: button("Play Made Up Recording 8"), opens: playRecording, height: 667 },
+    { what: "Original Songs", path: "/tracks", shows: LAST_RECORDING },
+    { what: "Original Songs, playing", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, height: 667 },
     { what: "a gig's song", path: "/", shows: ".next-gig-actions a", opens: openGigSong },
-    { what: "Original Songs, access lost", path: "/tracks", shows: ".access-bar", lost: true, opens: () => page.waitForSelector(button("Play Made Up Recording 8")), width: 320 },
-    { what: "Original Songs, access lost, on a computer", path: "/tracks", shows: ".access-bar", lost: true, opens: () => page.waitForSelector(button("Play Made Up Recording 8")), width: 900 },
-    { what: "Original Songs, playing, on a computer", path: "/tracks", shows: button("Play Made Up Recording 8"), opens: playRecording, width: 1280 },
-    { what: "Original Songs, playing, on a phone on its side", path: "/tracks", shows: button("Play Made Up Recording 8"), opens: playRecording, width: 667, height: 375 },
-    { what: "Original Songs, access lost, on a phone on its side", path: "/tracks", shows: ".access-bar", lost: true, opens: () => page.waitForSelector(button("Play Made Up Recording 8")), width: 667, height: 375 },
-    { what: "the calendar's list, on a computer", path: "/calendar", shows: button("List"), opens: () => press(button("List")).then(() => page.waitForSelector(".cal-list")), width: 900 },
+    { what: "Original Songs, access lost", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 320 },
+    { what: "Original Songs, access lost, on a computer", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 900 },
+    { what: "Original Songs, playing, on a computer", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 1280 },
+    { what: "Original Songs, playing, on a phone on its side", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 667, height: 375 },
+    { what: "Original Songs, access lost, on a phone on its side", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 667, height: 375 },
+    { what: "the calendar's list, on a computer", path: "/calendar", shows: button("List"), opens: openList, width: 900 },
     { what: "the calendar's month", path: "/calendar", shows: ".cal-month button.cal-day" },
-    { what: "the calendar's list", path: "/calendar", shows: button("List"), opens: () => press(button("List")).then(() => page.waitForSelector(".cal-list")) },
+    { what: "the calendar's list", path: "/calendar", shows: button("List"), opens: openList },
   ])("doesn't cover what the keyboard moves to ($what)", async ({ path, shows, lost, opens, width = 375, height = 600 }) => {
     await page.setViewport({ width, height });
     if (lost) {

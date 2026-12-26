@@ -32,7 +32,8 @@
   --accent-text: #1c1c1e;
   --accent-line: #a89a00;
   --accent-hover: #ffe81a;
-  /* On the brand blue: other buttons, and the line around anything yellow drawn there, which is only 1.3:1 by itself. */
+  /* On the brand blue: other buttons, and the line around anything yellow drawn there, which is only 1.3:1 by itself
+     (thinner around the small bolt in the top bar). */
   --on-blue: rgba(255, 255, 255, 0.55);
   --on-blue-hover: rgba(255, 255, 255, 0.85);
   --edge: drop-shadow(1.5px 0 0 #1c1c1e) drop-shadow(-1.5px 0 0 #1c1c1e) drop-shadow(0 1.5px 0 #1c1c1e) drop-shadow(0 -1.5px 0 #1c1c1e);
@@ -92,10 +93,10 @@
   --menu-stays: calc(var(--menu-h) + env(safe-area-inset-bottom, 0px));
   /* The song bar with the gap over it, and what stays in sight on the calendar: its buttons, and the list's month. */
   --song-bar-h: 74px;
-  /* Now playing at its tallest, with the gap over it: on a phone the volume has a line of its own on Android. */
-  --player-h: 168px;
   --cal-tools-h: 66px;
   --cal-month-h: 46px;
+  /* Now playing at its tallest, with the gap over it: on a phone the volume has a line of its own on Android. */
+  --player-h: 168px;
   /* The colours of the calendar's categories. */
   --cat-green: #1a7a50;
   --cat-orange: #b34612;
@@ -144,7 +145,7 @@ html, body { margin: 0; overflow-x: hidden; overflow-x: clip; }
 html {
   scroll-padding: calc(var(--topbar-stays) + var(--under-topbar-h) + 16px) 0 calc(var(--menu-stays) + var(--floats-h) + 16px);
 }
-/* The song bar on its own, with more room over it than Now playing leaves there. */
+/* The song bar on its own: 64px, the 12px under it, and a line of the sheet's room over it. */
 :root:has(.has-song-bar) { --floats-h: 110px; }
 :root:has(.has-player) { --floats-h: var(--player-h); }
 :root:has(.has-player .has-song-bar) { --floats-h: calc(var(--player-h) + var(--song-bar-h)); }
@@ -494,6 +495,8 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .bottom-nav a[aria-current] { color: var(--text); }
 .bottom-nav a[aria-current] .nav-icon { background: var(--accent); color: var(--accent-text); }
 .nav-long { display: none; }
+/* At the screen's edge, so the line is drawn inside. */
+@media (max-width: 899px) { .bottom-nav a:focus-visible { outline-offset: -3px; } }
 
 @media (min-width: 900px) {
   :root { --topbar-h: 64px; --topbar-side: 28px; --menu-stays: 0px; --size-title: 40px; }

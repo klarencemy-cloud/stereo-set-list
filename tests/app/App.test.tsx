@@ -71,6 +71,8 @@ describe("the menu", () => {
     ["/songs/s1", "Songs"],
     ["/Songs", "Songs"],
     ["/hq", undefined],
+    // No page is there.
+    ["/gigs", undefined],
   ])("marks at %s: %s", (path, name) => {
     const marked = [...renderAt(path).querySelectorAll('[aria-current="page"]')];
     expect(marked.map((link) => link.textContent)).toEqual(name ? [name] : []);

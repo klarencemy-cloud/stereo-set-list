@@ -61,6 +61,12 @@ describe("room under a page while a band recording plays", () => {
     expect(under + roomWhere(".has-player")).toBeGreaterThanOrEqual(menu + 12 + card);
   });
 
+  it("clears the card on a wider screen, where it is one line", () => {
+    const wide = "(min-width: 600px)";
+    const oneLine = 2 + 2 * 10 + px(styleOf(".audio-card-close").height) + px(styleOf(".audio-card").gap) + px(styleOf(".audio-card-toggle").height);
+    expect(under + px(styleOf(":root", wide)["--player-h"])).toBeGreaterThanOrEqual(menu + 12 + oneLine);
+  });
+
   it("clears the card where it sits above a gig's song bar", () => {
     expect(under + roomWhere(".has-player .has-song-bar")).toBeGreaterThanOrEqual(menu + 12 + px(styleOf(":root")["--song-bar-h"]) + card);
   });

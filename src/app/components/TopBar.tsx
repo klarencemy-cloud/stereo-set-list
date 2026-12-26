@@ -31,7 +31,7 @@ function LoggedOutLink() {
 /** `under`: where the pages opened from this one are, if not under its own address. */
 function MenuLink({ to, under = to, Icon, children }: { to: string; under?: string; Icon: ComponentType<{ size?: number }>; children: ReactNode }) {
   const { pathname } = useLocation();
-  const open = !!matchPath(to, pathname) || !!matchPath(`${under}/*`, pathname);
+  const open = !!matchPath(to, pathname) || !!matchPath(`${under}/:page/*`, pathname);
   return (
     <Link to={to} aria-current={open ? "page" : undefined}>
       <span className="nav-icon">

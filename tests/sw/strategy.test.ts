@@ -668,7 +668,7 @@ describe("updateShell: a new version of the app after a deploy", () => {
     expect(await store.get("/index.html")!.clone().text()).toContain("AAAAAAA1");
   });
 
-  it("saves the site's logos too, which stand in for a cover that can't load offline", async () => {
+  it("saves the site's logos too, so they show offline", async () => {
     const { store, load, deploy } = setup();
     await deploy("main-AAAAAAA1.js");
     expect(await store.get("/logo-192.png")!.clone().text()).toBe("file /logo-192.png");
