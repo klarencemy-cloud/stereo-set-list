@@ -28,6 +28,7 @@ What's new on Stereo Set, newest first.
 - **When logging in or signing up doesn't work, or an email was sent, the page moves to where it says so**, right above the button, if that is out of sight. The other forms with one button do so too: those on Account and Create HQ, the box for an invite code, and sheets such as Rename.
 - **While the site is busy logging you in, the switch between Log in and Sign up fades**, like the other buttons that can't be used then.
 - **The sign beside a note or an error is the same size all over the site**, a little smaller than before.
+- **More buttons fade while they can't be used**: the choices on the HQ and Account pages while the site is busy, and a recording's Download and name while it is being fetched.
 
 ### Fixed
 
