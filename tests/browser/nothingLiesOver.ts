@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { button, openRehearsal, openStageTools, openToday, settled } from "./chrome";
-import { app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
+import { app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, editWhilePlaying, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
 import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME } from "./server";
 
 /** Every page and sheet on one screen size. Each size has a file of its own (nothingCovered.*.test.ts), so they run at the same time. */
@@ -367,6 +367,8 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await pressTab("links");
       await page.locator('::-p-aria([name="YouTube link"])').fill("made up words");
     };
+    /** What Now playing shows with a Save bar: one line on a phone. */
+    const PLAYER = ["Pause", "Made Up Recording 1", "Stop and close player", ...(phone ? [] : ["Mute"])];
     it.each<{ what: string; opens: () => Promise<unknown>; lost?: true; shows: string[] }>([
       { what: "a new song", opens: () => open("/songs/new"), shows: ["Add song", "To save, give the song a title.", "Cancel", "Save"] },
       { what: "a new song, with all that stops its saving", opens: () => open("/songs/new").then(typeInLinks), shows: ["Not saved yet", "YouTube link", "Save"] },
@@ -374,15 +376,16 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       { what: "a song form, access lost", opens: () => open("/songs/new"), lost: true, shows: ["Continue", "To save, give the song a title.", "Save"] },
       { what: "a new event", opens: () => open("/calendar/new"), shows: ["New event", "Cancel without saving", "Save event", "Title", "Date", "Location", "Notes"] },
       { what: "a setlist being edited", opens: editGig, shows: ["Edit setlist", "Cancel setlist changes", "Save setlist", "Add songs"] },
+      { what: "a setlist being edited, while a recording plays", opens: () => editWhilePlaying(`/gigs/${app.gigId}`, editSetlist), shows: ["Save setlist", "Add songs", ...PLAYER] },
+      { what: "a song being edited, while a recording plays", opens: () => editWhilePlaying(`/songs/${app.songIds[0]}/edit`), shows: ["Save", "Delete song", ...PLAYER] },
+      { what: "an event being edited, while a recording plays", opens: () => editWhilePlaying(`/calendar/events/${app.eventId}`), shows: ["Save event", ...PLAYER] },
       {
-        what: "a setlist being edited, while a recording plays",
+        what: "a new event, while a recording can't be played",
         opens: async () => {
-          await playRecording();
-          await press('nav a[href="/"]');
-          await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
-          await editSetlist();
+          await editWhilePlaying("/calendar/new");
+          await page.$eval(".now-playing audio", (audio) => audio.dispatchEvent(new Event("error")));
         },
-        shows: ["Save setlist", "Mute"],
+        shows: ["Save event", "Couldn't play the recording.", ...PLAYER],
       },
       { what: "a gig's details and setlist both being edited", opens: () => editGig().then(() => pressInMore("Edit details")), shows: ["Save setlist", "Cancel setlist changes"] },
       {

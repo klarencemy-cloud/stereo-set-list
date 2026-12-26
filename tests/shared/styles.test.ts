@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SAVE_BAR_AT_BOTTOM } from "../../src/app/components/NowPlaying";
 import { AUTOMATIC_BESIDE } from "../../src/app/components/StageColoursPanel";
 import { TOOLS_IN_BAR } from "../../src/app/components/StageControls";
 import { STAGE_COLOURS } from "../../src/app/components/stageSettings";
@@ -23,6 +24,18 @@ describe("stage's controls", () => {
   });
 });
 
+describe("Now playing", () => {
+  it("can be one line where the Save bar it lies on is at the bottom", () => {
+    expect(styleOf(".save-bar", SAVE_BAR_AT_BOTTOM)).toMatchObject({ position: "fixed", bottom: "var(--menu-stays)" });
+  });
+
+  it("has an X and a Mute that change colour under a mouse", () => {
+    const under = valueOf(styleOf(".deep .icon-btn:not(:disabled):hover", "(hover: hover)").background);
+    expect(under).toMatch(/^(#|rgba?\()/);
+    expect(under).not.toBe(valueOf(styleOf(".deep").background));
+  });
+});
+
 describe("boxes to type in", () => {
   // An iPhone zooms the page in on a box whose text is under 16px, and stays zoomed.
   it.each([".input", ".tuner-ref-input"])("%s has text of 16px or more", (selector) => {
@@ -42,43 +55,9 @@ describe("the broken ring", () => {
   });
 });
 
-describe("the audio card's sliders", () => {
-  it("can be grabbed anywhere in a finger's height, with the thin line drawn in the middle", () => {
-    const seek = styleOf(".audio-card-seek");
-    expect(px(seek.height)).toBeGreaterThanOrEqual(40);
-    expect(seek.background).toContain("center / 100% 4px no-repeat");
-  });
-});
-
 describe("room under a page while a band recording plays", () => {
-  // The card at its tallest: Android's, with the title, the player and the volume each on a line of their own.
-  const phone = "(max-width: 599px)";
-  const card = 2 + 2 * 10 + px(styleOf(".audio-card-close").height) + px(styleOf(".audio-card").gap)
-    + px(styleOf(".audio-card-toggle").height) + px(styleOf(".audio-card-row", phone)["row-gap"]) + px(styleOf(".audio-card-seek").height);
-  const menu = px(styleOf(":root")["--menu-h"]);
-  /** Under every page already: the menu and 4px. */
-  const under = menu + 4;
-  /** The length a value comes to: one, or some added up. */
-  const sum = (value: string) => value.match(/var\([^)]+\)|[\d.]+px/g)!.reduce((total, part) => total + px(valueOf(part)), 0);
-  /** The room at a page's end is a variable, which what the keyboard moves to keeps clear of too. */
-  const roomWhere = (what: string) => sum(styleOf(`:root:has(${what})`)["--floats-h"]);
-
-  it("is what the pages have at their end", () => {
-    for (const page of ["body.has-player main.page", ".song-page.has-song-bar"]) expect(styleOf(page)["padding-bottom"]).toBe("var(--floats-h)");
-  });
-
-  it("clears the card on any page", () => {
-    expect(under + roomWhere(".has-player")).toBeGreaterThanOrEqual(menu + 12 + card);
-  });
-
-  it("clears the card on a wider screen, where it is one line", () => {
-    const wide = "(min-width: 600px)";
-    const oneLine = 2 + 2 * 10 + px(styleOf(".audio-card-close").height) + px(styleOf(".audio-card").gap) + px(styleOf(".audio-card-toggle").height);
-    expect(under + px(styleOf(":root", wide)["--player-h"])).toBeGreaterThanOrEqual(menu + 12 + oneLine);
-  });
-
-  it("clears the card where it sits above a gig's song bar", () => {
-    expect(under + roomWhere(".has-player .has-song-bar")).toBeGreaterThanOrEqual(menu + 12 + px(styleOf(":root")["--song-bar-h"]) + card);
+  it("is a variable, which what the keyboard moves to keeps clear of too", () => {
+    for (const page of [".has-player main.page", ".song-page.has-song-bar"]) expect(styleOf(page)["padding-bottom"]).toBe("var(--floats-h)");
   });
 });
 
@@ -157,10 +136,6 @@ describe("colours", () => {
       const chosen = styleOf('.stage-controls .seg > button[aria-pressed="true"]');
       expect(contrast(shown(chosen.background), of("--brand-blue"))).toBeGreaterThanOrEqual(3);
       expect(contrast(shown(chosen.background), valueOf(chosen.color, styleOf(".stage-view")))).toBeGreaterThanOrEqual(4.5);
-    });
-
-    it.each([".audio-card-close", ".audio-card-mute"])("%s changes colour under a mouse", (selector) => {
-      expect(shown(styleOf(`${selector}:hover`).background)).not.toBe(shown(styleOf(".audio-card").background));
     });
 
     it("the browser's own bar has the page's colour", () => {

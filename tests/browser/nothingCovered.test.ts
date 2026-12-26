@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { button, openRehearsal, openToday, setMotion, settled } from "./chrome";
-import { app, badButtons, barStays, hiddenFromKeyboard, LAST_RECORDING, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
+import { app, badButtons, barStays, editSetlist, hiddenFromKeyboard, LAST_RECORDING, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { PERSON, UNBROKEN_NAME } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
@@ -219,6 +219,53 @@ describe("the frame of the site", () => {
     await page.waitForSelector(".hq-list");
     expect((await look(".hq-list")).problems).toEqual([]);
   });
+});
+
+it("Now playing changes its shape while its recording plays on, with the keyboard still on Pause", async () => {
+  const setWidth = (width: number) => page.setViewport({ width, height: 800, isMobile: true, hasTouch: true });
+  const player = () =>
+    page.$eval(".now-playing", (card) => {
+      const { left, right, bottom } = card.getBoundingClientRect();
+      const audio = card.querySelector("audio")!;
+      const same = audio.classList.contains("the-first");
+      audio.classList.add("the-first");
+      return {
+        sound: { same, plays: !audio.paused, time: audio.currentTime },
+        sliders: card.querySelectorAll("input").length,
+        overSaveBar: Math.abs(bottom - (document.querySelector(".save-bar")?.getBoundingClientRect().top ?? 0)) <= 1 && left === 0 && right === innerWidth,
+      };
+    });
+  const LINE = { sliders: 0, overSaveBar: true };
+  const WHOLE = { sliders: 2, overSaveBar: false };
+
+  await setWidth(390);
+  await playRecording();
+  await page.waitForFunction(() => document.querySelector("audio")!.currentTime > 0);
+  let { sound, ...shape } = await player();
+  expect(shape).toEqual(WHOLE);
+  const changed = async (to: typeof LINE) => {
+    await settled(page);
+    const before = sound.time;
+    ({ sound, ...shape } = await player());
+    expect(shape).toEqual(to);
+    expect(sound).toMatchObject({ same: true, plays: true });
+    expect(sound.time).toBeGreaterThan(before);
+  };
+  const focused = () => page.evaluate(() => document.activeElement!.getAttribute("aria-label"));
+
+  await press('nav a[href="/"]');
+  await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
+  await editSetlist();
+  await changed(LINE);
+  await page.focus(".now-playing button");
+  await setWidth(1280);
+  await changed(WHOLE);
+  expect(await focused()).toBe("Pause");
+  await setWidth(390);
+  await changed(LINE);
+  expect(await focused()).toBe("Pause");
+  await press(button("Cancel setlist changes"));
+  await changed(WHOLE);
 });
 
 // Chrome keeps what the router noted about a page when the same address loads again, which the pretend browser can't show.

@@ -68,12 +68,16 @@ export const smallestGap = (sheet: string) =>
 /** How much of the screen the top bar takes while the page scrolls: none on a phone on its side, where it scrolls away. */
 export const barStays = () => page.$eval(".topbar", (bar) => (getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0));
 
+/** Goes to a page of the app as a link does, without loading it all again, so what plays goes on. */
+const goTo = (path: string, state: object | null = null) =>
+  page.evaluate((path, usr) => {
+    history.pushState({ usr, key: "made-up", idx: 1 }, "", path);
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }, path, state);
+
 /** Opens the calendar with something just done, as the event form does after saving. */
 export async function sayOnCalendar() {
-  await page.evaluate((status) => {
-    history.pushState({ usr: { status }, key: "made-up", idx: 1 }, "", "/calendar");
-    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
-  }, STATUS);
+  await goTo("/calendar", { status: STATUS });
   await page.waitForSelector(`::-p-text(${STATUS})`);
 }
 
@@ -104,6 +108,14 @@ export async function playRecording() {
 
 export async function editSetlist() {
   await press(button("Edit setlist"));
+  await page.waitForSelector(".save-bar");
+}
+
+/** A form with a Save bar, opened while a recording plays. */
+export async function editWhilePlaying(path: string, opens = async () => {}) {
+  await playRecording();
+  await goTo(path);
+  await opens();
   await page.waitForSelector(".save-bar");
 }
 
@@ -139,13 +151,15 @@ async function hiddenOnTheWay(backwards: boolean) {
     }
     const found = await page.evaluate(() => {
       const LINE = 5;
-      // A box of many lines can be taller than the room there is: its first lines show.
+      // A box of many lines can be taller than the room there is: its first lines show. Chrome moves one to type in only
+      // until the line being typed on does.
       const TALLEST = 120;
+      const TALLEST_TYPED = 60;
       const at = document.activeElement!;
       const stays = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && el.checkVisibility());
       if (!at.closest("main") || stays.some((bar) => bar.contains(at))) return null;
       const { left, right, top, height } = at.getBoundingClientRect();
-      const bottom = top + Math.min(height, TALLEST);
+      const bottom = top + Math.min(height, at.matches("textarea") ? TALLEST_TYPED : TALLEST);
       const over = stays.filter((bar) => {
         const its = bar.getBoundingClientRect();
         return its.left < right && its.right > left && its.top < bottom + LINE && its.bottom > top - LINE;
