@@ -532,7 +532,7 @@ export function HqSkeleton({ hq }: { hq: HqSummary }) {
           <div className="list">
             {TITLES.slice(0, 5).map((w, i) => (
               <div key={w} className="choice member">
-                <Bone w={46} h={46} className="choice-icon" />
+                <Bone className="choice-icon" />
                 <span className="choice-text">
                   <b><Words w={w} /></b>
                   <small><Words w={56} /></small>

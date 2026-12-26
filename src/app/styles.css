@@ -249,7 +249,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 @media (hover: hover) { .choice-cards .choice:hover { background: var(--raised); } }
 .choice-cards .choice b { font-size: var(--size-large); font-weight: 600; }
 .choice-cards .choice > .icon { color: var(--muted); }
-.choice-cards .choice-icon { width: 46px; height: 46px; }
+:is(.choice-cards, .member, label.choice) .choice-icon { width: 46px; height: 46px; }
 .choice-cards .choice-icon .icon { width: 24px; height: 24px; }
 /* The first is the main thing to do. */
 .choice-cards .choice:first-child .choice-icon { background: var(--brand-yellow); color: var(--accent-text); }
@@ -565,7 +565,6 @@ button.list-row:not(:disabled) { cursor: pointer; }
 /* An HQ's own page: the photo, the name and the invite, then who is in it and what can be done with it. Beside each other
    on a computer. */
 main.hq-page { padding-top: 16px; }
-.hq-page h1:focus { outline: none; }
 .hq-page .hq-banner { --letter: 92px; --letter-corners: 50%; height: 184px; border-radius: var(--radius-card); }
 .hq-head { display: grid; gap: 10px; margin-top: 12px; }
 .hq-head > div { min-width: 0; }
@@ -575,7 +574,7 @@ main.hq-page { padding-top: 16px; }
 .hq-columns .list { margin: 0; }
 .member { cursor: default; }
 .member .btn { flex: none; min-width: 88px; }
-:is(.member, label.choice) .choice-icon { width: 46px; height: 46px; font-weight: 600; }
+:is(.member, label.choice) .choice-icon { font-weight: 600; }
 .invite { --apart: 12px; margin-top: 20px; padding: 16px; border-radius: var(--radius-card); }
 .invite h2 { margin: 0; }
 .invite > p, .invite > .btn, .invite .note { margin: var(--apart) 0 0; }
