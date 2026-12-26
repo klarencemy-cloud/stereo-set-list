@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../../src/shared/calendar";
 import type { HqDetails, Role } from "../../src/shared/hq";
 import type { Gig, Song, SongSummary } from "../../src/shared/types";
-import { holdAnswers, logIn, setMotion, settled } from "./chrome";
+import { holdAnswers, logIn, openRehearsal, setMotion, settled } from "./chrome";
 import { app, open, page, type Path, press, usePhone } from "./coveredPhone";
 import { INVITE_CODE, INVITED_HQ, PERSON, UNBROKEN_NAME } from "./server";
 
@@ -78,7 +78,15 @@ interface Case {
   what: string;
   path: Path;
   /** Opened from another page, which has all it needs, by a link there. Only the answer it then waits for is held back. */
-  from?: { path: Path; link: string; waitsFor: keyof Answers };
+  from?: {
+    path: Path;
+    link: string;
+    waitsFor: keyof Answers;
+    /** Brings the link into sight. That page needs the same answer itself, so it is held back only after this. */
+    first?: () => Promise<void>;
+  };
+  /** What this phone is set to, by the name it is kept under. */
+  settings?: () => Record<string, string>;
   role?: Role;
   hq?: Partial<HqDetails>;
   answers?: Answers;
@@ -96,6 +104,7 @@ const inTheGig = () => `/songs/${app.songIds[1]}?gig=${app.gigId}`;
 const FROM_GIGS = { path: "/", link: ".next-gig-actions a", waitsFor: "songs" } as const;
 const FROM_GIG = { path: aGig, link: ".setlist-row", waitsFor: "song" } as const;
 const FROM_SONGS = { path: "/songs", link: ".song-row", waitsFor: "song" } as const;
+const FROM_CALENDAR = { path: "/calendar", link: ".cal-buttons a", waitsFor: "events", first: () => openRehearsal(page) } as const;
 
 const GIGS_PARTS = ["h1", "h2", ".next-gig", ".next-gig .gig-cover", ".next-gig-text", ".next-gig-actions", ".list-row"];
 const GIG_PARTS = [".back-link", ".gig-head", "h1", ".gig-cover", ".gig-primary", ".setlist-head", ".setlist-head > *"];
@@ -128,6 +137,10 @@ const full = (gig: Gig): Gig => ({
 });
 const empty = (gig: Gig): Gig => ({ ...gig, setlist: [] });
 const ofTheGig = (change: (gig: Gig) => Gig): Answers => ({ gig: change, gigs: (all) => all.map((gig) => (gig.id === app.gigId ? change(gig) : gig)) });
+const ofTheSong = (change: Partial<SongSummary>): Answers => ({ song: (song) => ({ ...song, ...change }), songs: (all) => all.map((song) => ({ ...song, ...change })) });
+const WITH_A_SOURCE = { sourceUrl: "example.com/made-up" };
+const WITHOUT_A_KEY = { originalKey: "", bandKey: "" };
+const allDay = (events: CalendarEvent[]) => events.map((event) => ({ ...event, start: "", end: "" }));
 const onlyRehearsals = (events: CalendarEvent[]) => events.filter(({ title }) => /Rehearsal/.test(title));
 
 const PAGES: Case[] = [
@@ -163,6 +176,13 @@ const PAGES: Case[] = [
     parts: ["h1", ".search-box", ".chip-row", ".song-row"],
     known: [howMany(".song-row", "songs"), { jump: /^\.song-row \d+: (top|height)/, why: "which songs are originals, with a badge under the title, isn't known" }],
   },
+  {
+    what: "Gigs, with a next one without songs,",
+    path: "/",
+    answers: { gigs: (all) => fourToCome(all).map((gig) => ({ ...gig, setlist: [], songIds: [] })) },
+    parts: [...GIGS_PARTS, ".next-gig-actions > *"],
+    known: [{ jump: /^\.(next-gig-actions > \*|list-row)/, why: "whether a gig has songs isn't known" }],
+  },
   { what: "a song", path: aSong, parts: [...SONG_PARTS, ".song-by", WORDS], known: [KEY] },
   { what: "a song from a gig", path: inTheGig, parts: [...SONG_PARTS, ".song-by", WORDS, ...BAR_PARTS], known: [KEY, { jump: /^\.tool-row > \*: 7 shapes, then 8/, why: "whether it has something for Listen isn't known" }] },
   { what: "a song opened from Songs", path: aSong, from: FROM_SONGS, parts: [...SONG_PARTS, ".song-by", WORDS] },
@@ -185,8 +205,36 @@ const PAGES: Case[] = [
     what: "an original without an artist, opened from Songs,",
     path: aSong,
     from: FROM_SONGS,
-    answers: { songs: (all) => all.map((song) => ({ ...song, artist: "", trackId: "t1" })), song: (song) => ({ ...song, artist: "", trackId: "t1" }) },
+    answers: ofTheSong({ artist: "", trackId: "t1" }),
     parts: [...SONG_PARTS, ".track-player", ".track-player .btn", WORDS],
+  },
+  { what: "a song with a source, opened from Songs,", path: aSong, from: FROM_SONGS, answers: ofTheSong(WITH_A_SOURCE), parts: [...SONG_PARTS, WORDS] },
+  { what: "a song without a key, opened from Songs,", path: aSong, from: FROM_SONGS, answers: ofTheSong(WITHOUT_A_KEY), parts: [...SONG_PARTS, ".key-note", WORDS] },
+  {
+    what: "a song with a source and no key",
+    path: aSong,
+    answers: ofTheSong({ ...WITH_A_SOURCE, ...WITHOUT_A_KEY }),
+    parts: [...SONG_PARTS, ".key-note", WORDS],
+    known: [
+      { jump: /^\.(song-info|tool-row) > \*/, why: "its key, tempo and source aren't known" },
+      { jump: /^\.song-info 1: height/, why: "whether it has a source isn't known" },
+      { jump: /^\.key-note: 0 shapes, then 1/, why: "whether it has a key isn't known" },
+      { jump: /^\.(tool-row|transpose-note|sheet-line.*) \d: top/, why: "the same, for what is under it" },
+    ],
+  },
+  {
+    what: "a song with this phone's own speed, spelling and chords, opened from Songs,",
+    path: aSong,
+    from: FROM_SONGS,
+    settings: () => ({ "stereo-set:show-chords": "off", "stereo-set:spelling": JSON.stringify({ [app.songIds[0]]: "flats" }), [`stereo-set:scroll-speed:${app.songIds[0]}`]: "1.5" }),
+    parts: SONG_PARTS,
+  },
+  {
+    what: "a song with this phone's own speed, opened from its gig,",
+    path: inTheGig,
+    from: FROM_GIG,
+    settings: () => ({ [`stereo-set:scroll-speed:${app.songIds[1]}`]: "1.5" }),
+    parts: [...SONG_PARTS, ...BAR_PARTS],
   },
   { what: "Edit song", path: () => `${aSong()}/edit`, parts: ["h1", ".form-panel", ".field", ".danger-zone"], only: { "a phone": [".form-tabs"] } },
   {
@@ -211,6 +259,14 @@ const PAGES: Case[] = [
     known: [LEGEND, { jump: /^\.cal-\S+ \d+: top/, why: "whether anything is planned isn't known, and a note says so when nothing is" }],
   },
   { what: "Edit event", path: () => `/calendar/events/${app.eventId}`, parts: ["h1", ".event-card", ".event-row", ".section-label"] },
+  { what: "Edit event, for one that lasts all day, opened from the calendar,", path: () => `/calendar/events/${app.eventId}`, from: FROM_CALENDAR, answers: { events: allDay }, parts: ["h1", ".event-card", ".event-row", ".section-label"] },
+  {
+    what: "Edit event, for one that lasts all day,",
+    path: () => `/calendar/events/${app.eventId}`,
+    answers: { events: allDay },
+    parts: ["h1", ".event-card", ".event-row", ".section-label"],
+    known: [howMany(".event-row", "times"), { jump: /^\.(event-card|section-label) \d: (top|height)/, why: "whether it lasts all day isn't known" }],
+  },
   { what: "Categories", path: "/calendar/categories", parts: ["h1", ".category-row", ".category-name"], known: [howMany(".category-row", "categories"), howMany(".category-name", "categories")] },
   { what: "the HQ, as a member", path: "/hq", parts: [...HQ_PARTS, ...INVITE_PARTS] },
   { what: "the HQ, as an admin", path: "/hq", role: "admin", parts: [...HQ_PARTS, ...INVITE_PARTS, ...PHOTO_PARTS], known: [{ jump: /^\.member \.btn/, why: "who else is an admin, and can't be managed by one, isn't known" }] },
@@ -241,12 +297,15 @@ describe.each([
 ] as const)("on $screen", ({ screen, width, height }) => {
   beforeEach(() => page.setViewport({ width, height, isMobile: width < 900, hasTouch: width < 900 }));
 
-  it.each(PAGES)("nothing jumps when $what arrives", async ({ path, from, role = "member", hq = {}, answers = {}, parts: all, only = {}, known = [] }) => {
+  it.each(PAGES)("nothing jumps when $what arrives", async ({ path, from, settings = () => ({}), role = "member", hq = {}, answers = {}, parts: all, only = {}, known = [] }) => {
     const me = { ...PERSON, hqs: [{ ...PERSON.hqs[0], role, cover: hq.cover ?? "" }] };
     app.answerMe(me);
     app.answerHq(hq);
     await logIn(page, me);
+    await page.evaluateOnNewDocument((kept) => Object.assign(localStorage, kept), settings());
+    let there = !from?.first;
     const come = await holdAnswers(page, {
+      from: () => there,
       only: from && ASKED[from.waitsFor],
       rewrite(address, json) {
         const change = Object.entries(answers).find(([what]) => ASKED[what as keyof Answers].test(address))?.[1] as ((stored: unknown) => unknown) | undefined;
@@ -255,6 +314,8 @@ describe.each([
     });
     const address = typeof path === "string" ? path : path();
     await open(from?.path ?? address);
+    await from?.first?.();
+    there = true;
     if (from) await press(`${from.link}[href="${address}"]`);
     await page.waitForSelector(SHAPES);
     await settled(page);

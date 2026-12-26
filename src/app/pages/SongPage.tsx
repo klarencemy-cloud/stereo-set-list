@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { loadSong, peekSong, rememberSong } from "../songCache";
-import { peekList } from "../listCache";
+import { loadSong, peekSong, peekSongRow, rememberSong } from "../songCache";
+import { capoText, chordsText, metronomeText, speedText, spellingText } from "../songTools";
 import type { Song, SongInput } from "../../shared/types";
 import { keyText, spellKey, transposeKey, usesFlats } from "../../shared/transpose";
 import { shownBandKey, useSpelling } from "../components/useSpelling";
@@ -210,7 +210,15 @@ export default function SongPage() {
         {shown.loadError ? (
           <Note kind="bad">{shown.loadError}</Note>
         ) : (
-          <SongSkeleton known={peekList("songs")?.find((s) => s.id === id)} hasBar={hasBar} hasNote={!!place?.note} fontSize={font.size} />
+          <SongSkeleton
+            known={peekSongRow(id)}
+            hasBar={hasBar}
+            hasNote={!!place?.note}
+            fontSize={font.size}
+            speed={speed.speed}
+            spelling={spelling}
+            showsChords={chords.on}
+          />
         )}
       </main>
     );
@@ -238,7 +246,7 @@ export default function SongPage() {
 
   const canListen = hasListen(song);
   // The next song's key, from the songs list its title came from: this phone's copy of the song itself may be older.
-  const nextSong = peekList("songs")?.find((s) => s.id === next?.id);
+  const nextSong = next && peekSongRow(next.id);
   const nextKey = nextSong ? keyText(shownBandKey(nextSong)) : "";
 
   const autoscroll = (
@@ -249,7 +257,7 @@ export default function SongPage() {
   );
   const speedButton = (
     <button type="button" className={hasBar ? "bar-speed" : "tool-btn"} onClick={speed.cycle}>
-      {`Speed: ${speed.speed}`}
+      {speedText(speed.speed)}
     </button>
   );
 
@@ -270,7 +278,7 @@ export default function SongPage() {
       )}
       <p className="song-info">
         <KeyBox bandKey={bandKey}>Key: <strong>{shownKey}</strong></KeyBox>
-        <span className="info-chip">{song.capo > 0 ? `Capo: ${song.capo}` : "No capo"}</span>
+        <span className="info-chip">{capoText(song.capo)}</span>
         {source && <ExternalLink href={source}>Source</ExternalLink>}
       </p>
       {keyUnknown && <p className="muted key-note">{KEY_UNKNOWN}</p>}
@@ -295,10 +303,10 @@ export default function SongPage() {
             aria-label={showsFlats ? "Show sharps" : "Show flats"}
             onClick={toggleSpelling}
           >
-            {showsFlats ? "♭" : "♯"}
+            {spellingText(spelling)}
           </button>
           <button type="button" className={chords.on ? "tool-btn tool-on" : "tool-btn"} aria-pressed={!chords.on} onClick={chords.toggle}>
-            {chords.on ? "Chords: on" : "Chords: off"}
+            {chordsText(chords.on)}
           </button>
           {canListen && (
             <button
@@ -319,8 +327,7 @@ export default function SongPage() {
             onClick={() => setShowMetronome((v) => !v)}
           >
             {metroPlaying && <span className="live-dot" aria-hidden="true" />}
-            Metronome
-            {bpm !== null && ` · ${bpm}`}
+            {metronomeText(bpm)}
             {metroPlaying && <span className="sr-only"> (playing)</span>}
           </button>
           <button type="button" className="tool-btn" aria-pressed={stage.on} onClick={stage.toggle}>

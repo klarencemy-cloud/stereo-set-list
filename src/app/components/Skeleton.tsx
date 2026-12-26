@@ -2,10 +2,12 @@ import { Fragment, useEffect, useState } from "react";
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { can, hqChoices, type HqSummary } from "../../shared/hq";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
-import { hasListen, songTempo } from "../../shared/song";
-import { keyText } from "../../shared/transpose";
+import { hasListen, keyIsUnknown, songTempo } from "../../shared/song";
+import { keyText, type Spelling } from "../../shared/transpose";
 import type { Gig, SetlistItem, SongSummary } from "../../shared/types";
+import { webLinkFrom } from "../../shared/webLink";
 import { monthWeeks } from "../calendarItems";
+import { capoText, chordsText, metronomeText, speedText, spellingText } from "../songTools";
 import { timePlaceOf } from "../timePlace";
 import { photoButtons } from "./GigCover";
 import HqPhoto, { PHOTO_HINT } from "./HqPhoto";
@@ -53,12 +55,14 @@ interface BoneProps {
   className?: string;
   /** Instead of a width: the words the real element has, for one that is as wide as its words. They don't show. */
   like?: string;
+  /** More of those words, in bold. */
+  bold?: string;
   /** What the real element has beside those words, in px. */
   beside?: number;
 }
 
-function Bone({ w, h, className = "", like, beside = 0 }: BoneProps) {
-  return <span className={`${className} bone`} data-like={like} style={{ width: w, height: h, "--beside": `${beside}px` } as CSSProperties} />;
+function Bone({ w, h, className = "", like, bold, beside = 0 }: BoneProps) {
+  return <span className={`${className} bone`} data-like={like} data-bold={bold} style={{ width: w, height: h, "--beside": `${beside}px` } as CSSProperties} />;
 }
 
 /** Stands in for words, in an element that has them on the page: as high as its letters, on a line as high as its lines. */
@@ -196,7 +200,7 @@ function EventRow({ w, end = 0 }: { w: number; end?: number }) {
   );
 }
 
-export function EventFormSkeleton() {
+export function EventFormSkeleton({ allDay }: { allDay: boolean }) {
   return (
     <Skeleton>
       <div className="event-main">
@@ -209,8 +213,8 @@ export function EventFormSkeleton() {
         <div className="event-card">
           <EventRow w={40} end={130} />
           <EventRow w={56} end={52} />
-          <EventRow w={48} end={76} />
-          <EventRow w={40} end={76} />
+          {!allDay && <EventRow w={48} end={76} />}
+          {!allDay && <EventRow w={40} end={76} />}
         </div>
       </div>
       <span className="section-label"><Words w={72} /></span>
@@ -356,11 +360,14 @@ interface SongSkeletonProps {
   hasBar: boolean;
   /** Whether the setlist has a note for it. */
   hasNote: boolean;
-  /** The chord sheet's, on this phone. */
+  /** What this phone is set to, for this song or for all. */
   fontSize: number;
+  speed: number;
+  spelling: Spelling | null;
+  showsChords: boolean;
 }
 
-export function SongSkeleton({ known, hasBar, hasNote, fontSize }: SongSkeletonProps) {
+export function SongSkeleton({ known, hasBar, hasNote, fontSize, speed, spelling, showsChords }: SongSkeletonProps) {
   const key = known ? keyText(shownBandKey(known)) : "G";
   const bpm = known ? songTempo(known).bpm : null;
   // A tool's icon, with the room beside it.
@@ -371,20 +378,22 @@ export function SongSkeleton({ known, hasBar, hasNote, fontSize }: SongSkeletonP
       {(!known || known.artist) && <p className="song-by"><Words w="35%" /></p>}
       <p className="song-info">
         <Bone className="key-chip" like={`Key: ${key}`} />
-        <Bone className="info-chip" like={known?.capo ? `Capo: ${known.capo}` : "No capo"} />
+        <Bone className="info-chip" like={capoText(known?.capo ?? 0)} />
+        {webLinkFrom(known?.sourceUrl ?? "") && <span className="source-link"><Bone className="words" like="Source" /></span>}
       </p>
+      {known && keyIsUnknown(known) && <p className="key-note"><Words w={190} /></p>}
       {hasNote && <p className="setlist-note"><Words w="50%" /></p>}
       <div className="tool-scroll">
         <div className="tool-row">
           {!hasBar && <Bone className="tool-btn" like="Autoscroll" beside={ICON} />}
-          {!hasBar && <Bone className="tool-btn" like="Speed: 1" />}
-          {/* Its two buttons of 44 px, and the room between and in its parts. */}
-          <Bone className="tool-btn" like={`Transpose ${key}`} beside={73} h={46} />
+          {!hasBar && <Bone className="tool-btn" like={speedText(speed)} />}
+          {/* Beside its label, two buttons of 44 px and two gaps of 6. */}
+          <Bone className="tool-group transpose-label" like="Transpose " bold={key} beside={100} h={46} />
           <Bone className="tool-btn" w={96} />
-          <Bone className="tool-btn" like="♯" />
-          <Bone className="tool-btn" like="Chords: on" />
+          <Bone className="tool-btn" like={spellingText(spelling)} />
+          <Bone className="tool-btn" like={chordsText(showsChords)} />
           {known && hasListen(known) && <Bone className="tool-btn" like="Listen" beside={ICON} />}
-          <Bone className="tool-btn" like={bpm === null ? "Metronome" : `Metronome · ${bpm}`} />
+          <Bone className="tool-btn" like={metronomeText(bpm)} />
           <Bone className="tool-btn" like="Stage" beside={ICON} />
           <Bone className="tool-btn" like="Print lyrics" />
         </div>
@@ -413,7 +422,7 @@ export function SongSkeleton({ known, hasBar, hasNote, fontSize }: SongSkeletonP
           <span className="bar-prev"><Words w={70} /></span>
           <span className="bar-middle">
             <Bone className="bar-play" />
-            <Bone className="bar-speed" like="Speed: 1" />
+            <Bone className="bar-speed" like={speedText(speed)} />
           </span>
           <span className="bar-next"><Words w={84} /></span>
         </div>

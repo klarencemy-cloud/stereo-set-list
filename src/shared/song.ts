@@ -77,3 +77,8 @@ export function shownSheet(
     return { content: song.content, keyUnknown: true };
   }
 }
+
+/** Whether shownSheet would say so of a song whose sheet isn't here. */
+export function keyIsUnknown(song: Pick<Song, "originalKey" | "bandKey">): boolean {
+  return shownSheet({ ...song, content: "" }, null).keyUnknown;
+}

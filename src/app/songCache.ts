@@ -44,13 +44,18 @@ export function peekSong(id: string): Song | undefined {
   return songs.peek(id);
 }
 
+/** The song's row in the Songs list, if this phone has that, however old: all but its sheet. */
+export function peekSongRow(id: string): SongSummary | undefined {
+  return peekList("songs")?.find((s) => s.id === id);
+}
+
 /**
  * Brings a song to this phone ahead of time, unless its copy is as new as the songs list says the song is, however long
  * ago it was fetched. Resolves whether the song is here; never fails.
  */
 export async function prefetchSong(id: string): Promise<boolean> {
   const have = peekSong(id);
-  const listed = peekList("songs")?.find((s) => s.id === id);
+  const listed = peekSongRow(id);
   if (have && !(listed && isOlder(have, listed))) return true;
   return songs.refresh(id).then(
     () => true,

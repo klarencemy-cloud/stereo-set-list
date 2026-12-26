@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SONG_FIELDS, shownSheet, songTempo, toSongSummary, withKeys, fillMissingFields } from "../../src/shared/song";
+import { SONG_FIELDS, keyIsUnknown, shownSheet, songTempo, toSongSummary, withKeys, fillMissingFields } from "../../src/shared/song";
 import type { Song } from "../../src/shared/types";
 
 const song: Song = {
@@ -58,6 +58,16 @@ describe("withKeys", () => {
   });
   it("keeps a band key that differs", () => {
     expect(withKeys({ originalKey: "G", bandKey: "A" })).toEqual({ originalKey: "G", bandKey: "A" });
+  });
+});
+
+describe("keyIsUnknown", () => {
+  it.each([
+    { originalKey: "G", bandKey: "A", unknown: false },
+    { originalKey: "", bandKey: "", unknown: true },
+    { originalKey: "H", bandKey: "A", unknown: true },
+  ])("$originalKey to $bandKey: $unknown", ({ originalKey, bandKey, unknown }) => {
+    expect(keyIsUnknown({ originalKey, bandKey })).toBe(unknown);
   });
 });
 

@@ -55,16 +55,17 @@ export const logIn = (page: Page, me: Me = PERSON) =>
 
 /**
  * Keeps back every answer about a band or an invite, so a page stays loading. What it returns lets them come, from then
- * on too. `only`: just the ones from these addresses. `rewrite` changes what an address answers.
+ * on too. `only`: just the ones from these addresses. `from`: just the ones asked for once it says so. `rewrite` changes
+ * what an address answers.
  */
-export async function holdAnswers(page: Page, { only = /./, rewrite = (_path: string, json: string) => json } = {}) {
+export async function holdAnswers(page: Page, { only = /./, from = (): boolean => true, rewrite = (_path: string, json: string) => json } = {}) {
   let release = () => {};
   const come = new Promise<void>((done) => (release = done));
   await page.setRequestInterception(true);
   page.on("request", async (request) => {
     const { pathname } = new URL(request.url());
     if (!/^\/api\/(hq|invites)\//.test(pathname) || /\/(covers|photo)\b/.test(pathname)) return void request.continue();
-    if (only.test(pathname)) await come;
+    if (only.test(pathname) && from()) await come;
     const answer = await fetch(request.url());
     const body = rewrite(pathname, await answer.text());
     // The page can be closed by now.

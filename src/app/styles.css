@@ -1927,8 +1927,9 @@ select.event-pill option { background: var(--surface); color: var(--text); }
    set to reduce motion. */
 .skeleton .bone { display: block; flex: none; max-width: 100%; border-color: transparent; background: var(--raised); white-space: nowrap; pointer-events: none; }
 .skeleton .bone::before, .skeleton .bone::after { content: none; }
-/* As wide as the words of the element it stands in for, and what is beside them (`like` and `beside` of a Bone). */
+/* As wide as the words of the element it stands in for, and what is beside them (`like`, `bold` and `beside` of a Bone). */
 .skeleton .bone[data-like]::before { content: attr(data-like); margin-right: var(--beside); visibility: hidden; }
+.skeleton .bone[data-bold]::after { content: attr(data-bold); font-weight: 600; visibility: hidden; }
 /* :where() lets a real element's class (gig-cover, track-play) keep its own corners. */
 :where(.skeleton .bone) { border-radius: var(--radius-small); }
 .skeleton .words { display: inline-block; height: .9em; vertical-align: -.1em; }

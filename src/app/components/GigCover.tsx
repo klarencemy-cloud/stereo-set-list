@@ -63,7 +63,7 @@ export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onRea
         {pickWords}
         <input className="sr-only" type="file" accept="image/*" disabled={disabled} onChange={picked} />
       </label>
-      {removeWords && (
+      {hasPhoto && (
         <button type="button" className="btn" disabled={disabled} onClick={onRemove}>
           {removeWords}
         </button>
