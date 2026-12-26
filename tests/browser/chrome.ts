@@ -77,6 +77,13 @@ export async function holdAnswers(page: Page, { only = /./, from = (): boolean =
 /** Finds a button, or a link, by the name a screen reader says. */
 export const button = (name: string, role: "button" | "link" = "button") => `::-p-aria([name="${name}"][role="${role}"])`;
 
+/** A row of the page that opens a sheet, by a part of its words. */
+export const row = (words: string) => `::-p-xpath(//main//button[contains(., "${words}")])`;
+
+/** Every page opened from now on finds copying refused, as a browser can. */
+export const blockCopying = (page: Page) =>
+  page.evaluateOnNewDocument(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
+
 /** On stage: opens Stage tools, where the screen isn't so wide that they are in the bar. */
 export async function openStageTools(page: Page) {
   await page.waitForSelector(".stage-bar");

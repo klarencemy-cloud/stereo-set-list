@@ -83,8 +83,11 @@ export const PERSON: Me = {
   hqs: [{ id: HQ_ID, name: "Made Up Band With A Very Long Name Indeed HQ", cover: "", role: "member" }],
 };
 
+/** That person with this about their HQ. */
+export const personWithHq = (hq: Partial<HqSummary>): Me => ({ ...PERSON, hqs: [{ ...PERSON.hqs[0], ...hq }] });
+
 /** That person once their HQ is deleted. */
-export const deletedPerson = (canRestore: boolean): Me => ({ ...PERSON, hqs: [{ ...PERSON.hqs[0], deleted: { until: "2099-01-23T12:00:00.000Z", canRestore } }] });
+export const deletedPerson = (canRestore: boolean) => personWithHq({ deleted: { until: "2099-01-23T12:00:00.000Z", canRestore } });
 
 /** An invite to another band, whose HQ's name is as long. */
 export const INVITE_CODE = "K7QM-42XP";

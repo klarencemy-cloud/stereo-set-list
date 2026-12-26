@@ -3,7 +3,7 @@ import type { Me } from "../../src/shared/hq";
 import { logIn } from "./chrome";
 import { app, look, open, page, type Path, press, usePhone } from "./coveredPhone";
 import { addressesLeftOut, pagesLeftOut } from "./pagesWith";
-import { PERSON } from "./server";
+import { PERSON, personWithHq } from "./server";
 
 // Every page where someone changes something says so once the phone has no internet, before they type.
 usePhone();
@@ -42,7 +42,7 @@ const PAGES: { what: string; path: Path; shows: string; /** A form has nothing o
     path: "/",
     shows: ".actions",
     form: true,
-    me: { ...PERSON, hqs: [{ ...PERSON.hqs[0], role: "owner", deleted: { until: "2099-01-01T00:00:00.000Z", canRestore: true } }] },
+    me: personWithHq({ role: "owner", deleted: { until: "2099-01-01T00:00:00.000Z", canRestore: true } }),
   },
 ];
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { button, logIn, openRehearsal, openToday, setMotion, settled } from "./chrome";
+import { blockCopying, button, logIn, openRehearsal, openToday, setMotion, settled } from "./chrome";
 import { app, badButtons, barStays, editSetlist, hiddenFromKeyboard, LAST_RECORDING, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
-import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson } from "./server";
+import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
 // opens the built app in the Chrome on this computer. It has happened three times: the next song's title over the Speed
@@ -189,7 +189,7 @@ describe("the frame of the site", () => {
   ])("doesn't cover what the keyboard moves to ($what)", async ({ path, shows, lost, opens, width = 375, height = 600 }) => {
     await page.setViewport({ width, height });
     if (lost) {
-      app.answerMe({ ...PERSON, hqs: [{ ...PERSON.hqs[0], name: UNBROKEN_NAME }] });
+      app.answerMe(personWithHq({ name: UNBROKEN_NAME }));
       await open(path);
       await page.waitForSelector(".hq-button");
       app.answerMe({ ...PERSON, hqs: [] });
@@ -442,7 +442,7 @@ describe("the scene of a page about logging in or joining", () => {
 
 describe("the HQ page", () => {
   const openHq = async (width: number, height = 800) => {
-    const me = { ...PERSON, hqs: [{ ...PERSON.hqs[0], role: "owner" as const, cover: "wide" }] };
+    const me = personWithHq({ role: "owner", cover: "wide" });
     app.answerMe(me);
     await logIn(page, me);
     await page.setViewport({ width, height });
@@ -506,7 +506,7 @@ describe("the HQ page", () => {
   });
 
   it.each([390, 1280])("selects all of the link or the code when copying is blocked (%i px)", async (width) => {
-    await page.evaluateOnNewDocument(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
+    await blockCopying(page);
     await openHq(width);
     for (const [what, text] of [["link", `${app.url}/join/${INVITE_CODE}`], ["code", INVITE_CODE]]) {
       await press(button(`Copy ${what}`));

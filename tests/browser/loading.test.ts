@@ -5,7 +5,7 @@ import type { Gig, Song, SongSummary } from "../../src/shared/types";
 import { holdAnswers, logIn, openRehearsal, setMotion, settled } from "./chrome";
 import { app, open, page, type Path, press, usePhone } from "./coveredPhone";
 import { pagesLeftOut } from "./pagesWith";
-import { INVITE_CODE, INVITED_HQ, PERSON, UNBROKEN_NAME } from "./server";
+import { INVITE_CODE, INVITED_HQ, UNBROKEN_NAME, personWithHq } from "./server";
 
 // While a page loads it shows its own shapes: these checks hold back what the server says, and then let it come.
 usePhone();
@@ -300,7 +300,7 @@ describe.each([
   beforeEach(() => page.setViewport({ width, height, isMobile: width < 900, hasTouch: width < 900 }));
 
   it.each(PAGES)("nothing jumps when $what arrives", async ({ path, from, settings = () => ({}), role = "member", hq = {}, answers = {}, parts: all, only = {}, known = [] }) => {
-    const me = { ...PERSON, hqs: [{ ...PERSON.hqs[0], role, cover: hq.cover ?? "" }] };
+    const me = personWithHq({ role, cover: hq.cover ?? "" });
     app.answerMe(me);
     app.answerHq(hq);
     await logIn(page, me);

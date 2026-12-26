@@ -1,9 +1,9 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, settled } from "./chrome";
+import { blockCopying, button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, row, settled } from "./chrome";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
-import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, startApp } from "./server";
+import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
 // service worker stays on here, unlike in nothingCovered: without one the gig page has no Save for offline.
@@ -104,16 +104,14 @@ const answers = (address: string, body?: string) =>
 
 /** Logged in on this phone with this about their HQ. */
 const inHqAs = (hq: Partial<HqSummary>) => {
-  const me: Me = { ...PERSON, hqs: [{ ...PERSON.hqs[0], ...hq }] };
+  const me = personWithHq(hq);
   return { path: () => "/hq", me, before: () => logIn(page, me) };
 };
 const OWNER = inHqAs({ role: "owner" });
 const ADMIN = inHqAs({ role: "admin", cover: "wide" });
 
-/** A row of "This HQ", which opens its sheet. */
-const pressRow = (title: string) => page.locator(`::-p-xpath(//main//button[contains(., "${title}")])`).click();
+const pressRow = (title: string) => page.locator(row(title)).click();
 
-const blockCopying = () => page.evaluateOnNewDocument(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
 async function copyBlocked() {
   await press("Copy code");
   await page.waitForSelector(".invite .note.bad");
@@ -190,7 +188,7 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "the HQ page, for its owner", ...OWNER, shows: "Manage Jo" },
   { what: "the HQ page, for an admin, with a photo", ...ADMIN, shows: "Remove photo" },
   { what: "the HQ page without an invite", path: () => "/hq", hq: { invite: null }, shows: "Create an invite" },
-  { what: "the HQ page, where copying is blocked", path: () => "/hq", before: blockCopying, opens: copyBlocked, shows: "Copy code" },
+  { what: "the HQ page, where copying is blocked", path: () => "/hq", before: () => blockCopying(page), opens: copyBlocked, shows: "Copy code" },
   { what: "the HQ page that couldn't load", path: () => "/hq", before: () => answers(`/hq/${HQ_ID}`), shows: "Try again" },
   { what: "making a new invite", ...OWNER, opens: () => press("New invite"), shows: "Make a new invite" },
   { what: "managing a member", ...OWNER, opens: () => press("Manage Jo"), shows: "Remove from HQ" },
