@@ -91,6 +91,17 @@ async function playRecording() {
   await page.waitForSelector(".now-playing");
 }
 
+async function leaveSongForm() {
+  await page.locator("#song-panel-details input").fill("Another Made Up Title");
+  await press('::-p-aria([name="Cancel"][role="link"])');
+}
+
+async function changeFloorSheet() {
+  await press(".pe-page");
+  await page.keyboard.type("Made up");
+  await press(button("Close"));
+}
+
 describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ width, height }) => {
   const phone = width < 900;
   const SHEET_PLACE = phone ? "from the bottom" : "in the middle, 460 px wide";
@@ -255,6 +266,11 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     await press(row);
     await press(button("Delete category"));
   };
+  /** On a phone, what a gig can do is in its More menu. */
+  const pressInMore = async (what: string) => {
+    if (phone) await press(button("More actions"));
+    await press(button(what));
+  };
   // `inside`: only that part is looked at.
   it.each<{ what: string; path?: Path; ready: string; opens?: () => Promise<void>; inside?: string; sheet?: string; shows: string[] }>([
     { what: "the calendar's month", ready: ".cal-month", shows: ["Calendar", "New event", "Month", "List", "Today", "Next month", "Edit categories"] },
@@ -314,12 +330,22 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       what: "a gig's Stage PDF sheet",
       path: () => `/gigs/${app.gigId}`,
       ready: ".gig-primary",
-      opens: async () => {
-        if (phone) await press(button("More actions"));
-        await press(button("Save stage PDF"));
-      },
+      opens: () => pressInMore("Save stage PDF"),
       sheet: ".stage-pdf-sheet",
       shows: ["Close", "Every song in the setlist", "Save stage PDF"],
+    },
+    { what: "leaving with unsaved changes", path: () => `/songs/${app.songIds[0]}/edit`, ready: ".form-tabs", opens: leaveSongForm, sheet: ".question-sheet", shows: ["You have unsaved changes.", "Keep editing", "Leave without saving"] },
+    { what: "deleting a gig", path: () => `/gigs/${app.gigId}`, ready: ".gig-primary", opens: () => pressInMore("Delete gig"), sheet: ".question-sheet", shows: ["This cannot be undone.", "Delete gig", "Cancel"] },
+    {
+      what: "throwing away changes in the print editor",
+      path: () => `/gigs/${app.gigId}`,
+      ready: ".gig-primary",
+      opens: async () => {
+        await pressInMore("Print setlist");
+        await changeFloorSheet();
+      },
+      sheet: ".question-sheet",
+      shows: ["Nothing here is saved.", "Keep editing", "Throw away"],
     },
     // On a computer More isn't a sheet: its buttons are beside the setlist.
     ...(phone
