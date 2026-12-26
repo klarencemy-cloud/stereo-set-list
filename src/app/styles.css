@@ -92,6 +92,8 @@
   --menu-stays: calc(var(--menu-h) + env(safe-area-inset-bottom, 0px));
   /* The song bar with the gap over it, and what stays in sight on the calendar: its buttons, and the list's month. */
   --song-bar-h: 74px;
+  /* Now playing at its tallest, with the gap over it: on a phone the volume has a line of its own on Android. */
+  --player-h: 168px;
   --cal-tools-h: 66px;
   --cal-month-h: 46px;
   /* The colours of the calendar's categories. */
@@ -142,9 +144,13 @@ html, body { margin: 0; overflow-x: hidden; overflow-x: clip; }
 html {
   scroll-padding: calc(var(--topbar-stays) + var(--under-topbar-h) + 16px) 0 calc(var(--menu-stays) + var(--floats-h) + 16px);
 }
+/* The song bar on its own, with more room over it than Now playing leaves there. */
 :root:has(.has-song-bar) { --floats-h: 110px; }
-:root:has(.has-player) { --floats-h: 168px; }
-:root:has(.has-player .has-song-bar) { --floats-h: calc(168px + var(--song-bar-h)); }
+:root:has(.has-player) { --floats-h: var(--player-h); }
+:root:has(.has-player .has-song-bar) { --floats-h: calc(var(--player-h) + var(--song-bar-h)); }
+/* From here on it is one line. */
+@media (min-width: 600px) { :root { --player-h: 126px; } }
+:root:not(:has(.bottom-nav)) { --menu-h: 0px; }
 
 body {
   background: var(--bg);
@@ -175,6 +181,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .topbar-end { gap: 8px; margin-left: auto; }
 .topbar-logo { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--brand-blue); color: var(--brand-yellow); }
 .topbar-logo .bolt { filter: drop-shadow(1px 0 0 var(--accent-text)) drop-shadow(-1px 0 0 var(--accent-text)) drop-shadow(0 1px 0 var(--accent-text)) drop-shadow(0 -1px 0 var(--accent-text)); }
+/* The calendar's bar does the same at this height, further down. */
 @media (max-height: 500px) {
   :root { --topbar-stays: 0px; }
   .topbar { position: static; }
@@ -305,7 +312,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 @media (hover: hover) { .text-button:not(:disabled):hover { text-decoration: underline; } }
 .text-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .text-button.topbar-end { padding: 0 10px; border-radius: var(--radius-button); }
-@media (hover: hover) { .text-button.topbar-end:not(:disabled):hover { background: var(--raised); text-decoration: none; } }
+@media (hover: hover) { .text-button.topbar-end:hover { background: var(--raised); text-decoration: none; } }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 form > .row, .playlist-import > .row, .playlist-panel > .row { margin-top: 12px; }
@@ -1570,7 +1577,6 @@ body.stage { padding-bottom: 0; }
 }
 .audio-card-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
 .audio-card-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
-/* Room for the card at its tallest: on Android the volume has a line of its own. */
 body.has-player main.page { padding-bottom: var(--floats-h); }
 /* On a song opened from a gig the card sits just above the song bar (64px tall), so neither covers the other. */
 .has-song-bar ~ .now-playing { bottom: calc(var(--menu-stays) + 12px + var(--song-bar-h)); }
@@ -1732,14 +1738,17 @@ button.cal-day { cursor: pointer; }
   /* Two months side by side, so a row never gets longer than half the page. */
   .cal-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
 }
+/* As low as where the top bar scrolls away (.topbar). */
 @media (max-height: 500px) {
   :root:has(.cal-tools) { --under-topbar-h: 0px; }
   :root:has(.cal-list) { --under-topbar-h: var(--cal-month-h); }
   .cal-tools { position: static; }
   .cal-months h2 { top: 0; }
 }
-/* The bar about access already stays under the top bar: room for a band's longest name on a 320px screen. */
+/* The bar about access already stays under the top bar: room for a band's longest name at each width. */
 :root:has(.access-bar) { --under-topbar-h: 128px; }
+@media (min-width: 600px) { :root:has(.access-bar) { --under-topbar-h: 90px; } }
+@media (min-width: 900px) { :root:has(.access-bar) { --under-topbar-h: 64px; } }
 body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 
 .cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0 0; }

@@ -3,11 +3,12 @@
 
 const topOf = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
 
-/** How far from the top of the screen the bar stops: under the top bar, or at the edge where that scrolls away. */
-const stickyTop = (bar: HTMLElement) => parseFloat(getComputedStyle(bar).top) || 0;
+/** How much of the screen is covered above the bar: by the top bar where that stays, and by the bar about lost access. */
+const above = (bar: HTMLElement) =>
+  (parseFloat(getComputedStyle(bar).top) || 0) + (document.querySelector<HTMLElement>(".access-bar")?.offsetHeight ?? 0);
 
-/** How much of the screen is covered down to the bottom of the bar; without the bar itself where it scrolls away. */
-const covers = (bar: HTMLElement) => stickyTop(bar) + (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0);
+/** How much is covered down to the bottom of the bar; without the bar itself where it scrolls away. */
+const covers = (bar: HTMLElement) => above(bar) + (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0);
 
 /** Where to scroll to, to show `date`, or the first day after it. */
 export function placeOf(date: string, list: HTMLElement, bar: HTMLElement): number {
@@ -30,4 +31,4 @@ export function monthInSight(list: HTMLElement, bar: HTMLElement): string {
 }
 
 /** Where the page is scrolled to when the bar just reaches the place where it stays; `before` is the element above it. */
-export const stickPoint = (before: HTMLElement, bar: HTMLElement) => topOf(before) - stickyTop(bar);
+export const stickPoint = (before: HTMLElement, bar: HTMLElement) => topOf(before) - above(bar);

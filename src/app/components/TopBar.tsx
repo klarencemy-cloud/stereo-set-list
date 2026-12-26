@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
 import { ROLE_NAMES, type HqSummary, type Me } from "../../shared/hq";
 import { SITE_NAME } from "../config";
 import { firstLetter } from "../firstLetter";
@@ -31,7 +31,7 @@ function LoggedOutLink() {
 /** `under`: where the pages opened from this one are, if not under its own address. */
 function MenuLink({ to, under = to, Icon, children }: { to: string; under?: string; Icon: ComponentType<{ size?: number }>; children: ReactNode }) {
   const { pathname } = useLocation();
-  const open = pathname === to || pathname.startsWith(`${under}/`);
+  const open = !!matchPath(to, pathname) || !!matchPath(`${under}/*`, pathname);
   return (
     <Link to={to} aria-current={open ? "page" : undefined}>
       <span className="nav-icon">

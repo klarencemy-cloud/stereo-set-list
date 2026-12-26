@@ -62,7 +62,7 @@ describe("room under a page while a band recording plays", () => {
   });
 
   it("clears the card where it sits above a gig's song bar", () => {
-    expect(under + roomWhere(".has-player .has-song-bar")).toBeGreaterThanOrEqual(menu + 12 + 74 + card);
+    expect(under + roomWhere(".has-player .has-song-bar")).toBeGreaterThanOrEqual(menu + 12 + px(styleOf(":root")["--song-bar-h"]) + card);
   });
 });
 

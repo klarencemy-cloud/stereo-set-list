@@ -9,6 +9,11 @@ What's new on Stereo Set, newest first.
 - **The bar at the top has its new shape and stays in sight while a page scrolls.** It shows the band cover photo as a circle, its name, and the account button. On a phone held sideways, or any screen as low as that, it scrolls away with the page, since there is little room.
 - **The menu has its new look.** The page that's open is marked yellow on a phone too, and Gigs stays marked while you're on a gig's page. On a computer the menu has icons and sits at the right, beside the account button.
 - **Without an HQ open, the bar shows the bolt**, and Log in at the top of a page that needs no login, such as Tools, is a yellow button.
+- **Switch HQ shows each band's cover photo as a circle.**
+
+### Fixed
+
+- **Moving through a page with the keyboard never stops under a bar** or under what floats, such as the song bar or Now playing.
 
 ## Unreleased: A new look, part 3
 

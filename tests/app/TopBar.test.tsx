@@ -48,7 +48,7 @@ describe("the top bar", () => {
     site.logInAs({ ...ALEX, hqs: [] });
     localStorage.removeItem("stereo-set:hq");
     await site.open("/");
-    expect(screen.getByRole("img", { name: "Stereobloc" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Stereobloc" }).querySelector("svg")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Account" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Switch HQ/ })).toBeNull();
   });

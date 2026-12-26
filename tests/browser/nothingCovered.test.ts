@@ -573,6 +573,16 @@ describe("the frame of the site", () => {
     expect((await box(".topbar")).top).toBe(-200);
   });
 
+  it("leaves no room for a menu on a page without one", async () => {
+    await page.setViewport({ width: 375, height: 667 });
+    app.answerMe(null);
+    await page.evaluateOnNewDocument(() => localStorage.clear());
+    await open("/tools");
+    await page.waitForSelector(".tools-sign-up");
+    expect(await page.$(".bottom-nav")).toBeNull();
+    expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe("4px");
+  });
+
   /** What the keyboard moves to with something that stays in sight over it, or over the line around it. */
   async function hiddenOnTheWay(backwards: boolean) {
     await page.evaluate((backwards) => {
@@ -588,11 +598,11 @@ describe("the frame of the site", () => {
       if (backwards) await page.keyboard.up("Shift");
       const found = await page.evaluate(() => {
         const LINE = 5;
-        const STAYS = ".topbar, .access-bar, .cal-tools, .cal-months h2, .bottom-nav, .song-bar, .now-playing";
         const at = document.activeElement!;
-        if (!at.closest("main") || at.closest(STAYS)) return null;
+        const stays = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && el.checkVisibility());
+        if (!at.closest("main") || stays.some((bar) => bar.contains(at))) return null;
         const { left, right, top, bottom } = at.getBoundingClientRect();
-        const over = [...document.querySelectorAll(STAYS)].filter((bar) => {
+        const over = stays.filter((bar) => {
           const its = bar.getBoundingClientRect();
           return its.left < right && its.right > left && its.top < bottom + LINE && its.bottom > top - LINE;
         });
@@ -610,6 +620,11 @@ describe("the frame of the site", () => {
     { what: "Original Songs, playing", path: "/tracks", shows: button("Play Made Up Recording 8"), opens: playRecording, height: 667 },
     { what: "a gig's song", path: "/", shows: ".next-gig-actions a", opens: openGigSong },
     { what: "Original Songs, access lost", path: "/tracks", shows: ".access-bar", lost: true, opens: () => page.waitForSelector(button("Play Made Up Recording 8")), width: 320 },
+    { what: "Original Songs, access lost, on a computer", path: "/tracks", shows: ".access-bar", lost: true, opens: () => page.waitForSelector(button("Play Made Up Recording 8")), width: 900 },
+    { what: "Original Songs, playing, on a computer", path: "/tracks", shows: button("Play Made Up Recording 8"), opens: playRecording, width: 1280 },
+    { what: "Original Songs, playing, on a phone on its side", path: "/tracks", shows: button("Play Made Up Recording 8"), opens: playRecording, width: 667, height: 375 },
+    { what: "Original Songs, access lost, on a phone on its side", path: "/tracks", shows: ".access-bar", lost: true, opens: () => page.waitForSelector(button("Play Made Up Recording 8")), width: 667, height: 375 },
+    { what: "the calendar's list, on a computer", path: "/calendar", shows: button("List"), opens: () => press(button("List")).then(() => page.waitForSelector(".cal-list")), width: 900 },
     { what: "the calendar's month", path: "/calendar", shows: ".cal-month button.cal-day" },
     { what: "the calendar's list", path: "/calendar", shows: button("List"), opens: () => press(button("List")).then(() => page.waitForSelector(".cal-list")) },
   ])("doesn't cover what the keyboard moves to ($what)", async ({ path, shows, lost, opens, width = 375, height = 600 }) => {
@@ -717,9 +732,17 @@ describe("the calendar's list", () => {
     await page.$$eval(".cal-switch button", (all) => (all[0] as HTMLElement).click());
     await page.waitForSelector(".cal-month");
     expect(await shownMonth()).toBe(months[1]);
+    // The bar is where the finger was, with the page scrolled no further than that takes.
+    const before = await page.$eval(".cal-tools", (bar) => bar.previousElementSibling!.getBoundingClientRect().top);
+    expect(Math.abs(before - (await barStays()))).toBeLessThanOrEqual(1);
   });
 
-  it("opens at the month that was showing", async () => {
+  it.each([false, true])("opens at the month that was showing (access lost: %s)", async (lost) => {
+    if (lost) {
+      app.answerMe({ ...PERSON, hqs: [] });
+      await open("/calendar");
+      await page.waitForSelector(".access-bar");
+    }
     await press(button("Month"));
     await press(button("Next month"));
     await press(button("Next month"));
@@ -729,7 +752,8 @@ describe("the calendar's list", () => {
     await settled(page);
     const top = await page.evaluate((month) => {
       const heading = [...document.querySelectorAll("[data-month] h2")].find((h) => h.textContent === month)!;
-      return heading.getBoundingClientRect().top - document.querySelector(".cal-tools")!.getBoundingClientRect().bottom;
+      const bars = [...document.querySelectorAll(".cal-tools, .access-bar")].map((bar) => bar.getBoundingClientRect().bottom);
+      return heading.getBoundingClientRect().top - Math.max(...bars);
     }, month);
     expect(Math.abs(top)).toBeLessThan(12);
   });

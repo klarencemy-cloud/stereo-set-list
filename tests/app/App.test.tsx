@@ -34,7 +34,7 @@ describe("top bar", () => {
     );
     const banner = screen.getByRole("banner");
     expect(banner).toHaveTextContent("Stereo Set");
-    expect(screen.getByRole("img", { name: "Stereobloc" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Stereobloc" }).querySelector("svg")).toBeInTheDocument();
     act(() => setPerson(person));
   });
 });
@@ -69,6 +69,7 @@ describe("the menu", () => {
     ["/gigs/g1", "Gigs"],
     ["/calendar/new", "Calendar"],
     ["/songs/s1", "Songs"],
+    ["/Songs", "Songs"],
     ["/hq", undefined],
   ])("marks at %s: %s", (path, name) => {
     const marked = [...renderAt(path).querySelectorAll('[aria-current="page"]')];
