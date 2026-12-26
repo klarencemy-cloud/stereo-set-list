@@ -99,7 +99,7 @@
   --song-bar-h: 74px;
   --cal-tools-h: 66px;
   --cal-month-h: 46px;
-  /* Now playing, which measures itself: a phone's volume and why it couldn't play take lines of their own. Under it a gap. */
+  /* Now playing, which measures itself: on a narrow screen the volume, and why it couldn't play, take lines of their own. Under it a gap. */
   --player-h: 160px;
   --player-gap: 12px;
   /* Cancel and Save on a phone, and with the form's heading on a wide screen. SaveBar measures both: their words can
@@ -150,7 +150,9 @@
 
 /* clip where the browser knows it: with hidden, what should stay in sight as the page scrolls would scroll away with it. */
 html, body { margin: 0; overflow-x: hidden; overflow-x: clip; }
-/* What the keyboard moves to stops clear of the bars and of what floats, with room for the line around it. */
+/* What the keyboard moves to stops clear of the bars and of what floats, with room for the line around it. At the
+   top there is 4px more: Chrome moves a date box, or one of many lines, only until the part to type in shows, and the
+   box starts up to 13px above that. */
 html {
   scroll-padding: calc(var(--topbar-stays) + var(--under-topbar-h) + 20px) 0 calc(var(--menu-stays) + var(--floats-h) + 16px);
 }
@@ -1634,7 +1636,7 @@ body.stage { padding-bottom: 0; }
 .audio-card-volume { flex: none; }
 .audio-card-seek { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent-text); cursor: pointer; }
 .audio-card-seek.audio-card-level { flex: none; width: 84px; }
-/* On a phone the volume, where a page can set it, is a line of its own. */
+/* Up to 560px wide the volume, where a page can set it, is a line of its own. */
 @media (max-width: 560px) {
   .audio-card-row { flex-wrap: wrap; row-gap: 2px; }
   .audio-card-seek { flex-basis: 0; }

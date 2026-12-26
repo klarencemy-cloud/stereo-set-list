@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SAVE_BAR_AT_BOTTOM } from "../../src/app/components/NowPlaying";
 import { AUTOMATIC_BESIDE } from "../../src/app/components/StageColoursPanel";
 import { TOOLS_IN_BAR } from "../../src/app/components/StageControls";
 import { STAGE_COLOURS } from "../../src/app/components/stageSettings";
@@ -20,6 +21,18 @@ describe("stage's controls", () => {
   it("change their shape at the widths where what is in them changes", () => {
     expect(styleOf(".stage-tools", TOOLS_IN_BAR)["flex-wrap"]).toBe("nowrap");
     expect(styleOf(".stage-colours", `${AUTOMATIC_BESIDE} and (max-width: 679px)`)["grid-template-columns"]).toBe("1fr auto");
+  });
+});
+
+describe("Now playing", () => {
+  it("can be one line where the Save bar it lies on is at the bottom", () => {
+    expect(styleOf(".save-bar", SAVE_BAR_AT_BOTTOM)).toMatchObject({ position: "fixed", bottom: "var(--menu-stays)" });
+  });
+
+  it("has an X and a Mute that change colour under a mouse", () => {
+    const under = valueOf(styleOf(".deep .icon-btn:not(:disabled):hover", "(hover: hover)").background);
+    expect(under).toMatch(/^(#|rgba?\()/);
+    expect(under).not.toBe(valueOf(styleOf(".deep").background));
   });
 });
 

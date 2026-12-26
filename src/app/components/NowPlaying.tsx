@@ -27,8 +27,11 @@ export function useNowPlaying(): NowPlayingApi {
   return value;
 }
 
-/** Tells Now playing whether a Save bar shows. Without a player above it there is nothing to tell. */
+/** Tells Now playing whether a Save bar shows. Without a provider above it there is nothing to tell. */
 const SaveBarContext = createContext<(shows: boolean) => void>(() => {});
+
+/** Where a Save bar lies over the bottom of the page, as in styles.css. On a wider screen it is at the top. */
+export const SAVE_BAR_AT_BOTTOM = "(max-width: 899px)";
 
 /** For SaveBar: on a phone, Now playing is one line on top of it. */
 export function useSaveBarShows() {
@@ -81,7 +84,7 @@ export function NowPlayingProvider({ hqOpen, children }: { hqOpen: boolean; chil
 }
 
 function NowPlayingCard({ now, saveBar, onClose }: { now: NowPlayingTrack; saveBar: boolean; onClose: () => void }) {
-  const phone = useMedia("(max-width: 899px)");
+  const barAtBottom = useMedia(SAVE_BAR_AT_BOTTOM);
   const card = useRoomFor<HTMLElement>("--player-h");
   const title = now.songId ? (
     <Link className="audio-card-title" to={`/songs/${now.songId}`}>{now.title}</Link>
@@ -94,7 +97,7 @@ function NowPlayingCard({ now, saveBar, onClose }: { now: NowPlayingTrack; saveB
       className="now-playing"
       label="Now playing"
       title={title}
-      oneLine={phone && saveBar}
+      oneLine={barAtBottom && saveBar}
       url={trackAudioUrl(now.trackId)}
       onClose={onClose}
     />
