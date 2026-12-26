@@ -1,7 +1,7 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
 import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Outlet, RouterProvider, createMemoryRouter } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
@@ -13,11 +13,13 @@ vi.mock("../../src/app/api", async () => {
 import { api, ApiError } from "../../src/app/api";
 import { NowPlayingProvider, useNowPlaying } from "../../src/app/components/NowPlaying";
 import SongPage from "../../src/app/pages/SongPage";
-import { clearSongCache, loadSong, peekSong } from "../../src/app/songCache";
+import { clearSongCache, loadSong, peekSong, rememberSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
 import { fakeMedia } from "./media";
 import { fakeResizeObserver, key, longVerse, press, pressed, serveGig, serveInstead, servedSong, slide, slideAreaIs } from "./stageHelpers";
+import { answer, asked } from "./question";
+import { later } from "./later";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -33,18 +35,20 @@ const song = {
   updatedAt: "x",
 };
 
-function renderPage(path = "/songs/s1") {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <NowPlayingProvider hqOpen>
-        <Routes>
-          <Route path="/songs/:id" element={<SongPage />} />
-          <Route path="/songs/:id/edit" element={<div>edit page</div>} />
-        </Routes>
-      </NowPlayingProvider>
-    </MemoryRouter>,
+/** The page in a data router, as the app has: its warning before leaving with a changed print needs one. `beside` is drawn above the page. */
+function openAt(at: string | { pathname: string; state: unknown }, beside?: ReactNode) {
+  const router = createMemoryRouter(
+    [
+      { element: <NowPlayingProvider hqOpen>{beside}<Outlet /></NowPlayingProvider>, children: [
+        { path: "/songs/:id", element: <SongPage /> },
+        { path: "/songs/:id/edit", element: <div>edit page</div> },
+      ] },
+    ],
+    { initialEntries: [at] },
   );
+  return { ...render(<RouterProvider router={router} />), router };
 }
+const renderPage = (path = "/songs/s1") => openAt(path);
 
 beforeEach(() => {
   document.body.className = "";
@@ -186,15 +190,7 @@ describe("SongPage", () => {
   });
 
   it("opens straight in stage mode when a gig's Stage mode button sent it, once", async () => {
-    render(
-      <MemoryRouter initialEntries={[{ pathname: "/songs/s1", state: { openStage: true } }]}>
-        <NowPlayingProvider hqOpen>
-          <Routes>
-            <Route path="/songs/:id" element={<SongPage />} />
-          </Routes>
-        </NowPlayingProvider>
-      </MemoryRouter>,
-    );
+    openAt({ pathname: "/songs/s1", state: { openStage: true } });
     await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("Test Song"));
     expect(document.body.classList.contains("stage")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Exit stage" }));
@@ -594,16 +590,7 @@ describe("SongPage original songs", () => {
       const player = useNowPlaying();
       return <button onClick={() => player.play({ ...track, id: "t9", title: "Other Demo" })}>start other</button>;
     }
-    render(
-      <MemoryRouter initialEntries={["/songs/s1"]}>
-        <NowPlayingProvider hqOpen>
-          <StartElsewhere />
-          <Routes>
-            <Route path="/songs/:id" element={<SongPage />} />
-          </Routes>
-        </NowPlayingProvider>
-      </MemoryRouter>,
-    );
+    openAt("/songs/s1", <StartElsewhere />);
     fireEvent.click(screen.getByRole("button", { name: "start other" }));
     expect(await screen.findByRole("region", { name: "Now playing" })).toHaveTextContent("Other Demo");
     fireEvent.click(await screen.findByRole("button", { name: "Play" }));
@@ -727,6 +714,23 @@ describe("SongPage print lyrics", () => {
     expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
   });
 
+  it("asks before leaving or reloading with a changed sheet, and closes it on another song", async () => {
+    mocked.getSong.mockImplementation(async (id: string) => ({ ...song, id, title: id === "s1" ? "Test Song" : "Other Song" }));
+    const { router } = renderPage();
+    await openLyrics("Lyrics only");
+    fireEvent.input(sheet());
+    const reload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(true);
+    await act(() => router.navigate("/songs/s2"));
+    await answer("Keep editing");
+    expect(editor()).toBeInTheDocument();
+    await act(() => router.navigate("/songs/s2"));
+    await answer("Throw away");
+    await screen.findByText("Other Song");
+    expect(screen.queryByRole("dialog", { name: "Print editor" })).toBeNull();
+  });
+
   it("opens lyrics only without chords", async () => {
     renderPage();
     await openLyrics("Lyrics only");
@@ -762,7 +766,7 @@ describe("SongPage print lyrics", () => {
     expect(bigger).toBeDisabled();
     // A changed look counts as a change: Close asks first.
     fireEvent.click(within(editor()).getByRole("button", { name: "Close" }));
-    fireEvent.click(within(editor()).getByRole("button", { name: "Keep editing" }));
+    await answer("Keep editing");
     fireEvent.click(within(editor()).getByRole("button", { name: "Reset" }));
     expect(body().style.fontSize).toBe("14pt");
     // Or pick the size straight from the list between A− and A+.
@@ -866,11 +870,33 @@ describe("SongPage metronome pill", () => {
 
     // Their tempo is the one on the page now: replacing it is asked about first.
     mocked.updateSong.mockClear();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await answer("Cancel");
+    expect(asked()).toBeNull();
     expect(mocked.updateSong).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
+    await answer("Replace tempo");
+    expect(mocked.updateSong.mock.calls).toEqual([["s1", { bpm: 121, beatsPerBar: 4 }, "z"]]);
+  });
+
+  it("replaces only the tempo that was on show when it asked: one arriving meanwhile makes the save a conflict", async () => {
+    rememberSong({ ...song, bpm: null, beatsPerBar: null });
+    const now = Date.now();
+    onTestFinished(() => void vi.restoreAllMocks());
+    vi.spyOn(Date, "now").mockReturnValue(now + CACHE_TTL_MS + 1);
+    const { promise, answer: arrive } = later();
+    mocked.getSong.mockReturnValue(promise);
+    mocked.updateSong.mockRejectedValue(new ApiError(409, "Someone else changed this song.", { ...song, bpm: 88, updatedAt: "y" }));
+    renderPage();
+    fireEvent.click(pill());
+    fireEvent.click(screen.getByRole("button", { name: "Faster" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
+    await arrive({ ...song, bpm: 99, updatedAt: "z" });
+    expect(pill()).toHaveTextContent("Metronome · 88");
+    await answer("Replace tempo");
+    expect(mocked.updateSong).toHaveBeenLastCalledWith("s1", { bpm: 121, beatsPerBar: 4 }, "y");
   });
 
   it("shows a tempo saved from the panel at once", async () => {
@@ -1469,14 +1495,7 @@ describe("SongPage coming back to a song", () => {
       }, []);
       return null;
     }
-    render(
-      <MemoryRouter initialEntries={["/songs/s1"]}>
-        <Routes>
-          <Route path="/songs/:id" element={<NowPlayingProvider hqOpen><SongPage /></NowPlayingProvider>} />
-        </Routes>
-        <Probe />
-      </MemoryRouter>,
-    );
+    openAt("/songs/s1", <Probe />);
     expect(first).toContain("[Intro]");
     await act(async () => {});
     expect(window.scrollTo).not.toHaveBeenCalled();

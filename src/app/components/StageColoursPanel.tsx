@@ -9,7 +9,7 @@ export const AUTOMATIC_BESIDE = "(min-width: 480px)";
 
 const BACKGROUND_NAMES: Record<StageBackground, string> = { auto: "Auto", white: "White", black: "Black" };
 const BACKGROUNDS = STAGE_BACKGROUNDS.map((value) => ({ value, text: BACKGROUND_NAMES[value] }));
-const COLOURED = { lyrics: "Lyrics", chords: "Chords" };
+const PART_NAMES = { lyrics: "Lyrics", chords: "Chords" };
 
 /** Stage's Colours panel: the background, and the colours of the lyrics and chords on the one showing (`scheme`). */
 export default function StageColoursPanel(props: { colours: StageColours; scheme: ShownBackground; onChange: (colours: StageColours) => void }) {
@@ -28,8 +28,8 @@ export default function StageColoursPanel(props: { colours: StageColours; scheme
       </div>
       {beside && automatic}
       {(["lyrics", "chords"] as const).map((which) => (
-        <div key={which} className="stage-swatches" role="group" aria-label={`${COLOURED[which]} colour`}>
-          <span>{COLOURED[which]}</span>
+        <div key={which} className="stage-swatches" role="group" aria-label={`${PART_NAMES[which]} colour`}>
+          <span>{PART_NAMES[which]}</span>
           {STAGE_COLOURS.map((c) => (
             <button
               key={c.value}

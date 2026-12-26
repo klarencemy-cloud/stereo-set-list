@@ -6,12 +6,12 @@ import { mediaMatches } from "../media";
 export const STAGE_CONTROLS_CLASS = "stage-controls";
 export const STAGE_CONTROLS = `.${STAGE_CONTROLS_CLASS}`;
 
-/** The controls and the pointer hide after this long without a mouse move or a tap. */
+/** The controls and the pointer hide this long after the last sign of use (see `useStageIdle`). */
 const STAGE_IDLE_MS = 3000;
 
 /**
  * Whether stage's controls (and the pointer) are hidden: `STAGE_IDLE_MS` after the last `wake`, mouse move or
- * focus on one of them, but not while `open` (Stage tools, a panel or a note), while the mouse is on one of their
+ * focus on one of them, but not while `open` (Stage tools, a panel or Notes), while the mouse is on one of their
  * buttons, or while the Tab key has reached one.
  * `letGo` is for every turn of the slide: the button Tab reached no longer keeps them.
  */

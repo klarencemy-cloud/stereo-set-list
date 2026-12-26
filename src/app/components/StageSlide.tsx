@@ -107,7 +107,7 @@ export const StageScreen = forwardRef<
   );
 });
 
-/** Which screen of the song this is, as "2 / 5": in stage's bar, or in the corner of a page of the PDF. */
+/** Which slide of the song this is, as "2 / 5": in stage's bar, or in the corner of a page of the PDF. */
 export function StageCount({ at, of, className }: { at: number; of: number; className: string }) {
   return <span className={className}>{`${at} / ${of}`}</span>;
 }

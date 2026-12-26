@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { STAGE_MODES } from "../../shared/stage";
 import type { StageMode } from "../../shared/stage";
@@ -87,6 +87,14 @@ export default function StageControls(props: {
 }) {
   const { at, of, open, onOpen, canWriteNotes, onExit, tools, toolsInBar, children } = props;
   const toolsButton = useRef<HTMLButtonElement>(null);
+  const notesButton = useRef<HTMLButtonElement>(null);
+  const writingNotes = open === "notes";
+  const wasWriting = useRef(writingNotes);
+  // Done and Delete go away with the note, and leave the keyboard nowhere.
+  useEffect(() => {
+    if (wasWriting.current && !writingNotes && document.activeElement === document.body) notesButton.current?.focus();
+    wasWriting.current = writingNotes;
+  }, [writingNotes]);
   const toggle = (what: StageOpen) => onOpen(open === what ? null : what);
   const stageTools = (
     <StageTools
@@ -94,20 +102,27 @@ export default function StageControls(props: {
       open={open}
       onPanel={(panel) => {
         toggle(panel);
-        // On a narrow screen Stage tools close, and the button just pressed with them: the focus goes to the Stage tools button, which now
-        // has that button's name.
+        // On a narrow screen Stage tools close, and the button just pressed with them: the focus goes to the Stage
+        // tools button, which now has that button's name.
         toolsButton.current?.focus();
       }}
     />
   );
   /** What a press on the Stage tools button closes; null when it opens Stage tools. */
-  const toClose = open === "notes" ? null : open;
+  const toClose = writingNotes ? null : open;
   return (
     <div className={`${STAGE_CONTROLS_CLASS} deep`}>
       <div className="stage-bar">
         <StageCount at={at} of={of} className="stage-count" />
         {toolsInBar && stageTools}
-        <button type="button" className="btn stage-notes-btn" aria-pressed={open === "notes"} disabled={!canWriteNotes} onClick={() => toggle("notes")}>
+        <button
+          type="button"
+          ref={notesButton}
+          className="btn stage-notes-btn"
+          aria-pressed={writingNotes}
+          disabled={!canWriteNotes}
+          onClick={() => toggle("notes")}
+        >
           Notes
         </button>
         {!toolsInBar && (

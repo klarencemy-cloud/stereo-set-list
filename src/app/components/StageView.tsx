@@ -54,7 +54,7 @@ export interface StageViewProps {
   onPrevSong: (() => void) | null;
   onExit: () => void;
   /** Whether Stage tools start open. Kept outside, as every song has a stage of its own and they stay open into the next. */
-  toolsOpen: boolean;
+  toolsStartOpen: boolean;
   onToolsOpen: (open: boolean) => void;
   /**
    * Set when the song isn't there to show: stage shows why on a screen of its own (then the breaks after it), and the
@@ -111,7 +111,7 @@ function useControlsRoom(root: React.RefObject<HTMLElement>, on: boolean): numbe
 
 /** Stage: the song full screen as slides, to read from while playing live. */
 export default function StageView(props: StageViewProps) {
-  const { songId, title, gigId, content, breaks, onNextSong, onPrevSong, onExit, toolsOpen, onToolsOpen, unavailable = null } = props;
+  const { songId, title, gigId, content, breaks, onNextSong, onPrevSong, onExit, toolsStartOpen, onToolsOpen, unavailable = null } = props;
   const missing = unavailable !== null;
   const online = useOnline();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -127,7 +127,7 @@ export default function StageView(props: StageViewProps) {
   const picks = colours[scheme];
   const [columns, setColumns] = useStageColumns(songId);
   const [mode, setMode] = useSongStageMode(songId, gigId);
-  const [open, setOpen] = useState<StageOpen | null>(toolsOpen ? "tools" : null);
+  const [open, setOpen] = useState<StageOpen | null>(toolsStartOpen ? "tools" : null);
   useEffect(() => {
     onToolsOpen(open === "tools");
   }, [open]);
@@ -189,15 +189,37 @@ export default function StageView(props: StageViewProps) {
 
   const { idle, wake, letGo } = useStageIdle(rootRef, openOverBar !== null);
 
+  // A press outside the Colours panel closes it, and its click doesn't turn the slide: also not a press on the controls'
+  // edge, whose click comes on the slide once the panel is gone. The panel's own button is part of the panel, so it
+  // still toggles it.
+  const closedPanelAt = useRef(-Infinity);
+  useEffect(() => {
+    if (open !== "colours") return;
+    function onDown(e: PointerEvent) {
+      const t = e.target as Element | null;
+      if (t?.closest?.(".stage-panel, [data-panel-toggle]")) return;
+      // A greyed-out button and the mouse's other button give no click to wait for.
+      const noClick = e.button > 0 || !!t?.closest?.("button:disabled");
+      if (!noClick) closedPanelAt.current = performance.now();
+      setOpen(null);
+    }
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open]);
+
+  function turning() {
+    letGo();
+    closedPanelAt.current = -Infinity;
+  }
   // Made afresh each render, so the clicker, swipes and taps always see the slide showing now.
   const nav = {
     next: () => {
-      letGo();
+      turning();
       if (index < views.length - 1) setPos(index + 1);
       else onNextSong?.();
     },
     prev: () => {
-      letGo();
+      turning();
       if (index > 0) setPos(index - 1);
       else onPrevSong?.();
     },
@@ -257,7 +279,7 @@ export default function StageView(props: StageViewProps) {
     setOpen(null);
   }
   /** Opens Stage tools, a panel or Notes in the place of what was open; null closes it. */
-  function setOpenPanel(next: StageOpen | null) {
+  function openInstead(next: StageOpen | null) {
     if (writingNotes) closeNote();
     if (next === "save") setSaveOpened(true);
     setOpen(next);
@@ -285,22 +307,6 @@ export default function StageView(props: StageViewProps) {
   const bigger = STAGE_TEXT_SIZES.find((px) => px > fontSize * 1.02) ?? null;
   const smaller = [...STAGE_TEXT_SIZES].reverse().find((px) => px < fontSize / 1.02) ?? null;
 
-  // A press outside the Colours panel closes it, and its click doesn't turn the slide: also not a press on the controls'
-  // edge, whose click comes on the slide once the panel is gone. The panel's own button is part of the panel, so it
-  // still toggles it.
-  const closedPanelAt = useRef(-Infinity);
-  useEffect(() => {
-    if (open !== "colours") return;
-    function onDown(e: PointerEvent) {
-      const t = e.target as Element | null;
-      if (t?.closest?.(".stage-panel, [data-panel-toggle]")) return;
-      closedPanelAt.current = performance.now();
-      setOpen(null);
-    }
-    document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [open]);
-
   const style = stageColourVars(picks);
 
   return (
@@ -319,7 +325,7 @@ export default function StageView(props: StageViewProps) {
           at={index + 1}
           of={views.length}
           open={openOverBar}
-          onOpen={setOpenPanel}
+          onOpen={openInstead}
           canWriteNotes={slide !== null || writingNotes}
           onExit={onExit}
           toolsInBar={toolsInBar}

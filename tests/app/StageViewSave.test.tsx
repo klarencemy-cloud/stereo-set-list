@@ -195,6 +195,26 @@ describe("StageView's Save panel", () => {
     return () => act(async () => release());
   }
 
+  it("hands the keyboard on to the button that comes in the pressed one's place", async () => {
+    serveGig(mocked);
+    serveInstead(mocked, "sC", async () => servedSong("sC", ""));
+    renderFromGig();
+    pressSave();
+    const pressWithKeyboard = (name: string) => {
+      const button = within(panel()).getByRole("button", { name });
+      act(() => button.focus());
+      fireEvent.click(button);
+    };
+    pressWithKeyboard("Save stage PDF");
+    expect(within(panel()).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await within(panel()).findByText(/Make the PDF anyway/);
+    expect(within(panel()).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    pressWithKeyboard("Make PDF");
+    expect(within(panel()).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await within(panel()).findByText("PDF saved.");
+    expect(within(panel()).getByRole("button", { name: "Save stage PDF" })).toHaveFocus();
+  });
+
   it("keeps making the PDF when another panel opens, and shows the result on coming back", async () => {
     const letThrough = await startSlowPdf();
     press("Colours");

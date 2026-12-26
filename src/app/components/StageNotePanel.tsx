@@ -23,7 +23,10 @@ export default function StageNotePanel(props: {
             placeholder="A short reminder"
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") onDone();
+              if (e.key !== "Enter") return;
+              // The Notes button has the focus next: the same Enter would press it.
+              e.preventDefault();
+              onDone();
             }}
           />
           <button type="button" className="btn" onClick={onDelete}>

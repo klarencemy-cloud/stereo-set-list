@@ -34,12 +34,12 @@ describe("top bar", () => {
     );
     const banner = screen.getByRole("banner");
     expect(banner).toHaveTextContent("Stereo Set");
-    expect(screen.getByRole("img", { name: "Stereobloc" })).toHaveAttribute("src", "/logo-64.png");
+    expect(screen.getByRole("img", { name: "Stereobloc" }).querySelector("svg")).toBeInTheDocument();
     act(() => setPerson(person));
   });
 });
 
-describe("tab bar", () => {
+describe("the menu", () => {
   function renderAt(path: string) {
     render(
       <MemoryRouter initialEntries={[path]}>
@@ -55,13 +55,27 @@ describe("tab bar", () => {
     expect(screen.getByRole("banner")).toContainElement(nav);
   });
 
-  it("gives every tab a decorative icon and marks the current one", () => {
+  it("gives every page in the menu a decorative icon and marks the current one", () => {
     const nav = renderAt("/tools");
     const links = nav.querySelectorAll("a");
     expect(Array.from(links, (a) => a.getAttribute("href"))).toEqual(["/", "/calendar", "/songs", "/tracks", "/tools"]);
     links.forEach((a) => expect(a.querySelector("svg")).toHaveAttribute("aria-hidden", "true"));
     expect(nav.querySelector('a[href="/tools"]')).toHaveAttribute("aria-current", "page");
     expect(nav.querySelector('a[href="/"]')).not.toHaveAttribute("aria-current");
+  });
+
+  it.each([
+    ["/", "Gigs"],
+    ["/gigs/g1", "Gigs"],
+    ["/calendar/new", "Calendar"],
+    ["/songs/s1", "Songs"],
+    ["/Songs", "Songs"],
+    ["/hq", undefined],
+    // No page is there.
+    ["/gigs", undefined],
+  ])("marks at %s: %s", (path, name) => {
+    const marked = [...renderAt(path).querySelectorAll('[aria-current="page"]')];
+    expect(marked.map((link) => link.textContent)).toEqual(name ? [name] : []);
   });
 
   it("labels Original Songs 'Originals' on phones and in full on wide screens", () => {
@@ -73,7 +87,7 @@ describe("tab bar", () => {
 });
 
 describe("ErrorBoundary", () => {
-  it("shows a message and Reload button instead of a blank page, keeping the bottom nav", () => {
+  it("shows a message and Reload button instead of a blank page, keeping the menu", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     render(
       <MemoryRouter initialEntries={["/songs"]}>

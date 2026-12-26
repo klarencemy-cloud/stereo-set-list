@@ -44,6 +44,13 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
   const [pdf, setPdf] = useState<PdfState>({ kind: "idle" });
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
+  /** The button that comes in the place of the one just pressed. */
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const was = useRef(pdf.kind);
+  useEffect(() => {
+    if (was.current !== pdf.kind && !hidden && document.activeElement === document.body) nextButton.current?.focus();
+    was.current = pdf.kind;
+  }, [pdf.kind]);
 
   async function makePdf() {
     stop.current?.abort();
@@ -99,16 +106,17 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
   return (
     <div className="stage-panel stage-save" role="region" aria-label="Save" hidden={hidden}>
       <Said>{pdf.kind === "done" && pdf.text}</Said>
+      <Note kind="bad">{pdf.kind === "failed" && pdf.text}</Note>
       <OfflineReport report={saved} />
       <div role="status">{pdf.kind === "working" && <p>{pdf.progress ? progressText(pdf.progress) : "Getting ready…"}</p>}</div>
       {pdf.kind === "working" ? (
-        <button type="button" className="btn" onClick={cancel}>
+        <button type="button" ref={nextButton} className="btn" onClick={cancel}>
           Cancel
         </button>
       ) : pdf.kind === "confirm" ? (
         <>
           <p>{`${titleList(pdf.titles)} ${pdf.titles.length === 1 ? "has" : "have"} no lyrics or chords yet. Make the PDF anyway?`}</p>
-          <button type="button" className="btn" onClick={() => pdf.answer(false)}>
+          <button type="button" ref={nextButton} className="btn" onClick={() => pdf.answer(false)}>
             Cancel
           </button>
           <button type="button" className="btn primary" onClick={() => pdf.answer(true)}>
@@ -117,13 +125,12 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
         </>
       ) : (
         <>
-          <Note kind="bad">{pdf.kind === "failed" && pdf.text}</Note>
           {gigId && offline.available && (
             <button type="button" className="btn" disabled={offline.saving} onClick={offline.save}>
               {offline.saving ? "Saving…" : "Save for offline"}
             </button>
           )}
-          <button type="button" className="btn primary" onClick={makePdf}>
+          <button type="button" ref={nextButton} className="btn primary" onClick={makePdf}>
             {pdf.kind === "failed" ? "Try again" : "Save stage PDF"}
           </button>
         </>

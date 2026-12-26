@@ -52,9 +52,13 @@ function NameForm({ me, sending }: { me: Me; sending: Sending }) {
 
 function LogOutSheet({ sending, onLogOut, onClose }: { sending: Sending; onLogOut: () => void; onClose: () => void }) {
   return (
-    <ActionSheet title="Log out on this phone?" sending={sending} action={{ label: "Log out", onSend: onLogOut }} onClose={onClose}>
-      <p>Songs and recordings saved for offline are taken off this phone. Your stage notes are hidden, and come back when you log in here again.</p>
-    </ActionSheet>
+    <ActionSheet
+      title="Log out on this phone?"
+      text="Songs and recordings saved for offline are taken off this phone. Your stage notes are hidden, and come back when you log in here again."
+      sending={sending}
+      action={{ label: "Log out", onSend: onLogOut }}
+      onClose={onClose}
+    />
   );
 }
 
@@ -62,6 +66,7 @@ function DeleteAccountSheet({ owned, sending, onDelete, onClose }: { owned: Owne
   return (
     <ActionSheet
       title="Delete your account?"
+      text="You leave every HQ. What you added stays with each band."
       sending={sending}
       action={owned.length ? undefined : { label: "Delete account", danger: true, onSend: onDelete }}
       more={owned.map((hq, i) => (
@@ -77,7 +82,6 @@ function DeleteAccountSheet({ owned, sending, onDelete, onClose }: { owned: Owne
       ))}
       onClose={onClose}
     >
-      <p>You leave every HQ. What you added stays with each band.</p>
       {owned.length > 0 && (
         <Note>
           You own{" "}

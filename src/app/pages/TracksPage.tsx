@@ -3,14 +3,19 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { changeList, useList, withRowIfThere, withoutRow } from "../listCache";
 import { explain, failureOf } from "../noSignal";
+import { askToDelete } from "../questions";
 import { downloadTrack, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
+import { useDeleting } from "../components/useDeleting";
+import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useSend } from "../components/useSend";
 import { useNowPlaying } from "../components/NowPlaying";
+import { useQuestion } from "../components/useQuestion";
 import { TracksSkeleton } from "../components/Skeleton";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
+import DeleteButton from "../components/DeleteButton";
 import Note from "../components/Note";
 
 export default function TracksPage() {
@@ -23,6 +28,10 @@ export default function TracksPage() {
   const { busy: uploading, error: uploadError, send } = useSend();
   const [loadingId, setLoadingId] = useState("");
   const [openingId, setOpeningId] = useState("");
+  const { deletingCount, isDeleting, whileDeleting } = useDeleting();
+  // A deleted song's row takes its buttons along.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFocusOnceGone(deletingCount, heading);
   const [renamingId, setRenamingId] = useState("");
   const [draft, setDraft] = useState("");
   // The upload form opens from Upload recording; it stays open while an upload runs or has failed.
@@ -31,6 +40,7 @@ export default function TracksPage() {
   const navigate = useNavigate();
   const here = useHere();
   const player = useNowPlaying();
+  const question = useQuestion();
   const fileInput = useRef<HTMLInputElement>(null);
   // The title we filled in from a file name; only that (or an empty title) may be replaced by a later pick.
   const autoTitle = useRef("");
@@ -100,14 +110,29 @@ export default function TracksPage() {
     if (!opened) setOpeningId("");
   };
 
-  const onDelete = async (t: Track) => {
-    if (!window.confirm(`Delete "${t.title}"? This also deletes its song page, lyrics and chords.`)) return;
-    await attempt("delete a song", async () => {
-      await api.deleteTrack(t.id);
-      if (player.now?.trackId === t.id) player.stop();
-      changeList("tracks", (rows) => withoutRow(rows, t.id));
-      await reload();
+  const askToDeleteTrack = (t: Track) =>
+    askToDelete(question.ask, {
+      name: t.title,
+      text: "This also deletes its song page, lyrics and chords.",
+      yes: "Delete",
+      onYes: () => void removeTrack(t),
     });
+
+  const removeTrack = (t: Track) =>
+    whileDeleting(t.id, async () => {
+      await attempt("delete a song", async () => {
+        await api.deleteTrack(t.id);
+        if (player.now?.trackId === t.id) player.stop();
+        changeList("tracks", (rows) => withoutRow(rows, t.id));
+        await reload();
+      });
+    });
+
+  /** On a phone the row's buttons close as one is pressed: the focus goes to what opened them, not away with them. */
+  const closeMenu = (e: React.MouseEvent<HTMLElement>) => {
+    if (!menuId || !(e.target as Element).closest("button")) return;
+    setMenuId("");
+    e.currentTarget.closest("li")?.querySelector<HTMLElement>(".track-more-btn")?.focus({ preventScroll: true });
   };
 
   const shownError = error || loadError;
@@ -126,7 +151,7 @@ export default function TracksPage() {
   return (
     <main className="page tracks-page">
       <div className="row">
-        <h1>Original Songs</h1>
+        <h1 ref={heading} tabIndex={-1}>Original Songs</h1>
         <button
           type="button"
           className={uploadOpen || renaming ? "btn" : "btn primary"}
@@ -244,7 +269,7 @@ export default function TracksPage() {
             <div
               id={`track-menu-${t.id}`}
               className={menuId === t.id ? "track-menu open" : "track-menu"}
-              onClick={(e) => (e.target as Element).closest("button") && setMenuId("")}
+              onClickCapture={closeMenu}
             >
               {renamingId !== t.id && (
                 <button
@@ -256,13 +281,12 @@ export default function TracksPage() {
                   Rename
                 </button>
               )}
-              <button type="button" className="btn danger" onClick={() => onDelete(t)} aria-label={`Delete ${t.title}`}>
-                Delete
-              </button>
+              <DeleteButton className="btn danger" label="Delete" what={t.title} deleting={isDeleting(t.id)} onAsk={() => askToDeleteTrack(t)} />
             </div>
           </li>
         ))}
       </ul>
+      {question.sheet}
     </main>
   );
 }

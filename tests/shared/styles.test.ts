@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AUTOMATIC_BESIDE } from "../../src/app/components/StageColoursPanel";
 import { TOOLS_IN_BAR } from "../../src/app/components/StageControls";
+import { STAGE_COLOURS } from "../../src/app/components/stageSettings";
 import { allRules, styleOf, valueOf } from "./stylesheet";
 
 const px = (v: string | undefined) => {
@@ -54,16 +55,30 @@ describe("room under a page while a band recording plays", () => {
   const phone = "(max-width: 599px)";
   const card = 2 + 2 * 10 + px(styleOf(".audio-card-close").height) + px(styleOf(".audio-card").gap)
     + px(styleOf(".audio-card-toggle").height) + px(styleOf(".audio-card-row", phone)["row-gap"]) + px(styleOf(".audio-card-seek").height);
-  const tabBar = px(styleOf(":root")["--tabbar-h"]);
-  /** Under every page already: the tab bar and 4px. */
-  const under = tabBar + 4;
+  const menu = px(styleOf(":root")["--menu-h"]);
+  /** Under every page already: the menu and 4px. */
+  const under = menu + 4;
+  /** The length a value comes to: one, or some added up. */
+  const sum = (value: string) => value.match(/var\([^)]+\)|[\d.]+px/g)!.reduce((total, part) => total + px(valueOf(part)), 0);
+  /** The room at a page's end is a variable, which what the keyboard moves to keeps clear of too. */
+  const roomWhere = (what: string) => sum(styleOf(`:root:has(${what})`)["--floats-h"]);
+
+  it("is what the pages have at their end", () => {
+    for (const page of ["body.has-player main.page", ".song-page.has-song-bar"]) expect(styleOf(page)["padding-bottom"]).toBe("var(--floats-h)");
+  });
 
   it("clears the card on any page", () => {
-    expect(under + px(styleOf("body.has-player main.page")["padding-bottom"])).toBeGreaterThanOrEqual(tabBar + 12 + card);
+    expect(under + roomWhere(".has-player")).toBeGreaterThanOrEqual(menu + 12 + card);
+  });
+
+  it("clears the card on a wider screen, where it is one line", () => {
+    const wide = "(min-width: 600px)";
+    const oneLine = 2 + 2 * 10 + px(styleOf(".audio-card-close").height) + px(styleOf(".audio-card").gap) + px(styleOf(".audio-card-toggle").height);
+    expect(under + px(styleOf(":root", wide)["--player-h"])).toBeGreaterThanOrEqual(menu + 12 + oneLine);
   });
 
   it("clears the card where it sits above a gig's song bar", () => {
-    expect(under + px(styleOf("body.has-player main.page.has-song-bar")["padding-bottom"])).toBeGreaterThanOrEqual(tabBar + 12 + 74 + card);
+    expect(under + roomWhere(".has-player .has-song-bar")).toBeGreaterThanOrEqual(menu + 12 + px(styleOf(":root")["--song-bar-h"]) + card);
   });
 });
 
@@ -80,6 +95,10 @@ describe("colours", () => {
     const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (hi + 0.05) / (lo + 0.05);
   }
+
+  it.each(STAGE_COLOURS)("the tick on Stage's $name can be seen (3:1)", ({ value, whiteTick }) => {
+    expect(contrast(styleOf(".stage-view")[whiteTick ? "--stage-white" : "--stage-tick"], value)).toBeGreaterThanOrEqual(3);
+  });
 
   describe.each(MODES)("in %s mode", (mode, changed) => {
     const vars = { ...styleOf(":root"), ...changed };

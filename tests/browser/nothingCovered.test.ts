@@ -74,6 +74,18 @@ const smallestGap = (sheet: string) =>
     return Math.min(...parts.slice(1).map(({ top }, i) => top - parts[i].bottom));
   });
 
+/** How much of the screen the top bar takes while the page scrolls: none on a phone on its side, where it scrolls away. */
+const barStays = () => page.$eval(".topbar", (bar) => (getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0));
+
+/** Opens the calendar with something just done, as the event form does after saving. */
+async function sayOnCalendar() {
+  await page.evaluate((status) => {
+    history.pushState({ usr: { status }, key: "made-up", idx: 1 }, "", "/calendar");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }, STATUS);
+  await page.waitForSelector(`::-p-text(${STATUS})`);
+}
+
 /** How far the page can be moved sideways, which it never should. */
 const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const [{ name: LONG_NAME }] = PERSON.hqs;
@@ -85,10 +97,39 @@ async function openGigSong() {
   await page.waitForSelector(".song-bar .bar-next-title");
 }
 
+const LAST_RECORDING = button("Play Made Up Recording 8");
+const recordingsShown = () => page.waitForSelector(LAST_RECORDING);
+
+async function openList() {
+  await press(button("List"));
+  await page.waitForSelector(".cal-list");
+}
+
 async function playRecording() {
   await open("/tracks");
   await press(button("Play Made Up Recording 1"));
   await page.waitForSelector(".now-playing");
+}
+
+async function leaveSongForm() {
+  await page.locator("#song-panel-details input").fill("Another Made Up Title");
+  await press('::-p-aria([name="Cancel"][role="link"])');
+}
+
+async function changeFloorSheet() {
+  await press(".pe-page");
+  await page.keyboard.type("Made up");
+  await press(button("Close"));
+}
+
+/** Every save under `part` finds that a bandmate has saved `theirs` meanwhile. */
+async function bandmateSaved(part: string, theirs: object) {
+  await page.setRequestInterception(true);
+  page.on("request", async (request) => {
+    if (request.method() === "GET" || !request.url().includes(part)) return void request.continue();
+    const current = { ...(await (await fetch(request.url())).json()), ...theirs, updatedAt: "2099-01-01T00:00:00.000Z" };
+    await request.respond({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "Someone else changed this.", current }) });
+  });
 }
 
 describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ width, height }) => {
@@ -142,7 +183,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       window.scrollTo(0, document.documentElement.scrollHeight);
       return document.querySelector(".access-bar")!.getBoundingClientRect().top;
     });
-    expect(top).toBe(0);
+    expect(top).toBe(await barStays());
 
     // Not on stage: there it waits until stage closes.
     const shown = () => page.$eval(".access-bar", (bar) => getComputedStyle(bar).display !== "none");
@@ -275,7 +316,17 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
 
   const deleteCategory = async (row: string) => {
     await press(row);
+    await page.waitForSelector(".action-sheet");
     await press(button("Delete category"));
+  };
+  /** On a phone, what a gig can do is in its More menu. */
+  const pressInMore = async (what: string) => {
+    if (phone) await press(button("More actions"));
+    await press(button(what));
+  };
+  const changeGigName = async () => {
+    await pressInMore("Edit details");
+    await page.locator("main .field input").fill("Another Made Up Show");
   };
   // `inside`: only that part is looked at.
   it.each<{ what: string; path?: Path; ready: string; opens?: () => Promise<void>; inside?: string; sheet?: string; shows: string[] }>([
@@ -336,12 +387,67 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       what: "a gig's Stage PDF sheet",
       path: () => `/gigs/${app.gigId}`,
       ready: ".gig-primary",
-      opens: async () => {
-        if (phone) await press(button("More actions"));
-        await press(button("Save stage PDF"));
-      },
+      opens: () => pressInMore("Save stage PDF"),
       sheet: ".stage-pdf-sheet",
       shows: ["Close", "Every song in the setlist", "Save stage PDF"],
+    },
+    { what: "leaving with unsaved changes", path: () => `/songs/${app.songIds[0]}/edit`, ready: ".form-tabs", opens: leaveSongForm, sheet: ".question-sheet", shows: ["You have unsaved changes.", "Keep editing", "Leave without saving"] },
+    { what: "deleting a gig", path: () => `/gigs/${app.gigId}`, ready: ".gig-primary", opens: () => pressInMore("Delete gig"), sheet: ".question-sheet", shows: ["This cannot be undone.", "Delete gig", "Cancel"] },
+    {
+      what: "throwing away changes to a print",
+      path: () => `/gigs/${app.gigId}`,
+      ready: ".gig-primary",
+      opens: async () => {
+        await pressInMore("Print setlist");
+        await changeFloorSheet();
+      },
+      sheet: ".question-sheet",
+      shows: ["Nothing here is saved.", "Keep editing", "Throw away"],
+    },
+    ...[
+      { over: "the print editor", opener: "Print setlist", panel: ".pe-page" },
+      { over: "its Stage PDF sheet", opener: "Save stage PDF", panel: ".stage-pdf-sheet" },
+    ].map(({ over, opener, panel }) => ({
+      what: `leaving a gig, over ${over}`,
+      path: "/",
+      ready: ".next-gig",
+      opens: async () => {
+        await press(".next-gig-actions .btn");
+        await page.waitForSelector(".gig-primary");
+        await changeGigName();
+        await pressInMore(opener);
+        await page.waitForSelector(panel);
+        await page.evaluate(() => history.back());
+      },
+      sheet: ".question-sheet",
+      shows: ["You have unsaved changes.", "Keep editing", "Leave without saving"],
+    })),
+    { what: "deleting a song", path: () => `/songs/${app.songIds[0]}/edit`, ready: ".form-tabs", opens: () => press(button("Delete song")), sheet: ".question-sheet", shows: ["This cannot be undone.", "Delete song", "Cancel"] },
+    {
+      what: "deleting an original song",
+      path: "/tracks",
+      ready: ".track-card",
+      opens: async () => {
+        if (phone) await press("[aria-label^='More for']");
+        await press(".track-menu .danger");
+      },
+      sheet: ".question-sheet",
+      shows: ["This also deletes its song page, lyrics and chords.", "Delete", "Cancel"],
+    },
+    {
+      what: "replacing a bandmate's tempo",
+      path: () => `/songs/${app.songIds[0]}`,
+      ready: ".tool-row",
+      opens: async () => {
+        await bandmateSaved("/songs/", { bpm: 88 });
+        await press(button("Metronome · 120"));
+        await press(button("Faster"));
+        await press(button("Save as song tempo"));
+        await press(button("Reload"));
+        await press(button("Save as song tempo"));
+      },
+      sheet: ".question-sheet",
+      shows: ["The song's tempo has changed since you chose yours.", "Replace tempo", "Cancel"],
     },
     // On a computer More isn't a sheet: its buttons are beside the setlist.
     ...(phone
@@ -386,12 +492,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
   it.each(saysOver)("$over, while it says what was just done", async ({ plays }) => {
     if (plays) await playRecording();
     else await open("/tracks");
-    // As the event form does after saving.
-    await page.evaluate((status) => {
-      history.pushState({ usr: { status }, key: "made-up", idx: 1 }, "", "/calendar");
-      dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
-    }, STATUS);
-    await page.waitForSelector(`::-p-text(${STATUS})`);
+    await sayOnCalendar();
     const { checked, problems } = await look();
     expect(problems).toEqual([]);
     expect(checked).toEqual(expect.arrayContaining([STATUS, "New event", ...(plays ? ["Mute"] : [])]));
@@ -412,6 +513,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       hq: OWNER,
       opens: async () => {
         await press(button(`Manage ${UNBROKEN_NAME.slice(0, 40)}`));
+        await page.waitForSelector(".action-sheet");
         await press(button("Remove from HQ"));
       },
       shows: [`Remove ${UNBROKEN_NAME.slice(0, 40)}`, "Cancel"],
@@ -545,8 +647,158 @@ it("a long HQ name leaves the whole top bar on the narrowest phone", async () =>
   await page.setViewport({ width: 320, height: 568, isMobile: true, hasTouch: true });
   await open("/");
   const right = await (await page.waitForSelector(".account-link"))!.evaluate((link) => link.getBoundingClientRect().right);
-  expect(right).toBeLessThanOrEqual(320 - 16);
+  // The room the bar keeps at its sides.
+  const SIDE = 14;
+  expect(right).toBeLessThanOrEqual(320 - SIDE);
   expect(await sideways()).toBe(0);
+});
+
+describe("the frame of the site", () => {
+  const box = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  const menuWords = () => page.$$eval('nav[aria-label="Main"] a', (links) => links.map((link) => (link as HTMLElement).innerText.trim()));
+
+  it("has the menu at the bottom up to 899 px wide, and in the top bar from 900 px", async () => {
+    await page.setViewport({ width: 899, height: 700 });
+    await open("/songs");
+    await page.waitForSelector('nav[aria-label="Main"]');
+    expect((await box('nav[aria-label="Main"]')).bottom).toBe(700);
+    expect(await menuWords()).toEqual(["Gigs", "Calendar", "Songs", "Originals", "Tools"]);
+
+    await page.setViewport({ width: 900, height: 700 });
+    await settled(page);
+    const [bar, menu] = [await box(".topbar"), await box('nav[aria-label="Main"]')];
+    expect([menu.top >= bar.top, menu.bottom <= bar.bottom]).toEqual([true, true]);
+    expect(await menuWords()).toEqual(["Gigs", "Calendar", "Songs", "Original Songs", "Tools"]);
+    expect(await sideways()).toBe(0);
+    // Each on one line, beside an HQ's name that is too long.
+    expect(await badButtons(".topbar")).toEqual([]);
+    expect(await page.$$eval('nav[aria-label="Main"] a', (links) => links.filter((link) => link.getBoundingClientRect().height > 45).length)).toBe(0);
+  });
+
+  it.each([375, 1280])("stays in sight at the top as the page moves (%d px)", async (width) => {
+    await page.setViewport({ width, height: 600 });
+    await open("/tracks");
+    await page.waitForSelector(LAST_RECORDING);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    expect((await box(".topbar")).top).toBe(0);
+  });
+
+  it("scrolls away on a phone on its side, which has no room for it", async () => {
+    await page.setViewport({ width: 667, height: 375 });
+    await open("/tracks");
+    await page.waitForSelector(LAST_RECORDING);
+    await page.evaluate(() => window.scrollTo(0, 200));
+    expect((await box(".topbar")).top).toBe(-200);
+  });
+
+  it("draws the line around what the keyboard is at in the menu within a phone's screen", async () => {
+    await page.setViewport({ width: 375, height: 667 });
+    await open("/");
+    await page.waitForSelector(".bottom-nav a");
+    await page.focus(".bottom-nav a");
+    // Back and forth, so it is the keyboard that got there.
+    await page.keyboard.press("Tab");
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("Tab");
+    await page.keyboard.up("Shift");
+    const line = await page.evaluate(() => {
+      const at = document.activeElement!;
+      const { left, bottom } = at.getBoundingClientRect();
+      const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(at);
+      const out = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+      return { at: at.textContent, drawn: outlineStyle !== "none", inside: left - out >= 0 && bottom + out <= innerHeight };
+    });
+    expect(line).toEqual({ at: "Gigs", drawn: true, inside: true });
+  });
+
+  it("leaves no room for a menu on a page without one", async () => {
+    await page.setViewport({ width: 375, height: 667 });
+    app.answerMe(null);
+    await page.evaluateOnNewDocument(() => localStorage.clear());
+    await open("/tools");
+    await page.waitForSelector(".tools-sign-up");
+    expect(await page.$(".bottom-nav")).toBeNull();
+    expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe("4px");
+  });
+
+  /** What the keyboard moves to with something that stays in sight over it, or over the line around it. */
+  async function hiddenOnTheWay(backwards: boolean) {
+    await page.evaluate((backwards) => {
+      window.scrollTo(0, backwards ? document.documentElement.scrollHeight : 0);
+      const all = [...document.querySelectorAll<HTMLElement>("main :is(a, button)")].filter((el) => el.checkVisibility());
+      all[backwards ? all.length - 1 : 0].focus();
+    }, backwards);
+    const hidden: string[] = [];
+    let seen = 0;
+    for (let press = 0; press < 30; press++) {
+      if (backwards) await page.keyboard.down("Shift");
+      await page.keyboard.press("Tab");
+      if (backwards) await page.keyboard.up("Shift");
+      const found = await page.evaluate(() => {
+        const LINE = 5;
+        const at = document.activeElement!;
+        const stays = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && el.checkVisibility());
+        if (!at.closest("main") || stays.some((bar) => bar.contains(at))) return null;
+        const { left, right, top, bottom } = at.getBoundingClientRect();
+        const over = stays.filter((bar) => {
+          const its = bar.getBoundingClientRect();
+          return its.left < right && its.right > left && its.top < bottom + LINE && its.bottom > top - LINE;
+        });
+        return over.map((bar) => `"${at.getAttribute("aria-label") ?? at.textContent}" at ${Math.round(top)} is under ${bar.className || bar.tagName}`);
+      });
+      if (found) seen++;
+      hidden.push(...(found ?? []));
+    }
+    expect(seen).toBeGreaterThan(5);
+    return hidden;
+  }
+
+  it.each<{ what: string; path: Path; shows: string; lost?: true; opens?: () => Promise<unknown>; width?: number; height?: number }>([
+    { what: "Original Songs", path: "/tracks", shows: LAST_RECORDING },
+    { what: "Original Songs, playing", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, height: 667 },
+    { what: "a gig's song", path: "/", shows: ".next-gig-actions a", opens: openGigSong },
+    { what: "Original Songs, access lost", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 320 },
+    { what: "Original Songs, access lost, on a computer", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 900 },
+    { what: "Original Songs, playing, on a computer", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 1280 },
+    { what: "Original Songs, playing, on a phone on its side", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 667, height: 375 },
+    { what: "Original Songs, access lost, on a phone on its side", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 667, height: 375 },
+    { what: "the calendar's list, on a computer", path: "/calendar", shows: button("List"), opens: openList, width: 900 },
+    { what: "the calendar's month", path: "/calendar", shows: ".cal-month button.cal-day" },
+    { what: "the calendar's list", path: "/calendar", shows: button("List"), opens: openList },
+  ])("doesn't cover what the keyboard moves to ($what)", async ({ path, shows, lost, opens, width = 375, height = 600 }) => {
+    await page.setViewport({ width, height });
+    if (lost) {
+      app.answerMe({ ...PERSON, hqs: [{ ...PERSON.hqs[0], name: UNBROKEN_NAME }] });
+      await open(path);
+      await page.waitForSelector(".hq-button");
+      app.answerMe({ ...PERSON, hqs: [] });
+    }
+    await open(path);
+    await page.waitForSelector(shows);
+    await opens?.();
+    await settled(page);
+    expect({ down: await hiddenOnTheWay(false), up: await hiddenOnTheWay(true) }).toEqual({ down: [], up: [] });
+  });
+
+  it.each([900, 1280])("opens the switcher right under the HQ's name (%d px)", async (width) => {
+    await page.setViewport({ width, height: 700 });
+    await open("/songs");
+    await press(SWITCHER);
+    await page.waitForSelector(".hq-list");
+    await settled(page);
+    expect((await box(".hq-list")).left).toBe((await box(".hq-button")).left);
+  });
+
+  it("has its open switcher over what the calendar just said", async () => {
+    await page.setViewport({ width: 375, height: 667 });
+    await open("/songs");
+    await page.waitForSelector(SWITCHER);
+    await sayOnCalendar();
+    await press(SWITCHER);
+    await page.waitForSelector(".hq-list");
+    expect((await look(".hq-list")).problems).toEqual([]);
+  });
 });
 
 // Chrome keeps what the router noted about a page when the same address loads again, which the pretend browser can't show.
@@ -613,13 +865,23 @@ describe("the calendar's list", () => {
     expect(months.length).toBeGreaterThan(2);
     await page.$$eval("[data-month]", (all) => window.scrollTo(0, all[1].getBoundingClientRect().top + scrollY - 60));
     await settled(page);
-    expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(0);
+    expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(await barStays());
+    const month = await page.$$eval("[data-month] h2", (all) => all[1].getBoundingClientRect().top);
+    expect(month).toBeGreaterThanOrEqual(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().bottom));
     await page.$$eval(".cal-switch button", (all) => (all[0] as HTMLElement).click());
     await page.waitForSelector(".cal-month");
     expect(await shownMonth()).toBe(months[1]);
+    // The bar is where the finger was, with the page scrolled no further than that takes.
+    const before = await page.$eval(".cal-tools", (bar) => bar.previousElementSibling!.getBoundingClientRect().top);
+    expect(Math.abs(before - (await barStays()))).toBeLessThanOrEqual(1);
   });
 
-  it("opens at the month that was showing", async () => {
+  it.each([false, true])("opens at the month that was showing (access lost: %s)", async (lost) => {
+    if (lost) {
+      app.answerMe({ ...PERSON, hqs: [] });
+      await open("/calendar");
+      await page.waitForSelector(".access-bar");
+    }
     await press(button("Month"));
     await press(button("Next month"));
     await press(button("Next month"));
@@ -629,7 +891,8 @@ describe("the calendar's list", () => {
     await settled(page);
     const top = await page.evaluate((month) => {
       const heading = [...document.querySelectorAll("[data-month] h2")].find((h) => h.textContent === month)!;
-      return heading.getBoundingClientRect().top - document.querySelector(".cal-tools")!.getBoundingClientRect().bottom;
+      const bars = [...document.querySelectorAll(".cal-tools, .access-bar")].map((bar) => bar.getBoundingClientRect().bottom);
+      return heading.getBoundingClientRect().top - Math.max(...bars);
     }, month);
     expect(Math.abs(top)).toBeLessThan(12);
   });

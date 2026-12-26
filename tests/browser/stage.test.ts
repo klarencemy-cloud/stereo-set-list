@@ -145,6 +145,39 @@ it.each([
   expect(await page.evaluate(findBadButtons, ".stage-controls")).toEqual([]);
 });
 
+it("a wide font still leaves the bar inside a window just wide enough for Stage tools", async () => {
+  await openStage({ width: 1040, height: 800, gig: true });
+  await page.addStyleTag({ content: "button { letter-spacing: 0.15em; }" });
+  await settled(page);
+  const { left, right } = await page.$eval(".stage-bar", (bar) => bar.getBoundingClientRect().toJSON());
+  expect(left).toBeGreaterThanOrEqual(0);
+  expect(right).toBeLessThanOrEqual(1040);
+  expect(await page.evaluate(findBadButtons, ".stage-controls")).toEqual([]);
+});
+
+it("Enter in a note finishes it, and doesn't open Notes again", async () => {
+  await openStage({ width: 390, height: 844 });
+  await press(button("Notes"));
+  await press(".stage-row:nth-child(3)");
+  await page.locator(".stage-note-panel input").fill("softer");
+  await page.keyboard.press("Enter");
+  await settled(page);
+  expect(await page.$(".stage-note-panel")).toBeNull();
+  expect(await page.evaluate(() => document.activeElement!.textContent)).toBe("Notes");
+});
+
+// The controls are taller than they were, so with Notes on the lines have less room than before.
+it.each([
+  { width: 390, height: 844, lines: [13, 24] },
+  { width: 1280, height: 800, lines: [11, 22, 24] },
+])("with Notes on at $width by $height, a song is cut into slides after lines $lines", async ({ lines, ...size }) => {
+  await openStage(size);
+  await press(button("Notes"));
+  await page.waitForSelector(".stage-note-panel");
+  await settled(page);
+  expect(await turnToEnd()).toEqual(lines);
+});
+
 async function openColours() {
   await openStageTools(page);
   await press(button("Colours"));
@@ -161,6 +194,7 @@ it.each([300, 320, 332, 379, 390, 480, 600, 679, 680, 760, 820, 1040])("in a win
 });
 
 it.each([
+  { width: 300, height: 360 },
   { width: 320, height: 200 },
   { width: 500, height: 200 },
   { width: 1040, height: 150 },

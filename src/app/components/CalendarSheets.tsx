@@ -89,11 +89,11 @@ export function DeleteEventSheet({ event, sending, onDelete, onClose }: { event:
   return (
     <ActionSheet
       title={`Delete "${event.title}"?`}
+      text={`${formatFullDate(event.date)}. This cannot be undone.`}
       sending={sending}
       action={{ label: "Delete", danger: true, waits: !online, onSend: onDelete }}
       onClose={onClose}
     >
-      <p>{formatFullDate(event.date)}. This cannot be undone.</p>
       <NeedsInternet />
     </ActionSheet>
   );

@@ -97,7 +97,7 @@ describe("saveGigForOffline", () => {
     expect(mocked.getCover).toHaveBeenCalledWith("c1");
   });
 
-  it("still saves the songs when the cover photo can't load (it shows the logo offline)", async () => {
+  it("still saves the songs when the cover photo can't load (the gig shows another picture offline)", async () => {
     mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["a"], cover: "c1" });
     mocked.getCover.mockRejectedValue(new ApiError(0, "Can't reach the server."));
     expect(await saveGigForOffline("g1")).toEqual({ saved: 1, total: 1 });

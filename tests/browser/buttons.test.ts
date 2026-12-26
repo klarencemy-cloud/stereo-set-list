@@ -40,9 +40,9 @@ async function newCategory() {
   await page.locator(".event-menu .add").click();
 }
 
-async function badButtons() {
+async function badButtons(widths = [360, 375]) {
   const bad: string[] = [];
-  for (const width of [360, 375]) {
+  for (const width of widths) {
     await setWidth(width);
     for (const [font, spacing] of Object.entries(FONTS)) {
       await page.evaluate((spacing) => document.body.style.setProperty("--test-spacing", spacing), spacing);
@@ -55,14 +55,14 @@ async function badButtons() {
 
 async function open(path: string) {
   await page.goto(app.url + path);
-  await page.addStyleTag({ content: "button, .btn { letter-spacing: var(--test-spacing); }" });
+  await page.addStyleTag({ content: "button, .btn, .bottom-nav a { letter-spacing: var(--test-spacing); }" });
 }
 
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
 
-/** The tab bar, Now playing, the calendar's grid and the song bar each have a piece of the redesign of their own. */
-const LATER = ".bottom-nav, .audio-card, .cal-weeks, .song-bar";
+/** Now playing, the calendar's grid and the song bar each have a piece of the redesign of their own. */
+const LATER = ".audio-card, .cal-weeks, .song-bar";
 
 // `shows`: a button that is there once the page is, so nothing passes on a page that is still empty.
 it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedOut?: boolean; shows: string }>([
@@ -158,6 +158,14 @@ it("a row being dragged isn't cut off by its list", async () => {
   await page.waitForSelector(".list > .dragging");
   expect(await page.$eval(".dragging", (row) => getComputedStyle(row.parentElement!).overflow)).toBe("visible");
   await page.mouse.up();
+});
+
+it("the menu and the account button keep their room beside a long HQ name, also in a wide font", async () => {
+  await open("/songs");
+  await page.waitForSelector(button("No chords"));
+  // Where the menu has the least room: a narrow phone, and in the top bar with its tight spacing (900) and its usual one (960).
+  expect(await badButtons([360, 900, 960])).toEqual([]);
+  expect(await page.evaluate(findSmall, LATER)).toEqual([]);
 });
 
 // So the check of every page can't pass just because something isn't noticed.

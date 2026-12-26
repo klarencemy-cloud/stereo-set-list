@@ -7,8 +7,21 @@ What's new on Stereo Set, newest first.
 ### Changed
 
 - **Stage's controls stand in one blue block at the bottom.** On a phone it has the slide number, Notes, **Stage tools** and Exit. Tap Stage tools for Lyrics/Both/Chords, columns, text size, Colours and Save. On a wide screen they are all in one bar. The slides themselves are the same as before, except while Notes is on: they get the room the block leaves.
-- **The controls no longer hide while you're using them.** They still go after 3 seconds, but not while Stage tools, a panel or a note is open, while the mouse is on a button, or while you're on one you reached with the Tab key. A tap on the slide number no longer turns the slide: it belongs to the controls now.
+- **The controls no longer hide while you're using them.** They still go after 3 seconds, but not while Stage tools, a panel or Notes is open, while the mouse is on a button, or while you're on one you reached with the Tab key. A tap on the slide number no longer turns the slide: it belongs to the controls now.
 - **In Colours, a tick shows the colour you picked.**
+- **The bar at the top has its new shape and stays in sight while a page scrolls.** It shows the HQ's name with the band cover photo as a circle, and the account button. On a phone held sideways, or any screen as low as that, it scrolls away with the page, since there is little room.
+- **The menu has its new look.** The page that's open is marked yellow on a phone too, and Gigs stays marked while you're on a gig's page. On a computer the menu has icons and sits at the right, beside the account button.
+- **Without an HQ open, the bar shows the bolt**, and Log in at the top of a page that needs no login, such as Tools, is a yellow button.
+- **Switch HQ shows each band's cover photo as a circle.**
+
+### Fixed
+
+- **Moving through a page with the keyboard no longer stops under a bar**, the song bar or Now playing.
+- **Questions come in a sheet of the site itself**, not in the browser's grey box: before leaving with unsaved changes, before throwing away changes to a setlist, before deleting a gig or a song, and before replacing a gig's cover photo or a song's tempo that a bandmate changed meanwhile. The print editor's own question looks the same now. Escape or pressing beside it means no.
+- **Leaving asks in two more cases**: with a changed sheet open in the print editor, and while a gig's setlist or details are still being saved. If that save, or a song's or an event's, works while it asks, you go on to the link you pressed.
+- **A gig's, song's or recording's Delete can't be pressed again while it is being deleted**: it says "Deleting..." until then. On a phone, a gig's or recording's is in its More menu, which has closed by then.
+- **A double tap can't answer one of these questions by accident**: the second tap comes too soon to count.
+- **Only closing or reloading the tab still shows the browser's own question.** A site can't draw that one itself.
 
 ## Unreleased: A new look, part 3
 
@@ -23,7 +36,7 @@ What's new on Stereo Set, newest first.
 ### Changed
 
 - **Buttons, boxes to type in, lists and messages have their new shapes on every page.** Buttons are round-ended and tall enough for a thumb, lists are rows in one white card, and each message has a sign beside its words.
-- **One yellow button a screen**, for the main thing to do there. Only Tools has two on a computer, where the tuner and the metronome are side by side. The play buttons of a recording that is playing are yellow too.
+- **One yellow button a screen**, for the main thing to do there. Tools has more: on a computer the tuner and the metronome are side by side, and without a login Log in is at the top. The play buttons of a recording that is playing are yellow too.
 - **A song whose key isn't known shows `?`** in every list, in Songs too.
 - **The recording that's playing says "Now playing"** in its row on Original Songs.
 - **Cancel invite is a plain button now**, not a red one.

@@ -68,7 +68,8 @@ it("the slide counter in stage's PDF isn't in Rubik", async () => {
   // Each page is on the site only while it is being pictured.
   const drawn = page.evaluate(
     () =>
-      new Promise((done) => {
+      new Promise((done, failed) => {
+        setTimeout(() => failed(new Error("the PDF's slide counter never appeared")), 10_000);
         new MutationObserver((_, watching) => {
           const count = document.querySelector(".stage-pdf-count");
           if (!count) return;

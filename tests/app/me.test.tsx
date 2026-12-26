@@ -1,10 +1,11 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { StrictMode, useState } from "react";
+import { StrictMode, useState, type ComponentType } from "react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { HqSummary, Me } from "../../src/shared/hq";
 import { fakeLocation } from "./fakeLocation";
-import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
+import { answer as answerQuestion, asked } from "./question";
+import { UnsavedPage } from "./UnsavedPage";
 
 const ME = "stereo-set:me";
 const HQ = "stereo-set:hq";
@@ -66,7 +67,7 @@ async function openPage() {
 }
 
 /** Opens the app at `path`, as main.tsx does. `Form`, when given, is drawn beside it: a page with something unsaved. */
-async function openApp(path = "/", Form?: () => JSX.Element) {
+async function openApp(path = "/", Form?: ComponentType) {
   const app = await openPage();
   const router = createMemoryRouter([{ path: "*", element: <><app.AppRoutes />{Form && <Form />}</> }], { initialEntries: [path] });
   render(<StrictMode><RouterProvider router={router} /></StrictMode>);
@@ -247,23 +248,26 @@ describe("losing access while a page is open", () => {
   it("unsaved text still warns on Continue, and staying changes nothing", async () => {
     keep(A);
     answers["/api/me"] = LOGGED_OUT;
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     function Form() {
       const [text, setText] = useState("");
-      useUnsavedChanges(text !== "");
-      return <input aria-label="Words" value={text} onChange={(e) => setText(e.target.value)} />;
+      return (
+        <UnsavedPage unsaved={text !== ""}>
+          <input aria-label="Words" value={text} onChange={(e) => setText(e.target.value)} />
+        </UnsavedPage>
+      );
     }
     await openApp("/tools", Form);
     fireEvent.change(screen.getByLabelText("Words"), { target: { value: "typed" } });
     await press("Continue");
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await answerQuestion("Keep editing");
+    expect(asked()).toBeNull();
     expect(screen.getByLabelText("Words")).toHaveValue("typed");
     expect(bar()).toHaveTextContent(OUT);
     expect(keptId()).toBe("A");
     expect(load).not.toHaveBeenCalled();
 
-    confirm.mockReturnValue(true);
     await press("Continue");
+    await answerQuestion("Leave without saving");
     expect(keptId()).toBeNull();
     expect(load.mock.calls).toEqual([["/"]]);
   });
@@ -319,15 +323,11 @@ describe("losing access while a page is open", () => {
   it("a Continue that was stayed on doesn't turn a later change of the address into a move", async () => {
     keep(A);
     answers["/api/me"] = LOGGED_OUT;
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-    function Form() {
-      useUnsavedChanges(true);
-      return <></>;
-    }
-    const { router } = await openApp("/", Form);
+    const { router } = await openApp("/", UnsavedPage);
     await press("Continue");
-    vi.mocked(window.confirm).mockReturnValue(true);
+    await answerQuestion("Keep editing");
     await act(() => router.navigate("/?q=x"));
+    await answerQuestion("Leave without saving");
     await settle();
     expect(router.state.location.search).toBe("?q=x");
     expect(bar()).toHaveTextContent(OUT);

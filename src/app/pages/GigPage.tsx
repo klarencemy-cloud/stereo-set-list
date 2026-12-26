@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { FormEvent } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
 import { cameFromCalendar } from "../calendarPlace";
-import { confirmReplace } from "../confirmReplace";
+import { LEAVE, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
 import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -15,13 +15,16 @@ import { NO_TIME_PLACE, sameTimePlace, timePlaceOf } from "../timePlace";
 import { GigSkeleton } from "../components/Skeleton";
 import SaveNotice from "../components/SaveNotice";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
-import PrintEditor from "../components/PrintEditor";
-import type { PrintJob } from "../components/PrintEditor";
+import DeleteButton from "../components/DeleteButton";
+import { useDeleting } from "../components/useDeleting";
+import { usePrintEditor } from "../components/usePrintEditor";
 import { loadGigAndSongs, loadSong, peekGig, peekGigAndSongs, rememberGig } from "../songCache";
 import { peekList, refreshList } from "../listCache";
 import { setlistOf, songIdsOf, songsOver } from "../../shared/setlist";
 import { usePanelFocus } from "../components/usePanelFocus";
 import { usePageTitle } from "../components/usePageTitle";
+import { useFocusOnceGone } from "../components/useFocusOnceGone";
+import { useQuestion } from "../components/useQuestion";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useShownRecord } from "../components/useShownRecord";
 import { useOtherHq } from "../components/useOtherHq";
@@ -40,7 +43,6 @@ import OfflineReport from "../components/OfflineReport";
 
 export default function GigPage() {
   const { id = "" } = useParams();
-  const navigate = useNavigate();
   const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
   // Importing, deleting, or a details form left blank. Load and save errors (and any conflict) are shown's own.
   const [error, setError] = useState("");
@@ -54,6 +56,8 @@ export default function GigPage() {
   const [importing, setImporting] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
+  const { isDeleting, whileDeleting } = useDeleting();
+  const question = useQuestion(id);
   // The setlist, the details, the cover photo and Import Playlist all save through this one copy.
   const shown = useShownRecord<Gig, Partial<GigInput>>(id, {
     peek: (gigId) => peekGigAndSongs(gigId)?.[0],
@@ -64,7 +68,7 @@ export default function GigPage() {
     },
     save: api.updateGig,
     remember: rememberGig,
-    held: editing || editingDetails || importBusy || coverBusy,
+    held: editing || editingDetails || importBusy || coverBusy || question.open,
     loadFailed: "Could not load this gig.",
     elsewhere: useOtherHq("gigs"),
   });
@@ -75,9 +79,11 @@ export default function GigPage() {
   const [playlistCover, setPlaylistCover] = useState("");
   // A picked cover photo whose upload or save failed, for Try again, and the gig's cover it was picked to replace.
   const [unsavedPhoto, setUnsavedPhoto] = useState<{ photo: Blob; over: string } | null>(null);
+  /** The gig whose setlist or details are being saved: not its cover photo. */
+  const [savingEditsOf, setSavingEditsOf] = useState("");
   const printer = usePrintLyrics();
   const [choosingLyrics, setChoosingLyrics] = useState(false);
-  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
+  const printing = usePrintEditor(id, question);
   // The More menu (a bottom sheet on phones; always showing as a side column on wide screens).
   const [menuOpen, setMenuOpen] = useState(false);
   const [stagePdfOpen, setStagePdfOpen] = useState(false);
@@ -99,7 +105,16 @@ export default function GigPage() {
     editingDetails &&
     gig !== null &&
     (name !== gig.name || date !== gig.date || !sameTimePlace(timePlace, timePlaceOf(gig)));
-  const { allowNavigation } = useUnsavedChanges(setlistChanged || detailsChanged);
+  // A save shows its change at once, so nothing seems changed until it fails.
+  const editsUnsaved = setlistChanged || detailsChanged || savingEditsOf === id;
+  const { leaveAnyway } = useUnsavedChanges(
+    editsUnsaved || printing.changed,
+    question.ask,
+    editsUnsaved ? LEAVE : THROW_AWAY_PRINT,
+  );
+  const setlistHeading = useRef<HTMLHeadingElement>(null);
+  useFocusOnceGone(editing, setlistHeading);
+  useFocusOnceGone(unsavedPhoto !== null, setlistHeading);
 
   const fromCalendar = cameFromCalendar(useLocation().state);
   const backTo = fromCalendar ? "/calendar" : "/";
@@ -115,6 +130,7 @@ export default function GigPage() {
       <main className="page gig-page">
         <div className="page-bar">{backLink}</div>
         {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <GigSkeleton />}
+        {question.sheet}
       </main>
     );
   }
@@ -139,7 +155,8 @@ export default function GigPage() {
 
   /**
    * What every Cancel ends with: any message goes, and a bandmate's version takes over if there is one. Cancel is off
-   * while a save runs: a failure answering after it would bring the message, and the old gig, back.
+   * while a save runs: a failure answering after it would bring the message, and the old gig, back. A cover photo's save
+   * can have begun while Cancel asked: its failure is still to be said.
    */
   function finishCancel() {
     setError("");
@@ -154,6 +171,15 @@ export default function GigPage() {
     finishCancel();
   }
 
+  async function saveEdits(patch: Partial<GigInput>, failMessage: string): Promise<boolean> {
+    setSavingEditsOf(id);
+    try {
+      return await shown.save(patch, failMessage);
+    } finally {
+      setSavingEditsOf((now) => (now === id ? "" : now));
+    }
+  }
+
   /** Saves the edited setlist; the editor (and the draft) stay until the save went through. */
   async function saveSetlist() {
     if (shown.saving) return;
@@ -162,15 +188,15 @@ export default function GigPage() {
       return;
     }
     setError("");
-    if (await shown.save({ setlist: draft! }, "Could not save the setlist.")) {
+    if (await saveEdits({ setlist: draft! }, "Could not save the setlist.")) {
       setDraft(null);
       setEditing(false);
     }
   }
 
   function cancelEditing() {
-    if (setlistChanged && !window.confirm("Throw away your changes to the setlist?")) return;
-    closeEditor();
+    if (!setlistChanged) return closeEditor();
+    question.ask({ ...THROW_AWAY_SETLIST, onYes: closeEditor });
   }
 
   function cancelImport() {
@@ -242,8 +268,15 @@ export default function GigPage() {
 
   /** Saves the photo that failed, asking first if the gig's cover is no longer the one it was picked to replace. */
   function tryCoverAgain() {
-    if (!unsavedPhoto || !confirmReplace("The cover photo", unsavedPhoto.over, gig?.cover ?? "")) return;
-    void changeCover(unsavedPhoto.photo);
+    if (!unsavedPhoto) return;
+    const { photo, over } = unsavedPhoto;
+    replaceAfterAsking(question.ask, {
+      what: "The cover photo",
+      yes: "Replace photo",
+      madeOver: over,
+      onShow: gig?.cover ?? "",
+      onReplace: () => void changeCover(photo),
+    });
   }
 
   function startEditDetails() {
@@ -269,7 +302,7 @@ export default function GigPage() {
     }
     setError("");
     // The form stays open, with what was typed, until the save went through.
-    if (await shown.save({ name: name.trim(), date, ...timePlace }, "Could not save the gig.")) setEditingDetails(false);
+    if (await saveEdits({ name: name.trim(), date, ...timePlace }, "Could not save the gig.")) setEditingDetails(false);
   }
 
   /** Reload after a conflict: the bandmate's gig replaces the form too. */
@@ -282,17 +315,20 @@ export default function GigPage() {
     refreshSongs();
   }
 
-  async function removeGig() {
-    if (!gig || !window.confirm(`Delete "${gig.name}"? This cannot be undone.`)) return;
-    try {
-      await api.deleteGig(gig.id);
-      if (!shown.stillOpen(gig.id)) return;
-      allowNavigation();
-      navigate(backTo);
-    } catch (e) {
-      if (shown.stillOpen(gig.id)) setError(messageOf(e, "Could not delete the gig."));
-    }
+  function askToDeleteGig(g: Gig) {
+    askToDelete(question.ask, { name: g.name, text: "This cannot be undone.", yes: "Delete gig", onYes: () => void removeGig(g.id) });
   }
+
+  const removeGig = (gigId: string) =>
+    whileDeleting(gigId, async () => {
+      try {
+        await api.deleteGig(gigId);
+        if (!shown.stillOpen(gigId)) return;
+        leaveAnyway(backTo);
+      } catch (e) {
+        if (shown.stillOpen(gigId)) setError(messageOf(e, "Could not delete the gig."));
+      }
+    });
 
   const stage = stageEntry({ id: gig.id, setlist: items });
   /** Any button in the menu does its job and closes it (picking a photo closes it once the photo is picked). */
@@ -376,7 +412,7 @@ export default function GigPage() {
             Cancel
           </button>
         )}
-        <h2>{editing ? "Edit setlist" : "Setlist"}</h2>
+        <h2 ref={setlistHeading} tabIndex={-1}>{editing ? "Edit setlist" : "Setlist"}</h2>
         {editing ? (
           <button
             type="button"
@@ -434,7 +470,7 @@ export default function GigPage() {
             const loaded = await printer.load(() => Promise.all(order.map((sid) => loadSong(sid))), withChords);
             if (!loaded) return;
             setChoosingLyrics(false);
-            setPrintJob({ kind: "lyrics", file: { kind: "gigLyrics", name }, withChords, songs: loaded });
+            printing.open({ kind: "lyrics", file: { kind: "gigLyrics", name }, withChords, songs: loaded }, id);
           }}
         />
       )}
@@ -539,11 +575,14 @@ export default function GigPage() {
                 type="button"
                 className="action"
                 onClick={() =>
-                  setPrintJob({
-                    kind: "floor",
-                    file: { kind: "floor", name: gig.name },
-                    titles: ids.map((sid) => byId.get(sid)!.title.toUpperCase()),
-                  })
+                  printing.open(
+                    {
+                      kind: "floor",
+                      file: { kind: "floor", name: gig.name },
+                      titles: ids.map((sid) => byId.get(sid)!.title.toUpperCase()),
+                    },
+                    id,
+                  )
                 }
               >
                 Print setlist
@@ -562,7 +601,7 @@ export default function GigPage() {
           </section>
         )}
         <section className="action-group">
-          <button type="button" className="action danger" onClick={removeGig}>Delete gig</button>
+          <DeleteButton className="action danger" label="Delete gig" deleting={isDeleting(gig.id)} onAsk={() => askToDeleteGig(gig)} />
         </section>
         {menuOpen && (
           <button type="button" className="btn menu-cancel">
@@ -577,8 +616,9 @@ export default function GigPage() {
           <StageSavePanel hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
         </BottomSheet>
       )}
-      {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
-      {ids.length > 0 && !printJob && (
+      {printing.editor}
+      {question.sheet}
+      {ids.length > 0 && !printing.isOpen && (
         // For the browser's own Print (Ctrl+P): the floor sheet as it opens in the print editor. Invisible on
         // screen, the only thing on paper (see @media print in styles.css).
         <ol className="print-setlist" aria-hidden="true">

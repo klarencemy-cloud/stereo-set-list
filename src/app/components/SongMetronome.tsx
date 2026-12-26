@@ -1,12 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { songTempo } from "../../shared/song";
 import type { Song } from "../../shared/types";
-import { confirmReplace } from "../confirmReplace";
+import { replaceAfterAsking } from "../questions";
 import { useMetronome } from "../metronome/useMetronome";
 import { DEFAULT_TEMPO, MetronomeControls, mergeTempo, type Tempo } from "./Metronome";
+import { useFocusOnceGone } from "./useFocusOnceGone";
+import type { Ask } from "./useQuestion";
 
 interface Props {
   song: Song;
+  /** Asks on the song page. */
+  ask: Ask;
   /** Saves the tempo on the screen as the song's own (Save as song tempo). The song page shows any error. */
   onSaveTempo: (tempo: Tempo) => Promise<boolean>;
   /** A save of this song (tempo or key) is running. */
@@ -24,7 +28,7 @@ export default function SongMetronome(props: Props) {
   return <SongMetronomePanel key={props.song.id} {...props} />;
 }
 
-function SongMetronomePanel({ song, onSaveTempo, saving, onRunning }: Props) {
+function SongMetronomePanel({ song, ask, onSaveTempo, saving, onRunning }: Props) {
   const songT = songTempo(song);
   const [tempo, setTempo] = useState<Tempo>(() => ({
     bpm: songT.bpm ?? DEFAULT_TEMPO.bpm,
@@ -48,20 +52,25 @@ function SongMetronomePanel({ song, onSaveTempo, saving, onRunning }: Props) {
     setChosen(true);
   }
 
+  function saveTempo() {
+    replaceAfterAsking(ask, { what: "The song's tempo", yes: "Replace tempo", madeOver: over, onShow: songT, onReplace: () => void save() });
+  }
+
   async function save() {
-    if (!confirmReplace("The song's tempo", over, songT)) return;
     setOver(songT);
     if (await onSaveTempo(tempo)) setOver(tempo);
   }
 
   const differs = chosen && (tempo.bpm !== songT.bpm || tempo.beatsPerBar !== songT.beatsPerBar);
+  const panel = useRef<HTMLElement>(null);
+  useFocusOnceGone(differs, panel);
 
   return (
-    <section className="tool song-metronome" aria-label="Metronome">
+    <section ref={panel} tabIndex={-1} className="tool song-metronome" aria-label="Metronome">
       <MetronomeControls tempo={tempo} onChange={change} metro={metro} quiet />
       {differs && (
         <p className="actions">
-          <button type="button" className="btn" disabled={saving} onClick={() => void save()}>
+          <button type="button" className="btn" disabled={saving} onClick={saveTempo}>
             Save as song tempo
           </button>
         </p>

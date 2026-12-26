@@ -273,6 +273,16 @@ describe("StageView", () => {
       expect(notesButton()).toHaveAttribute("aria-pressed", "false");
     });
 
+    it.each(["Done", "Delete"])("%s hands the keyboard to the Notes button, as its own goes away", (name) => {
+      renderStage();
+      press("Notes");
+      tapLine("Hello");
+      fireEvent.change(noteBox(), { target: { value: "softer" } });
+      act(() => screen.getByRole("button", { name }).focus());
+      press(name);
+      expect(notesButton()).toHaveFocus();
+    });
+
     it("doesn't turn the slide on a tap while Notes is on; the clicker still does", () => {
       renderStage();
       press("Notes");
@@ -461,6 +471,30 @@ describe("StageView", () => {
       expect(screen.queryByRole("region", { name: "Colours" })).not.toBeInTheDocument();
       expect(slide()).toHaveTextContent("[Verse 1]");
       fireEvent.click(screen.getByTestId("stage"), { clientX: window.innerWidth - 10 });
+      expect(slide()).toHaveTextContent("[Chorus]");
+    });
+
+    it("closed as the slide is turned, lets the tap after it turn the slide", () => {
+      renderStage({ content: "[Verse 1]\nHello\n\n[Chorus]\nSing it\n\n[Bridge]\nLast words" });
+      press("Colours");
+      fireEvent.pointerDown(stage());
+      key("ArrowRight");
+      expect(slide()).toHaveTextContent("[Chorus]");
+      tapRight();
+      expect(slide()).toHaveTextContent("[Bridge]");
+    });
+
+    it.each<[string, () => void]>([
+      ["a greyed-out button", () => fireEvent(screen.getByRole("button", { name: "Bigger text" }), new MouseEvent("pointerdown", { bubbles: true }))],
+      ["the mouse's other button", () => fireEvent(stage(), new MouseEvent("pointerdown", { bubbles: true, button: 2 }))],
+    ])("closed with a press that gives no click (%s), lets the tap after it turn the slide", (_what, pressIt) => {
+      screenIs(1280);
+      localStorage.setItem("stereo-set:stage-text-size", "112");
+      renderStage();
+      press("Colours");
+      pressIt();
+      expect(screen.queryByRole("region", { name: "Colours" })).not.toBeInTheDocument();
+      tapRight();
       expect(slide()).toHaveTextContent("[Chorus]");
     });
 
@@ -692,10 +726,10 @@ describe("StageView", () => {
     });
 
     it("stay open into the next song, but a panel doesn't", () => {
-      let toolsOpen = false;
+      let toolsStartOpen = false;
       const song = (songId: string) => {
         cleanup();
-        renderStage({ songId, toolsOpen, onToolsOpen: (open) => (toolsOpen = open) });
+        renderStage({ songId, toolsStartOpen, onToolsOpen: (open) => (toolsStartOpen = open) });
       };
       song("s1");
       press("Stage tools");
@@ -814,7 +848,7 @@ describe("StageView", () => {
 
     it("hides them on a wide screen too, when Stage tools were left open on a narrow one", () => {
       screenIs(1280);
-      renderStage({ toolsOpen: true });
+      renderStage({ toolsStartOpen: true });
       wait(3000);
       expect(stage()).toHaveClass("stage-idle");
     });
