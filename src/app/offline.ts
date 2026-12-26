@@ -66,7 +66,7 @@ async function saveGigShell(gigId: string): Promise<string[]> {
   // Ask the browser not to clear the saved copies when space runs low (ignored if refused).
   navigator.storage?.persist?.().catch(() => {});
   const [, gig, all] = await Promise.all([api.listGigs(), api.getGig(gigId), api.listSongs()]);
-  // Without it the gig shows the band logo offline, so a failure doesn't count against the save.
+  // Without it the gig shows the band cover photo or a letter offline, so a failure doesn't count against the save.
   if (gig.cover) await api.getCover(gig.cover).catch(() => {});
   // Without either of these the gig can't open offline, whatever songs are saved.
   for (const path of [`/gigs/${gigId}`, "/songs"]) if (!(await isKept(path))) throw new Error("Not enough storage.");

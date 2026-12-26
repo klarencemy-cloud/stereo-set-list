@@ -7,7 +7,7 @@ interface Props {
   photos: string[];
   /** The HQ's: its first letter stands in when none of the photos can be shown. */
   name: string;
-  /** Pixels: of a square's sides, or of a banner's height. */
+  /** Pixels: of the sides, or of a banner's height. A --photo set in the stylesheet wins over it for the sides. */
   size: number;
   /** As wide as its place, showing the whole photo over its own blurred copy. */
   banner?: boolean;
@@ -18,8 +18,8 @@ export function PhotoOrLetter({ photos, name, size, banner = false, className = 
   // Kept by address, so a different photo is tried.
   const [failed, setFailed] = useState<string[]>([]);
   const photo = photos.find((src) => src && !failed.includes(src));
-  const letter = (px: number) => (
-    <span className="hq-tile" style={{ width: px, height: px, fontSize: px * 0.44 }} aria-hidden="true">
+  const letter = (side: string) => (
+    <span className="hq-tile" style={{ width: side, height: side, fontSize: `calc(${side} * 0.44)` }} aria-hidden="true">
       {firstLetter(name)}
     </span>
   );
@@ -29,20 +29,21 @@ export function PhotoOrLetter({ photos, name, size, banner = false, className = 
     const background = photo ? { backgroundImage: `url("${photo}")` } : undefined;
     return (
       <span className={`hq-banner ${className}`} style={{ height: size, ...background }}>
-        {image || letter(64)}
+        {image || letter("64px")}
       </span>
     );
   }
+  const side = `var(--photo, ${size}px)`;
   return (
-    <span className={`hq-photo ${className}`} style={{ width: size, height: size }}>
-      {image || letter(size)}
+    <span className={`hq-photo ${className}`} style={{ width: side, height: side }}>
+      {image || letter(side)}
     </span>
   );
 }
 
 /** An HQ's photo, or its first letter: the open HQ's when `hq` has no id. `src` is shown in place of its cover. */
-export default function HqPhoto({ hq, shape, src }: { hq: { id?: string; name: string; cover: string }; shape: "square" | "banner"; src?: string }) {
+export default function HqPhoto({ hq, shape, src }: { hq: { id?: string; name: string; cover: string }; shape: "round" | "banner"; src?: string }) {
   const stored = hq.cover && (hq.id ? hqCoverUrl(hq.id, hq.cover) : coverUrl(hq.cover));
-  const banner = shape === "banner";
-  return <PhotoOrLetter photos={[src ?? stored]} name={hq.name} size={banner ? 140 : 36} banner={banner} />;
+  const look = shape === "banner" ? { size: 140, banner: true } : { size: 36, className: "round" };
+  return <PhotoOrLetter photos={[src ?? stored]} name={hq.name} {...look} />;
 }

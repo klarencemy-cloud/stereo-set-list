@@ -172,7 +172,7 @@ function Views({ days, today, show, onDay, onEvent }: {
 
   function switchTo(next: typeof view) {
     if (next === view) return;
-    const stick = stickPoint(before.current!);
+    const stick = stickPoint(before.current!, bar.current!);
     const stuck = window.scrollY > stick;
     let at = month;
     if (list.current && days.size) {

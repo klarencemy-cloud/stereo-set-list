@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
 import { ROLE_NAMES, type HqSummary, type Me } from "../../shared/hq";
 import { SITE_NAME } from "../config";
 import { firstLetter } from "../firstLetter";
@@ -10,13 +11,13 @@ import { isOpenPage } from "../openPages";
 import BottomSheet from "./BottomSheet";
 import ChoiceLink from "./ChoiceLink";
 import HqPhoto from "./HqPhoto";
-import { CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon, TicketIcon } from "./Icons";
+import { BoltIcon, CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon, TicketIcon } from "./Icons";
 import Note from "./Note";
 
 /** Between logging in and Tools, which needs no login. */
 function LoggedOutLink() {
   return isOpenPage(useLocation().pathname) ? (
-    <Link className="btn topbar-end" to="/">
+    <Link className="btn primary topbar-end" to="/">
       Log in
     </Link>
   ) : (
@@ -27,31 +28,40 @@ function LoggedOutLink() {
   );
 }
 
-/** One Main menu: a tab bar fixed to the bottom on phones, the top menu beside the HQ on wide screens. */
+/** `under`: where the pages opened from this one are, if not under its own address. */
+function MenuLink({ to, under = to, Icon, children }: { to: string; under?: string; Icon: ComponentType<{ size?: number }>; children: ReactNode }) {
+  const { pathname } = useLocation();
+  const open = !!matchPath(to, pathname) || !!matchPath(`${under}/:page/*`, pathname);
+  return (
+    <Link to={to} aria-current={open ? "page" : undefined}>
+      <span className="nav-icon">
+        <Icon size={21} />
+      </span>
+      {children}
+    </Link>
+  );
+}
+
+/** One Main menu: fixed to the bottom of a phone, in the top bar on wide screens. */
 function MainMenu() {
   return (
     <nav className="bottom-nav" aria-label="Main">
-      <NavLink to="/" end>
-        <TicketIcon />
+      <MenuLink to="/" under="/gigs" Icon={TicketIcon}>
         <span>Gigs</span>
-      </NavLink>
-      <NavLink to="/calendar">
-        <CalendarIcon />
+      </MenuLink>
+      <MenuLink to="/calendar" Icon={CalendarIcon}>
         <span>Calendar</span>
-      </NavLink>
-      <NavLink to="/songs">
-        <NoteIcon />
+      </MenuLink>
+      <MenuLink to="/songs" Icon={NoteIcon}>
         <span>Songs</span>
-      </NavLink>
-      <NavLink to="/tracks">
-        <DiscIcon />
+      </MenuLink>
+      <MenuLink to="/tracks" Icon={DiscIcon}>
         <span className="nav-short">Originals</span>
         <span className="nav-long">Original Songs</span>
-      </NavLink>
-      <NavLink to="/tools">
-        <SlidersIcon />
+      </MenuLink>
+      <MenuLink to="/tools" Icon={SlidersIcon}>
         <span>Tools</span>
-      </NavLink>
+      </MenuLink>
     </nav>
   );
 }
@@ -65,7 +75,7 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
       <div className="choice-list">
         {listed.map((hq) => (
           <button key={hq.id} type="button" className="choice" aria-current={hq.id === open.id ? "true" : undefined} onClick={() => onChoose(hq)}>
-            <HqPhoto hq={hq} shape="square" />
+            <HqPhoto hq={hq} shape="round" />
             <span className="choice-text">
               <b>{hq.name}</b>
               <small>{hq.deleted ? "Deleted" : ROLE_NAMES[hq.role]}</small>
@@ -110,11 +120,12 @@ function HqSwitcher({ me, hq }: { me: Me; hq: HqSummary }) {
   return (
     <>
       <button type="button" className="hq-button" aria-label={`${hq.name}. Switch HQ`} aria-haspopup="dialog" aria-expanded={listOpen} onClick={openList}>
-        <HqPhoto hq={hq} shape="square" />
+        <HqPhoto hq={hq} shape="round" />
         <span className="hq-button-name">{hq.name}</span>
         <ChevronDownIcon size={18} />
       </button>
-      {listOpen && <HqList me={me} open={hq} error={error} onChoose={choose} onClose={() => setListOpen(false)} />}
+      {/* Outside the bar: in it, whatever floats over the bar would lie over the sheet too. */}
+      {listOpen && createPortal(<HqList me={me} open={hq} error={error} onChoose={choose} onClose={() => setListOpen(false)} />, document.body)}
     </>
   );
 }
@@ -132,13 +143,15 @@ export default function TopBar() {
         </>
       ) : (
         <div className="topbar-brand">
-          <img className="topbar-logo" src="/logo-64.png" alt="Stereobloc" width={32} height={32} />
+          <span className="topbar-logo" role="img" aria-label="Stereobloc">
+            <BoltIcon size={36} />
+          </span>
           <span>{SITE_NAME}</span>
         </div>
       )}
       {me && (
         <Link className="account-link topbar-end" to="/account" aria-label="Account">
-          {firstLetter(me.displayName)}
+          <span>{firstLetter(me.displayName)}</span>
         </Link>
       )}
       {state.is === "out" && <LoggedOutLink />}

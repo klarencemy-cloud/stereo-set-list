@@ -17,13 +17,13 @@ describe("the letter shown for an HQ without a photo", () => {
     ["👩‍🎤", "👩‍🎤"],
     ["", ""],
   ])("of %j is %j", (name, letter) => {
-    render(<HqPhoto hq={{ name, cover: "" }} shape="square" />);
+    render(<HqPhoto hq={{ name, cover: "" }} shape="round" />);
     expect(document.body.textContent).toBe(letter);
     expect(image()).toBeNull();
   });
 });
 
-describe.each(["square", "banner"] as const)("a %s photo", (shape) => {
+describe.each(["round", "banner"] as const)("a %s photo", (shape) => {
   it("is the open HQ's own, or that of the HQ it is given", () => {
     const { rerender } = render(<HqPhoto hq={{ name: "Stereobloc HQ", cover: ID }} shape={shape} />);
     expect(image()).toHaveAttribute("src", `/api/hq/h1/covers/${ID}`);
@@ -52,7 +52,7 @@ it("a banner draws its photo from the same address, quoted", () => {
 });
 
 it("a name is only ever text", () => {
-  render(<HqPhoto hq={{ name: "<img src=x>", cover: "" }} shape="square" />);
+  render(<HqPhoto hq={{ name: "<img src=x>", cover: "" }} shape="round" />);
   expect(document.body.textContent).toBe("I");
   expect(image()).toBeNull();
 });
