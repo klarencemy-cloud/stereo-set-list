@@ -26,7 +26,7 @@ Every skill here is user-invoked, so you type each one.
 
 On the small-change route, the agreed decisions are the spec: once grilling ends, save them to `docs/superpowers/specs/<date>-<topic>.md`, and update that file whenever a decision changes. `code-review` reads it from there.
 
-`/implement` builds, reviews and commits to the current branch, so start it on a branch of its own. Opening a PR isn't one of its steps, but the agent may push and open one (`pr` writes the text) without asking. It never merges.
+`/implement` builds, commits to the current branch, then reviews and commits any fixes on top, so start it on a branch of its own. Opening a PR isn't one of its steps, but the agent may push and open one (`pr` writes the text) without asking. It never merges.
 
 `/implement-spec` runs the tests and `code-review`; the CLAUDE.md rule adds `npm run build` before any PR, and CI runs both on every PR into `main`.
 
