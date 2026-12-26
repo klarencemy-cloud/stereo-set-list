@@ -53,6 +53,12 @@ export const logIn = (page: Page) =>
 /** Finds a button by the name a screen reader says. */
 export const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
 
+/** Waits for a sheet that asks to take a press: at first it takes one for the second tap of a double tap (`BottomSheet`). */
+export async function sheetListens(page: Page) {
+  await page.waitForSelector(".action-sheet");
+  await new Promise((resolve) => setTimeout(resolve, 450));
+}
+
 /** From the calendar's month: today's sheet, and from there the sheet of today's rehearsal. */
 export const openToday = (page: Page) => page.locator('.cal-day[aria-current="date"]').click();
 export async function openRehearsal(page: Page) {

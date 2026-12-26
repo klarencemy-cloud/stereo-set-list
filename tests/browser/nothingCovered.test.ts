@@ -2,7 +2,7 @@ import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { findBadButtons } from "./buttons";
-import { button, logIn, newPhone, openChrome, openRehearsal, openToday, setMotion, settled } from "./chrome";
+import { button, logIn, newPhone, openChrome, openRehearsal, openToday, setMotion, settled, sheetListens } from "./chrome";
 import { findCovered } from "./covered";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, startApp } from "./server";
 
@@ -110,13 +110,6 @@ async function bandmateSaved(part: string, theirs: object) {
     const current = { ...(await (await fetch(request.url())).json()), ...theirs, updatedAt: "2099-01-01T00:00:00.000Z" };
     await request.respond({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "Someone else changed this.", current }) });
   });
-}
-
-/** Presses something in a sheet that asks: the first moment after it opens, a press is taken for a double tap's second. */
-async function pressInSheet(selector: string) {
-  await page.waitForSelector(".action-sheet");
-  await new Promise((resolve) => setTimeout(resolve, 450));
-  await press(selector);
 }
 
 describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ width, height }) => {
@@ -281,7 +274,8 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
 
   const deleteCategory = async (row: string) => {
     await press(row);
-    await pressInSheet(button("Delete category"));
+    await sheetListens(page);
+    await press(button("Delete category"));
   };
   /** On a phone, what a gig can do is in its More menu. */
   const pressInMore = async (what: string) => {
@@ -482,7 +476,8 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       hq: OWNER,
       opens: async () => {
         await press(button(`Manage ${UNBROKEN_NAME.slice(0, 40)}`));
-        await pressInSheet(button("Remove from HQ"));
+        await sheetListens(page);
+        await press(button("Remove from HQ"));
       },
       shows: [`Remove ${UNBROKEN_NAME.slice(0, 40)}`, "Cancel"],
     },
