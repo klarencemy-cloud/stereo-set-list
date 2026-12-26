@@ -61,8 +61,8 @@ async function open(path: string) {
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
 
-/** Now playing, the calendar's grid and the song bar each have a piece of the redesign of their own. */
-const LATER = ".audio-card, .cal-weeks, .song-bar";
+/** The calendar's grid and the song bar each have a piece of the redesign of their own. */
+const LATER = ".cal-weeks, .song-bar";
 
 // `shows`: a button that is there once the page is, so nothing passes on a page that is still empty.
 it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedOut?: boolean; shows: string }>([

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { button, openRehearsal, openStageTools, openToday, settled } from "./chrome";
-import { app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
+import { app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, editWhilePlaying, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
 import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME } from "./server";
 
 /** Every page and sheet on one screen size. Each size has a file of its own (nothingCovered.*.test.ts), so they run at the same time. */
@@ -367,6 +367,8 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await pressTab("links");
       await page.locator('::-p-aria([name="YouTube link"])').fill("made up words");
     };
+    /** What Now playing shows with a Save bar: one line on a phone. */
+    const PLAYER = ["Pause", "Made Up Recording 1", "Stop and close player", ...(phone ? [] : ["Mute"])];
     it.each<{ what: string; opens: () => Promise<unknown>; lost?: true; shows: string[] }>([
       { what: "a new song", opens: () => open("/songs/new"), shows: ["Add song", "To save, give the song a title.", "Cancel", "Save"] },
       { what: "a new song, with all that stops its saving", opens: () => open("/songs/new").then(typeInLinks), shows: ["Not saved yet", "YouTube link", "Save"] },
@@ -374,15 +376,16 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       { what: "a song form, access lost", opens: () => open("/songs/new"), lost: true, shows: ["Continue", "To save, give the song a title.", "Save"] },
       { what: "a new event", opens: () => open("/calendar/new"), shows: ["New event", "Cancel without saving", "Save event", "Title", "Date", "Location", "Notes"] },
       { what: "a setlist being edited", opens: editGig, shows: ["Edit setlist", "Cancel setlist changes", "Save setlist", "Add songs"] },
+      { what: "a setlist being edited, while a recording plays", opens: () => editWhilePlaying(`/gigs/${app.gigId}`, editSetlist), shows: ["Save setlist", "Add songs", ...PLAYER] },
+      { what: "a song being edited, while a recording plays", opens: () => editWhilePlaying(`/songs/${app.songIds[0]}/edit`), shows: ["Save", "Delete song", ...PLAYER] },
+      { what: "an event being edited, while a recording plays", opens: () => editWhilePlaying(`/calendar/events/${app.eventId}`), shows: ["Save event", ...PLAYER] },
       {
-        what: "a setlist being edited, while a recording plays",
+        what: "a new event, while a recording can't be played",
         opens: async () => {
-          await playRecording();
-          await press('nav a[href="/"]');
-          await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
-          await editSetlist();
+          await editWhilePlaying("/calendar/new");
+          await page.$eval(".now-playing audio", (audio) => audio.dispatchEvent(new Event("error")));
         },
-        shows: ["Save setlist", "Mute"],
+        shows: ["Save event", "Couldn't play the recording.", ...PLAYER],
       },
       { what: "a gig's details and setlist both being edited", opens: () => editGig().then(() => pressInMore("Edit details")), shows: ["Save setlist", "Cancel setlist changes"] },
       {
@@ -420,6 +423,45 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         expect(bars.menuTop === undefined).toBe(height < 500);
         expect(Math.abs(bars.bar.bottom - (bars.menuTop ?? bars.end))).toBeLessThanOrEqual(1);
       }
+    });
+
+    it("a recording's sound, which goes on while its player changes shape", async () => {
+      const player = () =>
+        page.$eval(".now-playing", (card) => {
+          const { left, right, bottom } = card.getBoundingClientRect();
+          const audio = card.querySelector("audio")!;
+          const same = audio.classList.contains("the-first");
+          audio.classList.add("the-first");
+          return {
+            sound: { same, plays: !audio.paused, time: audio.currentTime },
+            sliders: card.querySelectorAll("input").length,
+            overSaveBar: Math.abs(bottom - (document.querySelector(".save-bar")?.getBoundingClientRect().top ?? 0)) <= 1 && left === 0 && right === innerWidth,
+          };
+        });
+      const LINE = { sliders: 0, overSaveBar: true };
+      const WHOLE = { sliders: 2, overSaveBar: false };
+
+      await playRecording();
+      await page.waitForFunction(() => document.querySelector("audio")!.currentTime > 0);
+      let { sound, ...shape } = await player();
+      expect(shape).toEqual(WHOLE);
+      const changed = async (to: typeof LINE) => {
+        await settled(page);
+        const before = sound.time;
+        ({ sound, ...shape } = await player());
+        expect(shape).toEqual(to);
+        expect(sound).toMatchObject({ same: true, plays: true });
+        expect(sound.time).toBeGreaterThan(before);
+      };
+
+      await press('nav a[href="/"]');
+      await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
+      await editSetlist();
+      await changed(phone ? LINE : WHOLE);
+      await page.setViewport({ width: phone ? 1280 : 390, height: 800, isMobile: true, hasTouch: true });
+      await changed(phone ? WHOLE : LINE);
+      await press(button("Cancel setlist changes"));
+      await changed(WHOLE);
     });
 
     it("the end of long chords being typed", async () => {
