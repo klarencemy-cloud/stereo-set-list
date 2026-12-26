@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ROLE_NAMES, type HqSummary, type Me } from "../../shared/hq";
 import { SITE_NAME } from "../config";
@@ -7,10 +7,10 @@ import { CANT_SWITCH, goToHq } from "../hq";
 import { chooseHq, takeChosenHq } from "../hqChoice";
 import { useMe, useOpenHq } from "../me";
 import { isOpenPage } from "../openPages";
+import BottomSheet from "./BottomSheet";
 import ChoiceLink from "./ChoiceLink";
 import HqPhoto from "./HqPhoto";
 import { CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon, TicketIcon } from "./Icons";
-import { usePanelFocus } from "./usePanelFocus";
 import Note from "./Note";
 
 /** Between logging in and Tools, which needs no login. */
@@ -57,15 +57,12 @@ function MainMenu() {
 }
 
 function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummary; error: string; onChoose: (hq: HqSummary) => void; onClose: () => void }) {
-  const panel = useRef<HTMLDivElement>(null);
-  usePanelFocus(panel, true, onClose);
   // A deleted one is of use only to who can bring it back.
   const listed = me.hqs.filter((hq) => !hq.deleted || hq.deleted.canRestore);
   return (
-    <>
-      <div className="sheet-backdrop hq-list-backdrop" onClick={onClose} />
-      <div className="bottom-sheet hq-list" ref={panel} role="dialog" aria-modal="true" aria-label="Switch HQ" tabIndex={-1}>
-        <Note kind="bad">{error}</Note>
+    <BottomSheet title="Switch HQ" className="hq-list" onClose={onClose}>
+      <Note kind="bad">{error}</Note>
+      <div className="choice-list">
         {listed.map((hq) => (
           <button key={hq.id} type="button" className="choice" aria-current={hq.id === open.id ? "true" : undefined} onClick={() => onChoose(hq)}>
             <HqPhoto hq={hq} shape="square" />
@@ -76,13 +73,13 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
             {hq.id === open.id && <CheckIcon />}
           </button>
         ))}
+      </div>
+      <div className="choice-list">
         <ChoiceLink to="/hq/new" icon={<PlusIcon />} title="Create an HQ" onClick={onClose} />
         <ChoiceLink to="/join" icon={<KeyIcon />} title="Join with a code" onClick={onClose} />
-        <div className="hq-list-open">
-          <ChoiceLink to="/hq" icon={<PeopleIcon />} title="Members and invite" line={open.name} onClick={onClose} />
-        </div>
+        <ChoiceLink to="/hq" icon={<PeopleIcon />} title="Members and invite" line={open.name} onClick={onClose} />
       </div>
-    </>
+    </BottomSheet>
   );
 }
 

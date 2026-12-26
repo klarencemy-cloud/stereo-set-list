@@ -111,8 +111,8 @@ export default function CalendarPage() {
           </div>
         </>
       )}
-      {sheet?.asks === "day" && <DaySheet key={sheet.date} date={sheet.date} today={today} items={days.get(sheet.date) ?? []} sending={sending} onEvent={openEvent} onClose={closeSheet} />}
-      {event && sheet?.asks === "event" && <EventSheet key="event" event={event} sending={sending} onDelete={() => open({ asks: "delete", id: event.id })} onClose={closeSheet} />}
+      {sheet?.asks === "day" && <DaySheet key={sheet.date} date={sheet.date} today={today} items={days.get(sheet.date) ?? []} onEvent={openEvent} onClose={closeSheet} />}
+      {event && sheet?.asks === "event" && <EventSheet key="event" event={event} onDelete={() => open({ asks: "delete", id: event.id })} onClose={closeSheet} />}
       {event && sheet?.asks === "delete" && <DeleteEventSheet key="delete" event={event} sending={sending} onDelete={() => remove(event)} onClose={closeSheet} />}
     </main>
   );

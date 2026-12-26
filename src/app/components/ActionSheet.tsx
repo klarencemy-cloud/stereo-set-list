@@ -1,6 +1,6 @@
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import BottomSheet from "./BottomSheet";
 import { SendForm } from "./LoginParts";
-import { usePanelFocus } from "./usePanelFocus";
 import type { Sending } from "./useSend";
 import Note from "./Note";
 
@@ -14,38 +14,27 @@ interface Props {
   /** Other buttons, below that one. */
   more?: ReactNode;
   onClose: () => void;
-  /** The words of the last button, where there is nothing to cancel. */
-  close?: string;
   children?: ReactNode;
 }
 
 /**
  * Asks before something is done, or for what it needs. It can be closed while that is on its way: the page then says how
- * it went.
+ * it went. A sheet that only shows something, with nothing to cancel, is a `BottomSheet`.
  */
-export default function ActionSheet({ title, heading, sending, action, more, onClose, close = "Cancel", children }: Props) {
-  const panel = useRef<HTMLDivElement>(null);
-  usePanelFocus(panel, true, onClose);
+export default function ActionSheet({ title, heading, sending, action, more, onClose, children }: Props) {
   return (
-    <>
-      <div className="sheet-backdrop" onClick={onClose} />
-      <div className="bottom-sheet action-sheet" ref={panel} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
-        {heading ?? <h2>{title}</h2>}
-        {action ? (
-          <SendForm sending={sending} action={action.label} danger={action.danger} quiet={action.quiet} waits={action.waits} onSend={action.onSend}>
-            {children}
-          </SendForm>
-        ) : (
-          <>
-            {children}
-            <Note kind="bad">{sending.error}</Note>
-          </>
-        )}
-        {more}
-        <button type="button" className="btn" onClick={onClose}>
-          {close}
-        </button>
-      </div>
-    </>
+    <BottomSheet title={title} question={heading ?? <h2>{title}</h2>} className="action-sheet" onClose={onClose}>
+      {action ? (
+        <SendForm sending={sending} action={action.label} danger={action.danger} quiet={action.quiet} waits={action.waits} onSend={action.onSend}>
+          {children}
+        </SendForm>
+      ) : (
+        <>
+          {children}
+          <Note kind="bad">{sending.error}</Note>
+        </>
+      )}
+      {more}
+    </BottomSheet>
   );
 }

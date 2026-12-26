@@ -76,7 +76,19 @@ describe("the month", () => {
   });
 });
 
+const closesWithAnX = () => {
+  expect(sheet().queryByRole("button", { name: "Cancel" })).toBeNull();
+  fireEvent.click(sheet().getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+};
+
 describe("a day", () => {
+  it("only shows what is on, so it closes with an X", async () => {
+    open();
+    fireEvent.click(await day(TODAY));
+    closesWithAnX();
+  });
+
   it("opens with what is on, and a new event starts on it", async () => {
     open();
     fireEvent.click(await day(/^Thursday 31 December/));
@@ -104,6 +116,11 @@ describe("an event", () => {
     await openEvent();
     for (const text of ["Rehearsal", "Friday 25 December 2026", "19:00 to 22:00", "Studio 5", "Bring cables"]) expect(sheet().getByText(text)).toBeInTheDocument();
     expect(sheet().getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/calendar/events/e1");
+  });
+
+  it("only shows it, so it closes with an X and has nothing to cancel", async () => {
+    await openEvent();
+    closesWithAnX();
   });
 
   it("is deleted after asking", async () => {

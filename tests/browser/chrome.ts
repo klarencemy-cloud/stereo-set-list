@@ -32,9 +32,16 @@ export async function newPhone(browser: Browser) {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   // Never what this computer itself is set to.
-  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: inject("look") }]);
+  await setMotion(page, "reduce");
   return { context, page };
 }
+
+/** Whether the phone asks for less movement. Setting one thing resets the others, so its look is set again with it. */
+export const setMotion = (page: Page, motion: "no-preference" | "reduce") =>
+  page.emulateMediaFeatures([
+    { name: "prefers-color-scheme", value: inject("look") },
+    { name: "prefers-reduced-motion", value: motion },
+  ]);
 
 /** Every page opened from now on finds PERSON logged in, with their HQ open. */
 export const logIn = (page: Page) =>
@@ -45,6 +52,14 @@ export const logIn = (page: Page) =>
 
 /** Finds a button by the name a screen reader says. */
 export const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
+
+/** From the calendar's month: today's sheet, and from there the sheet of today's rehearsal. */
+export const openToday = (page: Page) => page.locator('.cal-day[aria-current="date"]').click();
+export async function openRehearsal(page: Page) {
+  await openToday(page);
+  await page.locator('::-p-xpath(//*[@role="dialog"]//button[contains(., "Made Up Rehearsal")])').click();
+  await page.waitForSelector(".cal-facts");
+}
 
 /** Waits until nothing on the page has moved for a few frames: sizes are measured and used after things are drawn. */
 export const settled = (page: Page) =>

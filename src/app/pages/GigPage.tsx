@@ -30,6 +30,7 @@ import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
 import KeyChip from "../components/KeyChip";
 import { useSaveForOffline } from "../components/useSaveForOffline";
+import BottomSheet from "../components/BottomSheet";
 import StageDownload from "../components/StageDownload";
 import { songCountText } from "../components/gigSongs";
 import { songPath, stageEntry } from "../components/songInGig";
@@ -81,9 +82,7 @@ export default function GigPage() {
   const [stagePdfOpen, setStagePdfOpen] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
-  const stagePdfRef = useRef<HTMLDivElement>(null);
   usePanelFocus(menuRef, menuOpen, () => setMenuOpen(false));
-  usePanelFocus(stagePdfRef, stagePdfOpen, () => setStagePdfOpen(false));
 
   // The whole setlist, which is what edits start from and what is saved. The page shows only the songs this phone knows;
   // any other is one its songs list hasn't caught up with (the server takes deleted songs out), so it is never dropped.
@@ -506,14 +505,14 @@ export default function GigPage() {
         id="gig-actions"
         ref={menuRef}
         tabIndex={-1}
-        className={menuOpen ? "gig-actions open" : "gig-actions"}
+        className={menuOpen ? "gig-actions bottom-sheet" : "gig-actions"}
         role="group"
         aria-label="More actions"
         onClick={closeMenuAfter}
       >
         {!editingDetails && (
           <section className="action-group">
-            <h2 className="sheet-heading">Gig</h2>
+            <h2>Gig</h2>
             <button type="button" className="action" onClick={startEditDetails}>Edit details</button>
             <CoverButtons
               hasPhoto={!!gig.cover}
@@ -529,7 +528,7 @@ export default function GigPage() {
         )}
         {!editing && (!importing || ids.length > 0) && (
           <section className="action-group">
-            <h2 className="sheet-heading">Setlist</h2>
+            <h2>Setlist</h2>
             {!importing && (
               <button type="button" className="action" onClick={() => setImporting(true)}>
                 Import Playlist
@@ -572,18 +571,11 @@ export default function GigPage() {
         )}
       </div>
       {stagePdfOpen && ids.length > 0 && (
-        <>
-          {/* Opaque: the PDF's pages are drawn underneath while it is made. */}
-          <div className="sheet-backdrop solid" onClick={() => setStagePdfOpen(false)} />
-          <div ref={stagePdfRef} className="bottom-sheet stage-pdf-sheet" role="dialog" aria-modal="true" aria-label="Stage PDF" tabIndex={-1}>
-            <div className="row">
-              <h2>Stage PDF</h2>
-              <button type="button" className="btn" onClick={() => setStagePdfOpen(false)}>Close</button>
-            </div>
-            <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
-            <StageDownload hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
-          </div>
-        </>
+        // Solid: the PDF's pages are drawn underneath while it is made.
+        <BottomSheet title="Stage PDF" className="stage-pdf-sheet" solid onClose={() => setStagePdfOpen(false)}>
+          <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
+          <StageDownload hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
+        </BottomSheet>
       )}
       {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
       {ids.length > 0 && !printJob && (
