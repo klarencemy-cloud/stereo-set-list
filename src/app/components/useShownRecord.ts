@@ -162,7 +162,7 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
 
   /**
    * For Cancel: the user has given up the change that failed to save. Call it as the change closes (as `held` ends),
-   * and not while a save runs: that one's failure would still be shown.
+   * and not while that same change is being saved: its failure would still be shown.
    */
   function dismiss() {
     setCancelled(true);

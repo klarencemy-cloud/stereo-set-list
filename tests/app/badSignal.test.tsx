@@ -4,7 +4,6 @@ import { Outlet, RouterProvider, createMemoryRouter } from "react-router-dom";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 import PlaylistImport from "../../src/app/components/PlaylistImport";
 import TrackPlayer from "../../src/app/components/TrackPlayer";
-import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
 import { clearLists } from "../../src/app/listCache";
 import GigPage from "../../src/app/pages/GigPage";
 import GigsPage from "../../src/app/pages/GigsPage";
@@ -12,6 +11,8 @@ import TracksPage from "../../src/app/pages/TracksPage";
 import { clearSongCache } from "../../src/app/songCache";
 import { MAX_AUDIO_BYTES } from "../../src/shared/types";
 import { later } from "./later";
+import { UnsavedPage } from "./UnsavedPage";
+import { answer as answerQuestion, asked } from "./question";
 
 // Only the network is made up here: what api.ts makes of a bad answer is part of what is tested.
 type Answer = () => Promise<Response>;
@@ -33,11 +34,6 @@ function slowly(request: string, answer: Answer): () => Promise<void> {
   };
 }
 
-function HalfFilledForm() {
-  useUnsavedChanges(true);
-  return <p>a half-filled form</p>;
-}
-
 function open(at: string) {
   const layout = <NowPlayingProvider hqOpen><Outlet /></NowPlayingProvider>;
   const children = [
@@ -45,7 +41,7 @@ function open(at: string) {
     { path: "/gigs/:id", element: <GigPage /> },
     { path: "/tracks", element: <TracksPage /> },
     { path: "/songs/:id", element: <p>a song page</p> },
-    { path: "/form", element: <HalfFilledForm /> },
+    { path: "/form", element: <UnsavedPage><p>a half-filled form</p></UnsavedPage> },
     { path: "/player", element: <TrackPlayer trackId="t1" /> },
     { path: "/import", element: <PlaylistImport onTicked={() => {}} songs={[]} setlist={[]} /> },
   ];
@@ -67,12 +63,21 @@ beforeEach(() => {
     "GET /api/hq/h1/gigs/g2": ok({ ...gig, id: "g2", name: "Club" }),
   };
   vi.stubGlobal("fetch", vi.fn((path: string, init?: RequestInit) => answers[`${init?.method ?? "GET"} ${path}`]()));
-  vi.spyOn(window, "confirm").mockReturnValue(true);
 });
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+async function deleteGig() {
+  await press("Delete gig");
+  await answerQuestion("Delete gig");
+}
+
+async function deleteRecording() {
+  await press("Delete Demo");
+  await answerQuestion("Delete");
+}
 
 async function createGig() {
   await press("New gig");
@@ -85,16 +90,15 @@ describe("an answer that comes after leaving the page", () => {
   it.each([
     { what: "opening a recording", at: "/tracks", request: "POST /api/hq/h1/tracks/t1/song", answer: { id: "s1" }, start: () => press("Open Demo") },
     { what: "creating a gig", at: "/", request: "POST /api/hq/h1/gigs", answer: gig, start: createGig },
-    { what: "deleting a gig", at: "/gigs/g1", request: "DELETE /api/hq/h1/gigs/g1", answer: {}, start: () => press("Delete gig") },
+    { what: "deleting a gig", at: "/gigs/g1", request: "DELETE /api/hq/h1/gigs/g1", answer: {}, start: deleteGig },
   ])("leaves you where you are, and asks nothing: $what", async ({ at, request, answer, start }) => {
     const arrive = slowly(request, ok(answer));
     const router = open(at);
     await start();
     await act(() => router.navigate("/form"));
-    vi.mocked(window.confirm).mockClear();
     await arrive();
     expect(router.state.location.pathname).toBe("/form");
-    expect(window.confirm).not.toHaveBeenCalled();
+    expect(asked()).toBeNull();
   });
 });
 
@@ -105,7 +109,7 @@ describe("deleting a gig, then going straight to another one", () => {
   ])("leaves the other gig and its unsaved changes alone when it $how", async ({ answer }) => {
     const arrive = slowly("DELETE /api/hq/h1/gigs/g1", answer);
     const router = open("/gigs/g1");
-    await press("Delete gig");
+    await deleteGig();
     await act(() => router.navigate("/gigs/g2"));
     await screen.findByRole("heading", { name: "Club" });
     await press("Edit details");
@@ -114,9 +118,8 @@ describe("deleting a gig, then going straight to another one", () => {
     expect(router.state.location.pathname).toBe("/gigs/g2");
     expect(screen.getByLabelText("Name")).toHaveValue("Club night");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    vi.mocked(window.confirm).mockClear().mockReturnValue(false);
     await act(() => router.navigate("/form"));
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+    await answerQuestion("Keep editing");
     expect(router.state.location.pathname).toBe("/gigs/g2");
   });
 });
@@ -171,7 +174,7 @@ const actions = [
   { toDo: "download a recording", at: "/tracks", request: audio, start: () => press("Download Demo"), reads: "bytes" },
   { toDo: "rename a song", at: "/tracks", request: "PUT /api/hq/h1/tracks/t1", start: rename },
   { toDo: "open a song", at: "/tracks", request: "POST /api/hq/h1/tracks/t1/song", start: () => press("Open Demo") },
-  { toDo: "delete a song", at: "/tracks", request: "DELETE /api/hq/h1/tracks/t1", start: () => press("Delete Demo"), reads: "nothing" },
+  { toDo: "delete a song", at: "/tracks", request: "DELETE /api/hq/h1/tracks/t1", start: deleteRecording, reads: "nothing" },
   { toDo: "download a recording", at: "/player", request: "GET /api/hq/h1/tracks/t1", start: () => press("Download") },
   { toDo: "load a playlist", at: "/import", request: "POST /api/playlist", start: loadPlaylist },
   { toDo: "create a gig", at: "/", request: "POST /api/hq/h1/gigs", start: createGig },

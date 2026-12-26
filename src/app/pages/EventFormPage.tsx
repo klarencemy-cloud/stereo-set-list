@@ -20,6 +20,7 @@ import { TimePicker } from "../components/TimePicker";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend } from "../components/useSend";
+import { useQuestion } from "../components/useQuestion";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import Note from "../components/Note";
 
@@ -91,10 +92,13 @@ function EventFormFor({ id }: {
   }, [id, attempt]);
 
   const dirty = !!newName?.trim() || JSON.stringify(form) !== JSON.stringify(start);
-  const { allowNavigation } = useUnsavedChanges(dirty);
+  const question = useQuestion();
+  const { leaveSaved } = useUnsavedChanges(dirty, question.ask);
+
+  const toCalendar = (state: CalendarState) => ["/calendar", { state, replace: true }] as const;
 
   function goBack(state: CalendarState) {
-    navigate("/calendar", { state, replace: true });
+    navigate(...toCalendar(state));
   }
 
   // The form's page stays the way out while nothing of it can show.
@@ -167,8 +171,7 @@ function EventFormFor({ id }: {
       work: async () => {
         const status = await store(boxes);
         if (!here.current) return;
-        allowNavigation();
-        goBack({ show: boxes.date, status });
+        leaveSaved(...toCalendar({ show: boxes.date, status }));
         return "leaving";
       },
       explain,
@@ -410,6 +413,7 @@ function EventFormFor({ id }: {
           onChange={(e) => change({ notes: e.target.value })}
         />
       </div>
+      {question.sheet}
     </main>
   );
 }

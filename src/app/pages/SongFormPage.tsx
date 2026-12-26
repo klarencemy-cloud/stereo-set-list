@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import { failureOf } from "../noSignal";
 import {
@@ -11,9 +11,12 @@ import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useOtherHq } from "../components/useOtherHq";
 import { useSend } from "../components/useSend";
+import { useQuestion } from "../components/useQuestion";
+import { askToDelete } from "../questions";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
 import ChordSheet from "../components/ChordSheet";
+import DeleteButton from "../components/DeleteButton";
 import ConflictNotice from "../components/ConflictNotice";
 import FieldError from "../components/FieldError";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
@@ -45,7 +48,6 @@ function SongFormFor({ id }: {
   /** Undefined adds one. */
   id: string | undefined;
 }) {
-  const navigate = useNavigate();
   const editing = Boolean(id);
   usePageTitle(editing ? "Edit song" : "Add song");
   // Opened from a song in a gig's setlist: go back there with the gig kept, so Previous/Next still show.
@@ -114,7 +116,8 @@ function SongFormFor({ id }: {
   }
 
   const dirty = form !== null && isUnsaved(form);
-  const { allowNavigation } = useUnsavedChanges(dirty);
+  const question = useQuestion();
+  const { leaveAnyway, leaveSaved } = useUnsavedChanges(dirty, question.ask);
   const problems = form ? problemsOf(form) : [];
   const needsTitle = problems.includes("title");
   const wrongTempo = problems.includes("tempo");
@@ -123,11 +126,10 @@ function SongFormFor({ id }: {
   const videoLinkLeft = problems.includes("videoLink");
   const canSave = form !== null && problems.length === 0 && !sending.busy;
 
-  /** Goes on to `path`, unless the form was left meanwhile. */
-  function goOn(path: string): "leaving" | void {
+  /** Goes on to the song, unless the form was left meanwhile. */
+  function goToSong(songId: string): "leaving" | void {
     if (!here.current) return;
-    allowNavigation();
-    navigate(path);
+    leaveSaved(songPath(songId, gigId));
     return "leaving";
   }
 
@@ -144,7 +146,7 @@ function SongFormFor({ id }: {
     const changes = changesOf(form);
     if (id && Object.keys(changes).length === 0) {
       // Nothing changed: nothing to save (and nothing that could clash with a bandmate's edit).
-      goOn(songPath(id, gigId));
+      goToSong(id);
       return;
     }
     setConflict(null);
@@ -153,25 +155,34 @@ function SongFormFor({ id }: {
       toDo: "save a song",
       work: async () => {
         const song = id ? await api.updateSong(id, changes, form.loaded?.updatedAt) : await api.createSong(inputOf(form));
-        return goOn(songPath(song.id, gigId));
+        return goToSong(song.id);
       },
       explain,
     });
   }
 
-  function removeSong() {
+  function askToDeleteSong() {
     if (!id || !form) return;
     const isOriginal = Boolean(form.loaded?.trackId);
-    if (!window.confirm(
-        `Delete "${form.title || "this song"}"?${isOriginal ? " This also deletes its recording." : ""} This cannot be undone.`,
-      )) return;
+    askToDelete(question.ask, {
+      name: form.title || "this song",
+      text: `${isOriginal ? "This also deletes its recording. " : ""}This cannot be undone.`,
+      yes: "Delete song",
+      onYes: () => removeSong(id, isOriginal),
+    });
+  }
+
+  function removeSong(songId: string, isOriginal: boolean) {
     setDeleting(true);
     importing.refuse("");
     void sending.send({
       toDo: "delete a song",
       work: async () => {
-        await api.deleteSong(id);
-        return goOn(isOriginal ? "/tracks" : "/songs");
+        await api.deleteSong(songId);
+        if (!here.current) return;
+        // Not to a link pressed meanwhile: that can be the deleted song's own page.
+        leaveAnyway(isOriginal ? "/tracks" : "/songs");
+        return "leaving";
       },
       explain: (e) => {
         setDeleting(false);
@@ -344,9 +355,7 @@ function SongFormFor({ id }: {
           )}
           {editing && (
             <p className="danger-zone">
-              <button type="button" className="btn danger" disabled={sending.busy} onClick={removeSong}>
-                {deleting ? "Deleting..." : "Delete song"}
-              </button>
+              <DeleteButton className="btn danger" label="Delete song" deleting={deleting} blocked={sending.busy} onAsk={askToDeleteSong} />
             </p>
           )}
         </section>
@@ -471,6 +480,7 @@ function SongFormFor({ id }: {
           </div>
         </section>
       </div>
+      {question.sheet}
     </main>
   );
 }

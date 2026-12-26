@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HqSummary, Me } from "../../src/shared/hq";
 import { ALEX, LOGGED_OUT, fillStorage, loginSite, press, rememberedHq, settle } from "./loginSite";
+import { answer, asked } from "./question";
 
 const PHOTO = "11111111-1111-4111-8111-111111111111";
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
@@ -199,28 +200,26 @@ describe("the switcher", () => {
     };
 
     it("asks first, and stays when the answer is no", async () => {
-      const confirm = vi.fn(() => false);
-      vi.stubGlobal("confirm", confirm);
       const { loads, router } = await typeTitle();
       openSwitcher();
       await choose("Night Shift");
-      expect(confirm).toHaveBeenCalledTimes(1);
+      await answer("Keep editing");
       expect(loads).toEqual([]);
       expect(rememberedHq()).toBe("h1");
       expect(screen.getByLabelText(/^Title/)).toHaveValue("New song");
       fireEvent.click(screen.getByRole("link", { name: "Account" }));
       await settle();
-      expect(confirm).toHaveBeenCalledTimes(2);
+      await answer("Keep editing");
       expect(router.state.location.pathname).toBe("/songs/new");
     });
 
     it("switches once when the answer is yes, without asking a second time", async () => {
-      const confirm = vi.fn(() => true);
-      vi.stubGlobal("confirm", confirm);
       const { loads } = await typeTitle();
       openSwitcher();
       await choose("Night Shift");
-      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(loads).toEqual([]);
+      await answer("Leave without saving");
+      expect(asked()).toBeNull();
       expect(loads).toEqual(["/"]);
       expect(rememberedHq()).toBe("h2");
       // The browser would ask again by itself if the page still guarded its text.
@@ -230,13 +229,12 @@ describe("the switcher", () => {
     });
 
     it("a no followed by an ordinary move switches nothing", async () => {
-      const confirm = vi.fn(() => false);
-      vi.stubGlobal("confirm", confirm);
       const { loads, router } = await typeTitle();
       openSwitcher();
       await choose("Night Shift");
-      confirm.mockReturnValue(true);
+      await answer("Keep editing");
       fireEvent.click(screen.getByRole("link", { name: "Gigs" }));
+      await answer("Leave without saving");
       await settle();
       expect(router.state.location.pathname).toBe("/");
       expect(loads).toEqual([]);

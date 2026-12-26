@@ -15,10 +15,10 @@ vi.mock("../../src/app/api", async () => {
 
 import { api, ApiError } from "../../src/app/api";
 import SongFormPage from "../../src/app/pages/SongFormPage";
-import { UNSAVED_MESSAGE } from "../../src/app/components/useUnsavedChanges";
 import { clearSongCache } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { later } from "./later";
+import { answer, asked, waysToSayNo } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -121,15 +121,15 @@ describe("SongFormPage", () => {
     expect(screen.queryByRole("button", { name: "Delete song" })).not.toBeInTheDocument();
   });
 
-  it("deletes the song after confirming and goes to the song list", async () => {
+  it("deletes the song once, after asking, and goes to the song list", async () => {
     mocked.getSong.mockResolvedValue(stored);
     mocked.deleteSong.mockResolvedValue(undefined);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderEdit();
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
     fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Stored"));
-    expect(mocked.deleteSong).toHaveBeenCalledWith("s1");
+    expect(asked()).toBe('Delete "Stored"?This cannot be undone.Delete songCancel');
+    await answer("Delete song");
+    expect(mocked.deleteSong.mock.calls).toEqual([["s1"]]);
     expect(await screen.findByText("songs list")).toBeInTheDocument();
   });
 
@@ -148,11 +148,11 @@ describe("SongFormPage", () => {
   it("warns that deleting an original song deletes its recording, then returns to Original Songs", async () => {
     mocked.getSong.mockResolvedValue({ ...stored, trackId: "t1" });
     mocked.deleteSong.mockResolvedValue(undefined);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderEdit();
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
     fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("This also deletes its recording."));
+    expect(asked()).toBe('Delete "Stored"?This also deletes its recording. This cannot be undone.Delete songCancel');
+    await answer("Delete song");
     expect(await screen.findByText("original songs list")).toBeInTheDocument();
   });
 
@@ -176,22 +176,39 @@ describe("SongFormPage", () => {
     expect(mocked.getSong).toHaveBeenCalledWith("s1", { fresh: true });
   });
 
-  it("does nothing when the delete is not confirmed", async () => {
+  it("does nothing when the answer to deleting is no", async () => {
     mocked.getSong.mockResolvedValue(stored);
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     renderEdit();
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
-    fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
+    for (const no of waysToSayNo("Cancel")) {
+      fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
+      await no();
+      expect(asked()).toBeNull();
+    }
     expect(mocked.deleteSong).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focus on Delete song after yes, and can't delete twice", async () => {
+    mocked.getSong.mockResolvedValue(stored);
+    mocked.deleteSong.mockReturnValue(later<void>().promise);
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    screen.getByRole("button", { name: "Delete song" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
+    await answer("Delete song");
+    const button = screen.getByRole("button", { name: "Deleting..." });
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(asked()).toBeNull();
   });
 
   it("shows an error when the delete fails", async () => {
     mocked.getSong.mockResolvedValue(stored);
     mocked.deleteSong.mockRejectedValue(new ApiError(500, "Could not delete"));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderEdit();
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
     fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
+    await answer("Delete song");
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not delete");
     expect(screen.queryByText("songs list")).not.toBeInTheDocument();
   });
@@ -224,40 +241,38 @@ describe("SongFormPage", () => {
     }
 
     it("lets you leave without asking when nothing changed", async () => {
-      const confirm = vi.spyOn(window, "confirm");
       const router = await loadEdit();
       await act(() => router.navigate("/songs"));
-      expect(confirm).not.toHaveBeenCalled();
+      expect(asked()).toBeNull();
       expect(await screen.findByText("songs list")).toBeInTheDocument();
     });
 
     it("asks first when changed, and stays if you cancel", async () => {
-      const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
       const router = await loadEdit();
       fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Changed" } });
       await act(() => router.navigate("/songs"));
-      expect(confirm).toHaveBeenCalledWith(UNSAVED_MESSAGE);
+      await answer("Keep editing");
+      expect(asked()).toBeNull();
       expect(screen.getByLabelText("Title")).toHaveValue("Changed");
       expect(screen.queryByText("songs list")).not.toBeInTheDocument();
     });
 
-    it("leaves when you confirm", async () => {
-      vi.spyOn(window, "confirm").mockReturnValue(true);
+    it("leaves when the answer is yes", async () => {
       const router = await loadEdit();
       fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Changed" } });
       await act(() => router.navigate("/songs"));
+      await answer("Leave without saving");
       expect(await screen.findByText("songs list")).toBeInTheDocument();
     });
 
     it("asks first on a new song once something is typed", async () => {
-      const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
       const router = renderForm();
       await act(() => router.navigate("/songs"));
-      expect(confirm).not.toHaveBeenCalled();
+      expect(asked()).toBeNull();
       await act(() => router.navigate("/songs/new"));
       fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Draft" } });
       await act(() => router.navigate("/songs"));
-      expect(confirm).toHaveBeenCalledWith(UNSAVED_MESSAGE);
+      expect(asked()).toContain("Leave without saving?");
     });
 
     it("counts a changed chord box or capo as unsaved, and changing it back as clean", async () => {
@@ -277,24 +292,22 @@ describe("SongFormPage", () => {
     });
 
     it("Save on a changed form goes to the song without asking", async () => {
-      const confirm = vi.spyOn(window, "confirm");
       mocked.updateSong.mockResolvedValue({ ...stored, title: "Changed" });
       await loadEdit();
       fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Changed" } });
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       expect(await screen.findByText("song page")).toBeInTheDocument();
-      expect(confirm).not.toHaveBeenCalled();
+      expect(asked()).toBeNull();
     });
 
-    it("Delete on a changed form goes to the list with only the delete confirmation", async () => {
-      const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    it("Delete on a changed form goes to the list with only the question about deleting", async () => {
       mocked.deleteSong.mockResolvedValue(undefined);
       await loadEdit();
       fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Changed" } });
       fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
+      await answer("Delete song");
+      expect(asked()).toBeNull();
       expect(await screen.findByText("songs list")).toBeInTheDocument();
-      expect(confirm).toHaveBeenCalledTimes(1);
-      expect(confirm).not.toHaveBeenCalledWith(UNSAVED_MESSAGE);
     });
 
     it("sets the browser's leave-page prompt on reload or close only while changed", async () => {
@@ -389,10 +402,9 @@ describe("SongFormPage import while editing", () => {
   });
 
   it("counts as unsaved until saved", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const router = await editAndImport(fromPlaylist);
     await act(() => router.navigate("/songs"));
-    expect(confirm).toHaveBeenCalledWith(UNSAVED_MESSAGE);
+    expect(asked()).toContain("Leave without saving?");
   });
 
   it("leaves everything as it was when the import fails", async () => {
@@ -762,8 +774,8 @@ describe("SongFormPage redesign", () => {
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs");
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New" } });
     expect(screen.getByText("Not saved yet")).toBeInTheDocument();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("link", { name: "Cancel" }));
+    await answer("Leave without saving");
     await waitFor(() => expect(router.state.location.pathname).toBe("/songs"));
   });
 
@@ -933,13 +945,12 @@ describe("SongFormPage chords from an import", () => {
   });
 
   it("leaves without asking when only spaces were added, which count as unsaved but aren't sent", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await edit({});
     type("Title", "Stored ");
     expect(screen.getByText("Not saved yet")).toBeInTheDocument();
     press("Save");
     expect(await screen.findByText("song page")).toBeInTheDocument();
-    expect(confirm).not.toHaveBeenCalled();
+    expect(asked()).toBeNull();
     expect(mocked.updateSong).not.toHaveBeenCalled();
   });
 
@@ -957,10 +968,14 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
 
   async function edit() {
     mocked.getSong.mockImplementation(async (id: string) => ({ ...stored, id, title: id === "s1" ? "Stored" : "Second" }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const router = renderEdit();
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
     return router;
+  }
+
+  async function confirmDelete() {
+    press("Delete song");
+    await answer("Delete song");
   }
 
   it("leaves the page the band member went to alone when a save is done late", async () => {
@@ -970,18 +985,45 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     type("Title", "Mine");
     press("Save");
     await act(() => router.navigate("/tracks"));
+    await answer("Leave without saving");
     await saved.answer(stored);
     expect(router.state.location.pathname).toBe("/tracks");
   });
 
+  it("goes on to the page the band member pressed, when a save is done while it asks", async () => {
+    const saved = later();
+    mocked.updateSong.mockReturnValue(saved.promise);
+    const router = await edit();
+    type("Title", "Mine");
+    press("Save");
+    await act(() => router.navigate("/tracks"));
+    expect(asked()).not.toBeNull();
+    await saved.answer({ ...stored, title: "Mine" });
+    expect(asked()).toBeNull();
+    expect(router.state.location.pathname).toBe("/tracks");
+  });
+
+  it("goes to the list, not to the page pressed, when a delete is done while it asks", async () => {
+    const deleted = later();
+    mocked.deleteSong.mockReturnValue(deleted.promise);
+    const router = await edit();
+    type("Title", "Mine");
+    await confirmDelete();
+    await act(() => router.navigate("/songs/s1"));
+    expect(asked()).not.toBeNull();
+    await deleted.answer(undefined);
+    expect(asked()).toBeNull();
+    expect(router.state.location.pathname).toBe("/songs");
+  });
+
   it("leaves it alone when a new song is added late", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const made = later();
     mocked.createSong.mockReturnValue(made.promise);
     const router = renderForm();
     type("Title", "Mine");
     press("Save");
     await act(() => router.navigate("/tracks"));
+    await answer("Leave without saving");
     await made.answer(stored);
     expect(router.state.location.pathname).toBe("/tracks");
   });
@@ -990,7 +1032,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     const deleted = later();
     mocked.deleteSong.mockReturnValue(deleted.promise);
     const router = await edit();
-    press("Delete song");
+    await confirmDelete();
     await act(() => router.navigate("/tracks"));
     await deleted.answer(undefined);
     expect(router.state.location.pathname).toBe("/tracks");
@@ -1000,7 +1042,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     const deleted = later();
     mocked.deleteSong.mockReturnValue(deleted.promise);
     await edit();
-    press("Delete song");
+    await confirmDelete();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     await deleted.fail(new ApiError(500, "Could not delete"));
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
@@ -1035,7 +1077,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
   ])("says why a delete failed %s", async (_when, error, words) => {
     mocked.deleteSong.mockRejectedValue(error);
     await edit();
-    press("Delete song");
+    await confirmDelete();
     expect((await screen.findByRole("alert")).textContent).toBe(words);
   });
 
@@ -1061,7 +1103,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     type("Link", "https://example.com");
     press("Import");
     expect((await screen.findByText("Couldn't read that page.")).querySelector("button")).toBeNull();
-    press("Delete song");
+    await confirmDelete();
     expect((await screen.findByText("Could not delete")).querySelector("button")).toBeNull();
     expect(screen.getByText(/Someone else changed this song/)).toBeInTheDocument();
     press("Reload");
@@ -1093,7 +1135,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     type("Title", "Mine");
     press("Save");
     await screen.findByRole("button", { name: "Reload" });
-    press("Delete song");
+    await confirmDelete();
     expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
     await deleted.fail(new ApiError(500, "Could not delete"));
     expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
@@ -1106,6 +1148,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     type("Title", "Mine");
     press("Save");
     await act(() => router.navigate("/songs/s2/edit"));
+    await answer("Leave without saving");
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Second"));
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     await saved.fail(conflict());
