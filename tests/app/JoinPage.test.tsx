@@ -234,6 +234,15 @@ describe("logged out", () => {
     await press("Sign up to join");
     expect(title()).toBe("Sign up");
     expect(document.body).toHaveTextContent("You're joining Night Shift.");
+    expect(document.querySelector(".note img")).toHaveAttribute("src", `${LOOK}/photo`);
+  });
+
+  it("shows a letter over the form for a band with no photo", async () => {
+    site.answers[LOOK] = [200, { ...INVITE, hasCover: false }];
+    await openInvite(null);
+    await press("Log in to join");
+    expect(document.querySelector(".note img")).toBeNull();
+    expect(document.querySelector(".note .hq-photo")).toHaveTextContent(/^N$/);
   });
 
   it("logs in at this same address, and takes the press then", async () => {

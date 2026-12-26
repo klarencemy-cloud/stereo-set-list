@@ -173,10 +173,11 @@ function Invite({ code }: { code: string | null }) {
   }
 
   const { invite } = found;
-  if (!person && form) return <WelcomePage invite={{ code: code!, hqName: invite.hqName }} start={form} />;
+  const photo = invite.hasCover ? invitePhotoUrl(code!) : "";
+  if (!person && form) return <WelcomePage invite={{ code: code!, hqName: invite.hqName, photo }} start={form} />;
   return (
     <BoxPage title={`Join ${invite.hqName}?`}>
-      <HqPhoto hq={{ name: invite.hqName, cover: "" }} shape="banner" src={invite.hasCover ? invitePhotoUrl(code!) : ""} />
+      <HqPhoto hq={{ name: invite.hqName, cover: "" }} shape="banner" src={photo} />
       <p className="invited-by">
         <b>{invite.invitedBy ? `${invite.invitedBy} invited you` : "You're invited"}</b>
         <small className="muted">{invite.members === 1 ? "1 member" : `${invite.members} members`}</small>

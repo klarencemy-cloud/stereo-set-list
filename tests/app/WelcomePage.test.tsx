@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 const WRONG = "That email and password don't match. Try again.";
-const INVITE = { code: "K7QM-42XP", hqName: "Stereobloc HQ" };
+const INVITE = { code: "K7QM-42XP", hqName: "Stereobloc HQ", photo: "" };
 const openInvited = (start?: "login" | "signup") =>
   site.open("/join/K7QM-42XP", async () => {
     const { default: WelcomePage } = await import("../../src/app/pages/WelcomePage");
@@ -39,6 +39,30 @@ describe("logging in", () => {
     expect(box("Email")).toHaveValue("alex@example.com");
     expect(box("Password")).toHaveValue("secret-words");
     expect(sendButton()).toBeEnabled();
+  });
+
+  it("brings the message and its button into sight, however far down the form they are", async () => {
+    const scrolled: unknown[] = [];
+    Element.prototype.scrollIntoView = function (how) {
+      scrolled.push([this, how]);
+    };
+    try {
+      site.answers["/api/auth/login"] = [400, { message: WRONG, code: "wrong" }];
+      await site.open("/");
+      typeLogin();
+      expect(scrolled).toEqual([]);
+      await send();
+      expect(scrolled).toEqual([[sendButton(), { block: "nearest" }]]);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
+  it("has a scene that a screen reader skips, and one heading", async () => {
+    await site.open("/");
+    expect(screen.getByText("Your band's gigs, songs and recordings in one place.").closest(".scene")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(document.querySelectorAll('main :is(img, [role="img"])')).toHaveLength(0);
   });
 
   it.each([

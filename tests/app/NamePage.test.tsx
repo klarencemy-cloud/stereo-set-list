@@ -30,6 +30,18 @@ it("saves the name and goes on to the site", async () => {
   expect(screen.queryByText(ASKS)).toBeNull();
 });
 
+it("shows the first letter of the name in the ring while it is typed, and the logo's bolt without one", async () => {
+  await openPage();
+  const ring = () => document.querySelector(".scene .ring-in")!;
+  expect(ring()).toHaveTextContent(/^A$/);
+  type("Display name", "lex");
+  expect(ring()).toHaveTextContent(/^L$/);
+  expect(ring().querySelector(".bolt")).toBeNull();
+  type("Display name", "");
+  expect(ring()).toHaveTextContent(/^$/);
+  expect(ring().querySelector(".bolt")).not.toBeNull();
+});
+
 it("says why it couldn't be saved, and keeps what was typed", async () => {
   await openPage();
   site.answers["PUT /api/me"] = NO_SIGNAL;
