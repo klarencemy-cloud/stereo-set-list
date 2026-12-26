@@ -605,7 +605,7 @@ main.hq-page { padding-top: 16px; }
   .invite > .btn { width: auto; padding-inline: 32px; }
   .invite-copy { grid-template: "link copy-link" "code copy-code" / 1fr 148px; gap: 10px 12px; }
   .invite-copy p { display: flex; align-items: center; min-height: 56px; padding: 12px 16px; border-radius: var(--radius-medium); background: var(--on-blue); }
-  .invite-copy .btn { height: auto; border-radius: 28px; }
+  .invite-copy .btn { border-radius: var(--radius-pill); }
   .invite-link { font-size: var(--size-control); }
   .invite-code { font-size: 30px; }
   .invite-other { justify-content: flex-start; }

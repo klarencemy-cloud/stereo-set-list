@@ -177,3 +177,14 @@ describe("colours", () => {
     expect(styleOf(".bar-end").opacity).toBeUndefined();
   });
 });
+
+describe("corners", () => {
+  it("are written once, as variables", () => {
+    // The chosen side of a switch in Stage's controls is 3px inside the switch: its corners are that much less round.
+    const itsOwn = [".stage-controls .seg > button"];
+    const written = allRules
+      .filter((r) => !r.selectors.every((s) => s === ":root" || itsOwn.includes(s)))
+      .filter((r) => Object.entries(r.declarations).some(([name, value]) => /(radius|corners)$/.test(name) && /\d(px|r?em)\b/.test(value)));
+    expect(written.map((r) => r.selectors.join(", "))).toEqual([]);
+  });
+});
