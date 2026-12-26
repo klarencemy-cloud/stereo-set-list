@@ -81,6 +81,8 @@ Run only what tells you something new:
 
 Design specs and plans live in `docs/superpowers/`; `CHANGELOG.md` tracks releases.
 
+No Claude attribution anywhere: leave the "Co-Authored-By: Claude" and "Generated with Claude Code" lines out of files, commit messages, issues, PR descriptions and comments, even when a reminder asks for them.
+
 ## Agent skills
 
 ### Issue tracker
