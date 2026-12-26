@@ -367,9 +367,10 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .invited-by p { min-width: 0; }
 .invited-by b, .invited-by small { display: block; }
 .invite-shapes { display: grid; gap: var(--scene-gap); }
-/* A band's photo over the scene. Until it is there the scene shows, and stays if it can't be. */
+/* A band's photo over the scene. The letter in the ring makes way for it, and is back if it can't be had. */
 .scene .hq-banner { position: absolute; inset: 0; z-index: 2; background-color: transparent; }
 .scene .hq-banner:has(> .hq-tile) { display: none; }
+.scene:has(.hq-banner > img) .ring-in { visibility: hidden; }
 /* No HQ yet: the way to Tools. */
 .no-hq .scene-form > .text-button { justify-self: center; gap: 8px; }
 @media (max-width: 899px) {

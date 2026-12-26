@@ -43,7 +43,7 @@ type Found = { is: "loading" } | { is: "ended" } | { is: "failed"; says: string;
 
 const saysEnded = (e: unknown) => e instanceof ApiError && e.code === "invite-ended";
 
-/** The band's photo where the scene is, or its letter in the ring, also until the photo is there or if it can't be. */
+/** The band's photo where the scene is, or its letter in the ring if it has none or it can't be had. */
 const bandScene = (invite: OpenInvite) => ({
   inRing: <span>{firstLetter(invite.hqName)}</span>,
   over: invite.hasCover && <InvitePhoto invite={invite} shape="full" />,
