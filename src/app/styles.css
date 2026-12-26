@@ -378,15 +378,14 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
   .scene p { font-size: 24px; }
 }
 /* An HQ that is gone: the last day it can come back, in the ring. */
-.scene .ring-in .until { display: grid; justify-items: center; font-size: max(var(--size-note), calc(var(--ring) * 0.11)); font-weight: 400; line-height: 1; }
-.until b { margin: 3px 0 2px; font-size: calc(var(--ring) * 0.36); font-weight: 600; }
+.scene .ring-in .until { display: grid; justify-items: center; font-size: max(var(--size-note), calc(var(--ring) * 0.11)); font-weight: 400; line-height: 1; padding-bottom: calc(var(--ring) * 0.05); }
+.until b { margin: 3px 0 2px; font-weight: 600; }
 .lost-hq .scene-form p { text-wrap: balance; }
 /* The old address's page has no top bar over it. */
 .scene-page.moved { --topbar-h: 0px; }
 @media (min-width: 900px) { .scene-page.moved { --ring: 300px; } }
 /* A taller scene on a phone, unless it is held sideways. */
 @media (max-width: 899px) and (min-height: 501px) { .scene-page.moved { --ring: 148px; --scene-h: 320px; --crowd-h: 124px; } }
-@media (max-width: 899px) { .scene-page.lost-hq { --ring: 118px; } }
 /* Joining: who invited, over what joining gives. */
 .invited-by { display: flex; align-items: center; gap: 12px; }
 .invited-by > .icon { flex: none; color: var(--accent-ink); }
@@ -407,6 +406,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
   .scene .hq-banner::after { bottom: var(--overlap); }
   /* No HQ yet, and an HQ that is gone, are higher than usual too. */
   .scene-page:is(.no-hq, .lost-hq) { --scene-h: 206px; }
+  .scene-page.lost-hq { --ring: 118px; }
 }
 @media (min-width: 900px) {
   .no-hq .choice-cards .choice { min-height: 104px; padding: 20px; }
