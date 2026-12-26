@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import { failureOf } from "../noSignal";
 import {
@@ -48,7 +48,6 @@ function SongFormFor({ id }: {
   /** Undefined adds one. */
   id: string | undefined;
 }) {
-  const navigate = useNavigate();
   const editing = Boolean(id);
   usePageTitle(editing ? "Edit song" : "Add song");
   // Opened from a song in a gig's setlist: go back there with the gig kept, so Previous/Next still show.
@@ -118,7 +117,7 @@ function SongFormFor({ id }: {
 
   const dirty = form !== null && isUnsaved(form);
   const question = useQuestion();
-  const { allowNavigation, leaveSaved } = useUnsavedChanges(dirty, question.ask);
+  const { leaveAnyway, leaveSaved } = useUnsavedChanges(dirty, question.ask);
   const problems = form ? problemsOf(form) : [];
   const needsTitle = problems.includes("title");
   const wrongTempo = problems.includes("tempo");
@@ -182,8 +181,7 @@ function SongFormFor({ id }: {
         await api.deleteSong(songId);
         if (!here.current) return;
         // Not to a link pressed meanwhile: that can be the deleted song's own page.
-        allowNavigation();
-        navigate(isOriginal ? "/tracks" : "/songs");
+        leaveAnyway(isOriginal ? "/tracks" : "/songs");
         return "leaving";
       },
       explain: (e) => {

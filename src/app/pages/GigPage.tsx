@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { FormEvent } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
 import { cameFromCalendar } from "../calendarPlace";
@@ -42,7 +42,6 @@ import Note, { Said } from "../components/Note";
 
 export default function GigPage() {
   const { id = "" } = useParams();
-  const navigate = useNavigate();
   const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
   // Importing, deleting, or a details form left blank. Load and save errors (and any conflict) are shown's own.
   const [error, setError] = useState("");
@@ -83,7 +82,7 @@ export default function GigPage() {
   const [savingEditsOf, setSavingEditsOf] = useState("");
   const printer = usePrintLyrics();
   const [choosingLyrics, setChoosingLyrics] = useState(false);
-  const printing = usePrintEditor(id, question.ask);
+  const printing = usePrintEditor(id, question);
   // The More menu (a bottom sheet on phones; always showing as a side column on wide screens).
   const [menuOpen, setMenuOpen] = useState(false);
   const [stagePdfOpen, setStagePdfOpen] = useState(false);
@@ -107,7 +106,7 @@ export default function GigPage() {
     (name !== gig.name || date !== gig.date || !sameTimePlace(timePlace, timePlaceOf(gig)));
   // A save shows its change at once, so nothing seems changed until it fails.
   const editsUnsaved = setlistChanged || detailsChanged || savingEditsOf === id;
-  const { allowNavigation } = useUnsavedChanges(
+  const { leaveAnyway } = useUnsavedChanges(
     editsUnsaved || printing.changed,
     question.ask,
     editsUnsaved ? LEAVE : THROW_AWAY_PRINT,
@@ -324,8 +323,7 @@ export default function GigPage() {
       try {
         await api.deleteGig(gigId);
         if (!shown.stillOpen(gigId)) return;
-        allowNavigation();
-        navigate(backTo);
+        leaveAnyway(backTo);
       } catch (e) {
         if (shown.stillOpen(gigId)) setError(messageOf(e, "Could not delete the gig."));
       }
@@ -471,7 +469,7 @@ export default function GigPage() {
             const loaded = await printer.load(() => Promise.all(order.map((sid) => loadSong(sid))), withChords);
             if (!loaded) return;
             setChoosingLyrics(false);
-            printing.open({ kind: "lyrics", file: { kind: "gigLyrics", name }, withChords, songs: loaded });
+            printing.open({ kind: "lyrics", file: { kind: "gigLyrics", name }, withChords, songs: loaded }, id);
           }}
         />
       )}
@@ -577,11 +575,14 @@ export default function GigPage() {
                 type="button"
                 className="action"
                 onClick={() =>
-                  printing.open({
-                    kind: "floor",
-                    file: { kind: "floor", name: gig.name },
-                    titles: ids.map((sid) => byId.get(sid)!.title.toUpperCase()),
-                  })
+                  printing.open(
+                    {
+                      kind: "floor",
+                      file: { kind: "floor", name: gig.name },
+                      titles: ids.map((sid) => byId.get(sid)!.title.toUpperCase()),
+                    },
+                    id,
+                  )
                 }
               >
                 Print setlist

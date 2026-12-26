@@ -95,8 +95,10 @@ function EventFormFor({ id }: {
   const question = useQuestion();
   const { leaveSaved } = useUnsavedChanges(dirty, question.ask);
 
+  const toCalendar = (state: CalendarState) => ["/calendar", { state, replace: true }] as const;
+
   function goBack(state: CalendarState) {
-    navigate("/calendar", { state, replace: true });
+    navigate(...toCalendar(state));
   }
 
   // The form's page stays the way out while nothing of it can show.
@@ -169,7 +171,7 @@ function EventFormFor({ id }: {
       work: async () => {
         const status = await store(boxes);
         if (!here.current) return;
-        leaveSaved("/calendar", { state: { show: boxes.date, status } satisfies CalendarState, replace: true });
+        leaveSaved(...toCalendar({ show: boxes.date, status }));
         return "leaving";
       },
       explain,

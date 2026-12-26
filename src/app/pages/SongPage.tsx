@@ -88,7 +88,7 @@ export default function SongPage() {
   const chords = useShowChords();
   const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
-  const printing = usePrintEditor(id, question.ask);
+  const printing = usePrintEditor(id, question);
   useUnsavedChanges(printing.changed, question.ask, THROW_AWAY_PRINT);
   const [showMetronome, setShowMetronome] = useState(false);
   // For the pill's live dot: the open panel is playing.
@@ -336,7 +336,7 @@ export default function SongPage() {
             const loaded = await printer.load(async () => [current], withChords);
             if (!loaded) return;
             setChoosingPrint(false);
-            printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded });
+            printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded }, id);
           }}
         />
       )}

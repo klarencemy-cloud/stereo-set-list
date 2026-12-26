@@ -17,7 +17,7 @@ interface Props {
   solid?: boolean;
   /**
    * Takes no press at once (`DOUBLE_TAP`): the second tap of a double tap on what opened it would answer it before anyone
-   * has read it.
+   * has read it. Only for questions that close with the answer: an `ActionSheet` stays open while the server works.
    */
   ignoreDoubleTap?: boolean;
   onClose: () => void;
@@ -25,7 +25,7 @@ interface Props {
 }
 
 /** The second tap of a double tap comes within this many milliseconds. */
-export const DOUBLE_TAP = 400;
+const DOUBLE_TAP = 400;
 
 /** A sheet over the page: from the bottom on a phone, in the middle on a computer. Pressing beside it or Escape closes it too. */
 export default function BottomSheet({ title, heading, text, className, solid = false, ignoreDoubleTap = false, onClose, children }: Props) {

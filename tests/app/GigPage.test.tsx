@@ -1882,6 +1882,22 @@ describe("GigPage leaving with unsaved changes", () => {
     expect(screen.queryByRole("dialog", { name: "Print editor" })).toBeNull();
   });
 
+  it("doesn't open a sheet to print over a question, when its songs arrive late, but once that is answered", async () => {
+    const { promise, answer: arrive } = later<object>();
+    mocked.getSong.mockReturnValue(promise);
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Print lyrics" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lyrics only" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    await arrive({ ...songs[0] });
+    expect(asked()).not.toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Print editor" })).toBeNull();
+    await pressEscape();
+    expect(asked()).toBeNull();
+    expect(await screen.findByRole("dialog", { name: "Print editor" })).toBeInTheDocument();
+  });
+
   it("doesn't ask while only a cover photo is being saved", async () => {
     const { promise } = later<never>();
     mocked.uploadCover.mockResolvedValue("c1");

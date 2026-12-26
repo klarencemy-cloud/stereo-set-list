@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { focusIfLost } from "./useFocusOnceGone";
 import { howItWent, useOneAtATime, type Sending, type ToSend } from "./useSend";
 
 export interface ToSendFromPage extends Omit<ToSend, "explain"> {
@@ -65,7 +66,7 @@ export function usePageSend<Part extends string, Sheet>({ waiting = false, still
   useEffect(() => {
     if (hadSheet.current && !open) {
       goTo.current?.()?.focus({ preventScroll: true });
-      if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+      focusIfLost(heading.current);
     }
     goTo.current = undefined;
     hadSheet.current = open !== null;

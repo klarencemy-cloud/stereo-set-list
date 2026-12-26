@@ -287,6 +287,25 @@ describe("TracksPage after a change", () => {
     expect(screen.getByRole("heading", { name: "Original Songs" })).toHaveFocus();
   });
 
+  it("keeps the focus on the page when the second of two deletes is done first", async () => {
+    mocked.listTracks.mockReset().mockResolvedValue([{ ...track }, { ...track, id: "t2", title: "Other Song" }]);
+    const first = later<void>();
+    const second = later<void>();
+    mocked.deleteTrack.mockImplementation((id: string) => (id === "t1" ? first : second).promise);
+    renderPage();
+    for (const title of ["Demo Song", "Other Song"]) {
+      const remove = await screen.findByRole("button", { name: `Delete ${title}` });
+      remove.focus();
+      fireEvent.click(remove);
+      await answer("Delete");
+    }
+    mocked.listTracks.mockResolvedValue([{ ...track }]);
+    await second.answer(undefined);
+    await waitFor(() => expect(screen.queryByText("Other Song")).toBeNull());
+    expect(screen.getByRole("button", { name: "Deleting Demo Song" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Original Songs" })).toHaveFocus());
+  });
+
   it("puts an uploaded recording first, also when the list can't be asked for again", async () => {
     mocked.createTrack.mockResolvedValue({ ...track, id: "t2", title: "Fresh take", uploadedParts: 0 });
     mocked.putTrackPart.mockResolvedValue(undefined);

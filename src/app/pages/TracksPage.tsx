@@ -28,10 +28,10 @@ export default function TracksPage() {
   const { busy: uploading, error: uploadError, send } = useSend();
   const [loadingId, setLoadingId] = useState("");
   const [openingId, setOpeningId] = useState("");
-  const { anyDeleting, isDeleting, whileDeleting } = useDeleting();
+  const { deletingCount, isDeleting, whileDeleting } = useDeleting();
   // A deleted song's row takes its buttons along.
   const heading = useRef<HTMLHeadingElement>(null);
-  useFocusOnceGone(anyDeleting, heading);
+  useFocusOnceGone(deletingCount, heading);
   const [renamingId, setRenamingId] = useState("");
   const [draft, setDraft] = useState("");
   // The upload form opens from Upload recording; it stays open while an upload runs or has failed.

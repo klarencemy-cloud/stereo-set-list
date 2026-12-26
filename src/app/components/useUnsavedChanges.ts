@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useBlocker, useNavigate, type NavigateOptions } from "react-router-dom";
+import { createPath, useBlocker, useNavigate, type NavigateOptions } from "react-router-dom";
 import { LEAVE } from "../questions";
 import type { Question } from "./QuestionSheet";
 import type { Ask } from "./useQuestion";
@@ -39,20 +39,18 @@ export function useUnsavedChanges(when: boolean, ask: Ask, question: Question = 
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [when]);
 
-  /**
-   * Call it just before navigating away on purpose. It covers only the next navigation; after that, the warning is back on.
-   */
-  function allowNavigation() {
+  /** On to `path` without asking, whatever is unsaved. */
+  function leaveAnyway(path: string, options?: NavigateOptions) {
     allowRef.current = true;
+    navigate(path, options);
   }
 
   /** Once the changes are saved: on to `path`, or to another page the user was being asked about going to. */
   function leaveSaved(path: string, options?: NavigateOptions) {
     const { state, location, proceed } = latest.current;
-    if (state === "blocked" && location.pathname !== path) return proceed();
-    allowNavigation();
-    navigate(path, options);
+    if (state === "blocked" && createPath(location) !== path) return proceed();
+    leaveAnyway(path, options);
   }
 
-  return { allowNavigation, leaveSaved };
+  return { leaveAnyway, leaveSaved };
 }

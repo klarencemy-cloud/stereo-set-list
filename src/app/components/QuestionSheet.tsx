@@ -10,14 +10,14 @@ export interface Question {
 }
 
 /**
- * `losesEdits`: "Keep editing" comes first, instead of "Cancel" last. Leaving is often a slip, so there staying is the main
+ * `stayFirst`: "Keep editing" comes first, instead of "Cancel" last. Leaving is often a slip, so there staying is the main
  * button.
  */
 const KINDS = {
-  leave: { losesEdits: true, noLook: "btn primary", yesLook: "btn danger", sideBySide: false },
-  throwAway: { losesEdits: true, noLook: "btn", yesLook: "btn danger full", sideBySide: true },
-  delete: { losesEdits: false, noLook: "btn", yesLook: "btn danger full", sideBySide: false },
-  replace: { losesEdits: false, noLook: "btn", yesLook: "btn primary", sideBySide: false },
+  leave: { stayFirst: true, noLook: "btn primary", yesLook: "btn danger", sideBySide: false },
+  throwAway: { stayFirst: true, noLook: "btn", yesLook: "btn danger full", sideBySide: true },
+  delete: { stayFirst: false, noLook: "btn", yesLook: "btn danger full", sideBySide: false },
+  replace: { stayFirst: false, noLook: "btn", yesLook: "btn primary", sideBySide: false },
 };
 
 /**
@@ -26,7 +26,7 @@ const KINDS = {
  */
 export default function QuestionSheet({ question, onYes, onNo }: { question: Question; onYes: () => void; onNo: () => void }) {
   const { title, text, yes } = question;
-  const { losesEdits, noLook, yesLook, sideBySide } = KINDS[question.kind];
+  const { stayFirst, noLook, yesLook, sideBySide } = KINDS[question.kind];
 
   const yesButton = (
     <button key="yes" type="button" className={yesLook} onClick={onYes}>
@@ -35,10 +35,10 @@ export default function QuestionSheet({ question, onYes, onNo }: { question: Que
   );
   const noButton = (
     <button key="no" type="button" className={noLook} onClick={onNo} data-first-focus>
-      {losesEdits ? "Keep editing" : "Cancel"}
+      {stayFirst ? "Keep editing" : "Cancel"}
     </button>
   );
-  const buttons = losesEdits ? [noButton, yesButton] : [yesButton, noButton];
+  const buttons = stayFirst ? [noButton, yesButton] : [yesButton, noButton];
 
   return (
     <BottomSheet title={title} heading={<h2>{title}</h2>} text={text} className="action-sheet question-sheet" ignoreDoubleTap onClose={onNo}>

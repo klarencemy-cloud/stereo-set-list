@@ -10,10 +10,11 @@ import { answer, asked, pressBeside, pressEscape } from "./question";
 function Probe({ when, words }: { when: boolean; words?: Question }) {
   const [unsaved, setUnsaved] = useState(when);
   const question = useQuestion();
-  const { allowNavigation, leaveSaved } = useUnsavedChanges(unsaved, question.ask, words);
+  const { leaveAnyway, leaveSaved } = useUnsavedChanges(unsaved, question.ask, words);
   return (
     <>
-      <button onClick={allowNavigation}>allow</button>
+      <button onClick={() => leaveAnyway("/before")}>leave anyway</button>
+      <button onClick={() => leaveAnyway("/form?x=1")}>stay anyway</button>
       <button onClick={() => setUnsaved(false)}>saved</button>
       <button onClick={() => leaveSaved("/before", { state: "Saved." })}>leave saved</button>
       <Link to="/other">away</Link>
@@ -130,6 +131,14 @@ describe("useUnsavedChanges", () => {
     expect(router.state.location).toMatchObject({ pathname: "/before", state: "Saved." });
   });
 
+  it("leaveSaved tells pages apart by the whole address", async () => {
+    const router = setup(true);
+    await act(() => router.navigate("/before?x=1"));
+    await act(async () => void fireEvent.click(screen.getByText("leave saved")));
+    expect(asked()).toBeNull();
+    expect(router.state.location).toMatchObject({ pathname: "/before", search: "?x=1" });
+  });
+
   it("asks in the words the page gives it", async () => {
     const words: Question = { kind: "leave", title: "Really?", text: "Gone.", yes: "Go" };
     const router = createMemoryRouter([{ path: "/", element: <Probe when words={words} /> }]);
@@ -138,19 +147,18 @@ describe("useUnsavedChanges", () => {
     expect(asked()).toBe("Really?Gone.Keep editingGo");
   });
 
-  it("allowNavigation lets the next navigation through without asking", async () => {
+  it("leaveAnyway goes without asking, also when it was asking about another page", async () => {
     const router = setup(true);
-    fireEvent.click(screen.getByText("allow"));
     await act(() => router.navigate("/other"));
+    await act(async () => void fireEvent.click(screen.getByText("leave anyway")));
     expect(asked()).toBeNull();
-    expect(screen.getByText("other page")).toBeInTheDocument();
+    expect(screen.getByText("page before")).toBeInTheDocument();
   });
 
-  it("allowNavigation covers only one navigation, then warnings come back", async () => {
+  it("leaveAnyway covers only its own navigation, then warnings come back", async () => {
     const router = setup(true);
-    fireEvent.click(screen.getByText("allow"));
     // Stays on the same page, so the hook (and its allowance) survives.
-    await act(() => router.navigate("/form?x=1"));
+    await act(async () => void fireEvent.click(screen.getByText("stay anyway")));
     expect(asked()).toBeNull();
     expect(router.state.location.search).toBe("?x=1");
 
