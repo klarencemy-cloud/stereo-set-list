@@ -220,11 +220,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .choice-cards .choice > .icon { color: var(--muted); }
 .icon-link { gap: 8px; }
 
-/* Welcomes someone to the HQ they just joined (JoinedNote). In the page's flow, never floating. */
-.joined-note { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--raised); font-weight: 500; overflow-wrap: anywhere; }
-.joined-note:empty { display: none; }
-@media print { .joined-note { display: none; } }
-
 /* The HQ page and Account: cards of rows under small headings. */
 .hq-page, .account-page { overflow-wrap: anywhere; }
 .hq-page h1, .account-page h1 { margin: 0; }
@@ -264,22 +259,15 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
   .hq-columns > * { min-width: 0; }
 }
 
-/* Access was lost while this page is open (AccessBar). It takes its own room above the page and stays in sight as the page scrolls. */
-.access-bar {
-  position: sticky;
-  top: var(--topbar-stays);
-  z-index: 16;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--raised);
-}
-.access-bar p { flex: 1; min-width: 0; margin: 0; font-weight: 500; overflow-wrap: anywhere; }
-.access-bar .btn { flex: none; }
-@media print { .access-bar { display: none; } }
+/* The bars over a page, each with room of its own above it: access was lost while it is open (AccessBar), which stays in
+   sight as the page scrolls, and someone just joined (JoinedNote), which doesn't. */
+.access-bar, .joined-note { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.access-bar { position: sticky; top: var(--topbar-stays); z-index: 16; }
+.joined-note { border-bottom: 1px solid var(--border); background: var(--note-good); }
+.joined-note > .icon { color: var(--good); }
+:is(.access-bar, .joined-note) p { flex: 1; min-width: 0; margin: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+:is(.access-bar, .joined-note) > :is(.icon, .btn) { flex: none; }
+@media print { .access-bar, .joined-note { display: none; } }
 
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
 
@@ -502,7 +490,9 @@ button.list-row:not(:disabled) { cursor: pointer; }
 @media (min-width: 900px) {
   :root { --topbar-h: 64px; --topbar-side: 28px; --menu-stays: 0px; --size-title: 40px; }
   body { padding-bottom: 0; }
-  .access-bar, .joined-note { padding-inline: var(--topbar-side); }
+  .access-bar, .joined-note { padding: 12px var(--topbar-side); }
+  .access-bar { justify-content: center; gap: 24px; }
+  .access-bar p { flex: 0 1 auto; font-size: var(--size-large); }
   .hq-button { --photo: 42px; flex: 0 1 auto; max-width: 340px; font-size: var(--size-subheading); }
   .bottom-nav {
     position: static;
@@ -1931,24 +1921,27 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 .category-preview .cal-item { flex: 1; min-width: 0; }
 @media (min-width: 900px) { .categories-page.page, .event-page.page { max-width: 640px; } }
 
-/* Skeletons (Skeleton.tsx): grey blocks in a loading page's own layout, with a light sweeping across each one.
-   They stay still on a device set to reduce motion. */
-.skeleton { --bone: color-mix(in srgb, var(--text) 12%, transparent); }
-.skeleton .bone { display: block; flex: none; max-width: 100%; border: 0; background: var(--bone); }
+/* Skeletons (Skeleton.tsx): grey shapes in a loading page's own layout, which fade in and out. They stay still on a device
+   set to reduce motion. */
+.skeleton .bone { display: block; flex: none; max-width: 100%; border: 0; background: var(--raised); }
+.skeleton .bone::before, .skeleton .bone::after { content: none; }
 /* :where() lets a real element's class (gig-cover, track-play) keep its own corners. */
 :where(.skeleton .bone) { border-radius: var(--radius-small); }
-.skeleton .sheet-line .bone { position: relative; top: 5px; }
-.skeleton .form-tabs { justify-items: center; align-items: center; min-height: 46px; }
-.skeleton .tool-row { overflow: hidden; padding-bottom: 28px; }
+.skeleton .words { display: inline-block; height: .9em; vertical-align: -.1em; }
+/* As wide as the icon in it, which is drawn narrower. */
+.bone-icon { flex: none; display: flex; justify-content: center; width: 20px; }
+.skeleton .form-tabs { justify-items: center; align-items: center; min-height: 47px; }
+.skeleton .tool-row { overflow: hidden; }
 .skeleton .tool-scroll::after { content: none; }
+.skeleton .event-text.notes { min-height: 96px; }
+/* As the fieldset it stands in for does, it keeps the room under its last box to itself. */
+.skeleton .reference-videos-editor { display: flow-root; }
+.skeleton .event-main { --kind: var(--raised); }
 @media (min-width: 900px) {
   /* Its two halves are the gig page's two columns. */
   .gig-skeleton { display: contents; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton .bone {
-    background: linear-gradient(100deg, var(--bone) 40%, color-mix(in srgb, var(--text) 26%, transparent) 50%, var(--bone) 60%) 0 0 / 300% 100%;
-    animation: bone-shimmer 1.6s linear infinite;
-  }
+  .skeleton .bone { animation: bone-fade 1.4s ease-in-out infinite alternate; }
 }
-@keyframes bone-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes bone-fade { to { opacity: .45; } }

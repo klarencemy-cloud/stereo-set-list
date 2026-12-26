@@ -5,6 +5,7 @@ import { ApiError, api, saysLoggedOut } from "../api";
 import BoxPage from "../components/BoxPage";
 import HqPhoto from "../components/HqPhoto";
 import { Field, SendForm } from "../components/LoginParts";
+import { InviteSkeleton } from "../components/Skeleton";
 import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
 import { useSend } from "../components/useSend";
@@ -163,7 +164,13 @@ function Invite({ code }: { code: string | null }) {
       </BoxPage>
     );
   }
-  if (found.is === "loading" || (already && !sending.busy)) return <main className="page" aria-busy="true" />;
+  if (found.is === "loading" || (already && !sending.busy)) {
+    return (
+      <main className="page box-page" aria-busy="true">
+        <InviteSkeleton />
+      </main>
+    );
+  }
 
   const { invite } = found;
   if (!person && form) return <WelcomePage invite={{ code: code!, hqName: invite.hqName }} start={form} />;

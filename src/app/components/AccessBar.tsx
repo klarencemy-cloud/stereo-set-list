@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { takeChosenHq } from "../hqChoice";
 import { LOGGED_OUT, type Loss, applyLoss, useLoss } from "../me";
+import { InfoIcon } from "./Icons";
 import { stageIsOpen } from "./useStageMode";
 
 /**
@@ -51,7 +52,8 @@ export default function AccessBar() {
     navigate("/");
   }
   return (
-    <div className="access-bar" role="alert">
+    <div className="access-bar deep" role="alert">
+      <InfoIcon />
       <p>{wordsFor(loss)}</p>
       <button type="button" className="btn primary" onClick={moveOn}>
         Continue

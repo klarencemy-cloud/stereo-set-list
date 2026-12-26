@@ -1,79 +1,116 @@
-import { useEffect, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, useEffect, useState } from "react";
+import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
+import { can, type HqSummary } from "../../shared/hq";
+import { monthWeeks } from "../calendarItems";
+import HqPhoto from "./HqPhoto";
 
 /** How long a page waits before showing its skeleton, so a fast load never flashes it. */
 export const SKELETON_DELAY_MS = 200;
 
-/**
- * Grey shapes laid out like the page that is loading. Hidden from screen readers: the shapes say nothing read aloud.
- * The page takes it away as soon as its content (or an error) is there.
- */
-export function Skeleton({ className = "", children }: { className?: string; children: ReactNode }) {
-  const [shown, setShown] = useState(false);
+function useWaitedLong(): boolean {
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setShown(true), SKELETON_DELAY_MS);
+    const timer = setTimeout(() => setWaited(true), SKELETON_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
-  if (!shown) return null;
+  return waited;
+}
+
+/** Shapes for a part of a page. Hidden from screen readers: they say nothing read aloud. */
+function Shapes({ className = "", ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return useWaitedLong() ? <div className={`skeleton ${className}`} aria-hidden="true" {...rest} /> : null;
+}
+
+/**
+ * Shapes laid out like the page that is loading, with "Loading..." for screen readers. The page takes it away as soon as
+ * its content (or an error) is there. The shapes use the page's own elements and classes, with a Bone or Words where the
+ * content goes, so nothing jumps when it comes: tests/browser/loading.test.ts compares the two.
+ */
+export function Skeleton({ className, children }: { className?: string; children: ReactNode }) {
+  const waited = useWaitedLong();
   return (
-    <div className={`skeleton ${className}`} aria-hidden="true" data-testid="skeleton">
-      {children}
-    </div>
+    <>
+      {/* There from the start: a screen reader says what comes into a status. */}
+      <span className="sr-only" role="status">{waited && "Loading..."}</span>
+      <Shapes className={className} data-testid="skeleton">{children}</Shapes>
+    </>
   );
 }
 
 interface BoneProps {
-  /** px, or any CSS width. */
-  w: number | string;
-  h: number;
+  /** px, or any CSS size. Without a width it has that of its class. */
+  w?: number | string;
+  h: number | string;
   /** A real element's class, for its shape and place (e.g. gig-cover). */
   className?: string;
-  style?: CSSProperties;
 }
 
-function Bone({ w, h, className = "", style }: BoneProps) {
-  return <span className={`${className} bone`} style={{ width: w, height: h, ...style }} />;
+function Bone({ w, h, className = "" }: BoneProps) {
+  return <span className={`${className} bone`} style={{ width: w, height: h }} />;
 }
+
+/** Stands in for words, in an element that has them on the page: as high as its letters, on a line as high as its lines. */
+function Words({ w }: { w: number | string }) {
+  return <span className="bone words" style={{ width: w }} />;
+}
+
+// Uneven widths, so the shapes read as titles and lyrics rather than a table. None of them is real content.
+const TITLES = ["52%", "38%", "61%", "45%", "56%", "34%", "48%"];
+const VERSE = ["48%", "72%", "40%", "66%", "52%", "78%"];
 
 function TwoLines({ w }: { w: string }) {
   return (
     <span className="grow">
-      <Bone w={w} h={16} style={{ margin: "3px 0 9px" }} />
-      <Bone w="32%" h={13} style={{ marginBottom: 4 }} />
+      <strong className="block"><Words w={w} /></strong>
+      <span className="block"><Words w="32%" /></span>
     </span>
   );
 }
 
 /** The small arrow at the end of a row, in the 20 px the real one takes. */
-function Chevron() {
-  return <Bone w={8} h={14} style={{ margin: "0 6px" }} />;
-}
+const Chevron = () => <span className="bone-icon"><Bone w={8} h={14} /></span>;
 
-function Field() {
+const KeyBone = () => <Bone w={40} h={29} className="key-chip" />;
+
+/** A row that is one link or button, in the list item it has on the page. */
+function Row({ className = "", children }: { className?: string; children: ReactNode }) {
   return (
-    <div className="field">
-      <Bone w={84} h={15} style={{ margin: "4px 0 8px" }} />
-      <Bone w="100%" h={48} />
+    <div>
+      <div className={`list-row ${className}`}>{children}</div>
     </div>
   );
 }
 
-// Uneven widths, so the shapes read as titles and lyrics rather than a table. None of them is real content.
-const TITLES = ["52%", "38%", "61%", "45%", "56%", "34%", "48%"];
-const LINES = ["22%", "48%", "72%", "40%", "66%", "", "20%", "52%", "78%", "44%", "70%"];
+function Field({ h = 48 }: { h?: number | string }) {
+  return (
+    <div className="field">
+      <Words w={84} />
+      <Bone w="100%" h={h} className="input" />
+    </div>
+  );
+}
+
+function FieldRow() {
+  return (
+    <div className="field-row">
+      <Field />
+      <Field />
+    </div>
+  );
+}
 
 export function GigsSkeleton() {
   return (
     <Skeleton>
       <div className="gigs-section">
-        <Bone w={78} h={18} style={{ margin: "4px 0 14px" }} />
+        <h2 className="section-label"><Words w={76} /></h2>
         <div className="card next-gig">
           <div className="next-gig-main">
             <Bone w="100%" h={140} className="gig-cover wide" />
             <span className="next-gig-text">
-              <Bone w={76} h={22} />
-              <Bone w="60%" h={26} style={{ margin: "2px 0 3px" }} />
-              <Bone w="45%" h={16} style={{ margin: "3px 0" }} />
+              <Bone w={76} h={24} />
+              <h3><Words w="100%" /></h3>
+              <span><Words w="100%" /></span>
             </span>
           </div>
           <div className="next-gig-actions">
@@ -83,14 +120,14 @@ export function GigsSkeleton() {
         </div>
       </div>
       <div className="gigs-section">
-        <Bone w={96} h={18} style={{ margin: "4px 0 14px" }} />
+        <h2 className="section-label"><Words w={96} /></h2>
         <div className="list">
           {TITLES.slice(0, 3).map((w) => (
-            <div key={w} className="list-row">
+            <Row key={w}>
               <Bone w={56} h={56} className="gig-cover" />
               <TwoLines w={w} />
               <Chevron />
-            </div>
+            </Row>
           ))}
         </div>
       </div>
@@ -98,19 +135,44 @@ export function GigsSkeleton() {
   );
 }
 
-export function CalendarSkeleton() {
+/** `month`: the one it will open at, whose number of weeks says how high its days are. */
+export function CalendarSkeleton({ month }: { month: string }) {
+  const weeks = monthWeeks(month).length;
   return (
     <Skeleton>
-      <Bone w="100%" h={54} style={{ margin: "10px 0 14px", borderRadius: "var(--radius-medium)" }} />
-      <Bone w={170} h={22} style={{ margin: "0 0 20px" }} />
-      <div className="cal-weeks" style={{ "--rows": 5 } as CSSProperties}>
-        {Array.from({ length: 35 }, (_, i) => (
-          <span key={i} className="cal-day">
-            <Bone w={16} h={14} className="cal-num" style={{ margin: "5px 0" }} />
-          </span>
-        ))}
+      <div className="cal-tools">
+        <Bone h={52} className="seg cal-switch" />
+        <div className="cal-nav">
+          <h2><Words w={150} /></h2>
+          <Bone w={76} h={44} />
+          <Bone w={44} h={44} />
+          <Bone w={44} h={44} />
+        </div>
+      </div>
+      <div className="cal-month">
+        <div className="cal-weekdays">
+          {Array.from({ length: 7 }, (_, i) => (
+            <span key={i}><Words w={22} /></span>
+          ))}
+        </div>
+        <div className="cal-weeks" style={{ "--rows": weeks } as CSSProperties}>
+          {Array.from({ length: weeks * 7 }, (_, i) => (
+            <span key={i} className="cal-day">
+              <span className="cal-num"><Words w={18} /></span>
+            </span>
+          ))}
+        </div>
       </div>
     </Skeleton>
+  );
+}
+
+function EventRow({ w, end = 0 }: { w: number; end?: number }) {
+  return (
+    <div className="event-row">
+      <Words w={w} />
+      {end > 0 && <Bone w={end} h={44} />}
+    </div>
   );
 }
 
@@ -118,15 +180,26 @@ export function EventFormSkeleton() {
   return (
     <Skeleton>
       <div className="event-main">
-        {[1, 1, 4].map((rows, card) => (
-          <div key={card} className="event-card">
-            {Array.from({ length: rows }, (_, i) => (
-              <div key={i} className="event-row">
-                <Bone w={TITLES[card + i]} h={18} />
-              </div>
-            ))}
-          </div>
-        ))}
+        <div className="event-card">
+          <span className="event-text event-title"><Words w="52%" /></span>
+        </div>
+        <div className="event-card">
+          <EventRow w={76} end={130} />
+        </div>
+        <div className="event-card">
+          <EventRow w={40} end={130} />
+          <EventRow w={56} end={52} />
+          <EventRow w={48} end={76} />
+          <EventRow w={40} end={76} />
+        </div>
+      </div>
+      <span className="section-label"><Words w={72} /></span>
+      <div className="event-card">
+        <span className="event-text"><Words w="45%" /></span>
+      </div>
+      <span className="section-label"><Words w={48} /></span>
+      <div className="event-card">
+        <span className="event-text notes"><Words w="61%" /></span>
       </div>
     </Skeleton>
   );
@@ -136,10 +209,13 @@ export function CategoriesSkeleton() {
   return (
     <Skeleton className="list">
       {TITLES.slice(0, 2).map((w) => (
-        <div key={w} className="list-row category-row">
-          <Bone w={14} h={14} style={{ borderRadius: "50%" }} />
-          <TwoLines w={w} />
-        </div>
+        <Row key={w} className="category-row">
+          <span className="cal-dot bone" />
+          <span className="category-name">
+            <b><Words w={w} /></b>
+            <small><Words w="32%" /></small>
+          </span>
+        </Row>
       ))}
     </Skeleton>
   );
@@ -149,11 +225,11 @@ export function SongsSkeleton() {
   return (
     <Skeleton className="list">
       {TITLES.map((w) => (
-        <div key={w} className="list-row song-row">
+        <Row key={w} className="song-row">
           <TwoLines w={w} />
-          <Bone w={38} h={24} />
+          <KeyBone />
           <Chevron />
-        </div>
+        </Row>
       ))}
     </Skeleton>
   );
@@ -166,7 +242,7 @@ export function TracksSkeleton() {
         <div key={w} className="list-row track-card">
           <Bone w={44} h={44} className="track-play" />
           <span className="grow track-title">
-            <Bone w={w} h={16} />
+            <strong><Words w={w} /></strong>
           </span>
           <span className="icon-btn">
             <Bone w={20} h={20} />
@@ -175,8 +251,8 @@ export function TracksSkeleton() {
             <Bone w={20} h={20} />
           </span>
           <div className="track-menu">
-            <Bone w={78} h={40} />
-            <Bone w={70} h={40} />
+            <Bone w={97} h={44} />
+            <Bone w={84} h={44} />
           </div>
         </div>
       ))}
@@ -191,8 +267,8 @@ export function GigSkeleton() {
         <div className="gig-head">
           <Bone w={84} h={84} className="gig-cover" />
           <div className="grow">
-            <Bone w="70%" h={26} style={{ marginBottom: 10 }} />
-            <Bone w="50%" h={16} />
+            <h1><Words w="70%" /></h1>
+            <p><Words w="50%" /></p>
           </div>
         </div>
         <div className="gig-primary">
@@ -200,55 +276,67 @@ export function GigSkeleton() {
           <Bone w="100%" h={44} />
         </div>
         <div className="setlist-head">
-          <Bone w={72} h={20} />
-          <Bone w={96} h={40} />
+          <h2><Words w={72} /></h2>
+          <Bone w={106} h={44} />
         </div>
         <div className="list">
           {TITLES.map((w) => (
-            <div key={w} className="list-row setlist-row">
+            <Row key={w} className="setlist-row">
               <span className="grow">
                 <span className="setlist-line">
-                  <span className="setlist-num">
-                    <Bone w={14} h={13} style={{ marginLeft: "auto" }} />
-                  </span>
-                  <span className="setlist-title">
-                    <Bone w={w} h={16} />
-                  </span>
-                  <Bone w={38} h={24} />
+                  <span className="setlist-num"><Words w={14} /></span>
+                  <span className="setlist-title"><Words w={w} /></span>
+                  <KeyBone />
                 </span>
               </span>
-            </div>
+            </Row>
           ))}
         </div>
       </div>
+      {/* Gig, Setlist, and Delete gig. */}
       <div className="gig-actions">
-        <Bone w="100%" h={220} />
+        {[3, 4].map((actions) => (
+          <div key={actions} className="action-group">
+            <h2><Words w={70} /></h2>
+            {TITLES.slice(0, actions).map((w) => (
+              <span key={w} className="action"><Words w={w} /></span>
+            ))}
+          </div>
+        ))}
+        <div className="action-group">
+          <span className="action"><Words w="34%" /></span>
+        </div>
       </div>
     </Skeleton>
   );
 }
 
-export function SongSkeleton() {
+/** `fontSize`: the chord sheet's, on this phone. */
+export function SongSkeleton({ fontSize }: { fontSize: number }) {
   return (
     <Skeleton>
-      <Bone w="65%" h={28} style={{ margin: "6px 0 10px" }} />
-      <Bone w="35%" h={16} style={{ marginBottom: 14 }} />
-      <div className="song-info">
-        <Bone w={62} h={27} />
-        <Bone w={70} h={27} />
-      </div>
+      <h1 className="song-title"><Words w="65%" /></h1>
+      <p className="song-by"><Words w="35%" /></p>
+      <p className="song-info">
+        <Bone w={72} h={29} className="key-chip" />
+        <Bone w={76} h={29} className="info-chip" />
+      </p>
       <div className="tool-scroll">
         <div className="tool-row">
-          {[108, 96, 130, 84].map((w) => (
-            <Bone key={w} w={w} h={44} />
+          {[116, 86, 148, 90, 44, 98].map((w) => (
+            <Bone key={w} w={w} h={46} />
           ))}
         </div>
       </div>
-      <div className="sheet sheet-full">
-        {LINES.map((w, i) => (
-          <div key={i} className="sheet-line">
-            {w && <Bone w={w} h={13} />}
-          </div>
+      <p className="transpose-note"><Words w={210} /></p>
+      <div className="sheet sheet-full" style={{ fontSize }}>
+        {[1, 2].map((verse) => (
+          <Fragment key={verse}>
+            <div className="sheet-line sheet-section"><Words w="22%" /></div>
+            {VERSE.map((w) => (
+              <div key={w} className="sheet-line"><Words w={w} /></div>
+            ))}
+          </Fragment>
         ))}
       </div>
     </Skeleton>
@@ -260,28 +348,25 @@ export function SongFormSkeleton() {
     <Skeleton>
       <div className="form-tabs">
         {["Details", "Chords", "Links"].map((tab) => (
-          <Bone key={tab} w={56} h={16} />
+          <Bone key={tab} w={56} h={14} />
         ))}
       </div>
       <div className="song-form-grid">
         <div className="form-panel panel-details active">
           <Field />
           <Field />
-          <div className="field-row">
-            <Field />
-            <Field />
-          </div>
-          <div className="field-row">
-            <Field />
-            <Field />
-          </div>
+          <FieldRow />
+          <FieldRow />
           <p className="danger-zone">
             <Bone w={118} h={44} />
           </p>
         </div>
         <div className="form-panel panel-links">
           <Field />
-          <Field />
+          <div className="field reference-videos-editor">
+            <Words w={118} />
+            <Field />
+          </div>
         </div>
         <div className="form-panel panel-chords">
           <div className="chords-tools">
@@ -296,9 +381,114 @@ export function SongFormSkeleton() {
               <Bone w={90} h={46} />
             </div>
           </div>
-          <Bone w="100%" h={420} />
-          <Bone w="100%" h={420} />
+          <div className="chords-write active">
+            {/* The text box, with the room its line leaves under it. */}
+            <Field h="calc(60vh + 6px)" />
+            <p className="chords-hint"><Words w="50%" /></p>
+          </div>
+          <div className="chords-preview">
+            <h2><Words w={60} /></h2>
+            <Bone h="70vh" className="sheet" />
+          </div>
         </div>
+      </div>
+    </Skeleton>
+  );
+}
+
+/** An HQ's own page: its photo and name are known, and what this person's role shows there. */
+export function HqSkeleton({ hq }: { hq: HqSummary }) {
+  const choices = (["rename", "handOver", "delete"] as const).filter((action) => can(hq.role, action)).length + (hq.role === "owner" ? 0 : 1);
+  return (
+    <>
+      <HqPhoto hq={hq} shape="banner" />
+      <div className="hq-head">
+        <div>
+          <h1>{hq.name}</h1>
+          <Shapes>
+            <p><Words w={90} /></p>
+          </Shapes>
+        </div>
+        {can(hq.role, "changeCover") && (
+          <Shapes className="hq-photo-buttons">
+            <div className="cover-buttons">
+              <Bone w={130} h={44} />
+              {hq.cover && <Bone w={134} h={44} />}
+            </div>
+            <small><Words w={250} /></small>
+          </Shapes>
+        )}
+      </div>
+      <Skeleton className="hq-columns">
+        <section>
+          <h2 className="section-label"><Words w={130} /></h2>
+          <div className="card">
+            <p>
+              <Words w="95%" />
+              <Words w="60%" />
+            </p>
+            <p className="invite-link"><Words w="90%" /></p>
+            <p className="invite-code"><Words w={170} /></p>
+            <div className="actions">
+              <Bone w="40%" h={44} className="btn" />
+              <Bone w="40%" h={44} className="btn" />
+            </div>
+            <div className="invite-other">
+              <Bone w={86} h={44} />
+              <Bone w={100} h={44} />
+            </div>
+          </div>
+        </section>
+        <div>
+          <section>
+            <h2 className="section-label"><Words w={84} /></h2>
+            <div className="card">
+              {TITLES.slice(0, 5).map((w) => (
+                <div key={w} className="choice">
+                  <Bone w={36} h={36} className="choice-icon" />
+                  <span className="choice-text">
+                    <b><Words w={w} /></b>
+                    <small><Words w={56} /></small>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section>
+            <h2 className="section-label"><Words w={76} /></h2>
+            <div className="card">
+              {TITLES.slice(0, choices).map((w) => (
+                <div key={w} className="choice">
+                  <span className="choice-text">
+                    <b className="block"><Words w={w} /></b>
+                    <small><Words w="70%" /></small>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </Skeleton>
+    </>
+  );
+}
+
+export function InviteSkeleton() {
+  return (
+    <Skeleton className="box">
+      <h1><Words w="80%" /></h1>
+      <Bone w="100%" h={140} className="hq-banner" />
+      <p className="invited-by">
+        <b><Words w="55%" /></b>
+        <small><Words w="30%" /></small>
+      </p>
+      <p>
+        <Words w="95%" />
+        <Words w="70%" />
+      </p>
+      <div className="actions">
+        <Bone w="100%" h={44} />
+        <Bone w="100%" h={44} />
       </div>
     </Skeleton>
   );

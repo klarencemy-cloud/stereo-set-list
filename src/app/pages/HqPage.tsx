@@ -9,6 +9,7 @@ import HqPhoto from "../components/HqPhoto";
 import { CopyIcon } from "../components/Icons";
 import { Field, TextButton } from "../components/LoginParts";
 import Outcome from "../components/Outcome";
+import { HqSkeleton } from "../components/Skeleton";
 import { useBoxes } from "../components/useBoxes";
 import { useOnline } from "../components/useOnline";
 import { usePageTitle } from "../components/usePageTitle";
@@ -357,14 +358,16 @@ export default function HqPage() {
 
   if (!hq) {
     return (
-      <main className="page">
-        <h1>{known?.name ?? "HQ"}</h1>
-        {reading.error ? (
-          <Note kind="bad" action={<button type="button" className="btn" onClick={load}>Try again</button>}>
-            {reading.error}
-          </Note>
+      <main className="page hq-page">
+        {known && !reading.error ? (
+          <HqSkeleton hq={known} />
         ) : (
-          <p className="muted">Loading...</p>
+          <>
+            <h1>{known?.name ?? "HQ"}</h1>
+            <Note kind="bad" action={<button type="button" className="btn" onClick={load}>Try again</button>}>
+              {reading.error}
+            </Note>
+          </>
         )}
       </main>
     );

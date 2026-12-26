@@ -200,7 +200,7 @@ export default function SongPage() {
     return (
       <main className="page song-page">
         <div className="page-bar">{backLink}</div>
-        {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <SongSkeleton />}
+        {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <SongSkeleton fontSize={font.size} />}
       </main>
     );
   }
