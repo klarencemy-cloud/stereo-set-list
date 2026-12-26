@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
-import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
 import { findBadButtons } from "./buttons";
 import { button, logIn, newPhone, openChrome, settled } from "./chrome";
 import { findCovered } from "./covered";
@@ -102,6 +102,11 @@ export async function playRecording() {
   await page.waitForSelector(".now-playing");
 }
 
+export async function editSetlist() {
+  await press(button("Edit setlist"));
+  await page.waitForSelector(".save-bar");
+}
+
 export async function leaveSongForm() {
   await page.locator("#song-panel-details input").fill("Another Made Up Title");
   await press('::-p-aria([name="Cancel"][role="link"])');
@@ -111,6 +116,47 @@ export async function changeFloorSheet() {
   await press(".pe-page");
   await page.keyboard.type("Made up");
   await press(button("Close"));
+}
+
+/** What the keyboard moves to with something that stays in sight over it, or over the line around it: from the start of the page down, and from its end up. */
+export async function hiddenFromKeyboard() {
+  return [...(await hiddenOnTheWay(false)), ...(await hiddenOnTheWay(true))];
+}
+
+async function hiddenOnTheWay(backwards: boolean) {
+  await page.evaluate((backwards) => {
+    window.scrollTo(0, backwards ? document.documentElement.scrollHeight : 0);
+    const all = [...document.querySelectorAll<HTMLElement>("main :is(a, button, input, select, textarea)")].filter((el) => el.checkVisibility() && !el.matches(":disabled"));
+    all[backwards ? all.length - 1 : 0].focus();
+  }, backwards);
+  const hidden: string[] = [];
+  let seen = 0;
+  for (let press = 0; press <= 30; press++) {
+    if (press) {
+      if (backwards) await page.keyboard.down("Shift");
+      await page.keyboard.press("Tab");
+      if (backwards) await page.keyboard.up("Shift");
+    }
+    const found = await page.evaluate(() => {
+      const LINE = 5;
+      // A box of many lines can be taller than the room there is: its first lines show.
+      const TALLEST = 120;
+      const at = document.activeElement!;
+      const stays = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && el.checkVisibility());
+      if (!at.closest("main") || stays.some((bar) => bar.contains(at))) return null;
+      const { left, right, top, height } = at.getBoundingClientRect();
+      const bottom = top + Math.min(height, TALLEST);
+      const over = stays.filter((bar) => {
+        const its = bar.getBoundingClientRect();
+        return its.left < right && its.right > left && its.top < bottom + LINE && its.bottom > top - LINE;
+      });
+      return over.map((bar) => `"${at.getAttribute("aria-label") || at.textContent || at.id}" at ${Math.round(top)} is under ${bar.className || bar.tagName}`);
+    });
+    if (found) seen++;
+    hidden.push(...(found ?? []));
+  }
+  expect(seen).toBeGreaterThan(5);
+  return hidden;
 }
 
 /** Every save under `part` finds that a bandmate has saved `theirs` meanwhile. */
