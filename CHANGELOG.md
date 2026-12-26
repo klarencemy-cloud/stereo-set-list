@@ -2,6 +2,15 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: A new look, part 4
+
+### Changed
+
+- **The bar at the top has its new shape and stays in sight while a page scrolls.** It shows the HQ's photo as a circle, its name, and the account button. On a phone held sideways it scrolls away with the page, since there is little room.
+- **The page that's open is marked yellow in the menu**, at the bottom of a phone and in the top bar on a computer.
+- **The menu moves into the top bar at the same width everywhere**, 900 px, where it says "Original Songs" instead of "Originals".
+- **Without an HQ open, the bar shows the bolt**, and Log in is a yellow button.
+
 ## Unreleased: A new look, part 3
 
 ### Changed

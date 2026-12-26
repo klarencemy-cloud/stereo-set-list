@@ -585,7 +585,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .bottom-sheet .choice small { font-size: var(--size-small); line-height: 1.35; }
 .bottom-sheet .choice[aria-current] { background: var(--raised); }
 /* The switcher's photos are its only circles. */
-.hq-list .choice-icon { width: auto; height: auto; margin-inline: 2px; background: none; }
+.hq-list .choice-icon { width: auto; height: auto; background: none; }
 @media (hover: hover) { .choice-list .choice:hover { background: var(--raised); } }
 /* Whom it is about, in place of a title. */
 .bottom-sheet h2.choice { gap: 14px; padding: 0; cursor: default; }

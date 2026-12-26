@@ -81,14 +81,14 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
               <b>{hq.name}</b>
               <small>{hq.deleted ? "Deleted" : ROLE_NAMES[hq.role]}</small>
             </span>
-            {hq.id === open.id && <CheckIcon />}
+            {hq.id === open.id && <CheckIcon size={20} />}
           </button>
         ))}
       </div>
       <div className="choice-list">
-        <ChoiceLink to="/hq/new" icon={<PlusIcon />} title="Create an HQ" onClick={onClose} />
-        <ChoiceLink to="/join" icon={<KeyIcon />} title="Join with a code" onClick={onClose} />
-        <ChoiceLink to="/hq" icon={<PeopleIcon />} title="Members and invite" line={open.name} onClick={onClose} />
+        <ChoiceLink to="/hq/new" icon={<PlusIcon size={20} />} title="Create an HQ" onClick={onClose} />
+        <ChoiceLink to="/join" icon={<KeyIcon size={20} />} title="Join with a code" onClick={onClose} />
+        <ChoiceLink to="/hq" icon={<PeopleIcon size={20} />} title="Members and invite" line={open.name} onClick={onClose} />
       </div>
     </BottomSheet>
   );
@@ -145,7 +145,7 @@ export default function TopBar() {
       ) : (
         <div className="topbar-brand">
           <span className="topbar-logo" role="img" aria-label="Stereobloc">
-            <BoltIcon size={23} />
+            <BoltIcon size={34} />
           </span>
           <span>{SITE_NAME}</span>
         </div>
