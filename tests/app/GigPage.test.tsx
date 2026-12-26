@@ -84,6 +84,14 @@ function renderGig(state?: unknown) {
   return render(<RouterProvider router={router} />);
 }
 
+/** Winter Show (g1), from which the test can go on to Spring Show (g2). */
+function renderTwoGigs() {
+  mocked.getGig.mockImplementation(async (id: string) => ({ ...gig, id, name: id === "g1" ? "Winter Show" : "Spring Show" }));
+  const router = createMemoryRouter([{ path: "/gigs/:id", element: <GigPage /> }], { initialEntries: ["/gigs/g1"] });
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
 beforeEach(() => {
   clearSongCache();
   clearLists();
@@ -754,9 +762,12 @@ describe("GigPage", () => {
       expect(screen.getByRole("button", { name: "Drag Beta" })).toBeInTheDocument();
     }
     cancel();
+    screen.getByRole("button", { name: "Cancel setlist changes" }).focus();
     await answer("Throw away");
     expect(await screen.findByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
     expect(asked()).toBeNull();
+    // Cancel is gone, so the focus goes to what it was above.
+    expect(screen.getAllByRole("heading", { name: "Setlist" })[0]).toHaveFocus();
     expect(mocked.updateGig).not.toHaveBeenCalled();
   });
 
@@ -793,9 +804,7 @@ describe("GigPage", () => {
   });
 
   it("drops the question when another gig opens, so its answer can't land on that one", async () => {
-    mocked.getGig.mockImplementation(async (id: string) => ({ ...gig, id, name: id === "g1" ? "Winter Show" : "Spring Show" }));
-    const router = createMemoryRouter([{ path: "/gigs/:id", element: <GigPage /> }], { initialEntries: ["/gigs/g1"] });
-    render(<RouterProvider router={router} />);
+    const router = renderTwoGigs();
     await screen.findByRole("heading", { name: "Winter Show" });
     fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
     expect(asked()).toContain("Winter Show");
@@ -835,11 +844,9 @@ describe("GigPage", () => {
     expect(screen.getByRole("button", { name: "Deleting..." })).toHaveFocus();
   });
 
-  it("still can't on coming back from another gig, deleted meanwhile", async () => {
-    mocked.getGig.mockImplementation(async (id: string) => ({ ...gig, id, name: id === "g1" ? "Winter Show" : "Spring Show" }));
+  it("can't delete a gig again on coming back to it while its delete is on its way", async () => {
     mocked.deleteGig.mockImplementation(() => later<void>().promise);
-    const router = createMemoryRouter([{ path: "/gigs/:id", element: <GigPage /> }], { initialEntries: ["/gigs/g1"] });
-    render(<RouterProvider router={router} />);
+    const router = renderTwoGigs();
     const deleteIt = async (name: string) => {
       await screen.findByRole("heading", { name });
       fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
@@ -1850,16 +1857,60 @@ describe("GigPage leaving with unsaved changes", () => {
   });
 
   it("closes the print editor on going to another gig", async () => {
-    mocked.getGig.mockImplementation(async (id: string) => ({ ...gig, id, name: id === "g1" ? "Winter Show" : "Spring Show" }));
-    const router = createMemoryRouter([{ path: "/gigs/:id", element: <GigPage /> }], { initialEntries: ["/gigs/g1"] });
-    render(<RouterProvider router={router} />);
+    const router = renderTwoGigs();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     await changePrint();
     await act(() => router.navigate("/gigs/g2"));
-    await answer("Leave without saving");
+    // A sheet to print can't be saved, so the question doesn't say it could be.
+    expect(asked()).toBe("Throw away your changes?Nothing here is saved.Keep editingThrow away");
+    await answer("Throw away");
     await screen.findByRole("heading", { name: "Spring Show" });
     expect(screen.queryByRole("dialog", { name: "Print editor" })).toBeNull();
     expect(asked()).toBeNull();
+  });
+
+  it("doesn't open a sheet to print over another gig, when its songs arrive late", async () => {
+    const { promise, answer: arrive } = later<object>();
+    mocked.getSong.mockReturnValue(promise);
+    const router = renderTwoGigs();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Print lyrics" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lyrics only" }));
+    await act(() => router.navigate("/gigs/g2"));
+    await screen.findByRole("heading", { name: "Spring Show" });
+    await arrive({ ...songs[0] });
+    expect(screen.queryByRole("dialog", { name: "Print editor" })).toBeNull();
+  });
+
+  it("doesn't ask while only a cover photo is being saved", async () => {
+    const { promise } = later<never>();
+    mocked.uploadCover.mockResolvedValue("c1");
+    mocked.updateGig.mockReturnValue(promise);
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    await leave();
+    expect(asked()).toBeNull();
+    expect(screen.getByText("home")).toBeInTheDocument();
+  });
+
+  it("still says that a cover photo failed when setlist changes were thrown away while it was being saved", async () => {
+    const { promise, answer: uploaded } = later<string>();
+    const saving = later<never>();
+    mocked.uploadCover.mockReturnValue(promise);
+    mocked.updateGig.mockReturnValue(saving.promise);
+    await editSetlist();
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(mocked.uploadCover).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+    await uploaded("c1");
+    await answer("Throw away");
+    await saving.fail(new ApiError(500, "The server is down."));
+    expect(screen.getByText("The server is down.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
   });
 
   it("asks one thing at a time when Back is pressed while the page asks", async () => {

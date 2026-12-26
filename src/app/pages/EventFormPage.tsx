@@ -93,7 +93,7 @@ function EventFormFor({ id }: {
 
   const dirty = !!newName?.trim() || JSON.stringify(form) !== JSON.stringify(start);
   const question = useQuestion();
-  const allowNavigation = useUnsavedChanges(dirty, question.ask);
+  const { leaveSaved } = useUnsavedChanges(dirty, question.ask);
 
   function goBack(state: CalendarState) {
     navigate("/calendar", { state, replace: true });
@@ -169,8 +169,7 @@ function EventFormFor({ id }: {
       work: async () => {
         const status = await store(boxes);
         if (!here.current) return;
-        allowNavigation();
-        goBack({ show: boxes.date, status });
+        leaveSaved("/calendar", { state: { show: boxes.date, status } satisfies CalendarState, replace: true });
         return "leaving";
       },
       explain,

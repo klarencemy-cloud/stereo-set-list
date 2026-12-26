@@ -237,24 +237,23 @@ function ManageSheet({ member, role, sending, onRole, onRemove, onClose }: {
   onClose: () => void;
 }) {
   const { makeAdmin, takeAdmin, remove } = choicesFor(role, member);
-  const action = makeAdmin
-    ? { label: "Make admin", onSend: () => onRole("admin") }
+  const choice = makeAdmin
+    ? {
+        text: "Admins can rename and delete the HQ, change its cover photo, remove members and add other admins.",
+        action: { label: "Make admin", onSend: () => onRole("admin") },
+      }
     : takeAdmin
-      ? { label: "Take admin away", quiet: true, onSend: () => onRole("member") }
-      : undefined;
+      ? {
+          text: `If you take admin away, ${member.name} stays in the HQ as a member.`,
+          action: { label: "Take admin away", quiet: true, onSend: () => onRole("member") },
+        }
+      : {};
   return (
     <ActionSheet
       title={member.name}
       heading={<h2 className="choice"><Person member={member} /></h2>}
-      text={
-        makeAdmin
-          ? "Admins can rename and delete the HQ, change its cover photo, remove members and add other admins."
-          : takeAdmin
-            ? `If you take admin away, ${member.name} stays in the HQ as a member.`
-            : undefined
-      }
+      {...choice}
       sending={sending}
-      action={action}
       more={
         remove && (
           <button type="button" className="btn danger" disabled={sending.busy} onClick={onRemove}>

@@ -25,6 +25,7 @@ async function open(path = "/calendar/new", show?: string) {
   const router = createMemoryRouter(
     [
       { path: "/calendar", element: <Calendar /> },
+      { path: "/songs", element: <p>songs</p> },
       { path: "/calendar/new", element: <EventFormPage /> },
       { path: "/calendar/events/:id", element: <EventFormPage /> },
     ],
@@ -111,6 +112,22 @@ describe("a new event", () => {
     const left = await calendar();
     await made.answer([anEvent()]);
     expect(await calendar()).toEqual(left);
+  });
+
+  it.each([
+    ["the page the band member pressed", "/songs", null],
+    ["the calendar, which says so", "/calendar", { show: "2026-12-25", status: "Added on Fri 25 Dec." }],
+  ])("goes on to %s when the save is done while it asks", async (_where, path, state) => {
+    const made = later<unknown>();
+    mocked.createEvents.mockReturnValue(made.promise);
+    const router = await open();
+    await type("Vocals");
+    save();
+    await act(() => router.navigate(path));
+    expect(asked()).not.toBeNull();
+    await made.answer([anEvent({ id: "e2", date: "2026-12-25" })]);
+    expect(asked()).toBeNull();
+    expect(router.state.location).toMatchObject({ pathname: path, state });
   });
 
   it.each([

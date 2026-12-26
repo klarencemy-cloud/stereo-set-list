@@ -4,6 +4,7 @@ import { useState } from "react";
 export function useDeleting() {
   const [ids, setIds] = useState<string[]>([]);
   return {
+    anyDeleting: ids.length > 0,
     isDeleting: (id: string) => ids.includes(id),
     whileDeleting: async (id: string, work: () => Promise<void>) => {
       setIds((now) => [...now, id]);

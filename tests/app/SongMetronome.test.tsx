@@ -186,6 +186,18 @@ describe("SongMetronome", () => {
       expect(asked()).toBeNull();
     });
 
+    it("puts the focus on the metronome once the tempo is replaced and its button is gone", async () => {
+      const { rerender } = render(panel(song));
+      fireEvent.click(screen.getByRole("button", { name: "Faster" }));
+      rerender(panel({ ...song, bpm: 140, updatedAt: "y" }));
+      save()!.focus();
+      fireEvent.click(save()!);
+      await answer("Replace tempo");
+      rerender(panel({ ...song, bpm: 97, updatedAt: "z" }));
+      expect(save()).toBeNull();
+      expect(screen.getByRole("region", { name: "Metronome" })).toHaveFocus();
+    });
+
     it("doesn't ask about the tempo this phone saved itself, or a change to something else", async () => {
       const { rerender } = render(panel(song));
       fireEvent.click(screen.getByRole("button", { name: "Faster" }));

@@ -35,6 +35,7 @@ import { useFontSize } from "../components/useFontSize";
 import { useShownRecord } from "../components/useShownRecord";
 import { useOtherHq } from "../components/useOtherHq";
 import { usePanelFocus } from "../components/usePanelFocus";
+import { THROW_AWAY_PRINT } from "../questions";
 import { useQuestion } from "../components/useQuestion";
 import { useSwipe } from "../components/useSwipe";
 import { useShowChords } from "../components/useShowChords";
@@ -88,7 +89,7 @@ export default function SongPage() {
   const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
   const printing = usePrintEditor(id, question.ask);
-  useUnsavedChanges(printing.changed, question.ask);
+  useUnsavedChanges(printing.changed, question.ask, THROW_AWAY_PRINT);
   const [showMetronome, setShowMetronome] = useState(false);
   // For the pill's live dot: the open panel is playing.
   const [metroPlaying, setMetroPlaying] = useState(false);

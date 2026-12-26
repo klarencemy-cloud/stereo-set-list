@@ -4,8 +4,6 @@ import { Outlet, RouterProvider, createMemoryRouter } from "react-router-dom";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 import PlaylistImport from "../../src/app/components/PlaylistImport";
 import TrackPlayer from "../../src/app/components/TrackPlayer";
-import { useQuestion } from "../../src/app/components/useQuestion";
-import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
 import { clearLists } from "../../src/app/listCache";
 import GigPage from "../../src/app/pages/GigPage";
 import GigsPage from "../../src/app/pages/GigsPage";
@@ -13,6 +11,7 @@ import TracksPage from "../../src/app/pages/TracksPage";
 import { clearSongCache } from "../../src/app/songCache";
 import { MAX_AUDIO_BYTES } from "../../src/shared/types";
 import { later } from "./later";
+import { UnsavedPage } from "./UnsavedPage";
 import { answer as answerQuestion, asked } from "./question";
 
 // Only the network is made up here: what api.ts makes of a bad answer is part of what is tested.
@@ -35,12 +34,6 @@ function slowly(request: string, answer: Answer): () => Promise<void> {
   };
 }
 
-function HalfFilledForm() {
-  const question = useQuestion();
-  useUnsavedChanges(true, question.ask);
-  return <><p>a half-filled form</p>{question.sheet}</>;
-}
-
 function open(at: string) {
   const layout = <NowPlayingProvider hqOpen><Outlet /></NowPlayingProvider>;
   const children = [
@@ -48,7 +41,7 @@ function open(at: string) {
     { path: "/gigs/:id", element: <GigPage /> },
     { path: "/tracks", element: <TracksPage /> },
     { path: "/songs/:id", element: <p>a song page</p> },
-    { path: "/form", element: <HalfFilledForm /> },
+    { path: "/form", element: <UnsavedPage><p>a half-filled form</p></UnsavedPage> },
     { path: "/player", element: <TrackPlayer trackId="t1" /> },
     { path: "/import", element: <PlaylistImport onTicked={() => {}} songs={[]} setlist={[]} /> },
   ];

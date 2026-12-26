@@ -990,6 +990,32 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     expect(router.state.location.pathname).toBe("/tracks");
   });
 
+  it("goes on to the page the band member pressed, when a save is done while it asks", async () => {
+    const saved = later();
+    mocked.updateSong.mockReturnValue(saved.promise);
+    const router = await edit();
+    type("Title", "Mine");
+    press("Save");
+    await act(() => router.navigate("/tracks"));
+    expect(asked()).not.toBeNull();
+    await saved.answer({ ...stored, title: "Mine" });
+    expect(asked()).toBeNull();
+    expect(router.state.location.pathname).toBe("/tracks");
+  });
+
+  it("goes to the list, not to the page pressed, when a delete is done while it asks", async () => {
+    const deleted = later();
+    mocked.deleteSong.mockReturnValue(deleted.promise);
+    const router = await edit();
+    type("Title", "Mine");
+    await confirmDelete();
+    await act(() => router.navigate("/songs/s1"));
+    expect(asked()).not.toBeNull();
+    await deleted.answer(undefined);
+    expect(asked()).toBeNull();
+    expect(router.state.location.pathname).toBe("/songs");
+  });
+
   it("leaves it alone when a new song is added late", async () => {
     const made = later();
     mocked.createSong.mockReturnValue(made.promise);

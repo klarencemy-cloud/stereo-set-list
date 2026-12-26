@@ -4,16 +4,18 @@ import { useState } from "react";
 import { Link, RouterProvider, createMemoryRouter } from "react-router-dom";
 import { useQuestion } from "../../src/app/components/useQuestion";
 import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
+import type { Question } from "../../src/app/components/QuestionSheet";
 import { answer, asked, pressBeside, pressEscape } from "./question";
 
-function Probe({ when }: { when: boolean }) {
+function Probe({ when, words }: { when: boolean; words?: Question }) {
   const [unsaved, setUnsaved] = useState(when);
   const question = useQuestion();
-  const allowNavigation = useUnsavedChanges(unsaved, question.ask);
+  const { allowNavigation, leaveSaved } = useUnsavedChanges(unsaved, question.ask, words);
   return (
     <>
       <button onClick={allowNavigation}>allow</button>
       <button onClick={() => setUnsaved(false)}>saved</button>
+      <button onClick={() => leaveSaved("/before", { state: "Saved." })}>leave saved</button>
       <Link to="/other">away</Link>
       {question.sheet}
     </>
@@ -103,6 +105,37 @@ describe("useUnsavedChanges", () => {
     await act(async () => void fireEvent.click(screen.getByText("saved")));
     expect(router.state.location.search).toBe("?x=1");
     expect(asked()).toBeNull();
+  });
+
+  it("leaveSaved goes where the page wants to go", async () => {
+    const router = setup(true);
+    await act(async () => void fireEvent.click(screen.getByText("leave saved")));
+    expect(asked()).toBeNull();
+    expect(router.state.location).toMatchObject({ pathname: "/before", state: "Saved." });
+  });
+
+  it("leaveSaved goes where the user was being asked about going", async () => {
+    const router = setup(true);
+    await act(() => router.navigate("/other"));
+    await act(async () => void fireEvent.click(screen.getByText("leave saved")));
+    expect(asked()).toBeNull();
+    expect(router.state.location.pathname).toBe("/other");
+  });
+
+  it("leaveSaved keeps what it has to say when both go to the same page", async () => {
+    const router = setup(true);
+    await act(() => router.navigate("/before"));
+    await act(async () => void fireEvent.click(screen.getByText("leave saved")));
+    expect(asked()).toBeNull();
+    expect(router.state.location).toMatchObject({ pathname: "/before", state: "Saved." });
+  });
+
+  it("asks in the words the page gives it", async () => {
+    const words: Question = { kind: "leave", title: "Really?", text: "Gone.", yes: "Go" };
+    const router = createMemoryRouter([{ path: "/", element: <Probe when words={words} /> }]);
+    render(<RouterProvider router={router} />);
+    await act(() => router.navigate("/?x=1"));
+    expect(asked()).toBe("Really?Gone.Keep editingGo");
   });
 
   it("allowNavigation lets the next navigation through without asking", async () => {

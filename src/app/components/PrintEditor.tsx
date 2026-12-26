@@ -8,7 +8,7 @@ import { applyStyle, selectAll, sizeAt, useKeptSelection } from "./richText";
 import type { Align, TextStyle } from "./richText";
 import { usePanelFocus } from "./usePanelFocus";
 import type { Ask } from "./useQuestion";
-import { askToThrowAway } from "../questions";
+import { THROW_AWAY_PRINT } from "../questions";
 
 /** What the print editor opens with: a gig's floor sheet, or lyric sheets for one song or a whole setlist. */
 export type PrintJob =
@@ -99,7 +99,7 @@ export default function PrintEditor({ job, ask, changed, onChanged, onClose }: {
 
   function close() {
     if (!changed) return onClose();
-    askToThrowAway(ask, { what: "your changes", text: "Nothing here is saved.", onYes: onClose });
+    ask({ ...THROW_AWAY_PRINT, onYes: onClose });
   }
 
   return createPortal(

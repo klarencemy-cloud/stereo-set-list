@@ -118,7 +118,7 @@ function SongFormFor({ id }: {
 
   const dirty = form !== null && isUnsaved(form);
   const question = useQuestion();
-  const allowNavigation = useUnsavedChanges(dirty, question.ask);
+  const { allowNavigation, leaveSaved } = useUnsavedChanges(dirty, question.ask);
   const problems = form ? problemsOf(form) : [];
   const needsTitle = problems.includes("title");
   const wrongTempo = problems.includes("tempo");
@@ -127,11 +127,10 @@ function SongFormFor({ id }: {
   const videoLinkLeft = problems.includes("videoLink");
   const canSave = form !== null && problems.length === 0 && !sending.busy;
 
-  /** Goes on to `path`, unless the form was left meanwhile. */
-  function goOn(path: string): "leaving" | void {
+  /** Goes on to the song, unless the form was left meanwhile. */
+  function goToSong(songId: string): "leaving" | void {
     if (!here.current) return;
-    allowNavigation();
-    navigate(path);
+    leaveSaved(songPath(songId, gigId));
     return "leaving";
   }
 
@@ -148,7 +147,7 @@ function SongFormFor({ id }: {
     const changes = changesOf(form);
     if (id && Object.keys(changes).length === 0) {
       // Nothing changed: nothing to save (and nothing that could clash with a bandmate's edit).
-      goOn(songPath(id, gigId));
+      goToSong(id);
       return;
     }
     setConflict(null);
@@ -157,7 +156,7 @@ function SongFormFor({ id }: {
       toDo: "save a song",
       work: async () => {
         const song = id ? await api.updateSong(id, changes, form.loaded?.updatedAt) : await api.createSong(inputOf(form));
-        return goOn(songPath(song.id, gigId));
+        return goToSong(song.id);
       },
       explain,
     });
@@ -181,7 +180,11 @@ function SongFormFor({ id }: {
       toDo: "delete a song",
       work: async () => {
         await api.deleteSong(songId);
-        return goOn(isOriginal ? "/tracks" : "/songs");
+        if (!here.current) return;
+        // Not to a link pressed meanwhile: that can be the deleted song's own page.
+        allowNavigation();
+        navigate(isOriginal ? "/tracks" : "/songs");
+        return "leaving";
       },
       explain: (e) => {
         setDeleting(false);
@@ -354,7 +357,7 @@ function SongFormFor({ id }: {
           )}
           {editing && (
             <p className="danger-zone">
-              <DeleteButton className="btn danger" label="Delete song" deleting={deleting} off={sending.busy} onAsk={askToDeleteSong} />
+              <DeleteButton className="btn danger" label="Delete song" deleting={deleting} blocked={sending.busy} onAsk={askToDeleteSong} />
             </p>
           )}
         </section>

@@ -9,6 +9,7 @@ import type { Track } from "../../shared/types";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useDeleting } from "../components/useDeleting";
+import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useSend } from "../components/useSend";
 import { useNowPlaying } from "../components/NowPlaying";
 import { useQuestion } from "../components/useQuestion";
@@ -27,7 +28,10 @@ export default function TracksPage() {
   const { busy: uploading, error: uploadError, send } = useSend();
   const [loadingId, setLoadingId] = useState("");
   const [openingId, setOpeningId] = useState("");
-  const { isDeleting, whileDeleting } = useDeleting();
+  const { anyDeleting, isDeleting, whileDeleting } = useDeleting();
+  // A deleted song's row takes its buttons along.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFocusOnceGone(anyDeleting, heading);
   const [renamingId, setRenamingId] = useState("");
   const [draft, setDraft] = useState("");
   // The upload form opens from Upload recording; it stays open while an upload runs or has failed.
@@ -147,7 +151,7 @@ export default function TracksPage() {
   return (
     <main className="page tracks-page">
       <div className="row">
-        <h1>Original Songs</h1>
+        <h1 ref={heading} tabIndex={-1}>Original Songs</h1>
         <button
           type="button"
           className={uploadOpen || renaming ? "btn" : "btn primary"}
@@ -277,7 +281,7 @@ export default function TracksPage() {
                   Rename
                 </button>
               )}
-              <DeleteButton className="btn danger" label="Delete" of={t.title} deleting={isDeleting(t.id)} onAsk={() => askToDeleteTrack(t)} />
+              <DeleteButton className="btn danger" label="Delete" what={t.title} deleting={isDeleting(t.id)} onAsk={() => askToDeleteTrack(t)} />
             </div>
           </li>
         ))}

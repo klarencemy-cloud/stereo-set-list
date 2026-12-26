@@ -1,12 +1,11 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { StrictMode, useState } from "react";
+import { StrictMode, useState, type ComponentType } from "react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { HqSummary, Me } from "../../src/shared/hq";
 import { fakeLocation } from "./fakeLocation";
-import { useQuestion } from "../../src/app/components/useQuestion";
-import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
 import { answer as answerQuestion, asked } from "./question";
+import { UnsavedPage } from "./UnsavedPage";
 
 const ME = "stereo-set:me";
 const HQ = "stereo-set:hq";
@@ -68,7 +67,7 @@ async function openPage() {
 }
 
 /** Opens the app at `path`, as main.tsx does. `Form`, when given, is drawn beside it: a page with something unsaved. */
-async function openApp(path = "/", Form?: () => JSX.Element) {
+async function openApp(path = "/", Form?: ComponentType) {
   const app = await openPage();
   const router = createMemoryRouter([{ path: "*", element: <><app.AppRoutes />{Form && <Form />}</> }], { initialEntries: [path] });
   render(<StrictMode><RouterProvider router={router} /></StrictMode>);
@@ -251,13 +250,10 @@ describe("losing access while a page is open", () => {
     answers["/api/me"] = LOGGED_OUT;
     function Form() {
       const [text, setText] = useState("");
-      const question = useQuestion();
-      useUnsavedChanges(text !== "", question.ask);
       return (
-        <>
+        <UnsavedPage unsaved={text !== ""}>
           <input aria-label="Words" value={text} onChange={(e) => setText(e.target.value)} />
-          {question.sheet}
-        </>
+        </UnsavedPage>
       );
     }
     await openApp("/tools", Form);
@@ -327,12 +323,7 @@ describe("losing access while a page is open", () => {
   it("a Continue that was stayed on doesn't turn a later change of the address into a move", async () => {
     keep(A);
     answers["/api/me"] = LOGGED_OUT;
-    function Form() {
-      const question = useQuestion();
-      useUnsavedChanges(true, question.ask);
-      return <>{question.sheet}</>;
-    }
-    const { router } = await openApp("/", Form);
+    const { router } = await openApp("/", UnsavedPage);
     await press("Continue");
     await answerQuestion("Keep editing");
     await act(() => router.navigate("/?q=x"));

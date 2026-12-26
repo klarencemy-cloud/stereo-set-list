@@ -447,8 +447,11 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
 
     // Said yes, and it failed: that answer still counts for their photo.
     mocked.updateGig.mockRejectedValueOnce(noSignal());
+    screen.getByRole("button", { name: "Try again" }).focus();
     tryAgain();
     await answer("Replace photo");
+    // Try again is gone while it tries.
+    expect(screen.getAllByRole("heading", { name: "Setlist" })[0]).toHaveFocus();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v2"));
     await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
     tryAgain();
@@ -487,15 +490,15 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
     rememberGig(gig as Gig);
     const now = Date.now();
     vi.spyOn(Date, "now").mockReturnValue(now + CACHE_TTL_MS + 1);
-    let arrive = () => {};
-    mocked.getGig.mockReturnValue(new Promise((resolve) => (arrive = () => resolve({ ...theirGig, cover: BAND_PHOTO, updatedAt: "v3" }))));
+    const { promise, answer: arrive } = later();
+    mocked.getGig.mockReturnValue(promise);
     mocked.updateGig.mockRejectedValueOnce(conflict());
     await refreshList("songs");
     await openGig();
     pickPhoto("Add photo");
     fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
     tryAgain();
-    await act(async () => arrive());
+    await arrive({ ...theirGig, cover: BAND_PHOTO, updatedAt: "v3" });
     expect(coverShown()).toBe(`/api/hq/h1/covers/${THEIRS}`);
     await answer("Replace photo");
     expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v2");

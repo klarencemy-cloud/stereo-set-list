@@ -6,7 +6,7 @@ interface Props {
   title: string;
   /**
    * For a sheet that asks something: drawn in place of the title and its X. It must show the title too, and the sheet
-   * needs a button that means no. Such a sheet doesn't take a press at once (`DOUBLE_TAP`).
+   * needs a button that means no.
    */
   heading?: ReactNode;
   /** Under the heading, and read out with it as the sheet opens. */
@@ -15,6 +15,11 @@ interface Props {
   className: string;
   /** Hides the page behind it, instead of only darkening it. */
   solid?: boolean;
+  /**
+   * Takes no press at once (`DOUBLE_TAP`): the second tap of a double tap on what opened it would answer it before anyone
+   * has read it.
+   */
+  ignoreDoubleTap?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -23,14 +28,14 @@ interface Props {
 export const DOUBLE_TAP = 400;
 
 /** A sheet over the page: from the bottom on a phone, in the middle on a computer. Pressing beside it or Escape closes it too. */
-export default function BottomSheet({ title, heading, text, className, solid = false, onClose, children }: Props) {
+export default function BottomSheet({ title, heading, text, className, solid = false, ignoreDoubleTap = false, onClose, children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const textId = useId();
   const openedAt = useRef(performance.now());
 
-  // The second tap of a double tap on what opened a question lands on it before anyone has read it. A key press has no `detail`.
-  function ignoreDoubleTap(e: MouseEvent) {
-    if (!heading || e.detail === 0 || performance.now() - openedAt.current > DOUBLE_TAP) return;
+  // A key press has no `detail`.
+  function stopDoubleTap(e: MouseEvent) {
+    if (!ignoreDoubleTap || e.detail === 0 || performance.now() - openedAt.current > DOUBLE_TAP) return;
     e.preventDefault();
     e.stopPropagation();
   }
@@ -38,7 +43,7 @@ export default function BottomSheet({ title, heading, text, className, solid = f
   usePanelFocus(panel, true, onClose);
   return (
     <>
-      <div className={solid ? "sheet-backdrop solid" : "sheet-backdrop"} onClickCapture={ignoreDoubleTap} onClick={onClose} />
+      <div className={solid ? "sheet-backdrop solid" : "sheet-backdrop"} onClickCapture={stopDoubleTap} onClick={onClose} />
       <div
         className={`bottom-sheet ${className}`}
         ref={panel}
@@ -47,7 +52,7 @@ export default function BottomSheet({ title, heading, text, className, solid = f
         aria-label={title}
         aria-describedby={text ? textId : undefined}
         tabIndex={-1}
-        onClickCapture={ignoreDoubleTap}
+        onClickCapture={stopDoubleTap}
       >
         {heading ?? <BottomSheetTitle title={title} onClose={onClose} />}
         {text && <p id={textId}>{text}</p>}

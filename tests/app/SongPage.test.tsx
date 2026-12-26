@@ -725,7 +725,7 @@ describe("SongPage print lyrics", () => {
     await answer("Keep editing");
     expect(editor()).toBeInTheDocument();
     await act(() => router.navigate("/songs/s2"));
-    await answer("Leave without saving");
+    await answer("Throw away");
     await screen.findByText("Other Song");
     expect(screen.queryByRole("dialog", { name: "Print editor" })).toBeNull();
   });

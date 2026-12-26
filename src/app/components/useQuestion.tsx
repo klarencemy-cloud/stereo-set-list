@@ -1,7 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import QuestionSheet, { type Question } from "./QuestionSheet";
+import { useAboutChange } from "./useAboutChange";
 
-/** `onYes` works with what was on the screen when it was asked. */
+/**
+ * `onYes` works with what was on the screen when it was asked. `onNo` isn't called for a question that goes without an
+ * answer: another took its place, or it was taken back or dropped.
+ */
 type Asked = Question & { onYes: () => void; onNo?: () => void };
 
 /**
@@ -16,13 +20,12 @@ export type Ask = (question: Asked) => () => void;
  */
 export function useQuestion(about?: string): { ask: Ask; open: boolean; sheet: ReactNode } {
   const [asked, setAsked] = useState<Asked | null>(null);
-  const [askedAbout, setAskedAbout] = useState(about);
-  if (askedAbout !== about) {
-    setAskedAbout(about);
-    setAsked(null);
-  }
+  /** Makes each question a sheet of its own: it takes the focus and ignores a double tap anew. */
+  const count = useRef(0);
+  useAboutChange(about, () => setAsked(null));
 
   function ask(question: Asked) {
+    count.current++;
     setAsked(question);
     return () => setAsked((now) => (now === question ? null : now));
   }
@@ -36,7 +39,7 @@ export function useQuestion(about?: string): { ask: Ask; open: boolean; sheet: R
     ask,
     open: asked !== null,
     sheet: asked && (
-      <QuestionSheet key={asked.title} question={asked} onNo={() => close(asked.onNo)} onYes={() => close(asked.onYes)} />
+      <QuestionSheet key={count.current} question={asked} onNo={() => close(asked.onNo)} onYes={() => close(asked.onYes)} />
     ),
   };
 }

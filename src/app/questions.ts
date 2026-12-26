@@ -1,14 +1,23 @@
+import type { Question } from "./components/QuestionSheet";
 import type { Ask } from "./components/useQuestion";
+
+export const LEAVE: Question = {
+  kind: "leave",
+  title: "Leave without saving?",
+  text: "You have unsaved changes.",
+  yes: "Leave without saving",
+};
 
 /** Asks before something stored is deleted. */
 export function askToDelete(ask: Ask, { name, text, yes, onYes }: { name: string; text: string; yes: string; onYes: () => void }): void {
   ask({ kind: "delete", title: `Delete "${name}"?`, text, yes, onYes });
 }
 
-/** Asks before changes that are stored nowhere are thrown away. */
-export function askToThrowAway(ask: Ask, { what, text, onYes }: { what: string; text?: string; onYes: () => void }): void {
-  ask({ kind: "throwAway", title: `Throw away ${what}?`, text, yes: "Throw away", onYes });
-}
+const throwAway = (what: string, text?: string): Question => ({ kind: "throwAway", title: `Throw away ${what}?`, text, yes: "Throw away" });
+
+export const THROW_AWAY_SETLIST = throwAway("your changes to the setlist");
+/** For closing the print editor, and for leaving the page under it: a changed sheet can't be saved at all. */
+export const THROW_AWAY_PRINT = throwAway("your changes", "Nothing here is saved.");
 
 /**
  * Runs `onReplace`, which saves something the user chose in place of the value on show, asking first when that value has

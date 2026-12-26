@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
 import { cameFromCalendar } from "../calendarPlace";
-import { askToDelete, askToThrowAway, replaceAfterAsking } from "../questions";
+import { LEAVE, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
 import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -23,6 +23,7 @@ import { peekList, refreshList } from "../listCache";
 import { setlistOf, songIdsOf, songsOver } from "../../shared/setlist";
 import { usePanelFocus } from "../components/usePanelFocus";
 import { usePageTitle } from "../components/usePageTitle";
+import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useQuestion } from "../components/useQuestion";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useShownRecord } from "../components/useShownRecord";
@@ -78,6 +79,8 @@ export default function GigPage() {
   const [playlistCover, setPlaylistCover] = useState("");
   // A picked cover photo whose upload or save failed, for Try again, and the gig's cover it was picked to replace.
   const [unsavedPhoto, setUnsavedPhoto] = useState<{ photo: Blob; over: string } | null>(null);
+  /** The gig whose setlist or details are being saved: not its cover photo. */
+  const [savingEditsOf, setSavingEditsOf] = useState("");
   const printer = usePrintLyrics();
   const [choosingLyrics, setChoosingLyrics] = useState(false);
   const printing = usePrintEditor(id, question.ask);
@@ -103,8 +106,15 @@ export default function GigPage() {
     gig !== null &&
     (name !== gig.name || date !== gig.date || !sameTimePlace(timePlace, timePlaceOf(gig)));
   // A save shows its change at once, so nothing seems changed until it fails.
-  const saveOnItsWay = shown.saving && (draft !== null || editingDetails);
-  const allowNavigation = useUnsavedChanges(setlistChanged || detailsChanged || saveOnItsWay || printing.changed, question.ask);
+  const editsUnsaved = setlistChanged || detailsChanged || savingEditsOf === id;
+  const { allowNavigation } = useUnsavedChanges(
+    editsUnsaved || printing.changed,
+    question.ask,
+    editsUnsaved ? LEAVE : THROW_AWAY_PRINT,
+  );
+  const setlistHeading = useRef<HTMLHeadingElement>(null);
+  useFocusOnceGone(editing, setlistHeading);
+  useFocusOnceGone(unsavedPhoto !== null, setlistHeading);
 
   const fromCalendar = cameFromCalendar(useLocation().state);
   const backTo = fromCalendar ? "/calendar" : "/";
@@ -145,7 +155,8 @@ export default function GigPage() {
 
   /**
    * What every Cancel ends with: any message goes, and a bandmate's version takes over if there is one. Cancel is off
-   * while a save runs: a failure answering after it would bring the message, and the old gig, back.
+   * while a save runs: a failure answering after it would bring the message, and the old gig, back. A cover photo's save
+   * can have begun while Cancel asked: its failure is still to be said.
    */
   function finishCancel() {
     setError("");
@@ -160,6 +171,15 @@ export default function GigPage() {
     finishCancel();
   }
 
+  async function saveEdits(patch: Partial<GigInput>, failMessage: string): Promise<boolean> {
+    setSavingEditsOf(id);
+    try {
+      return await shown.save(patch, failMessage);
+    } finally {
+      setSavingEditsOf((now) => (now === id ? "" : now));
+    }
+  }
+
   /** Saves the edited setlist; the editor (and the draft) stay until the save went through. */
   async function saveSetlist() {
     if (shown.saving) return;
@@ -168,7 +188,7 @@ export default function GigPage() {
       return;
     }
     setError("");
-    if (await shown.save({ setlist: draft! }, "Could not save the setlist.")) {
+    if (await saveEdits({ setlist: draft! }, "Could not save the setlist.")) {
       setDraft(null);
       setEditing(false);
     }
@@ -176,7 +196,7 @@ export default function GigPage() {
 
   function cancelEditing() {
     if (!setlistChanged) return closeEditor();
-    askToThrowAway(question.ask, { what: "your changes to the setlist", onYes: closeEditor });
+    question.ask({ ...THROW_AWAY_SETLIST, onYes: closeEditor });
   }
 
   function cancelImport() {
@@ -282,7 +302,7 @@ export default function GigPage() {
     }
     setError("");
     // The form stays open, with what was typed, until the save went through.
-    if (await shown.save({ name: name.trim(), date, ...timePlace }, "Could not save the gig.")) setEditingDetails(false);
+    if (await saveEdits({ name: name.trim(), date, ...timePlace }, "Could not save the gig.")) setEditingDetails(false);
   }
 
   /** Reload after a conflict: the bandmate's gig replaces the form too. */
@@ -393,7 +413,7 @@ export default function GigPage() {
             Cancel
           </button>
         )}
-        <h2>{editing ? "Edit setlist" : "Setlist"}</h2>
+        <h2 ref={setlistHeading} tabIndex={-1}>{editing ? "Edit setlist" : "Setlist"}</h2>
         {editing ? (
           <button
             type="button"

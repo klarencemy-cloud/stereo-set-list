@@ -11,7 +11,7 @@ export interface Question {
 
 /**
  * `losesEdits`: "Keep editing" comes first, instead of "Cancel" last. Leaving is often a slip, so there staying is the main
- * button. Throwing away was chosen with a button that says so: its two answers weigh the same, and stand side by side.
+ * button.
  */
 const KINDS = {
   leave: { losesEdits: true, noLook: "btn primary", yesLook: "btn danger", sideBySide: false },
@@ -28,18 +28,20 @@ export default function QuestionSheet({ question, onYes, onNo }: { question: Que
   const { title, text, yes } = question;
   const { losesEdits, noLook, yesLook, sideBySide } = KINDS[question.kind];
 
-  const buttons = [
+  const yesButton = (
     <button key="yes" type="button" className={yesLook} onClick={onYes}>
       {yes}
-    </button>,
+    </button>
+  );
+  const noButton = (
     <button key="no" type="button" className={noLook} onClick={onNo} data-first-focus>
       {losesEdits ? "Keep editing" : "Cancel"}
-    </button>,
-  ];
-  if (losesEdits) buttons.reverse();
+    </button>
+  );
+  const buttons = losesEdits ? [noButton, yesButton] : [yesButton, noButton];
 
   return (
-    <BottomSheet title={title} heading={<h2>{title}</h2>} text={text} className="action-sheet question-sheet" onClose={onNo}>
+    <BottomSheet title={title} heading={<h2>{title}</h2>} text={text} className="action-sheet question-sheet" ignoreDoubleTap onClose={onNo}>
       {sideBySide ? <div className="row">{buttons}</div> : buttons}
     </BottomSheet>
   );

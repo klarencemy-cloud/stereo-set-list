@@ -3,10 +3,10 @@ interface Props {
   /** What it says while nothing is being deleted. */
   label: string;
   /** What it deletes, for a screen reader, where several stand on one page. */
-  of?: string;
+  what?: string;
   deleting: boolean;
   /** Can't be pressed: also while something else is on its way. */
-  off?: boolean;
+  blocked?: boolean;
   onAsk: () => void;
 }
 
@@ -14,14 +14,14 @@ interface Props {
  * Asks before it deletes. Never `disabled`: the focus comes back to it as its question closes, and a disabled button
  * would lose it.
  */
-export default function DeleteButton({ className, label, of, deleting, off = deleting, onAsk }: Props) {
+export default function DeleteButton({ className, label, what, deleting, blocked = deleting, onAsk }: Props) {
   return (
     <button
       type="button"
       className={className}
-      aria-disabled={off || undefined}
-      aria-label={of && `${deleting ? "Deleting" : label} ${of}`}
-      onClick={() => off || onAsk()}
+      aria-disabled={blocked || undefined}
+      aria-label={what && `${deleting ? "Deleting" : label} ${what}`}
+      onClick={() => blocked || onAsk()}
     >
       {deleting ? "Deleting..." : label}
     </button>

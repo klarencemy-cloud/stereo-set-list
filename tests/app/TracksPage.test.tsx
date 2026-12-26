@@ -275,12 +275,16 @@ describe("TracksPage after a change", () => {
   it("takes a deleted recording away, also when the list can't be asked for again", async () => {
     mocked.deleteTrack.mockResolvedValue(undefined);
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
+    const remove = await screen.findByRole("button", { name: "Delete Demo Song" });
+    remove.focus();
+    fireEvent.click(remove);
     await answer("Delete");
     expect(mocked.deleteTrack.mock.calls).toEqual([["t1"]]);
     await waitFor(() => expect(mocked.listTracks).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Demo Song")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+    // The button that asked went with it.
+    expect(screen.getByRole("heading", { name: "Original Songs" })).toHaveFocus();
   });
 
   it("puts an uploaded recording first, also when the list can't be asked for again", async () => {

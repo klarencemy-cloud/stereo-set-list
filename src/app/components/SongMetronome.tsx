@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { songTempo } from "../../shared/song";
 import type { Song } from "../../shared/types";
 import { replaceAfterAsking } from "../questions";
 import { useMetronome } from "../metronome/useMetronome";
 import { DEFAULT_TEMPO, MetronomeControls, mergeTempo, type Tempo } from "./Metronome";
+import { useFocusOnceGone } from "./useFocusOnceGone";
 import type { Ask } from "./useQuestion";
 
 interface Props {
@@ -61,9 +62,11 @@ function SongMetronomePanel({ song, ask, onSaveTempo, saving, onRunning }: Props
   }
 
   const differs = chosen && (tempo.bpm !== songT.bpm || tempo.beatsPerBar !== songT.beatsPerBar);
+  const panel = useRef<HTMLElement>(null);
+  useFocusOnceGone(differs, panel);
 
   return (
-    <section className="tool song-metronome" aria-label="Metronome">
+    <section ref={panel} tabIndex={-1} className="tool song-metronome" aria-label="Metronome">
       <MetronomeControls tempo={tempo} onChange={change} metro={metro} quiet />
       {differs && (
         <p className="actions">
