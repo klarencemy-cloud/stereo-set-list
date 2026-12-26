@@ -109,8 +109,10 @@ describe("ErrorBoundary", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(document.title).toBe("Something went wrong · Stereo Set");
     fireEvent.click(screen.getByRole("link", { name: "Gigs" }));
     expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
+    expect(document.title).toBe("Gigs · Stereo Set");
   });
 
   it("Reload calls the reload handler", () => {
@@ -331,6 +333,8 @@ describe("which page opens", () => {
     expect(container.querySelector("main")).toBe(page);
   });
 
+  const joinLink = () => screen.getByRole("link", { name: "Join with a code" });
+
   describe("the remembered HQ is gone", () => {
     const lost = () => localStorage.setItem("stereo-set:hq-lost", JSON.stringify({ id: "h1", name: "Stereobloc HQ" }));
 
@@ -341,7 +345,8 @@ describe("which page opens", () => {
       expect(menu()).toBeNull();
       expect(bandRequests()).toEqual([]);
       expect(remembered()).toBe("h1");
-      expect(screen.getByRole("link", { name: "Join with a code" })).toHaveAttribute("href", "/join");
+      expect(joinLink()).toHaveAttribute("href", "/join");
+      expect(joinLink()).not.toHaveClass("primary");
       await press("Go to another HQ");
       expect(remembered()).toBe("h2");
       expect(loads).toEqual(["/"]);
@@ -352,6 +357,7 @@ describe("which page opens", () => {
       await visit("/", me, "h1");
       expect(title()).toBe("You're no longer in Stereobloc HQ");
       expect(goTo()).toBeNull();
+      expect(joinLink()).toHaveClass("primary");
     });
 
     it("doesn't give it another HQ's name", async () => {
@@ -420,7 +426,9 @@ describe("which page opens", () => {
     it.each([[true], [false]])("leads to a code when there is no other HQ (can be brought back: %s)", async (canRestore) => {
       await visit("/", alex(deleted(h1, canRestore), deleted(h2)), "h1");
       expect(goTo()).toBeNull();
-      expect(screen.getByRole("link", { name: "Join with a code" })).toHaveAttribute("href", "/join");
+      expect(joinLink()).toHaveAttribute("href", "/join");
+      // The main button only when there is no Bring it back to be it.
+      expect(joinLink().classList.contains("primary")).toBe(!canRestore);
     });
 
     it("offers no code beside another HQ", async () => {
