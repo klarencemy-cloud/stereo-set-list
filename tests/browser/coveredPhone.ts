@@ -1,0 +1,124 @@
+import type { Browser, BrowserContext, Page } from "puppeteer-core";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
+import { findBadButtons } from "./buttons";
+import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+import { findCovered } from "./covered";
+import { PERSON, startApp } from "./server";
+
+export const STATUS = "Added 13 events, up to 19 March.";
+
+export let app: Awaited<ReturnType<typeof startApp>>;
+let browser: Browser;
+let context: BrowserContext;
+export let page: Page;
+
+/** Gives each test in the file that calls this a phone of its own, as `page`, on one app and one Chrome for the whole file. */
+export function usePhone() {
+  beforeAll(async () => {
+    app = await startApp();
+    browser = await openChrome();
+  });
+  afterAll(async () => {
+    await browser?.close();
+    app?.stop();
+  });
+  beforeEach(async () => {
+    ({ context, page } = await newPhone(browser));
+    await logIn(page);
+    // No offline copies: every page comes from this run's build.
+    await page.evaluateOnNewDocument(() => void Reflect.deleteProperty(Navigator.prototype, "serviceWorker"));
+  });
+  afterEach(() => {
+    app.answerMe(PERSON);
+    app.answerHq({});
+    return context.close();
+  });
+}
+
+/** A path is a function where it is only known once the app has started. */
+export type Path = string | (() => string);
+export const open = (path: Path) => page.goto(app.url + (typeof path === "string" ? path : path()));
+export const press = (selector: string) => page.locator(selector).click();
+
+export async function look(within?: string) {
+  await settled(page);
+  return page.evaluate(findCovered, within);
+}
+
+/** A name someone else chose can be too long for a button. */
+export const badButtons = (within: string) => page.evaluate(findBadButtons, within);
+
+/** Where an open sheet is: from the bottom on a phone, in the middle on a computer, and never past the screen. */
+export const placeOf = (sheet: string) =>
+  page.$eval(sheet, (el) => {
+    const { left, right, top, bottom, width } = el.getBoundingClientRect();
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+    if (top < 0 || left < 0 || right > innerWidth || bottom > innerHeight + 1) return "past the screen";
+    if (near(bottom, innerHeight) && near(width, innerWidth)) return "from the bottom";
+    return near(left + right, innerWidth) && near(top + bottom, innerHeight) ? `in the middle, ${width} px wide` : `at ${left}, ${top}`;
+  });
+
+/** The least room between two things under each other in a sheet. */
+export const smallestGap = (sheet: string) =>
+  page.$eval(sheet, (el) => {
+    const parts = [...el.querySelectorAll(":scope > :not(form), :scope > form > *")].map((part) => part.getBoundingClientRect()).filter(({ height }) => height > 0);
+    return Math.min(...parts.slice(1).map(({ top }, i) => top - parts[i].bottom));
+  });
+
+/** How much of the screen the top bar takes while the page scrolls: none on a phone on its side, where it scrolls away. */
+export const barStays = () => page.$eval(".topbar", (bar) => (getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0));
+
+/** Opens the calendar with something just done, as the event form does after saving. */
+export async function sayOnCalendar() {
+  await page.evaluate((status) => {
+    history.pushState({ usr: { status }, key: "made-up", idx: 1 }, "", "/calendar");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }, STATUS);
+  await page.waitForSelector(`::-p-text(${STATUS})`);
+}
+
+/** How far the page can be moved sideways, which it never should. */
+export const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+export const [{ name: LONG_NAME }] = PERSON.hqs;
+export const SWITCHER = button(`${LONG_NAME}. Switch HQ`);
+
+export async function openGigSong() {
+  await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
+  await press(`.setlist-row[href="/songs/${app.songIds[0]}?gig=${app.gigId}"]`);
+  await page.waitForSelector(".song-bar .bar-next-title");
+}
+
+export const LAST_RECORDING = button("Play Made Up Recording 8");
+export const recordingsShown = () => page.waitForSelector(LAST_RECORDING);
+
+export async function openList() {
+  await press(button("List"));
+  await page.waitForSelector(".cal-list");
+}
+
+export async function playRecording() {
+  await open("/tracks");
+  await press(button("Play Made Up Recording 1"));
+  await page.waitForSelector(".now-playing");
+}
+
+export async function leaveSongForm() {
+  await page.locator("#song-panel-details input").fill("Another Made Up Title");
+  await press('::-p-aria([name="Cancel"][role="link"])');
+}
+
+export async function changeFloorSheet() {
+  await press(".pe-page");
+  await page.keyboard.type("Made up");
+  await press(button("Close"));
+}
+
+/** Every save under `part` finds that a bandmate has saved `theirs` meanwhile. */
+export async function bandmateSaved(part: string, theirs: object) {
+  await page.setRequestInterception(true);
+  page.on("request", async (request) => {
+    if (request.method() === "GET" || !request.url().includes(part)) return void request.continue();
+    const current = { ...(await (await fetch(request.url())).json()), ...theirs, updatedAt: "2099-01-01T00:00:00.000Z" };
+    await request.respond({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "Someone else changed this.", current }) });
+  });
+}

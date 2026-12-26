@@ -19,13 +19,15 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Opens the built app in the Chrome that GitHub's machines come with: in light and in dark, at the same time.
+  # Opens the built app in the Chrome that GitHub's machines come with: in light and in dark, each in two
+  # halves, all at the same time.
   chrome-checks:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         look: [light, dark]
+        half: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,9 +35,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run check:covered -- --project ${{ matrix.look }}
+      - run: npm run check:covered -- --project ${{ matrix.look }} --shard ${{ matrix.half }}/2
 
-  # The rule for merging into main asks for a check with this name. It runs even when a half failed: GitHub counts a
+  # The rule for merging into main asks for a check with this name. It runs even when one of them failed: GitHub counts a
   # skipped check as passed.
   nothing-covered:
     needs: chrome-checks
