@@ -576,7 +576,7 @@ main.hq-page { padding-top: 16px; }
 .hq-columns .list { margin: 0; }
 .member { cursor: default; }
 .member .btn { flex: none; min-width: 88px; }
-.member .choice-icon { width: 46px; height: 46px; font-weight: 600; }
+:is(.member, label.choice) .choice-icon { width: 46px; height: 46px; font-weight: 600; }
 .invite { --apart: 12px; margin-top: 20px; padding: 16px; border-radius: var(--radius-card); }
 .invite h2 { margin: 0; }
 .invite > p, .invite > .btn, .invite .note { margin: var(--apart) 0 0; }
