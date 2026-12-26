@@ -74,8 +74,8 @@ export async function holdAnswers(page: Page, { only = /./, from = (): boolean =
   return release;
 }
 
-/** Finds a button by the name a screen reader says. */
-export const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
+/** Finds a button, or a link, by the name a screen reader says. */
+export const button = (name: string, role: "button" | "link" = "button") => `::-p-aria([name="${name}"][role="${role}"])`;
 
 /** On stage: opens Stage tools, where the screen isn't so wide that they are in the bar. */
 export async function openStageTools(page: Page) {

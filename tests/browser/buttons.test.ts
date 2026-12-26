@@ -89,8 +89,8 @@ const gig = () => `/gigs/${app.gigId}`;
 /** The calendar's grid and the song bar each have a piece of the redesign of their own. */
 const LATER = ".cal-weeks, .song-bar";
 
-// `shows`: a button (or a link, by `role`) that is there once the page is, so nothing passes on a page that is still empty. `me`: who is logged
-// in, null for nobody.
+// `shows`: a button (or a link, by `role`) that is there once the page is, so nothing passes on a page that is still
+// empty. `me`: who is logged in, null for nobody.
 it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me | null; shows: string; role?: "link" }>([
   { what: "Gigs", path: () => "/", shows: "Show past gigs" },
   { what: "a new gig", path: () => "/", opens: () => press("New gig"), shows: "Create gig" },
@@ -152,13 +152,13 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me
   { what: "Switch HQ", path: () => "/hq", opens: () => press(`${PERSON.hqs[0].name}. Switch HQ`), shows: "Close" },
   { what: "the HQ page", path: () => "/hq", shows: "New invite" },
   { what: "Account", path: () => "/account", shows: "Delete account" },
-])("every button holds its icon and words on a phone, on $what", async ({ path, opens, me = PERSON, shows, role = "button" }) => {
+])("every button holds its icon and words on a phone, on $what", async ({ path, opens, me = PERSON, shows, role = "button" as const }) => {
   app.answerMe(me);
   // Nothing kept on this phone about who was logged in before.
   if (me !== PERSON) await page.evaluateOnNewDocument(() => localStorage.clear());
   await open(path());
   await opens?.();
-  await page.waitForSelector(`::-p-aria([name="${shows}"][role="${role}"])`);
+  await page.waitForSelector(button(shows, role));
   expect(await badButtons()).toEqual([]);
   expect(await page.evaluate(findSmall, LATER)).toEqual([]);
   expect(await page.evaluate(findSecondYellow)).toEqual([]);
