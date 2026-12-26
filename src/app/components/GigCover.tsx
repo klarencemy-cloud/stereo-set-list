@@ -9,7 +9,8 @@ export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gi
 
 /**
  * A gig cover photo as a square of `size` px, cropped to fit, or a banner that tall (`wide`). With no photo, or one that
- * can't load (offline and not saved on this phone), it shows the band's own, then its HQ's first letter.
+ * can't load (offline and not saved on this phone), it shows the band's own, then its HQ's first letter. A banner shows
+ * the letter while its first photo loads too.
  */
 export function GigCover({ src, size, wide = false }: { src: string; size: number; wide?: boolean }) {
   const hq = useOpenHq();

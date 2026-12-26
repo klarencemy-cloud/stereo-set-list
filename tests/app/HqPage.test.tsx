@@ -409,6 +409,30 @@ describe("the band cover photo", () => {
     expect(document.querySelector("main .hq-banner img")).toBeNull();
   });
 
+  it("keeps the picked photo in sight until the saved one is there, or can't be had", async () => {
+    const banner = () => document.querySelector<HTMLElement>("main .hq-banner")!;
+    const arrive = () => fireEvent.load(banner().querySelector("img")!);
+    const revoked: string[] = [];
+    URL.revokeObjectURL = (url) => void revoked.push(url);
+    await openHq(hqAs("admin"));
+    site.answers["/api/hq/h1/covers"] = [201, { id: "c1" }];
+    const { waits, answer } = later();
+    site.answers["PUT /api/hq/h1"] = waits;
+    await pick();
+    arrive();
+    await answer(200, hqAs("admin", { cover: "c1" }));
+    expect(said()).toBe("Photo saved");
+    expect(banner().style.backgroundImage).toContain("blob:1");
+    expect(revoked).toEqual([]);
+    arrive();
+    expect(banner().style.backgroundImage).toContain("/api/hq/h1/covers/c1");
+
+    site.answers["PUT /api/hq/h1"] = [200, hqAs("admin", { cover: "c2" })];
+    await pick("Change photo");
+    fireEvent.error(banner().querySelector("img")!);
+    expect(banner().textContent).toBe("S");
+  });
+
   it("a photo that can't be sent leaves the old one, and says so", async () => {
     await openHq(hqAs("admin", { cover: "c0" }));
     site.answers["/api/hq/h1/covers"] = NO_SIGNAL;

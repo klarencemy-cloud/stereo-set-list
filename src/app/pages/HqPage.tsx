@@ -273,7 +273,9 @@ export default function HqPage() {
   const [hq, setHq] = useState<HqDetails | null>(null);
   usePageTitle(hq?.name ?? known?.name);
   const reading = useSend();
-  const { photo, reading: readingPhoto, pick, remove, setReading } = usePickedPhoto();
+  const { photo, reading: readingPhoto, pick, setReading } = usePickedPhoto();
+  /** The picked photo shows in place of the stored one while it is sent. */
+  const [previews, setPreviews] = useState(false);
   // A photo being read is sent as soon as it is ready: nothing else may be on its way then.
   const page = usePageSend<Part, Sheet>({
     waiting: readingPhoto,
@@ -405,7 +407,10 @@ export default function HqPage() {
     void change({ part: "hq", toDo: "rename the HQ", work: () => api.hq.update(id, { name }), done: (next) => next.name === name, says: "Saved" });
   const setCover = async (blob: Blob | null) => {
     let cover = "";
-    if (blob) pick(blob);
+    if (blob) {
+      pick(blob);
+      setPreviews(true);
+    }
     await change({
       part: "photo",
       toDo: "change the photo",
@@ -416,8 +421,9 @@ export default function HqPage() {
       done: (next) => (blob ? cover !== "" && next.cover === cover : !next.cover),
       says: blob ? "Photo saved" : "Photo removed",
     });
-    // The stored one shows from here on: the new one, or the old one when it couldn't be changed.
-    remove();
+    // The stored one shows once it is there: the new one, or the old one when it couldn't be changed. The picked photo
+    // isn't removed, which would take its address away while the banner still draws it.
+    setPreviews(false);
   };
   const setRole = ({ id: personId, name }: Member, role: "admin" | "member") =>
     void change({
@@ -449,7 +455,7 @@ export default function HqPage() {
       <OfflineNote />
       <div className="hq-columns">
         <div>
-          <HqPhoto hq={hq} shape="banner" src={photo?.url} />
+          <HqPhoto hq={hq} shape="banner" src={previews ? photo?.url : undefined} />
           <div className="hq-head">
             <div>
               <h1 ref={heading} tabIndex={-1}>{hq.name}</h1>

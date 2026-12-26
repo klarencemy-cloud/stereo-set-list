@@ -9,14 +9,14 @@ export const PHOTO_HINT = "Any shape works. The whole photo shows.";
 type Props = {
   /** Addresses this site builds, best first, or "" for one there isn't. */
   photos: string[];
-  /** The HQ's: its first letter stands in when none of the photos can be shown. */
+  /** The HQ's: its first letter stands in when none of the photos can be shown, and in a banner while the first one loads. */
   name: string;
   className?: string;
 } & (
   /** `size`: pixels of the sides. A --photo set in the stylesheet wins over it. */
   | { banner?: false; size: number }
-  /** As wide as its place, showing the whole photo over its own blurred copy, and the letter until it is there. `size`:
-   *  pixels of its height, or none where the stylesheet sizes it. */
+  /** As wide as its place, showing the whole photo over its own blurred copy. A photo stays in sight until the one after
+   *  it has loaded. `size`: pixels of its height, or none where the stylesheet sizes it. */
   | { banner: true; size?: number }
 );
 
@@ -24,9 +24,11 @@ export function PhotoOrLetter(props: Props) {
   const { photos, name, className = "" } = props;
   // Kept by address, so a different photo is tried.
   const [failed, setFailed] = useState<string[]>([]);
+  /** The last one that loaded. */
   const [loaded, setLoaded] = useState("");
   const photo = photos.find((src) => src && !failed.includes(src));
-  const isLoaded = !!photo && loaded === photo;
+  // One that was removed doesn't come back while another loads.
+  if (!photo && loaded) setLoaded("");
   const letter = (side: string) => (
     <span className="hq-tile" style={{ width: side, height: side, fontSize: `calc(${side} * 0.44)` }} aria-hidden="true">
       {firstLetter(name)}
@@ -45,11 +47,11 @@ export function PhotoOrLetter(props: Props) {
     />
   );
   if (props.banner) {
-    const background = photo ? { backgroundImage: `url("${photo}")` } : undefined;
+    const background = loaded ? { backgroundImage: `url("${loaded}")` } : undefined;
     return (
-      <span className={`hq-banner ${className}`} style={{ height: props.size, ...background }} data-loaded={isLoaded || undefined}>
+      <span className={`hq-banner ${className}`} style={{ height: props.size, ...background }} data-loaded={!!loaded || undefined}>
         {image}
-        {!isLoaded && letter("var(--letter, 64px)")}
+        {!loaded && letter("var(--letter, 64px)")}
       </span>
     );
   }
@@ -65,7 +67,8 @@ export function PhotoOrLetter(props: Props) {
 export default function HqPhoto({ hq, shape, src }: { hq: { id?: string; name: string; cover: string }; shape: "round" | "banner"; src?: string }) {
   const stored = hq.cover && (hq.id ? hqCoverUrl(hq.id, hq.cover) : coverUrl(hq.cover));
   const look = shape === "banner" ? ({ banner: true } as const) : { size: 36, className: "round" };
-  return <PhotoOrLetter photos={[src ?? stored]} name={hq.name} {...look} />;
+  // Never a photo of the HQ before it.
+  return <PhotoOrLetter key={hq.id} photos={[src ?? stored]} name={hq.name} {...look} />;
 }
 
 /** An invite that someone opened, by its code. */

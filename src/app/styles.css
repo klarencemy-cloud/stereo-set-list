@@ -235,8 +235,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .hq-banner::after { content: ""; position: absolute; inset: 0; background: inherit; background-size: contain; background-repeat: no-repeat; background-color: transparent; }
 .hq-banner { display: flex; align-items: center; justify-content: center; background-color: var(--raised); background-position: center; background-size: cover; }
 .hq-banner > img, .hq-banner:has(> .hq-tile)::before, .hq-banner:has(> .hq-tile)::after { display: none; }
-/* A photo that is still on its way would be drawn beside the letter, piece by piece. */
-.hq-banner:has(> .hq-tile) { background-size: 0; }
 .hq-banner > .hq-tile { border-radius: var(--letter-corners, var(--radius-medium)); }
 .box-page .hq-banner { height: 140px; margin: 12px 0; border-radius: var(--radius-card); }
 
