@@ -63,10 +63,10 @@ export function SendForm({ sending, onSend, action, quiet, danger, waits = false
 }) {
   const errorId = useId();
   const button = useRef<HTMLButtonElement>(null);
-  // How it went is said right above the button, which can be further down than the screen shows.
+  // How it went is said right above the button, which can be out of sight. So can an error the page opens with.
   useEffect(() => {
     if (sending.error || sending.said) button.current?.scrollIntoView?.({ block: "nearest" });
-  }, [sending.error, sending.said]);
+  }, [sending.error, sending.said, sending.times]);
   return (
     <form
       aria-describedby={sending.error ? errorId : undefined}
@@ -106,7 +106,16 @@ export function HaveAccount({ onLogIn, disabled }: { onLogIn: () => void; disabl
 export function CheckEmail({ email, join, onOtherEmail, onLogIn }: { email: string; join?: string; onOtherEmail: () => void; onLogIn?: () => void }) {
   const sending = useSend();
   return (
-    <ScenePage title="Check your email" inRing={<MailIcon />}>
+    <ScenePage
+      title="Check your email"
+      inRing={<MailIcon />}
+      last={
+        <>
+          <TextButton disabled={sending.busy} onClick={onOtherEmail}>Use a different email</TextButton>
+          {onLogIn && <HaveAccount disabled={sending.busy} onLogIn={onLogIn} />}
+        </>
+      }
+    >
       <p>
         We sent a link to <strong>{email}</strong>. Open it to finish signing up.
       </p>
@@ -117,10 +126,6 @@ export function CheckEmail({ email, join, onOtherEmail, onLogIn }: { email: stri
         action="Send it again"
         onSend={() => void sending.send({ toDo: "send it again", work: () => api.auth.resend(email, join), says: "Sent again." })}
       />
-      <div className="scene-last">
-        <TextButton disabled={sending.busy} onClick={onOtherEmail}>Use a different email</TextButton>
-        {onLogIn && <HaveAccount disabled={sending.busy} onLogIn={onLogIn} />}
-      </div>
     </ScenePage>
   );
 }
@@ -140,7 +145,11 @@ export function ForgotPassword({
   const boxes = useBoxes({ email: startEmail });
   const sending = useSend();
   return (
-    <ScenePage title={title} inRing={<KeyIcon />}>
+    <ScenePage
+      title={title}
+      inRing={<KeyIcon />}
+      last={onBack && <TextButton disabled={sending.busy} onClick={() => onBack(boxes.typed.email)}>Back to log in</TextButton>}
+    >
       <p className="muted">{line}</p>
       <SendForm
         sending={sending}
@@ -153,11 +162,6 @@ export function ForgotPassword({
       >
         <EmailField boxes={boxes} />
       </SendForm>
-      {onBack && (
-        <div className="scene-last">
-          <TextButton disabled={sending.busy} onClick={() => onBack(boxes.typed.email)}>Back to log in</TextButton>
-        </div>
-      )}
     </ScenePage>
   );
 }

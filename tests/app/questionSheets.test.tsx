@@ -7,7 +7,7 @@ import { useQuestion } from "../../src/app/components/useQuestion";
 
 const yes = vi.fn();
 const no = vi.fn();
-const sending = { busy: false, error: "", said: "", refuse: () => {}, send: async () => {} };
+const sending = { busy: false, error: "", said: "", times: 0, refuse: () => {}, send: async () => {} };
 
 const SHEETS = {
   "a question": (

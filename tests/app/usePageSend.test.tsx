@@ -60,6 +60,29 @@ describe("sending", () => {
     expect(second.work).toHaveBeenCalledTimes(1);
   });
 
+  it("counts the same failure again as another one, for its own part only", async () => {
+    render(<Page />);
+    act(() => page.refuse("end", "Too short."));
+    const { times } = page.at("end");
+    act(() => page.refuse("top", "Too short."));
+    const first = page.at("top").times;
+    act(() => page.refuse("top", "Too short."));
+    expect(page.at("top").times).toBeGreaterThan(first);
+    act(() => page.refuse("end", "Too short."));
+    expect(page.at("end").times).toBeGreaterThan(times);
+    expect(page.at("top").times).toBe(0);
+  });
+
+  it("counts the same failure again in an open sheet, and not for the page", async () => {
+    render(<Page />);
+    press("Open rename");
+    act(() => page.sending.refuse("Too short."));
+    const first = page.sending.times;
+    act(() => page.sending.refuse("Too short."));
+    expect(page.sending.times).toBeGreaterThan(first);
+    expect(page.at("top").times).toBe(0);
+  });
+
   it("stays busy once the page is being left", async () => {
     render(<Page />);
     const { work, done } = later();
