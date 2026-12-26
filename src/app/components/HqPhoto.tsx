@@ -6,21 +6,25 @@ import { firstLetter } from "../firstLetter";
 /** Under the buttons that change an HQ's photo. */
 export const PHOTO_HINT = "Any shape works. The whole photo shows.";
 
-interface Props {
+type Props = {
   /** Addresses this site builds, best first, or "" for one there isn't. */
   photos: string[];
   /** The HQ's: its first letter stands in when none of the photos can be shown. */
   name: string;
-  /** Pixels: of the sides, or of a banner's height. A --photo set in the stylesheet wins over it for the sides. */
-  size: number;
-  /** As wide as its place, showing the whole photo over its own blurred copy. */
-  banner?: boolean;
   className?: string;
-}
+} & (
+  /** `size`: pixels of the sides. A --photo set in the stylesheet wins over it. */
+  | { banner?: false; size: number }
+  /** As wide as its place, showing the whole photo over its own blurred copy. `size`: pixels of its height, or none
+   *  where the stylesheet sizes it. */
+  | { banner: true; size?: number }
+);
 
-export function PhotoOrLetter({ photos, name, size, banner = false, className = "" }: Props) {
+export function PhotoOrLetter(props: Props) {
+  const { photos, name, className = "" } = props;
   // Kept by address, so a different photo is tried.
   const [failed, setFailed] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState("");
   const photo = photos.find((src) => src && !failed.includes(src));
   const letter = (side: string) => (
     <span className="hq-tile" style={{ width: side, height: side, fontSize: `calc(${side} * 0.44)` }} aria-hidden="true">
@@ -28,16 +32,16 @@ export function PhotoOrLetter({ photos, name, size, banner = false, className = 
     </span>
   );
   // In a banner it isn't drawn: a CSS background doesn't tell when it can't load, and an image does.
-  const image = photo && <img key={photo} src={photo} alt="" onError={() => setFailed((before) => [...before, photo])} />;
-  if (banner) {
+  const image = photo && <img key={photo} src={photo} alt="" onLoad={() => setLoaded(photo)} onError={() => setFailed((before) => [...before, photo])} />;
+  if (props.banner) {
     const background = photo ? { backgroundImage: `url("${photo}")` } : undefined;
     return (
-      <span className={`hq-banner ${className}`} style={{ height: size, ...background }}>
+      <span className={`hq-banner ${className}`} style={{ height: props.size, ...background }} data-loaded={(photo && loaded === photo) || undefined}>
         {image || letter("64px")}
       </span>
     );
   }
-  const side = `var(--photo, ${size}px)`;
+  const side = `var(--photo, ${props.size}px)`;
   return (
     <span className={`hq-photo ${className}`} style={{ width: side, height: side }}>
       {image || letter(side)}
@@ -48,14 +52,17 @@ export function PhotoOrLetter({ photos, name, size, banner = false, className = 
 /** An HQ's photo, or its first letter: the open HQ's when `hq` has no id. `src` is shown in place of its cover. */
 export default function HqPhoto({ hq, shape, src }: { hq: { id?: string; name: string; cover: string }; shape: "round" | "banner"; src?: string }) {
   const stored = hq.cover && (hq.id ? hqCoverUrl(hq.id, hq.cover) : coverUrl(hq.cover));
-  const look = shape === "banner" ? { size: 140, banner: true } : { size: 36, className: "round" };
+  const look = shape === "banner" ? ({ size: 140, banner: true } as const) : { size: 36, className: "round" };
   return <PhotoOrLetter photos={[src ?? stored]} name={hq.name} {...look} />;
 }
 
 /** An invite that someone opened, by its code. */
 export type OpenInvite = Pick<InviteView, "hqName" | "hasCover"> & { code: string };
 
-/** The photo of the band that sent an invite, or its first letter. */
-export function InvitePhoto({ invite, shape }: { invite: OpenInvite; shape: "round" | "banner" }) {
-  return <HqPhoto hq={{ name: invite.hqName, cover: "" }} shape={shape} src={invite.hasCover ? invitePhotoUrl(invite.code) : ""} />;
+/** The photo of the band that sent an invite. In a small circle, its first letter stands in for it. Over all of what it
+ *  is in ("full"), there is nothing for a band without one. */
+export function InvitePhoto({ invite, shape }: { invite: OpenInvite; shape: "round" | "full" }) {
+  const src = invite.hasCover ? invitePhotoUrl(invite.code) : "";
+  if (shape === "full") return src ? <PhotoOrLetter photos={[src]} name={invite.hqName} banner /> : null;
+  return <HqPhoto hq={{ name: invite.hqName, cover: "" }} shape="round" src={src} />;
 }

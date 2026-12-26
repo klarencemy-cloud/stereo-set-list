@@ -33,8 +33,9 @@ function Row({ heads, arms, size, opacity }: { heads: number[][]; arms: string; 
   );
 }
 
-/** A stage with its lights and a crowd, and the logo's ring in the middle. A screen reader reads only `line`. */
-export default function Scene({ inRing, line }: { inRing: ReactNode; line?: string }) {
+/** A stage with its lights and a crowd, and the logo's ring in the middle. `over` comes after them, for the stylesheet
+ *  to lay over all of it. A screen reader reads `line`, and whatever `over` gives it to read. */
+export default function Scene({ inRing, line, over }: { inRing: ReactNode; line?: string; over?: ReactNode }) {
   return (
     <div className="scene deep">
       <svg className="scene-lights" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -47,6 +48,7 @@ export default function Scene({ inRing, line }: { inRing: ReactNode; line?: stri
         <Row heads={BACK} arms={BACK_ARMS} size={0.75} opacity={0.45} />
         <Row heads={FRONT} arms={FRONT_ARMS} size={1} opacity={0.9} />
       </svg>
+      {over}
     </div>
   );
 }
