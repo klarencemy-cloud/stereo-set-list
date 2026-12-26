@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import { isStageNotes, stageNotesKey } from "../stageNotesOwner";
 import { readSetting, useMovingSetting, useSetting } from "./deviceSetting";
+import { mediaMatches, useMedia } from "./useMedia";
 import { STAGE_MODES } from "../../shared/stage";
 import type { StageMode, StageNote } from "../../shared/stage";
 
@@ -115,33 +115,11 @@ export function stageColourVars(picks: StagePicks): Record<string, string> {
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-function darkQuery(): MediaQueryList | null {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(DARK_QUERY) : null;
-}
-
 /** Whether the phone is in dark mode at this moment (usePhoneDark follows it as it changes). */
-export function phoneIsDark(): boolean {
-  return darkQuery()?.matches ?? false;
-}
+export const phoneIsDark = () => mediaMatches(DARK_QUERY);
 
 /** Whether the phone is in dark mode now, following it live when it switches (at sunset, say). */
-export function usePhoneDark(): boolean {
-  const [dark, setDark] = useState(phoneIsDark);
-  useEffect(() => {
-    const mq = darkQuery();
-    if (!mq) return;
-    const onChange = () => setDark(mq.matches);
-    onChange();
-    // Safari before 14 has only the older addListener.
-    if (typeof mq.addEventListener === "function") {
-      mq.addEventListener("change", onChange);
-      return () => mq.removeEventListener("change", onChange);
-    }
-    mq.addListener?.(onChange);
-    return () => mq.removeListener?.(onChange);
-  }, []);
-  return dark;
-}
+export const usePhoneDark = () => useMedia(DARK_QUERY);
 
 const TEXT_SIZE: Stored<number | null> = {
   key: "text-size",

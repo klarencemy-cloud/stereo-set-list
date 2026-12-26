@@ -21,7 +21,7 @@ import { api, ApiError } from "../../src/app/api";
 import { savePdf } from "../../src/app/stagePdfFile";
 import { clearSongCache, loadSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
-import { key, renderStage, serveGig, serveInstead, servedSong } from "./stageHelpers";
+import { key, press, renderStage, serveGig, serveInstead, servedSong } from "./stageHelpers";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -37,7 +37,7 @@ beforeEach(() => {
 // behind another panel.
 describe("StageView's Save panel", () => {
   const saved = () => vi.mocked(savePdf).mock.calls;
-  const pressSave = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  const pressSave = () => press("Save");
   const makePdf = () => fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));
   const panel = () => screen.getByRole("region", { name: "Save" });
 
@@ -120,7 +120,7 @@ describe("StageView's Save panel", () => {
   it("makes the PDF with this device's stage choices, such as Lyrics only for the gig", async () => {
     serveGig(mocked);
     renderFromGig();
-    fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+    press("Lyrics");
     pressSave();
     makePdf();
     await within(panel()).findByText("PDF saved.");
@@ -197,7 +197,7 @@ describe("StageView's Save panel", () => {
 
   it("keeps making the PDF when another panel opens, and shows the result on coming back", async () => {
     const letThrough = await startSlowPdf();
-    fireEvent.click(screen.getByRole("button", { name: "Colours" }));
+    press("Colours");
     await letThrough();
     await waitFor(() => expect(saved()).toHaveLength(1));
     pressSave();

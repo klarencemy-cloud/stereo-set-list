@@ -16,7 +16,7 @@ import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, loadSong, peekSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
-import { fakeResizeObserver, key, longVerse, pressed, serveGig, serveInstead, servedSong, slide, slideAreaIs } from "./stageHelpers";
+import { fakeResizeObserver, key, longVerse, press, pressed, serveGig, serveInstead, servedSong, slide, slideAreaIs } from "./stageHelpers";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -1160,7 +1160,7 @@ describe("SongPage stage", () => {
 
   it("has what is chosen in stage kept under the song's own id", async () => {
     await openStage();
-    fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+    press("Lyrics");
     expect(localStorage.getItem("stereo-set:stage-mode:song:s1")).toBe('"lyrics"');
   });
 
@@ -1305,7 +1305,7 @@ describe("SongPage stage", () => {
   it("keeps the mode chosen in a gig apart from the song on its own", async () => {
     serveGig(mocked);
     await openStage("/songs/s1?gig=g1");
-    fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+    press("Lyrics");
     cleanup();
     await openStage("/songs/s1?gig=g1");
     expect(pressed("Lyrics")).toBe("true");

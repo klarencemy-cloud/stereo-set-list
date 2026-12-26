@@ -15,7 +15,7 @@ describe("the floating song bar", () => {
 
 describe("boxes to type in", () => {
   // An iPhone zooms the page in on a box whose text is under 16px, and stays zoomed.
-  it.each([".input", ".tuner-ref-input", ".stage-note-panel input"])("%s has text of 16px or more", (selector) => {
+  it.each([".input", ".tuner-ref-input"])("%s has text of 16px or more", (selector) => {
     expect(px(valueOf(styleOf(selector)["font-size"]))).toBeGreaterThanOrEqual(16);
   });
 });
@@ -126,9 +126,9 @@ describe("colours", () => {
     });
 
     it("Stage's chosen option can be told from the others (3:1), and read", () => {
-      const chosen = styleOf('.stage-panel .pill-split button[aria-pressed="true"]');
-      expect(contrast(shown(chosen.background), of("--surface"))).toBeGreaterThanOrEqual(3);
-      expect(contrast(shown(chosen.background), shown(chosen.color))).toBeGreaterThanOrEqual(4.5);
+      const chosen = styleOf('.stage-controls .seg > button[aria-pressed="true"]');
+      expect(contrast(shown(chosen.background), of("--brand-blue"))).toBeGreaterThanOrEqual(3);
+      expect(contrast(shown(chosen.background), valueOf(chosen.color, styleOf(".stage-view")))).toBeGreaterThanOrEqual(4.5);
     });
 
     it.each([".audio-card-close", ".audio-card-mute"])("%s changes colour under a mouse", (selector) => {

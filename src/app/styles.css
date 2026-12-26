@@ -585,18 +585,6 @@ button.list-row:not(:disabled) { cursor: pointer; }
 /* Chord view */
 .song-title { font-size: 28px; font-weight: 600; line-height: 1.15; margin: 12px 0 4px; }
 .song-by { margin: 0 0 12px; font-size: var(--size-text); }
-.pill {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-width: 44px; min-height: 44px; padding: 0 18px; border-radius: var(--radius-pill); text-align: center;
-  font: inherit; font-weight: 500; text-decoration: none; cursor: pointer;
-  color: var(--text); background: var(--surface); border: 1px solid var(--outline);
-}
-.pill-split { padding: 0; gap: 0; }
-.pill-split button {
-  min-height: 44px; min-width: 48px; padding: 0 12px;
-  background: none; border: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer;
-}
-.pill-split button:disabled { opacity: 0.35; cursor: default; }
 .song-info { margin: 8px 0 12px; }
 .source-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-ink); font-weight: 500; }
 .key-note { margin: 0 0 12px; font-weight: 500; }
@@ -802,11 +790,22 @@ body.stage { padding-bottom: 0; }
   --stage-bg: #ffffff;
   --stage-lyrics-auto: #000000;
   --stage-chords-auto: #d70015;
+  /* On the controls' blue, the same in light and dark. */
+  --stage-chosen-text: #ffffff;
+  --stage-box: #ffffff;
+  --stage-box-hint: #5f6068;
+  --stage-dot-line: #ffffff;
+  --stage-swatch-line: rgba(28, 28, 30, 0.45);
+  --stage-tick: #000000;
+  --stage-tick-on-black: #ffffff;
+  /* Around the controls, which would be lost on neither a white nor a black slide. */
+  --stage-block-line: rgba(255, 255, 255, 0.14);
+  --stage-block-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
   position: fixed;
   inset: 0;
   z-index: 40;
   /* Stage's sizes below go by this screen (cqw, cqh), not the window: on the screen they're the same, and the stage
-     PDF draws this screen at the size Download was pressed at, even if the phone turns while it's being made. The
+     PDF draws this screen at the size Save stage PDF was pressed at, even if the phone turns while it's being made. The
      vw/vh before each is for browsers without container units. */
   container-type: size;
   display: flex;
@@ -821,82 +820,171 @@ body.stage { padding-bottom: 0; }
 }
 .stage-view.stage-on-black { --stage-bg: #000000; --stage-lyrics-auto: #ffffff; --stage-chords-auto: #ff3b30; }
 .stage-chord, .stage-label, .stage-title, .stage-note { color: var(--stage-chords, var(--stage-chords-auto)); }
-/* The toolbar and its panel stack in one box at the bottom, clear of the title, so the panel opens above the toolbar's
-   real height, however many rows it wraps onto (two on a phone held upright), and above an iPhone's home bar. The box
-   lets taps through: only the controls catch them. */
-.stage-controls {
+/* The slide counter on a page of the PDF, where a PDF has always had it. */
+.stage-pdf-count {
   position: absolute;
   bottom: max(8px, env(safe-area-inset-bottom));
   left: 8px;
-  right: 8px;
   z-index: 5;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-start;
-  gap: 8px;
-  pointer-events: none;
-}
-.stage-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font);
-  font-size: var(--size-control);
-  transition: opacity 0.3s;
-}
-.stage-toolbar > * { pointer-events: auto; }
-/* Narrow sides: one more row of controls would take room from the lines while Notes is on, and cut the song into other slides. */
-.stage-toolbar > .pill:not(.pill-split) { padding: 0 12px; }
-.stage-toolbar .pill-split button { min-width: 44px; padding: 0 9px; }
-/* The counter is no control: a tap on it reaches the slide. */
-.stage-toolbar > .stage-count {
-  pointer-events: none;
   padding: 0 10px;
   font-family: var(--device-font);
+  font-size: var(--size-control);
   font-weight: 600;
+  line-height: 32px;
   color: var(--text);
   background: color-mix(in srgb, var(--surface) 80%, transparent);
   border-radius: var(--radius-ctl);
-  line-height: 32px;
 }
-.stage-toolbar .pill-split button[aria-pressed="true"],
-.stage-panel .pill-split button[aria-pressed="true"] {
-  background: var(--text);
-  color: var(--bg);
+
+/* Stage's controls: one block at the bottom, over the slide. The bar is the last thing in it; Stage tools or a panel opens above. */
+.stage-controls {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  padding: 0 8px env(safe-area-inset-bottom, 0px);
+  border-radius: var(--stage-block-radius) var(--stage-block-radius) 0 0;
+  box-shadow: 0 0 0 1px var(--stage-block-line);
+  font: 500 var(--size-control)/1.2 var(--font);
+  transition: opacity 0.3s;
+  --stage-block-radius: 20px;
 }
 .stage-idle { cursor: none; }
-.stage-idle .stage-toolbar { opacity: 0; }
-.stage-idle .stage-toolbar > * { pointer-events: none; }
-.stage-panel {
-  align-self: center;
-  pointer-events: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  max-width: min(640px, calc(100vw - 16px));
-  max-width: min(640px, calc(100cqw - 16px));
-  padding: 12px;
-  font-family: var(--font);
-  font-size: var(--size-control);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  user-select: text;
-  -webkit-user-select: text;
+.stage-idle .stage-controls, .stage-idle .stage-controls > * { pointer-events: none; }
+.stage-idle .stage-controls { opacity: 0; }
+.stage-controls .btn { min-height: 48px; padding: 0 12px; gap: 7px; border-radius: var(--radius-ctl); }
+.stage-controls .btn:not(.primary) { border: 0; }
+.stage-controls .seg { gap: 3px; margin: 0; padding: 3px; border-radius: var(--radius-medium); background: var(--on-blue); }
+.stage-controls .seg > button { flex: 1 0 auto; min-width: 44px; border-radius: 11px; white-space: nowrap; }
+.stage-controls .seg > button:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (hover: hover) { .stage-controls .seg > button:where(:not(:disabled)):hover { background: var(--on-blue); } }
+.stage-controls .btn[aria-pressed="true"]:not(.primary),
+.stage-controls .seg > button[aria-pressed="true"] {
+  background: var(--accent-text);
+  color: var(--stage-chosen-text);
+  box-shadow: none;
 }
-.stage-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 100%; }
-.stage-swatches > span { min-width: 56px; font-weight: 600; }
-.stage-swatch {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 2px solid var(--outline);
-  cursor: pointer;
+.stage-bar { display: flex; align-items: center; gap: 6px; min-height: 60px; }
+.stage-count { min-width: 50px; padding: 0 4px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.stage-notes-btn, .stage-tools-btn { flex: 1 1 auto; }
+.stage-tools-btn .icon { transition: transform 0.2s; }
+.stage-tools-btn[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.stage-controls .stage-exit-btn:not(:hover) { background: none; }
+
+.stage-tools { display: grid; grid-template-columns: 4fr 5fr; gap: 8px; }
+.stage-controls > .stage-tools { padding: 10px 2px 4px; }
+.stage-controls > .stage-tools .seg > button { min-height: 46px; }
+.stage-controls > .stage-tools > .btn { min-height: 50px; }
+.stage-show { grid-column: 1 / -1; }
+.stage-dots { display: flex; }
+.stage-dots i { width: 16px; height: 16px; border: 2px solid var(--stage-dot-line); border-radius: 50%; background: var(--stage-lyrics, var(--stage-lyrics-auto)); }
+.stage-dots i + i { margin-left: -5px; background: var(--stage-chords, var(--stage-chords-auto)); }
+
+.stage-panel { padding: 12px 4px 6px; }
+.stage-panel p { margin: 0; padding: 0 6px; line-height: 1.4; }
+.stage-colours { display: grid; gap: 8px; }
+.stage-background { display: flex; align-items: center; gap: 10px; padding-left: 6px; }
+.stage-background .seg { flex: 1; }
+.stage-controls .stage-automatic { min-height: 44px; }
+.stage-swatches { display: flex; flex-wrap: wrap; align-items: center; }
+.stage-swatches > span { flex: 1 0 100%; padding: 0 6px; }
+.stage-swatch { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 14%; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.stage-swatch i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--stage-tick); box-shadow: 0 0 0 1px var(--stage-swatch-line); }
+.stage-swatch-dark i { color: var(--stage-tick-on-black); }
+.stage-swatch .icon { visibility: hidden; }
+.stage-swatch[aria-pressed="true"] .icon { visibility: visible; }
+.stage-swatch[aria-pressed="true"] i { box-shadow: 0 0 0 3px var(--brand-blue), 0 0 0 6px var(--accent-text); }
+/* min-height: as tall with its hint as with its box, so opening a note doesn't move the lines. */
+.stage-note-panel { display: flex; align-items: center; gap: 8px; min-height: 66px; user-select: text; -webkit-user-select: text; }
+.stage-note-panel .input { flex: 1; min-width: 0; border-color: transparent; background: var(--stage-box); color: var(--accent-text); font-weight: 400; }
+.stage-note-panel .input::placeholder { color: var(--stage-box-hint); }
+
+/* The Save panel's buttons and messages, on the gig's own page as well. */
+.stage-download { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stage-download[hidden] { display: none; }
+.stage-download p { flex: 1 1 100%; margin: 0; font-size: var(--size-text); }
+.stage-download .btn { flex: 1 1 140px; min-height: 48px; }
+.stage-report.bad { display: flex; gap: 8px; }
+.stage-report .icon { flex: none; }
+
+/* Very large text, or a very narrow window. */
+@media (max-width: 310px) {
+  .stage-controls { font-size: var(--size-note); }
+  .stage-bar { gap: 3px; }
+  .stage-bar .btn { padding: 0 6px; gap: 3px; }
+  .stage-count { min-width: 40px; padding: 0; }
+  .stage-tools { grid-template-columns: 1fr; }
+  .stage-controls .seg > button { padding: 0 4px; }
+  .stage-background, .stage-note-panel { flex-wrap: wrap; }
+  .stage-background .seg, .stage-note-panel .input { flex: 1 0 100%; }
+  .stage-note-panel .btn { flex: 1; }
 }
-.stage-swatch[aria-pressed="true"] { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+/* A small phone turned sideways: low, so the lines stay in view above. */
+@media (min-width: 480px) and (max-width: 599px) {
+  .stage-tools { display: flex; flex-wrap: wrap; }
+  .stage-tools > * { flex: 1 1 auto; }
+  .stage-tools .btn, .stage-tools .seg > button { padding: 0 10px; }
+  .stage-colours { grid-template-columns: 1fr auto; gap: 4px; }
+  .stage-swatches { flex-wrap: nowrap; grid-column: 1 / -1; }
+  .stage-swatches > span { flex: 0 0 66px; }
+}
+/* All seven colours keep to one row: beside their name, or under it. */
+@media (min-width: 480px) and (max-width: 599px), (min-width: 820px) { .stage-swatch { min-width: 44px; } }
+@media (min-width: 480px) {
+  .stage-background, .stage-automatic { grid-row: 1; }
+  .stage-automatic { grid-column: 2; }
+}
+@media (min-width: 600px) {
+  .stage-controls { left: 50%; right: auto; width: min(100% - 16px, 820px); transform: translateX(-50%); }
+  .stage-tools { display: flex; flex-wrap: wrap; }
+  .stage-tools > * { flex: 1 1 auto; }
+  .stage-bar { min-height: 56px; }
+  .stage-colours { grid-template-columns: 1fr 1fr; gap: 8px 20px; }
+  .stage-controls .stage-download .btn { flex: 1 1 auto; padding: 0 20px; }
+  .stage-controls .stage-report { flex: 6 1 240px; }
+}
+@media (min-width: 600px) and (max-width: 759px) {
+  .stage-tools { gap: 6px; }
+  .stage-tools .btn, .stage-tools .seg > button { padding: 0 8px; font-size: var(--size-small); }
+  .stage-colours { gap: 8px; }
+}
+@media (min-width: 820px) {
+  .stage-swatches { flex-wrap: nowrap; }
+  .stage-swatches > span { flex: 0 0 66px; }
+}
+/* Stage tools in the bar (as useToolsInBar has it), and an open panel a block of its own above it. */
+@media (min-width: 1040px) {
+  .stage-controls {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .stage-controls > * { pointer-events: auto; border-radius: var(--stage-block-radius); background: var(--brand-blue); box-shadow: 0 0 0 1px var(--stage-block-line), var(--stage-block-shadow); }
+  .stage-bar { gap: 8px; padding: 6px 8px; }
+  .stage-bar .btn { min-height: 46px; }
+  .stage-bar .seg > button { min-height: 44px; padding: 0 14px; }
+  .stage-tools { flex-wrap: nowrap; align-items: center; }
+  .stage-notes-btn { flex: none; }
+  .stage-count { min-width: 64px; font-size: var(--size-text); }
+  .stage-exit-btn { position: relative; margin-left: 9px; }
+  .stage-exit-btn::before { content: ""; position: absolute; left: -9px; top: 11px; bottom: 11px; width: 1px; background: color-mix(in srgb, var(--accent-text) 30%, transparent); }
+  .stage-panel { padding: 14px 16px; }
+  .stage-note-panel { width: 640px; }
+  .stage-controls .stage-download { min-width: 330px; max-width: 600px; }
+  .stage-colours { gap: 12px 32px; }
+  .stage-controls .stage-report { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .stage-controls, .stage-tools-btn .icon { transition: none; } }
+
 .stage-header { padding: 2vh 4vw 0; padding: 2cqh 4cqw 0; text-align: right; }
 .stage-title { margin: 0; font-size: clamp(18px, 3.2vw, 36px); font-size: clamp(18px, 3.2cqw, 36px); font-weight: 800; letter-spacing: normal; line-height: inherit; }
 .stage-body { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 1vh 4vw 3vh; padding: 1cqh 4cqw 3cqh; }
@@ -910,13 +998,6 @@ body.stage { padding-bottom: 0; }
 /* A stage note: part of its line, in the chord colour, told apart by its plain italic letters. */
 .stage-note { font-family: var(--device-font); font-style: italic; font-weight: 700; }
 .stage-writing-notes .stage-row { cursor: pointer; }
-/* min-height: as tall with its hint as with its box, so opening a note doesn't move the lines. */
-.stage-note-panel { flex-wrap: nowrap; min-height: 70px; width: min(640px, calc(100vw - 16px)); width: min(640px, calc(100cqw - 16px)); }
-.stage-note-panel p { margin: 0; }
-/* Stage's Download panel: its message or question takes a line of its own above the buttons. */
-.stage-download p { margin: 0; flex: 1 1 100%; }
-.stage-download[hidden] { display: none; }
-.stage-note-panel input { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; font: inherit; font-size: var(--size-text); border: 1px solid var(--outline); border-radius: var(--radius-small); background: var(--bg); color: var(--text); }
 .stage-break {
   margin: auto;
   font-family: var(--device-font);
@@ -1202,7 +1283,7 @@ body.stage { padding-bottom: 0; }
 .gig-actions .cover-buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
 .action.danger { color: var(--error); font-weight: 500; }
 .action:disabled { opacity: 0.5; cursor: not-allowed; }
-.stage-pdf-sheet .stage-download { position: static; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0; background: none; border: 0; }
+.stage-pdf-sheet .stage-panel, .stage-pdf-sheet .stage-panel p { padding: 0; }
 
 @media (min-width: 900px) {
   .gig-page { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 32px; align-items: start; }
@@ -1559,21 +1640,14 @@ body.stage .now-playing { display: none; }
   .tool-panel, .tool-panel.active { display: block; }
 }
 
-.stage-toolbar .pill,
-.stage-panel .pill,
 .stage-exit {
   border-radius: var(--radius-ctl);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
 }
-.stage-toolbar .pill-split,
-.stage-panel .pill-split { padding: 3px; }
-.stage-toolbar .pill-split button,
-.stage-panel .pill-split button { min-height: 38px; border-radius: var(--radius-small); }
 
 /* Every button in the main action's yellow. Here, after the rules that give each its shape and plain colours. */
 .btn.primary, .round-btn.save, .bar-play, .audio-card-toggle, .track-card.playing .track-play,
-.tool-yellow,
-.stage-panel .pill.pill-yellow {
+.tool-yellow {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent-line);

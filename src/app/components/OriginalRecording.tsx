@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { fullSongRoute, spotifyEmbedUrl, spotifyLoginUrl, spotifyTrackUrl, type FullSongRoute } from "../../shared/spotify";
 import ExternalLink from "./ExternalLink";
+import { mediaMatches } from "./useMedia";
 import { useOnline } from "./useOnline";
 
 /** A phone or tablet: its main pointer is a finger. A laptop with a touch screen still counts as a laptop. */
 function thisDevicesRoute(): FullSongRoute {
-  const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-  return fullSongRoute({ touch, userAgent: navigator.userAgent });
+  return fullSongRoute({ touch: mediaMatches("(pointer: coarse)"), userAgent: navigator.userAgent });
 }
 
 /**

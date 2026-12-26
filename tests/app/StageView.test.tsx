@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { fakeDarkMode } from "./darkMode";
-import { fakeResizeObserver, key, longVerse, pressed, renderStage, slide, slideAreaIs } from "./stageHelpers";
+import { control, fakeResizeObserver, key, longVerse, press, pressed, renderStage, slide, slideAreaIs, wideScreen } from "./stageHelpers";
 
 // Stage needs only its props and this device's settings: a request to the server fails the test. (The Save panel does
 // load songs; its tests are in StageViewSave.test.tsx.)
@@ -23,7 +23,6 @@ afterEach(() => {
 });
 
 const stage = () => screen.getByTestId("stage");
-const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const tapRight = () => fireEvent.click(stage(), { clientX: window.innerWidth - 10 });
 const tapLeft = () => fireEvent.click(stage(), { clientX: 10 });
 const lyricsColour = () => stage().style.getPropertyValue("--stage-lyrics");
@@ -218,7 +217,7 @@ describe("StageView", () => {
     });
 
     it("greys out Save when opened outside a gig, where there is nothing to save", () => {
-      const save = () => screen.getByRole("button", { name: "Save" });
+      const save = () => control("Save");
       renderMissing({ gigId: null, title: null, unavailable: { error: "Server error", place: null } });
       expect(save()).toBeDisabled();
       cleanup();
@@ -377,7 +376,7 @@ describe("StageView", () => {
     });
   });
 
-  describe("toolbar", () => {
+  describe("the controls", () => {
     it("shows lyrics only or chords only, starting at both", () => {
       const chordsShown = () => slide().querySelectorAll(".stage-chord").length;
       renderStage();
@@ -553,7 +552,7 @@ describe("StageView", () => {
       expect(screen.getByText("1 / 2")).toBeInTheDocument();
       key("ArrowRight");
       expect(slide()).toHaveTextContent("E");
-      const bigger = screen.getByRole("button", { name: "Bigger text" });
+      const bigger = control("Bigger text");
       while (!bigger.hasAttribute("disabled")) fireEvent.click(bigger);
       // Now each slide holds the label and one line: the chorus's first line is the fifth slide of six.
       expect(screen.getByText("5 / 6")).toBeInTheDocument();
@@ -618,6 +617,75 @@ describe("StageView", () => {
     });
   });
 
+  describe("Stage tools", () => {
+    const button = (name: string) => screen.queryByRole("button", { name });
+    const linesColours = () => screen.queryByRole("group", { name: "Lyrics colour" });
+
+    it("on a phone the bar has the counter, Notes, Stage tools and Exit, and Stage tools opens the rest", () => {
+      renderStage();
+      const names = () => screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
+      expect(names()).toEqual(["Notes", "Stage tools", "Exit stage"]);
+      expect(screen.getByText("1 / 2")).toBeInTheDocument();
+      expect(button("Stage tools")).toHaveAttribute("aria-expanded", "false");
+      press("Stage tools");
+      expect(button("Stage tools")).toHaveAttribute("aria-expanded", "true");
+      expect(names()).toEqual([
+        "Lyrics", "Both", "Chords", "1 column", "2 columns", "Smaller text", "Fit text to the screen", "Bigger text", "Colours", "Save",
+        "Notes", "Stage tools", "Exit stage",
+      ]);
+      press("Stage tools");
+      expect(names()).toEqual(["Notes", "Stage tools", "Exit stage"]);
+    });
+
+    it("stay open while they change the slide, and while the slide turns", () => {
+      renderStage();
+      press("Chords");
+      press("Bigger text");
+      key("ArrowRight");
+      expect(button("Chords")).toBeInTheDocument();
+    });
+
+    it("make way for Colours or Save, and their button then has that name and closes it", () => {
+      renderStage();
+      press("Colours");
+      expect(linesColours()).toBeInTheDocument();
+      expect(button("Lyrics")).not.toBeInTheDocument();
+      expect(button("Stage tools")).not.toBeInTheDocument();
+      expect(button("Colours")).toHaveAttribute("aria-expanded", "true");
+      // The button pressed is gone, so the keyboard goes on from the one that took its name.
+      expect(button("Colours")).toHaveFocus();
+      press("Colours");
+      expect(linesColours()).not.toBeInTheDocument();
+      expect(button("Lyrics")).not.toBeInTheDocument();
+      expect(button("Stage tools")).toHaveFocus();
+    });
+
+    it("are open one at a time with Notes", () => {
+      renderStage();
+      press("Stage tools");
+      press("Notes");
+      expect(button("Lyrics")).not.toBeInTheDocument();
+      expect(pressed("Notes")).toBe("true");
+      press("Stage tools");
+      expect(pressed("Notes")).toBe("false");
+      expect(button("Lyrics")).toBeInTheDocument();
+    });
+
+    it("on a wide screen are all in the bar, with no button to open them", () => {
+      wideScreen();
+      renderStage();
+      expect(button("Stage tools")).not.toBeInTheDocument();
+      expect(button("Bigger text")).toBeInTheDocument();
+      fireEvent.click(button("Colours")!);
+      expect(linesColours()).toBeInTheDocument();
+      expect(button("Lyrics")).toBeInTheDocument();
+      expect(button("Colours")).toHaveAttribute("aria-expanded", "true");
+      fireEvent.click(button("Save")!);
+      expect(linesColours()).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Save" })).toBeVisible();
+    });
+  });
+
   describe("hiding the controls", () => {
     beforeEach(() => {
       vi.useFakeTimers();
@@ -654,7 +722,7 @@ describe("StageView", () => {
       tapMiddle();
       for (let i = 0; i < 3; i++) {
         wait(2000);
-        press(i % 2 ? "Smaller text" : "Bigger text");
+        fireEvent.click(screen.getByText("1 / 2"));
         expect(stage()).not.toHaveClass("stage-idle");
       }
       wait(3000);
@@ -678,8 +746,70 @@ describe("StageView", () => {
       pointerMove("mouse");
       wait(3000);
       expect(stage()).toHaveClass("stage-idle");
-      act(() => screen.getByRole("button", { name: "Colours" }).focus());
+      act(() => screen.getByRole("button", { name: "Notes" }).focus());
       expect(stage()).not.toHaveClass("stage-idle");
+    });
+
+    // A mouse on a button keeps them up as well: tests/browser/stage.test.ts, as jsdom knows no mouse.
+    it.each<[string, () => void]>([
+      ["Stage tools", () => press("Stage tools")],
+      ["Colours", () => press("Colours")],
+      ["Save", () => press("Save")],
+      ["Notes", () => press("Notes")],
+      ["a note", () => {
+        press("Notes");
+        fireEvent.click(screen.getByText("Hello"));
+        expect(screen.getByRole("textbox", { name: "Note" })).toBeInTheDocument();
+      }],
+    ])("keeps the controls up while %s is open", (_what, open) => {
+      renderStage();
+      open();
+      wait(10_000);
+      expect(stage()).not.toHaveClass("stage-idle");
+    });
+
+    it("hides them after 3 seconds again once Stage tools is closed", () => {
+      renderStage();
+      press("Stage tools");
+      wait(10_000);
+      press("Stage tools");
+      wait(2999);
+      expect(stage()).not.toHaveClass("stage-idle");
+      wait(1);
+      expect(stage()).toHaveClass("stage-idle");
+    });
+
+    it("keeps the controls up while the Tab key has reached one, until the slide is turned or something is tapped", () => {
+      const exit = () => screen.getByRole("button", { name: "Exit stage" });
+      const tabToExit = () => {
+        act(() => exit().blur());
+        fireEvent.keyDown(document.body, { key: "Tab" });
+        act(() => exit().focus());
+        expect(stage()).not.toHaveClass("stage-idle");
+      };
+      renderStage();
+      tabToExit();
+      wait(10_000);
+      expect(stage()).not.toHaveClass("stage-idle");
+      key("ArrowRight");
+      wait(3000);
+      expect(stage()).toHaveClass("stage-idle");
+      tabToExit();
+      // The Tab key goes on past the last control.
+      act(() => exit().blur());
+      wait(3000);
+      expect(stage()).toHaveClass("stage-idle");
+      tabToExit();
+      fireEvent.pointerDown(stage());
+      wait(3000);
+      expect(stage()).toHaveClass("stage-idle");
+    });
+
+    it("hides them with a button in focus that was pressed, not reached with Tab", () => {
+      renderStage();
+      act(() => screen.getByRole("button", { name: "Notes" }).focus());
+      wait(3000);
+      expect(stage()).toHaveClass("stage-idle");
     });
 
     it("keeps the controls hidden when a tap on a side changes the slide", () => {

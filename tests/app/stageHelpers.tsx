@@ -30,8 +30,32 @@ export const key = (k: string) => fireEvent.keyDown(window, { key: k });
 
 export const slide = () => screen.getByTestId("stage-slide");
 
-/** Whether the button called `name` is pressed in: "true" or "false". */
-export const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+/** What Stage tools holds. The other controls are always there. */
+const TOOLS = ["Lyrics", "Both", "Chords", "1 column", "2 columns", "Smaller text", "Fit text to the screen", "Bigger text", "Colours", "Save"];
+
+/** The control called `name`, as on a phone: for one of Stage tools, they are opened first (over an open panel, too). */
+export function control(name: string): HTMLElement {
+  if (TOOLS.includes(name) && !screen.queryByRole("button", { name })) {
+    const openPanel = screen.queryByRole("button", { expanded: true });
+    if (openPanel) fireEvent.click(openPanel);
+    fireEvent.click(screen.getByRole("button", { name: "Stage tools" }));
+  }
+  return screen.getByRole("button", { name });
+}
+
+export const press = (name: string) => fireEvent.click(control(name));
+
+/** Whether the control called `name` is pressed in: "true" or "false". */
+export const pressed = (name: string) => control(name).getAttribute("aria-pressed");
+
+/** Has stage drawn as on a screen wide enough for Stage tools in the bar, until the test ends. */
+export function wideScreen() {
+  const real = window.matchMedia;
+  window.matchMedia = ((query: string) => ({ matches: query === "(min-width: 1040px)", media: query })) as typeof window.matchMedia;
+  onTestFinished(() => {
+    window.matchMedia = real;
+  });
+}
 
 /** One part of `n` lines, "Line 1" to "Line n". */
 export const longVerse = (n: number) => `[Verse 1]\n${Array.from({ length: n }, (_, i) => `Line ${i + 1}`).join("\n")}`;
