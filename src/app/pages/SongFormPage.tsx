@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import { failureOf } from "../noSignal";
 import {
@@ -19,6 +19,7 @@ import ChordSheet from "../components/ChordSheet";
 import DeleteButton from "../components/DeleteButton";
 import ConflictNotice from "../components/ConflictNotice";
 import FieldError from "../components/FieldError";
+import SaveBar from "../components/SaveBar";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
 import { SongFormSkeleton } from "../components/Skeleton";
 import { MAX_CAPO, type Song } from "../../shared/types";
@@ -135,6 +136,8 @@ function SongFormFor({ id }: {
   }
 
   function explain(e: unknown): string | null | undefined {
+    // Said at the top of the form, while Save can be pressed from anywhere in it.
+    if (here.current) window.scrollTo(0, 0);
     const theirs = conflictOf<Song>(e);
     if (!theirs) return id && saysNotFound(e) ? DELETED : undefined;
     // Everything typed stays in the form; Reload is the user's choice.
@@ -203,21 +206,16 @@ function SongFormFor({ id }: {
   const previewShown = !showsWrite || chordsView === "preview";
 
   const formBar = (
-    <div className="form-bar">
-      <Link className="btn quiet" to={id ? songPath(id, gigId) : "/songs"}>
-        Cancel
-      </Link>
-      <h1>{editing ? "Edit song" : "Add song"}</h1>
-      <button
-        type="button"
-        className="btn primary"
-        disabled={!canSave}
-        aria-describedby={needsTitle ? "song-needs-title" : undefined}
-        onClick={save}
-      >
-        Save
-      </button>
-    </div>
+    <SaveBar
+      heading={<h1>{editing ? "Edit song" : "Add song"}</h1>}
+      cancel={{ to: id ? songPath(id, gigId) : "/songs" }}
+      save={{ onPress: save, disabled: !canSave }}
+      unsaved={dirty}
+      stops={[
+        ...(needsTitle ? ["To save, give the song a title."] : []),
+        ...(videoLinkLeft ? ["To save, clear the YouTube link box, or fix the link so its video is added."] : []),
+      ]}
+    />
   );
 
   // No fields until the song is here: it would replace anything typed, and saving blanks would write them over the song.
@@ -243,9 +241,6 @@ function SongFormFor({ id }: {
     <main className="page song-form">
       {formBar}
       <OfflineNote loaded={false} />
-      {dirty && <p className="unsaved-note">Not saved yet</p>}
-      {needsTitle && <p id="song-needs-title" className="muted">To save, give the song a title.</p>}
-
       {conflict && (
         <ConflictNotice
           message={`${conflict.message} Reloading replaces what you typed here.`}
@@ -261,9 +256,6 @@ function SongFormFor({ id }: {
       )}
       <Note kind="bad">{sending.error}</Note>
       <Note kind="bad">{importing.error}</Note>
-      {videoLinkLeft && (
-        <p className="muted">To save, clear the YouTube link box, or fix the link so its video is added.</p>
-      )}
 
       <div className="form-tabs" role="tablist" aria-label="Song sections">
         {TABS.map((t) => (

@@ -58,7 +58,7 @@ export function findSmall(not: string): string[] {
  */
 export function findSecondYellow(): string[] {
   const places = new Set<Element | null>();
-  return [...document.querySelectorAll(".btn.primary, .round-btn.save, .tool-yellow, .bar-play")]
+  return [...document.querySelectorAll(".btn.primary, .tool-yellow, .bar-play")]
     .filter((button) => button.checkVisibility() && !button.matches(".topbar-end"))
     .filter((button) => {
       const place = button.closest('[role="dialog"], [role="alertdialog"]');

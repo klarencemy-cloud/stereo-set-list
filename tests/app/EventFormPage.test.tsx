@@ -107,7 +107,7 @@ describe("a new event", () => {
     await open();
     await type("Vocals");
     save();
-    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel without saving" }));
     await answer("Leave without saving");
     const left = await calendar();
     await made.answer([anEvent()]);
@@ -139,7 +139,7 @@ describe("a new event", () => {
     await open();
     await type("Vocals");
     save();
-    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel without saving" }));
     await answer("Leave without saving");
     mocked.listEvents.mockResolvedValue(loaded);
     const calendarList = renderHook(() => useList("events"));
@@ -151,7 +151,7 @@ describe("a new event", () => {
   it("leaves the calendar where it was when it is closed", async () => {
     await open("/calendar/new", "2026-12-30");
     await title();
-    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel without saving" }));
     expect(await calendar()).toEqual({});
   });
 
@@ -201,7 +201,7 @@ describe("a new event", () => {
   it("asks before what was typed is left", async () => {
     await open();
     await type("Vocals");
-    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel without saving" }));
     await answer("Keep editing");
     expect(asked()).toBeNull();
     expect(await title()).toHaveValue("Vocals");
@@ -422,5 +422,20 @@ describe("editing an event", () => {
     await edit();
     expect(await screen.findByText("This event was deleted.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Save event" })).toBeNull();
+    // The way out while there is no form to save.
+    expect(screen.queryByRole("button", { name: "Cancel without saving" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    await calendar();
+  });
+
+  it("keeps the focus on what the page is once the event is here", async () => {
+    const events = later<unknown>();
+    mocked.listEvents.mockReturnValue(events.promise);
+    await edit();
+    const heading = () => screen.getByRole("heading", { name: "Edit event" });
+    await waitFor(() => expect(heading()).toHaveFocus());
+    await events.answer([anEvent()]);
+    await title();
+    expect(heading()).toHaveFocus();
   });
 });

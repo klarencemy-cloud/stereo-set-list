@@ -13,6 +13,7 @@ import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
 import { GigTimePlaceFields, GigTimePlaceLine } from "../components/GigTimePlace";
 import { NO_TIME_PLACE, sameTimePlace, timePlaceOf } from "../timePlace";
 import { GigSkeleton } from "../components/Skeleton";
+import SaveBar from "../components/SaveBar";
 import SaveNotice from "../components/SaveNotice";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
 import DeleteButton from "../components/DeleteButton";
@@ -115,6 +116,7 @@ export default function GigPage() {
   );
   const setlistHeading = useRef<HTMLHeadingElement>(null);
   useFocusOnceGone(editing, setlistHeading);
+  useFocusOnceGone(!editing, setlistHeading);
   useFocusOnceGone(unsavedPhoto !== null, setlistHeading);
 
   const fromCalendar = cameFromCalendar(useLocation().state);
@@ -338,6 +340,10 @@ export default function GigPage() {
     if ((e.target as Element).closest("button")) setMenuOpen(false);
   }
 
+  // No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.
+  // Nor while a cover photo uploads: it would then be saved over theirs.
+  const saveNotice = <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} busy={importBusy || coverBusy} />;
+
   return (
     <main className="page gig-page">
       <div className="page-bar">
@@ -403,31 +409,18 @@ export default function GigPage() {
           )}
         </div>
       )}
-      <div className={editing ? "setlist-head editing" : "setlist-head"}>
-        {editing && (
-          <button
-            type="button"
-            className="btn quiet"
-            aria-label="Cancel setlist changes"
-            disabled={shown.saving}
-            onClick={cancelEditing}
-          >
-            Cancel
-          </button>
-        )}
-        <h2 ref={setlistHeading} tabIndex={-1}>{editing ? "Edit setlist" : "Setlist"}</h2>
-        {editing ? (
-          <button
-            type="button"
-            className={editingDetails ? "btn" : "btn primary"}
-            aria-label="Save setlist"
-            disabled={shown.saving}
-            onClick={() => void saveSetlist()}
-          >
-            Save
-          </button>
-        ) : (
-          // Off during an import: its save would put the songs taken out here back, or be refused for being older.
+      {editing ? (
+        <SaveBar
+          heading={<h2 ref={setlistHeading} tabIndex={-1}>Edit setlist</h2>}
+          cancel={{ onPress: cancelEditing, label: "Cancel setlist changes", disabled: shown.saving }}
+          save={{ onPress: () => void saveSetlist(), label: "Save setlist", disabled: shown.saving, plain: editingDetails }}
+        >
+          {saveNotice}
+        </SaveBar>
+      ) : (
+        <div className="setlist-head">
+          <h2 ref={setlistHeading} tabIndex={-1}>Setlist</h2>
+          {/* Off during an import: its save would put the songs taken out here back, or be refused for being older. */}
           <button
             type="button"
             className={stage || editingDetails || importing ? "btn" : "btn primary"}
@@ -436,8 +429,8 @@ export default function GigPage() {
           >
             Edit setlist
           </button>
-        )}
-      </div>
+        </div>
+      )}
       {editing && <p className="muted edit-hint">Drag the handle to reorder. Nothing changes until Save works.</p>}
       {!editing && importing && (
         <section className="playlist-panel" aria-label="Import Playlist">
@@ -479,9 +472,7 @@ export default function GigPage() {
       )}
       <Note kind="bad">{printer.error}</Note>
       <OfflineReport report={offline.report} />
-      {/* No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.
-          Nor while a cover photo uploads: it would then be saved over theirs. */}
-      <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} busy={importBusy || coverBusy} />
+      {!editing && saveNotice}
       <Note kind="bad">{error}</Note>
       {unsavedPhoto && (
         <Note

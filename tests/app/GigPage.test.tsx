@@ -771,6 +771,17 @@ describe("GigPage", () => {
     expect(mocked.updateGig).not.toHaveBeenCalled();
   });
 
+  it("moves the focus to what opened, and back when it is saved", async () => {
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    screen.getByRole("button", { name: "Edit setlist" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    expect(screen.getByRole("heading", { name: "Edit setlist" })).toHaveFocus();
+    screen.getByRole("button", { name: "Save setlist" }).focus();
+    saveSetlist();
+    expect((await screen.findAllByRole("heading", { name: "Setlist" }))[0]).toHaveFocus();
+  });
+
   it("Save with nothing changed just closes the editor", async () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
