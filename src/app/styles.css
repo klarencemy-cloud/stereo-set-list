@@ -1936,6 +1936,8 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 .bone-icon { flex: none; display: flex; justify-content: center; width: 20px; }
 .skeleton .form-tabs { justify-items: center; align-items: center; box-sizing: content-box; }
 .skeleton .tool-row { overflow: hidden; }
+/* These two have the shapes' own grey. */
+.skeleton :is(.song-bar, .invite-link) .bone { background: var(--border); }
 .skeleton .tool-scroll::after { content: none; }
 /* As the fieldset it stands in for does, it keeps the room under its last box to itself. */
 .skeleton .reference-videos-editor { display: flow-root; }

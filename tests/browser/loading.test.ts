@@ -261,6 +261,15 @@ describe.each([
     const parts = [...all, ...(only[screen] ?? [])];
     const shapes = await placesOf(parts);
     expect(await page.evaluate((shapes) => [...document.querySelectorAll(`${shapes} .bone`)].filter((el) => el.checkVisibility() && el.getBoundingClientRect().width < 4).length, SHAPES), "shapes too narrow to see").toBe(0);
+    expect(
+      await page.evaluate((shapes) => {
+        const colour = (el: Element | null): string => (el ? getComputedStyle(el).backgroundColor : "");
+        /** What is drawn under it: the nearest one around it with a colour of its own. */
+        const under = (el: Element): string => (/, 0\)$|^$/.test(colour(el.parentElement)) && el.parentElement ? under(el.parentElement) : colour(el.parentElement));
+        return [...document.querySelectorAll(`${shapes} .bone`)].filter((el) => el.checkVisibility() && colour(el) === under(el)).map((el) => el.parentElement!.className);
+      }, SHAPES),
+      "shapes in the colour of what they lie on",
+    ).toEqual([]);
     come();
     await page.waitForSelector(SHAPES, { hidden: true });
     await settled(page);
