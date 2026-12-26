@@ -117,6 +117,10 @@ _Avoid_: Page, screen, card
 A short note on one song in one gig's setlist, written by whoever makes the setlist and seen by the whole band. It shows above the song on the song page opened from that gig, but not in stage, where the slides keep the whole screen.
 _Avoid_: Gig note, song note
 
+**Stage tools**:
+Stage's settings, together: lyrics and chords, columns, text size, Colours and Save. A screen too narrow for them, such as a phone's, opens them with a button of that name, above the bar that is always there (the slide counter, Notes, that button and Exit); a wide screen has them in the bar itself, without the button.
+_Avoid_: Toolbar, drawer
+
 **Stage background**:
 White or black behind the slides. Chosen in the Colours panel as Auto, White or Black: Auto follows the phone's light or dark mode, switching the moment the phone does; White and Black never change by themselves.
 _Avoid_: Theme, dark mode (that is the phone's setting, which Auto follows)

@@ -34,11 +34,12 @@ import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared
 import KeyChip from "../components/KeyChip";
 import { useSaveForOffline } from "../components/useSaveForOffline";
 import BottomSheet from "../components/BottomSheet";
-import StageDownload from "../components/StageDownload";
+import StageSavePanel from "../components/StageSavePanel";
 import { songCountText } from "../components/gigSongs";
 import { songPath, stageEntry } from "../components/songInGig";
 import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../components/Icons";
-import Note, { Said } from "../components/Note";
+import Note from "../components/Note";
+import OfflineReport from "../components/OfflineReport";
 
 export default function GigPage() {
   const { id = "" } = useParams();
@@ -474,8 +475,7 @@ export default function GigPage() {
         />
       )}
       <Note kind="bad">{printer.error}</Note>
-      <Note kind="bad">{offline.report?.kind === "bad" && offline.report.text}</Note>
-      <Said kind={offline.report?.kind === "plain" ? "plain" : "good"}>{offline.report?.kind !== "bad" && offline.report?.text}</Said>
+      <OfflineReport report={offline.report} />
       {/* No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.
           Nor while a cover photo uploads: it would then be saved over theirs. */}
       <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} busy={importBusy || coverBusy} />
@@ -613,7 +613,7 @@ export default function GigPage() {
         // Solid: the PDF's pages are drawn underneath while it is made.
         <BottomSheet title="Stage PDF" className="stage-pdf-sheet" solid onClose={() => setStagePdfOpen(false)}>
           <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
-          <StageDownload hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
+          <StageSavePanel hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
         </BottomSheet>
       )}
       {printing.editor}

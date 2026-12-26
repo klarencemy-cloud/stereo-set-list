@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { onTestFinished, vi } from "vitest";
 import StageView from "../../src/app/components/StageView";
 import type { StageViewProps } from "../../src/app/components/StageView";
+import { fakeMedia } from "./media";
 
 const NO_BREAKS: string[] = [];
 
@@ -21,6 +22,8 @@ export function renderStage(props: Partial<StageViewProps> = {}) {
       onNextSong={null}
       onPrevSong={null}
       onExit={() => cleanup()}
+      toolsStartOpen={false}
+      onToolsOpen={() => {}}
       {...props}
     />,
   );
@@ -30,8 +33,27 @@ export const key = (k: string) => fireEvent.keyDown(window, { key: k });
 
 export const slide = () => screen.getByTestId("stage-slide");
 
-/** Whether the button called `name` is pressed in: "true" or "false". */
-export const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+/** What Stage tools holds. The other controls are always there. */
+const TOOLS = ["Lyrics", "Both", "Chords", "1 column", "2 columns", "Smaller text", "Fit text to the screen", "Bigger text", "Colours", "Save"];
+
+/** The control called `name`, as on a phone: for one of Stage tools, they are opened first (over an open panel, too). */
+export function control(name: string): HTMLElement {
+  if (TOOLS.includes(name) && !screen.queryByRole("button", { name })) {
+    const openPanel = screen.queryByRole("button", { expanded: true });
+    if (openPanel) fireEvent.click(openPanel);
+    fireEvent.click(screen.getByRole("button", { name: "Stage tools" }));
+  }
+  return screen.getByRole("button", { name });
+}
+
+export const press = (name: string) => fireEvent.click(control(name));
+
+/** Whether the control called `name` is pressed in: "true" or "false". Opens Stage tools for one of them, as `control` does. */
+export const pressed = (name: string) => control(name).getAttribute("aria-pressed");
+
+/** Answers the questions about a screen's width as one `width` px wide does, until the test ends. */
+export const screenIs = (width: number) =>
+  fakeMedia((query) => ({ matches: width >= Number(query.match(/^\(min-width: (\d+)px\)$/)?.[1] ?? Infinity) }));
 
 /** One part of `n` lines, "Line 1" to "Line n". */
 export const longVerse = (n: number) => `[Verse 1]\n${Array.from({ length: n }, (_, i) => `Line ${i + 1}`).join("\n")}`;

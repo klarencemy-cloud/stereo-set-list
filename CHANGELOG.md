@@ -6,6 +6,9 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
+- **Stage's controls stand in one blue block at the bottom.** On a phone it has the slide number, Notes, **Stage tools** and Exit. Tap Stage tools for Lyrics/Both/Chords, columns, text size, Colours and Save. On a wide screen they are all in one bar. The slides themselves are the same as before, except while Notes is on: they get the room the block leaves.
+- **The controls no longer hide while you're using them.** They still go after 3 seconds, but not while Stage tools, a panel or Notes is open, while the mouse is on a button, or while you're on one you reached with the Tab key. A tap on the slide number no longer turns the slide: it belongs to the controls now.
+- **In Colours, a tick shows the colour you picked.**
 - **The bar at the top has its new shape and stays in sight while a page scrolls.** It shows the HQ's name with the band cover photo as a circle, and the account button. On a phone held sideways, or any screen as low as that, it scrolls away with the page, since there is little room.
 - **The menu has its new look.** The page that's open is marked yellow on a phone too, and Gigs stays marked while you're on a gig's page. On a computer the menu has icons and sits at the right, beside the account button.
 - **Without an HQ open, the bar shows the bolt**, and Log in at the top of a page that needs no login, such as Tools, is a yellow button.

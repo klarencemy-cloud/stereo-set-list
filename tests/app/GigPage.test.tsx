@@ -1637,7 +1637,7 @@ describe("GigPage redesign: More menu, Stage mode, stage PDF", () => {
     expect(screen.queryByRole("button", { name: "Save stage PDF" })).not.toBeInTheDocument();
   });
 
-  it("opens the stage Download panel from Save stage PDF, and closes it", async () => {
+  it("opens the stage Save panel from Save stage PDF, and closes it", async () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Save stage PDF" }));

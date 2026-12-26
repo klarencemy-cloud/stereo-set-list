@@ -16,7 +16,8 @@ import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, loadSong, peekSong, rememberSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
-import { fakeResizeObserver, key, longVerse, pressed, serveGig, serveInstead, servedSong, slide, slideAreaIs } from "./stageHelpers";
+import { fakeMedia } from "./media";
+import { fakeResizeObserver, key, longVerse, press, pressed, serveGig, serveInstead, servedSong, slide, slideAreaIs } from "./stageHelpers";
 import { answer, asked } from "./question";
 import { later } from "./later";
 
@@ -918,7 +919,6 @@ describe("SongPage original recording", () => {
   const setOnline = (on: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => on });
 
   const realUserAgent = navigator.userAgent;
-  const realMatchMedia = window.matchMedia;
   const CHROME =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
   const SAFARI =
@@ -927,14 +927,12 @@ describe("SongPage original recording", () => {
     "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
   const setDevice = (touch: boolean, userAgent: string) => {
     Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent });
-    window.matchMedia = ((query: string) =>
-      ({ matches: query === "(pointer: coarse)" && touch, media: query }) as MediaQueryList) as typeof window.matchMedia;
+    fakeMedia((query) => ({ matches: query === "(pointer: coarse)" && touch }));
   };
 
   afterEach(() => {
     setOnline(true);
     Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => realUserAgent });
-    window.matchMedia = realMatchMedia;
   });
 
   it("on a phone, sends the listener to the Spotify app for the full song", async () => {
@@ -1186,7 +1184,7 @@ describe("SongPage stage", () => {
 
   it("has what is chosen in stage kept under the song's own id", async () => {
     await openStage();
-    fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+    press("Lyrics");
     expect(localStorage.getItem("stereo-set:stage-mode:song:s1")).toBe('"lyrics"');
   });
 
@@ -1331,7 +1329,7 @@ describe("SongPage stage", () => {
   it("keeps the mode chosen in a gig apart from the song on its own", async () => {
     serveGig(mocked);
     await openStage("/songs/s1?gig=g1");
-    fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+    press("Lyrics");
     cleanup();
     await openStage("/songs/s1?gig=g1");
     expect(pressed("Lyrics")).toBe("true");

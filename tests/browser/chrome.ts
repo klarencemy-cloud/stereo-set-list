@@ -11,9 +11,10 @@ declare module "vitest" {
 
 /**
  * The Chrome on this computer. `remembersPages`: keeps a page that was left in memory, for Back, as it does for people.
- * Puppeteer turns that off otherwise.
+ * Puppeteer turns that off otherwise. `mainlyTouch`: says its main pointer can't rest on a button, as a tablet with a
+ * mouse does.
  */
-export function openChrome({ remembersPages = false } = {}): Promise<Browser> {
+export function openChrome({ remembersPages = false, mainlyTouch = false } = {}): Promise<Browser> {
   return puppeteer.launch({
     channel: "chrome",
     ignoreDefaultArgs: remembersPages ? ["--disable-back-forward-cache"] : [],
@@ -22,6 +23,7 @@ export function openChrome({ remembersPages = false } = {}): Promise<Browser> {
       "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
       // GitHub's machines don't always allow Chrome's sandbox. The only site opened is the app's own.
       ...(process.env.CI ? ["--no-sandbox"] : []),
+      ...(mainlyTouch ? ["--blink-settings=primaryHoverType=1,availableHoverTypes=1"] : []),
     ],
   });
 }
@@ -52,6 +54,12 @@ export const logIn = (page: Page) =>
 
 /** Finds a button by the name a screen reader says. */
 export const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
+
+/** On stage: opens Stage tools, where the screen isn't so wide that they are in the bar. */
+export async function openStageTools(page: Page) {
+  await page.waitForSelector(".stage-bar");
+  if (await page.$(".stage-tools-btn")) await page.locator(button("Stage tools")).click();
+}
 
 /** From the calendar's month: today's sheet, and from there the sheet of today's rehearsal. */
 export const openToday = (page: Page) => page.locator('.cal-day[aria-current="date"]').click();

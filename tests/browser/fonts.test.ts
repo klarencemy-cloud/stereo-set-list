@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from "vitest";
-import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+import { button, logIn, newPhone, openChrome } from "./chrome";
 import { startApp } from "./server";
 
 // The site is in Rubik. Chord sheets, stage's slides and printed pages are not: there, another font or line height moves
@@ -52,30 +52,35 @@ it("a chord sheet, and stage's slides, keep letters of one width", async () => {
   expect(await writing(".stage-title")).toEqual({ font: "ui-monospace", lineHeight: 1.4, letterSpacing: "normal" });
 });
 
-it("stage's controls are in Rubik, but the slide counter isn't: it is also in stage's PDF, which has the device's fonts only", async () => {
+it("stage's controls are in Rubik, the slide counter with them", async () => {
   await open(`/songs/${app.songIds[0]}`);
   await press(button("Stage"));
-  expect((await writing(".stage-toolbar button")).font).toBe("Rubik");
-  expect((await writing(".stage-count")).font).toBe("system-ui");
+  for (const part of [".stage-count", ".stage-controls button", ".stage-tools-btn"]) expect((await writing(part)).font, part).toBe("Rubik");
 });
 
-// With Notes on, the lines get the room the controls leave: one more row of them cuts the song into other slides.
-it.each([
-  { width: 375, height: 667, rows: 3 },
-  { width: 390, height: 844, rows: 3 },
-  { width: 844, height: 390, rows: 1 },
-])("at $width by $height, stage's controls keep to this many rows: $rows", async ({ width, height, rows }) => {
-  await page.setViewport({ width, height });
-  await open(`/songs/${app.songIds[0]}?gig=${app.gigId}`);
+// The slides of a PDF are drawn with the device's fonts only.
+it("the slide counter in stage's PDF isn't in Rubik", async () => {
+  await page.setViewport({ width: 390, height: 844 });
+  await open(`/songs/${app.songIds[0]}`);
   await press(button("Stage"));
-  await page.waitForSelector(".stage-toolbar");
-  await settled(page);
-  const middles = await page.$$eval(".stage-toolbar > *", (controls) => controls.map((control) => {
-    const { top, bottom } = control.getBoundingClientRect();
-    return (top + bottom) / 2;
-  }));
-  // Controls of one row share a middle; the next row's is a control's height further down.
-  expect(middles.filter((middle, i) => i === 0 || middle - middles[i - 1] > 20)).toHaveLength(rows);
+  await press(button("Stage tools"));
+  await press(button("Save"));
+  // Each page is on the site only while it is being pictured.
+  const drawn = page.evaluate(
+    () =>
+      new Promise((done, failed) => {
+        setTimeout(() => failed(new Error("the PDF's slide counter never appeared")), 10_000);
+        new MutationObserver((_, watching) => {
+          const count = document.querySelector(".stage-pdf-count");
+          if (!count) return;
+          watching.disconnect();
+          const { left, bottom } = count.getBoundingClientRect();
+          done({ font: getComputedStyle(count).fontFamily.split(",")[0], left, bottom: innerHeight - bottom });
+        }).observe(document.body, { childList: true, subtree: true });
+      }),
+  );
+  await press(button("Save stage PDF"));
+  expect(await drawn).toEqual({ font: "system-ui", left: 8, bottom: 8 });
 });
 
 it("a song's key is on pale blue on its own page, as it is in a setlist", async () => {

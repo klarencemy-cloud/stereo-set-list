@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { formatTime, twoDigits } from "../formatDate";
-import { reducedMotion } from "../reducedMotion";
+import { reducedMotion } from "../media";
 
 const ROW = 40; // px, as in styles.css
 const COPIES = 5; // of the numbers under each other, so a column can be rolled round without reaching an end

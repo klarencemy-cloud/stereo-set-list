@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { AUTOMATIC_BESIDE } from "../../src/app/components/StageColoursPanel";
+import { TOOLS_IN_BAR } from "../../src/app/components/StageControls";
+import { STAGE_COLOURS } from "../../src/app/components/stageSettings";
 import { allRules, styleOf, valueOf } from "./stylesheet";
 
 const px = (v: string | undefined) => {
@@ -13,9 +16,16 @@ describe("the floating song bar", () => {
   });
 });
 
+describe("stage's controls", () => {
+  it("change their shape at the widths where what is in them changes", () => {
+    expect(styleOf(".stage-tools", TOOLS_IN_BAR)["flex-wrap"]).toBe("nowrap");
+    expect(styleOf(".stage-colours", `${AUTOMATIC_BESIDE} and (max-width: 679px)`)["grid-template-columns"]).toBe("1fr auto");
+  });
+});
+
 describe("boxes to type in", () => {
   // An iPhone zooms the page in on a box whose text is under 16px, and stays zoomed.
-  it.each([".input", ".tuner-ref-input", ".stage-note-panel input"])("%s has text of 16px or more", (selector) => {
+  it.each([".input", ".tuner-ref-input"])("%s has text of 16px or more", (selector) => {
     expect(px(valueOf(styleOf(selector)["font-size"]))).toBeGreaterThanOrEqual(16);
   });
 });
@@ -86,6 +96,10 @@ describe("colours", () => {
     return (hi + 0.05) / (lo + 0.05);
   }
 
+  it.each(STAGE_COLOURS)("the tick on Stage's $name can be seen (3:1)", ({ value, whiteTick }) => {
+    expect(contrast(styleOf(".stage-view")[whiteTick ? "--stage-white" : "--stage-tick"], value)).toBeGreaterThanOrEqual(3);
+  });
+
   describe.each(MODES)("in %s mode", (mode, changed) => {
     const vars = { ...styleOf(":root"), ...changed };
     /** The colour this mode gives a value of the stylesheet, such as "var(--text)". */
@@ -140,9 +154,9 @@ describe("colours", () => {
     });
 
     it("Stage's chosen option can be told from the others (3:1), and read", () => {
-      const chosen = styleOf('.stage-panel .pill-split button[aria-pressed="true"]');
-      expect(contrast(shown(chosen.background), of("--surface"))).toBeGreaterThanOrEqual(3);
-      expect(contrast(shown(chosen.background), shown(chosen.color))).toBeGreaterThanOrEqual(4.5);
+      const chosen = styleOf('.stage-controls .seg > button[aria-pressed="true"]');
+      expect(contrast(shown(chosen.background), of("--brand-blue"))).toBeGreaterThanOrEqual(3);
+      expect(contrast(shown(chosen.background), valueOf(chosen.color, styleOf(".stage-view")))).toBeGreaterThanOrEqual(4.5);
     });
 
     it.each([".audio-card-close", ".audio-card-mute"])("%s changes colour under a mouse", (selector) => {
@@ -155,7 +169,7 @@ describe("colours", () => {
     });
   });
 
-  it("are written once, as variables: only paper and the Stage slides, the same in light and dark, have their own", () => {
+  it("are written once, as variables: only paper and Stage, the same in light and dark, have their own", () => {
     const paperOrSlide = /^(:root|\.pe-(page|active-page)|\.print-|\.stage-view|html[.:].*print-|body.*print-)/;
     const own = allRules
       .filter((r) => !r.selectors.every((s) => paperOrSlide.test(s)))

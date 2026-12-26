@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
 import { isStageNotes, stageNotesKey } from "../stageNotesOwner";
 import { readSetting, useMovingSetting, useSetting } from "./deviceSetting";
+import { mediaMatches } from "../media";
+import { useMedia } from "./useMedia";
 import { STAGE_MODES } from "../../shared/stage";
 import type { StageMode, StageNote } from "../../shared/stage";
 
@@ -14,16 +15,16 @@ const PREFIX = "stereo-set:stage-";
 /** The text sizes A− and A+ step through, in px, each about 15% bigger than the one before. */
 export const STAGE_TEXT_SIZES = [16, 18, 21, 24, 28, 32, 37, 42, 48, 56, 64, 74, 85, 98, 112] as const;
 
-/** The colours a tap gives the lyrics or the chords. */
-export const STAGE_COLOURS = [
+/** The colours a tap gives the lyrics or the chords. `whiteTick`: too dark for the black tick the others have. */
+export const STAGE_COLOURS: readonly { name: string; value: string; whiteTick?: boolean }[] = [
   { name: "White", value: "#ffffff" },
-  { name: "Black", value: "#000000" },
+  { name: "Black", value: "#000000", whiteTick: true },
   { name: "Yellow", value: "#fff200" },
   { name: "Red", value: "#ff3b30" },
   { name: "Orange", value: "#ff9500" },
   { name: "Green", value: "#34c759" },
   { name: "Blue", value: "#00a2e8" },
-] as const;
+];
 
 /** The stage background chosen in the Colours panel: "auto" follows the phone's light or dark look. */
 export const STAGE_BACKGROUNDS = ["auto", "white", "black"] as const;
@@ -115,33 +116,11 @@ export function stageColourVars(picks: StagePicks): Record<string, string> {
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-function darkQuery(): MediaQueryList | null {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(DARK_QUERY) : null;
-}
-
 /** Whether the phone is in dark mode at this moment (usePhoneDark follows it as it changes). */
-export function phoneIsDark(): boolean {
-  return darkQuery()?.matches ?? false;
-}
+export const phoneIsDark = () => mediaMatches(DARK_QUERY);
 
 /** Whether the phone is in dark mode now, following it live when it switches (at sunset, say). */
-export function usePhoneDark(): boolean {
-  const [dark, setDark] = useState(phoneIsDark);
-  useEffect(() => {
-    const mq = darkQuery();
-    if (!mq) return;
-    const onChange = () => setDark(mq.matches);
-    onChange();
-    // Safari before 14 has only the older addListener.
-    if (typeof mq.addEventListener === "function") {
-      mq.addEventListener("change", onChange);
-      return () => mq.removeEventListener("change", onChange);
-    }
-    mq.addListener?.(onChange);
-    return () => mq.removeListener?.(onChange);
-  }, []);
-  return dark;
-}
+export const usePhoneDark = () => useMedia(DARK_QUERY);
 
 const TEXT_SIZE: Stored<number | null> = {
   key: "text-size",

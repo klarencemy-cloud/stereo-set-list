@@ -78,28 +78,23 @@ export default function StageSlide({
 }
 
 /**
- * Stage's screen around the slide: the controls box (the toolbar, then any open panel), the song's title, and the
- * slide area. Stage and the stage PDF both draw it, so a page of the PDF is laid out as the screen is. The controls
- * box sits at the bottom and lets taps through: only the controls catch them, so a tap between them reaches the slide.
+ * Stage's screen around the slide: `controls`, which lie over the slide, the song's title, and the slide area. Stage
+ * and the stage PDF both draw it, so a page of the PDF is laid out as the screen is.
  */
 export const StageScreen = forwardRef<
   HTMLDivElement,
   Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
     scheme: ShownBackground;
-    toolbar: ReactNode;
-    panels?: ReactNode;
+    controls: ReactNode;
     title: string | null;
     bodyRef?: Ref<HTMLDivElement>;
     /** Height kept free under the slide, in px, when the controls mustn't cover it. */
     roomBelow?: number;
   }
->(function StageScreen({ scheme, className, toolbar, panels, title, bodyRef, roomBelow = 0, children, ...rest }, ref) {
+>(function StageScreen({ scheme, className, controls, title, bodyRef, roomBelow = 0, children, ...rest }, ref) {
   return (
     <div {...rest} ref={ref} className={`stage-view stage-on-${scheme}${className ? ` ${className}` : ""}`}>
-      <div className="stage-controls">
-        <div className="stage-toolbar">{toolbar}</div>
-        {panels}
-      </div>
+      {controls}
       {title !== null && (
         <header className="stage-header">
           <h1 className="stage-title">{title}</h1>
@@ -112,7 +107,7 @@ export const StageScreen = forwardRef<
   );
 });
 
-/** Which screen of the song this is, as "2 / 5". */
-export function StageCount({ at, of }: { at: number; of: number }) {
-  return <span className="stage-count">{`${at} / ${of}`}</span>;
+/** Which slide of the song this is, as "2 / 5": in stage's bar, or in the corner of a page of the PDF. */
+export function StageCount({ at, of, className }: { at: number; of: number; className: string }) {
+  return <span className={className}>{`${at} / ${of}`}</span>;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { reducedMotion } from "../reducedMotion";
+import { reducedMotion } from "../media";
 import { LOCK_OFF, nextLock } from "../tuner/lock";
 import type { LockState } from "../tuner/lock";
 import { DEFAULT_A4, MAX_A4, MIN_A4, clampA4, noteFromFrequency } from "../tuner/pitch";

@@ -18,12 +18,12 @@ import type { StagePdfJob, StagePdfOptions, StagePdfResult } from "./stagePdf";
  * styles stage uses and at the size of this screen, then pictured and put on a page of its own (stagePdfFile.ts).
  */
 
-/** One stage screen as the PDF shows it: stage without its buttons, with the slide counter where the toolbar keeps it. */
+/** One stage screen as the PDF shows it: stage without its buttons, with the slide counter in the corner. */
 function PdfScreen(props: { title: string; view: StageView; at: number; of: number; settings: SongStageSettings; fontSize: number; dark: boolean }) {
   const { title, view, at, of, settings, fontSize, dark } = props;
   const scheme = shownBackground(settings.colours.background, dark);
   return (
-    <StageScreen scheme={scheme} style={stageColourVars(settings.colours[scheme])} title={title} toolbar={<StageCount at={at} of={of} />}>
+    <StageScreen scheme={scheme} style={stageColourVars(settings.colours[scheme])} title={title} controls={<StageCount at={at} of={of} className="stage-pdf-count" />}>
       <StageSlide view={view} mode={settings.mode} fontSize={fontSize} />
     </StageScreen>
   );

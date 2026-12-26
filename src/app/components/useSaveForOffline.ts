@@ -5,7 +5,7 @@ import { loadPdfTools } from "../stagePdfFile";
 
 /**
  * A gig's Save for offline button: whether this device can save for offline at all (no button when it can't), the
- * save, and what it says after. The gig page and stage's Download panel both use it, so the two buttons behave the same.
+ * save, and what it says after. The gig page and stage's Save panel both use it, so the two buttons behave the same.
  */
 export function useSaveForOffline(gigId: string | null) {
   const [saving, setSaving] = useState(false);

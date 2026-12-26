@@ -4,6 +4,8 @@ import { saveGigWithoutSongs } from "../offline";
 import { loadGig, loadSetlist } from "../songCache";
 import { downloadStagePdf } from "../stagePdfBrowser";
 import type { StagePdfJob, StagePdfProgress } from "../stagePdf";
+import Note, { Said } from "./Note";
+import OfflineReport from "./OfflineReport";
 import { useSaveForOffline } from "./useSaveForOffline";
 
 /** A list of titles as a sentence says it: "A", "A and B", "A, B and C". */
@@ -33,15 +35,22 @@ async function jobFor(gigId: string | null, songId: string, title: string): Prom
 }
 
 /**
- * Stage's Download panel: from a gig, Save for offline and Download PDF (the whole setlist); for a song on its own,
- * Download PDF of that song (opening it already kept a copy on this device).
+ * Stage's Save panel: from a gig, Save for offline and Save stage PDF (the whole setlist); for a song on its own, Save
+ * stage PDF of that song (opening it already kept a copy on this device).
  */
-export default function StageDownload(props: { hidden: boolean; gigId: string | null; songId: string; title: string }) {
+export default function StageSavePanel(props: { hidden: boolean; gigId: string | null; songId: string; title: string }) {
   const { hidden, gigId, songId, title } = props;
   const offline = useSaveForOffline(gigId);
   const [pdf, setPdf] = useState<PdfState>({ kind: "idle" });
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
+  /** The button that comes in the place of the one just pressed. */
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const was = useRef(pdf.kind);
+  useEffect(() => {
+    if (was.current !== pdf.kind && !hidden && document.activeElement === document.body) nextButton.current?.focus();
+    was.current = pdf.kind;
+  }, [pdf.kind]);
 
   async function makePdf() {
     stop.current?.abort();
@@ -92,47 +101,40 @@ export default function StageDownload(props: { hidden: boolean; gigId: string | 
     setPdf({ kind: "idle" });
   }
 
-  const busy = pdf.kind === "working" || pdf.kind === "confirm";
+  /** How Save for offline went, out of the way while a PDF is made. */
+  const saved = pdf.kind === "working" || pdf.kind === "confirm" ? null : offline.report;
   return (
-    <div className="stage-panel stage-download" role="region" aria-label="Save" hidden={hidden}>
+    <div className="stage-panel stage-save" role="region" aria-label="Save" hidden={hidden}>
+      <Said>{pdf.kind === "done" && pdf.text}</Said>
+      <Note kind="bad">{pdf.kind === "failed" && pdf.text}</Note>
+      <OfflineReport report={saved} />
+      <div role="status">{pdf.kind === "working" && <p>{pdf.progress ? progressText(pdf.progress) : "Getting ready…"}</p>}</div>
       {pdf.kind === "working" ? (
-        <>
-          <p role="status">{pdf.progress ? progressText(pdf.progress) : "Getting ready…"}</p>
-          <button type="button" className="pill" onClick={cancel}>
-            Cancel
-          </button>
-        </>
+        <button type="button" ref={nextButton} className="btn" onClick={cancel}>
+          Cancel
+        </button>
       ) : pdf.kind === "confirm" ? (
         <>
           <p>{`${titleList(pdf.titles)} ${pdf.titles.length === 1 ? "has" : "have"} no lyrics or chords yet. Make the PDF anyway?`}</p>
-          <button type="button" className="pill" onClick={() => pdf.answer(false)}>
+          <button type="button" ref={nextButton} className="btn" onClick={() => pdf.answer(false)}>
             Cancel
           </button>
-          <button type="button" className="pill pill-yellow" onClick={() => pdf.answer(true)}>
+          <button type="button" className="btn primary" onClick={() => pdf.answer(true)}>
             Make PDF
           </button>
         </>
       ) : (
         <>
           {gigId && offline.available && (
-            <button type="button" className="pill" disabled={offline.saving} onClick={offline.save}>
+            <button type="button" className="btn" disabled={offline.saving} onClick={offline.save}>
               {offline.saving ? "Saving…" : "Save for offline"}
             </button>
           )}
-          {pdf.kind === "failed" ? (
-            <button type="button" className="pill pill-yellow" onClick={makePdf}>
-              Try again
-            </button>
-          ) : (
-            <button type="button" className="pill pill-yellow" onClick={makePdf}>
-              Save stage PDF
-            </button>
-          )}
+          <button type="button" ref={nextButton} className="btn primary" onClick={makePdf}>
+            {pdf.kind === "failed" ? "Try again" : "Save stage PDF"}
+          </button>
         </>
       )}
-      {!busy && offline.report && <p role={offline.report.kind === "bad" ? "alert" : "status"}>{offline.report.text}</p>}
-      {pdf.kind === "done" && <p role="status">{pdf.text}</p>}
-      {pdf.kind === "failed" && <p role="alert">{pdf.text}</p>}
     </div>
   );
 }

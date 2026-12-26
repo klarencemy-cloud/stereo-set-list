@@ -78,6 +78,7 @@ export default function SongPage() {
   const [running, setRunning] = useState(false);
   const speed = useSongSpeed(id);
   const stage = useStageMode();
+  const [stageToolsOpen, setStageToolsOpen] = useState(false);
   const nowPlaying = useNowPlaying();
   // The Listen sheet: closed by hiding it, so a playing preview keeps playing.
   const [listening, setListening] = useState(false);
@@ -147,6 +148,11 @@ export default function SongPage() {
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [openStage]);
 
+  // Stage tools start closed each time stage is opened.
+  useEffect(() => {
+    setStageToolsOpen(false);
+  }, [stage.on]);
+
   // Autoscroll moves the page, which stage covers: stop it on the way in. A band recording playing in the
   // Now playing card stops too: the stage is for playing live.
   useEffect(() => {
@@ -154,13 +160,6 @@ export default function SongPage() {
     setRunning(false);
     nowPlaying.stop();
   }, [stage.on]);
-
-  // Also shown while a song loads or fails to load: the top bar is hidden in stage mode, so this is the way out.
-  const exitStage = stage.on && (
-    <button type="button" className="stage-exit" onClick={stage.toggle}>
-      Exit stage
-    </button>
-  );
 
   const goNext = next ? () => navigate(next.to) : null;
   const goPrev = prev ? () => navigate(prev.to, { state: { stageAt: "end" } satisfies StageState }) : null;
@@ -172,6 +171,17 @@ export default function SongPage() {
     </Link>
   );
 
+  const stageProps = {
+    gigId,
+    breaks,
+    startAtEnd: stageAt === "end",
+    onNextSong: goNext,
+    onPrevSong: goPrev,
+    onExit: stage.toggle,
+    toolsStartOpen: stageToolsOpen,
+    onToolsOpen: setStageToolsOpen,
+  };
+
   if (!song) {
     // In stage the clicker must keep working, so the player can go on (or back) partway through a gig.
     // Keyed apart from the loaded song's stage, so the song opens at its start once it arrives.
@@ -181,20 +191,14 @@ export default function SongPage() {
           key={`${id}:unavailable`}
           songId={id}
           title={place?.title ?? null}
-          gigId={gigId}
           content=""
-          breaks={breaks}
-          startAtEnd={stageAt === "end"}
-          onNextSong={goNext}
-          onPrevSong={goPrev}
-          onExit={stage.toggle}
+          {...stageProps}
           unavailable={{ error: shown.loadError, place }}
         />
       );
     }
     return (
       <main className="page song-page">
-        {exitStage}
         <div className="page-bar">{backLink}</div>
         {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <SongSkeleton />}
       </main>
@@ -215,13 +219,8 @@ export default function SongPage() {
         key={song.id}
         songId={song.id}
         title={song.title}
-        gigId={gigId}
         content={content}
-        breaks={breaks}
-        startAtEnd={stageAt === "end"}
-        onNextSong={goNext}
-        onPrevSong={goPrev}
-        onExit={stage.toggle}
+        {...stageProps}
       />
     );
   }
@@ -249,7 +248,6 @@ export default function SongPage() {
 
   return (
     <main className={hasBar ? "page song-page has-song-bar" : "page song-page"}>
-      {exitStage}
       <div className="page-bar song-bar-top">
         {backLink}
         {place && <span className="song-place muted">{`${place.at} of ${place.of}`}</span>}

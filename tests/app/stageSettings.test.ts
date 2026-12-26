@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import {
   DEFAULT_STAGE_COLOURS,
@@ -15,11 +15,7 @@ import { fakeDarkMode } from "./darkMode";
 const YELLOW = "#fff200";
 const BLACK = "#000000";
 
-const realMatchMedia = window.matchMedia;
 beforeEach(() => localStorage.clear());
-afterEach(() => {
-  window.matchMedia = realMatchMedia;
-});
 
 describe("shownBackground", () => {
   it("follows the phone on Auto, and never flips on White or Black", () => {
@@ -93,7 +89,7 @@ describe("usePhoneDark", () => {
 
   it("is light when the browser can't tell", () => {
     // jsdom has no matchMedia.
-    window.matchMedia = undefined as unknown as typeof window.matchMedia;
+    expect(window.matchMedia).toBeUndefined();
     const { result } = renderHook(() => usePhoneDark());
     expect(result.current).toBe(false);
   });
