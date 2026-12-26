@@ -109,6 +109,18 @@ describe("what each role is offered", () => {
 });
 
 describe("reading the HQ", () => {
+  it("says that it is loading, under the name this phone knows", async () => {
+    site.logInAs(ALEX);
+    const { waits, answer } = later();
+    site.answers["GET /api/hq/h1"] = waits;
+    await site.open("/hq");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Stereobloc HQ");
+    expect(await screen.findByText("Loading...")).toHaveAttribute("role", "status");
+    await answer(200, hqAs("member"));
+    expect(memberNames()).toEqual(["Olive", "Alex", "Dana", "Max"]);
+    expect(screen.queryByText("Loading...")).toBeNull();
+  });
+
   it("offline, the HQ page says it needs a connection", async () => {
     site.logInAs(ALEX);
     site.answers["GET /api/hq/h1"] = NO_SIGNAL;

@@ -109,8 +109,8 @@ export function GigsSkeleton() {
             <Bone w="100%" h={140} className="gig-cover wide" />
             <span className="next-gig-text">
               <Bone w={76} h={24} />
-              <h3><Words w="100%" /></h3>
-              <span><Words w="100%" /></span>
+              <h3><Words w={200} /></h3>
+              <span><Words w={150} /></span>
             </span>
           </div>
           <div className="next-gig-actions">
@@ -430,8 +430,8 @@ export function HqSkeleton({ hq }: { hq: HqSummary }) {
             <p className="invite-link"><Words w="90%" /></p>
             <p className="invite-code"><Words w={170} /></p>
             <div className="actions">
-              <Bone w="40%" h={44} className="btn" />
-              <Bone w="40%" h={44} className="btn" />
+              <Bone w="calc(50% - 6px)" h={44} />
+              <Bone w="calc(50% - 6px)" h={44} />
             </div>
             <div className="invite-other">
               <Bone w={86} h={44} />

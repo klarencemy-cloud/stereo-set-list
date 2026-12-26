@@ -13,6 +13,8 @@ What's new on Stereo Set, newest first.
 - **The menu has its new look.** The page that's open is marked yellow on a phone too, and Gigs stays marked while you're on a gig's page. On a computer the menu has icons and sits at the right, beside the account button.
 - **Without an HQ open, the bar shows the bolt**, and Log in at the top of a page that needs no login, such as Tools, is a yellow button.
 - **Switch HQ shows each band's cover photo as a circle.**
+- **The bar that says you're logged out, no longer in the HQ, or that the HQ was deleted is blue, with a sign beside its words.** The one that welcomes you after joining is green, with the band's photo and a tick.
+- **While a page loads, its grey shapes stand where everything will be**, so nothing jumps when it arrives. The HQ page and an invite have them now too. They fade softly, and stay still on a phone set to less motion.
 
 ### Fixed
 

@@ -77,6 +77,7 @@ describe.each([
     await page.waitForSelector(SHAPES);
     await settled(page);
     const before = await placesOf(parts);
+    expect(await page.evaluate((shapes) => [...document.querySelectorAll(`${shapes} .bone`)].filter((el) => el.checkVisibility() && el.getBoundingClientRect().width < 4).length, SHAPES), "shapes too narrow to see").toBe(0);
     come();
     await page.waitForSelector(SHAPES, { hidden: true });
     await settled(page);
