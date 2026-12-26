@@ -40,6 +40,10 @@ describe.each([
     await page.waitForSelector(NOTE);
     expect(await page.$$eval(".note", (notes) => notes.map((note) => note.textContent))).toEqual([`No internet${form ? "" : LAST_LOADED + " "}Changes need internet.`]);
     expect((await look()).problems).toEqual([]);
+    // Not on paper, with the browser's own Print.
+    await page.emulateMediaType("print");
+    expect(await page.$$eval(".note", (notes) => notes.filter((note) => note.checkVisibility()).length)).toBe(0);
+    await page.emulateMediaType("screen");
     await page.setOfflineMode(false);
     await page.waitForSelector(NOTE, { hidden: true });
   });

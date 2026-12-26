@@ -11,11 +11,13 @@ export const CHANGES_NEED_INTERNET = "Changes need internet.";
 export default function OfflineNote({ form = false }: { form?: boolean }) {
   if (useOnline()) return null;
   return (
-    <Note icon={<OfflineIcon />}>
-      <b>No internet</b>
-      <br />
-      {!form && "This is what this phone last loaded. "}
-      {CHANGES_NEED_INTERNET}
-    </Note>
+    <div className="offline-note">
+      <Note icon={<OfflineIcon />}>
+        <b>No internet</b>
+        <br />
+        {!form && "This is what this phone last loaded. "}
+        {CHANGES_NEED_INTERNET}
+      </Note>
+    </div>
   );
 }

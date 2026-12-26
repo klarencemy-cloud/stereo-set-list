@@ -1699,9 +1699,9 @@ body.stage .now-playing { display: none; }
   border-color: var(--accent-line);
 }
 
-/* The new floating parts never go on paper (the browser's own Print of a page). */
+/* The floating parts, and that there is no internet, never go on paper (the browser's own Print of a page). */
 @media print {
-  .song-bar, .now-playing, .sheet-backdrop, .bottom-sheet { display: none !important; }
+  .song-bar, .now-playing, .sheet-backdrop, .bottom-sheet, .offline-note { display: none !important; }
 }
 
 /* The calendar and its categories. Whatever has data-colour is coloured by it, with all that is in it. */
