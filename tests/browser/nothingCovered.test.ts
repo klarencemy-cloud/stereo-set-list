@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { button, openRehearsal, openToday, setMotion, settled } from "./chrome";
+import { button, logIn, openRehearsal, openToday, setMotion, settled } from "./chrome";
 import { app, badButtons, barStays, editSetlist, hiddenFromKeyboard, LAST_RECORDING, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME } from "./server";
 
@@ -320,6 +320,25 @@ describe("the scene of a page about logging in or joining", () => {
     await page.setViewport({ width: 360, height: 640 });
     await open(`/join/${INVITE_CODE}`);
     await page.waitForSelector(".invited-by b");
+    await page.setOfflineMode(true);
+    // The second time, the same words come back.
+    for (const time of ["first", "second"]) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.$eval('.scene-form [type="submit"]', (submit) => (submit as HTMLElement).click());
+      await page.waitForSelector('.scene-form [role="alert"]');
+      await page.waitForSelector('.scene-form [type="submit"]:not(:disabled)');
+      await settled(page);
+      expect(await inSight(), `the ${time} time`).toEqual([true, true]);
+    }
+  });
+
+  it("shows why a deleted HQ wasn't brought back, and the button to try again, on a small phone", async () => {
+    const deleted = { ...PERSON, hqs: [{ ...PERSON.hqs[0], deleted: { until: "2099-01-23T12:00:00.000Z", canRestore: true } }] };
+    app.answerMe(deleted);
+    await logIn(page, deleted);
+    await page.setViewport({ width: 360, height: 640 });
+    await open("/");
+    await page.waitForSelector('.scene-form [type="submit"]');
     await page.setOfflineMode(true);
     // The second time, the same words come back.
     for (const time of ["first", "second"]) {

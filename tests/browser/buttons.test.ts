@@ -89,9 +89,27 @@ const gig = () => `/gigs/${app.gigId}`;
 /** The calendar's grid and the song bar each have a piece of the redesign of their own. */
 const LATER = ".cal-weeks, .song-bar";
 
+/** An HQ that isn't the made-up one this phone has open, so whoever has only it finds theirs gone. */
+const OTHER_HQ = { ...PERSON.hqs[0], id: "h2", name: "Another Made Up Band With A Very Long Name HQ" };
+const TAKEN_OUT = { ...PERSON, hqs: [OTHER_HQ] };
+const DELETED = { ...PERSON, hqs: [{ ...PERSON.hqs[0], deleted: { until: "2099-01-23T12:00:00.000Z", canRestore: true } }, OTHER_HQ] };
+
+/** From now on, a request to an address with `address` in it gets `body` instead, or without one finds no signal. */
+const answers = (address: string, body?: string) =>
+  page.evaluateOnNewDocument((address, body) => {
+    const real = window.fetch;
+    window.fetch = (path, init) =>
+      !String(path).endsWith(address) ? real(path, init) : body === null ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(body));
+  }, address, body ?? null);
+
+async function failToBringBack() {
+  await press("Bring it back");
+  await page.waitForSelector('.scene-form [role="alert"]');
+}
+
 // `shows`: a button (or a link, by `role`) that is there once the page is, so nothing passes on a page that is still
-// empty. `me`: who is logged in, null for nobody.
-it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me | null; shows: string; role?: "link" }>([
+// empty. `me`: who is logged in, null for nobody. `before`: what the phone is set to before the page is opened.
+it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; opens?: () => Promise<void>; me?: Me | null; shows: string; role?: "link" }>([
   { what: "Gigs", path: () => "/", shows: "Show past gigs" },
   { what: "a new gig", path: () => "/", opens: () => press("New gig"), shows: "Create gig" },
   { what: "a gig", path: gig, shows: "Save for offline" },
@@ -152,10 +170,19 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me
   { what: "Switch HQ", path: () => "/hq", opens: () => press(`${PERSON.hqs[0].name}. Switch HQ`), shows: "Close" },
   { what: "the HQ page", path: () => "/hq", shows: "New invite" },
   { what: "Account", path: () => "/account", shows: "Delete account" },
-])("every button holds its icon and words on a phone, on $what", async ({ path, opens, me = PERSON, shows, role = "button" as const }) => {
+  { what: "an HQ they are no longer in", path: () => "/", me: TAKEN_OUT, before: () => logIn(page, TAKEN_OUT), shows: "Go to another HQ" },
+  { what: "an HQ they are no longer in, with no other", path: () => "/", me: { ...PERSON, hqs: [] }, before: () => logIn(page, { ...PERSON, hqs: [] }), shows: "Join with a code", role: "link" },
+  { what: "a deleted HQ", path: () => "/", me: DELETED, before: () => logIn(page, DELETED), shows: "Bring it back" },
+  { what: "a deleted HQ that couldn't be brought back", path: () => "/", me: DELETED, before: () => logIn(page, DELETED).then(() => answers("/restore")), opens: failToBringBack, shows: "Bring it back" },
+  { what: "an address with no page", path: () => "/nowhere", shows: "All gigs", role: "link" },
+  { what: "Can't reach the site", path: () => "/", me: null, before: () => answers("/api/me"), shows: "Try again" },
+  { what: "a page that went wrong", path: () => "/songs", before: () => answers("/songs", "[null]"), shows: "Reload" },
+  { what: "Privacy", path: () => "/privacy", me: null, shows: "Log in", role: "link" },
+])("every button holds its icon and words on a phone, on $what", async ({ path, before, opens, me = PERSON, shows, role = "button" as const }) => {
   app.answerMe(me);
   // Nothing kept on this phone about who was logged in before.
   if (me !== PERSON) await page.evaluateOnNewDocument(() => localStorage.clear());
+  await before?.();
   await open(path());
   await opens?.();
   await page.waitForSelector(button(shows, role));
