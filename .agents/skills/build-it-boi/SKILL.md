@@ -10,7 +10,7 @@ Typing `/build-it-boi` is the user's explicit go-ahead to commit, push and open 
 
 1. **Pin the spec.** For `/build-it-boi #N`, the issue is the spec: read it as `docs/agents/issue-tracker.md` says and state its title. Otherwise it is what was agreed while grilling: save it to `docs/superpowers/specs/<date>-<topic>.md` if it isn't there yet. If there is neither an issue nor an agreed plan, ask what to build. Done when every agreed decision is written in the spec.
 
-2. **Branch.** If the current branch was made for this feature, stay on it. Otherwise `git fetch` and create `feat/<slug>` from `origin/main`, carrying over the spec, `GLOSSARY.md` and ADR edits that grilling left uncommitted. Leave any unrelated uncommitted change out of every commit, and tell the user about it; if it blocks the switch, ask.
+2. **Branch.** If the current branch was made for this feature, stay on it. Otherwise `git fetch` and create `feat/<slug>` from `origin/main`, carrying over the spec, `GLOSSARY.md` and ADR edits that grilling left uncommitted. Leave any unrelated uncommitted change out of every commit, and tell the user about it; if it blocks the switch, ask. Then read `.agents/skills/build-it-boi/SKILL.md` again from the branch and follow that text from here on: this one was loaded before the switch and may be an older version.
 
 3. **Record the decisions.** Call the Skill tool with "domain-modeling" and check the spec against the docs, however the plan was made: a ticket or a plain `/grilling` may never have touched them.
    - **Glossary:** compare every domain term the spec adds or changes with `GLOSSARY.md`, and add or reword the entries that don't match.
