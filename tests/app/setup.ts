@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
+import "./quickReload";
 
 // Node 25+ has its own (disabled) localStorage global that hides jsdom's.
 // Put jsdom's Web Storage back so app tests see what a browser has.
