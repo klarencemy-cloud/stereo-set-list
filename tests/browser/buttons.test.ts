@@ -58,6 +58,14 @@ async function open(path: string) {
   await page.addStyleTag({ content: "button, .btn, .bottom-nav a { letter-spacing: var(--test-spacing); }" });
 }
 
+async function editSetlistWhilePlaying() {
+  await press("Play Made Up Recording 1");
+  await page.locator('.bottom-nav a[href="/"]').click();
+  await page.locator(`.next-gig-actions a[href="${gig()}"]`).click();
+  await press("Edit setlist");
+  await page.waitForSelector(".now-playing.one-line");
+}
+
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
 
@@ -103,6 +111,7 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedO
   { what: "a recording being uploaded", path: () => "/tracks", opens: () => press("Upload recording"), shows: "Upload" },
   { what: "a recording being renamed", path: () => "/tracks", opens: () => press("More for Made Up Recording 1").then(() => press("Rename Made Up Recording 1")), shows: "Save" },
   { what: "a recording playing", path: () => "/tracks", opens: () => press("Play Made Up Recording 1"), shows: "Mute" },
+  { what: "a recording playing in one line, over a setlist being edited", path: () => "/tracks", opens: editSetlistWhilePlaying, shows: "Save setlist" },
   { what: "the tuner", path: () => "/tools", shows: "Start tuner" },
   { what: "the metronome", path: () => "/tools", opens: () => pressTab("Metronome"), shows: "Start" },
   { what: "Tools, logged out", path: () => "/tools", loggedOut: true, opens: async () => void (await page.waitForSelector(".tools-sign-up")), shows: "Start tuner" },
