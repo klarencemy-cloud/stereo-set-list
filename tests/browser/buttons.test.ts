@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
-import { findBadButtons, findSmall, findSecondYellow } from "./buttons";
+import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
 import { button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, settled } from "./chrome";
 import type { Me } from "../../src/shared/hq";
 import { INVITE_CODE, PERSON, startApp } from "./server";
@@ -148,6 +148,7 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me
   expect(await badButtons()).toEqual([]);
   expect(await page.evaluate(findSmall, LATER)).toEqual([]);
   expect(await page.evaluate(findSecondYellow)).toEqual([]);
+  expect(await page.evaluate(findSameWhenOff)).toEqual([]);
 });
 
 it.each([
@@ -206,4 +207,16 @@ it.each([
   await page.waitForSelector(button("Save for offline"));
   await page.addStyleTag({ content: css });
   expect(await badButtons()).toContain(line);
+});
+
+it.each<{ what: string; path: () => string; me?: null; shows: string; css: string; line: string }>([
+  { what: "a switch that looks as usual when switched off", path: () => "/", me: null, shows: "Forgot password?", css: ".seg > button:disabled { opacity: 1; }", line: `"Sign up" doesn't look switched off` },
+  { what: "the same of a button switched off by aria-disabled", path: () => `${song()}/edit`, shows: "Delete song", css: `.btn[aria-disabled="true"] { opacity: 1; }`, line: `"Delete song" doesn't look switched off` },
+])("notices $what", async ({ path, me, shows, css, line }) => {
+  app.answerMe(me === null ? null : PERSON);
+  if (me === null) await page.evaluateOnNewDocument(() => localStorage.clear());
+  await open(path());
+  await page.waitForSelector(button(shows));
+  await page.addStyleTag({ content: css });
+  expect(await page.evaluate(findSameWhenOff)).toContain(line);
 });
