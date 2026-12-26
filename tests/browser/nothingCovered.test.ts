@@ -427,7 +427,10 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(await badButtons(inside)).toEqual([]);
     // A sheet can be moved up and down, but nothing in it reaches past its side.
     expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
-    if (opens) expect(await placeOf(inside)).toBe(SHEET_PLACE);
+    if (opens) {
+      expect(await placeOf(inside)).toBe(SHEET_PLACE);
+      expect(await smallestGap(inside)).toBeGreaterThan(0);
+    }
   });
 });
 

@@ -505,7 +505,7 @@ export default function GigPage() {
         id="gig-actions"
         ref={menuRef}
         tabIndex={-1}
-        className={menuOpen ? "gig-actions open bottom-sheet" : "gig-actions"}
+        className={menuOpen ? "gig-actions bottom-sheet" : "gig-actions"}
         role="group"
         aria-label="More actions"
         onClick={closeMenuAfter}

@@ -20,7 +20,7 @@ export function DaySheet({ date, today, items, onEvent, onClose }: {
       {items.length ? (
         <ul className="list">
           {items.map((item) => (
-            <CalendarItemRow key={`${item.kind}-${item.id}`} item={item} more={item.kind === "gig" ? "Open gig" : undefined} onEvent={onEvent} />
+            <CalendarItemRow key={`${item.kind}-${item.id}`} item={item} className="list-row" more={item.kind === "gig" ? "Open gig" : undefined} onEvent={onEvent} />
           ))}
         </ul>
       ) : (

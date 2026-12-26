@@ -1374,13 +1374,13 @@ describe("SongPage redesign", () => {
     const listen = await screen.findByRole("button", { name: "Listen" });
     const sheet = screen.getByRole("region", { name: "Listen" });
     expect(listen).toHaveAttribute("aria-expanded", "false");
-    expect(sheet).not.toHaveClass("open");
+    expect(sheet).not.toHaveClass("bottom-sheet");
     fireEvent.click(listen);
     expect(listen).toHaveAttribute("aria-expanded", "true");
-    expect(sheet).toHaveClass("open");
+    expect(sheet).toHaveClass("bottom-sheet");
     const player = within(sheet).getByTitle("Original recording on Spotify");
     fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
-    expect(sheet).not.toHaveClass("open");
+    expect(sheet).not.toHaveClass("bottom-sheet");
     // Still there, so a playing preview keeps playing.
     expect(player).toBeInTheDocument();
   });
@@ -1434,7 +1434,7 @@ describe("SongPage Listen sheet and the keyboard", () => {
     const sheet = screen.getByRole("region", { name: "Listen" });
     expect(sheet).toHaveFocus();
     fireEvent.keyDown(sheet, { key: "Escape" });
-    expect(sheet).not.toHaveClass("open");
+    expect(sheet).not.toHaveClass("bottom-sheet");
     expect(listen).toHaveFocus();
   });
 });

@@ -358,7 +358,7 @@ export default function SongPage() {
             id="listen-sheet"
             ref={listenRef}
             tabIndex={-1}
-            className={listening ? "listen-sheet open bottom-sheet" : "listen-sheet"}
+            className={listening ? "listen-sheet bottom-sheet" : "listen-sheet"}
             role="region"
             aria-label="Listen"
           >

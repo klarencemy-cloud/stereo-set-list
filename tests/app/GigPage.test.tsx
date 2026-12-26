@@ -1508,19 +1508,19 @@ describe("GigPage redesign: More menu, Stage mode, stage PDF", () => {
     const menu = screen.getByRole("group", { name: "More actions" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     expect(more).toHaveAttribute("aria-controls", menu.id);
-    expect(menu).not.toHaveClass("open");
+    expect(menu).not.toHaveClass("bottom-sheet");
     fireEvent.click(more);
     expect(more).toHaveAttribute("aria-expanded", "true");
-    expect(menu).toHaveClass("open");
+    expect(menu).toHaveClass("bottom-sheet");
     fireEvent.click(within(menu).getByRole("button", { name: "Print lyrics" }));
-    expect(menu).not.toHaveClass("open");
+    expect(menu).not.toHaveClass("bottom-sheet");
     expect(screen.getByRole("button", { name: "Print lyrics" })).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(more);
     fireEvent.click(within(menu).getByRole("button", { name: "Cancel" }));
-    expect(menu).not.toHaveClass("open");
+    expect(menu).not.toHaveClass("bottom-sheet");
     fireEvent.click(more);
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(menu).not.toHaveClass("open");
+    expect(menu).not.toHaveClass("bottom-sheet");
   });
 
   it("keeps every gig action in the menu", async () => {
@@ -1740,7 +1740,7 @@ describe("GigPage menus and the keyboard", () => {
     const more = await open("");
     expect(document.getElementById("gig-actions")).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    expect(document.getElementById("gig-actions")).not.toHaveClass("open");
+    expect(document.getElementById("gig-actions")).not.toHaveClass("bottom-sheet");
     expect(more).toHaveFocus();
   });
 

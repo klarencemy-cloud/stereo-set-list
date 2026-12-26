@@ -23,7 +23,7 @@ interface Props {
  */
 export default function ActionSheet({ title, heading, sending, action, more, onClose, children }: Props) {
   return (
-    <BottomSheet title={title} heading={heading ?? <h2>{title}</h2>} className="action-sheet" onClose={onClose}>
+    <BottomSheet title={title} question={heading ?? <h2>{title}</h2>} className="action-sheet" onClose={onClose}>
       {action ? (
         <SendForm sending={sending} action={action.label} danger={action.danger} quiet={action.quiet} waits={action.waits} onSend={action.onSend}>
           {children}
@@ -35,9 +35,6 @@ export default function ActionSheet({ title, heading, sending, action, more, onC
         </>
       )}
       {more}
-      <button type="button" className="btn" onClick={onClose}>
-        Cancel
-      </button>
     </BottomSheet>
   );
 }

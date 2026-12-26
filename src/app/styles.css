@@ -403,8 +403,8 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 button.list-row:not(:disabled) { cursor: pointer; }
 .list-row > .icon { flex: none; color: var(--muted); }
 /* The card cuts off what reaches past it. */
-.list :is(a, button):is(.list-row, .cal-item):focus-visible { outline-offset: -3px; }
-@media (hover: hover) { :is(a, button:not(:disabled)).list-row:hover, .list .cal-item:hover { background: var(--raised); } }
+.list :is(a, button).list-row:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { :is(a, button:not(:disabled)).list-row:hover { background: var(--raised); } }
 
 /* One line that says how something went, or something to know (Note). */
 .note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-medium); background: var(--raised); font-weight: 400; }
@@ -524,8 +524,8 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .key-chip.unknown { background: var(--raised); color: var(--muted); }
 
 /*
- * A sheet: from the bottom on a phone, in the middle on a computer. What is in one has the same room between it. The gig's
- * More menu and Listen are in their page all along, and are a sheet only while open.
+ * A sheet: from the bottom on a phone, in the middle on a computer. Its parts have the same room between them, except lists of
+ * choices and the gig's More menu. That menu and Listen are in their page all along, and are a sheet only while open.
  */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: var(--backdrop); }
 .bottom-sheet {
@@ -548,7 +548,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .bottom-sheet > * + *, .action-sheet form > * + :not(:empty) { margin-top: 12px; }
 .bottom-sheet-title { gap: 8px; }
 .bottom-sheet-title h2 { min-width: 0; margin: 0; }
-.action-sheet .btn, .calendar-sheet .btn { width: 100%; white-space: normal; }
+.action-sheet .btn, .calendar-sheet .btn, .menu-cancel { width: 100%; white-space: normal; }
 .sheet-backdrop.solid { background: var(--bg); }
 /* Nothing dark behind it, so it needs an edge. */
 .sheet-backdrop.solid + .bottom-sheet { border: 1px solid var(--border); }
@@ -604,7 +604,6 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .full-song-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
 .full-song-login { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: 12px; margin-left: auto; }
 .full-song-hint { margin: 8px 0 0; }
-/* Reference videos. */
 .reference-videos-bar { justify-content: flex-start; gap: 8px; width: 100%; font-size: inherit; text-align: left; }
 .reference-video-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 /* A long YouTube title is cut short on its chip; the edit form is where to shorten it. */
@@ -1176,10 +1175,10 @@ body.stage { padding-bottom: 0; }
 
 /* The gig's More menu: hidden until More opens it as a bottom sheet (phones); a side column on wide screens. */
 .gig-actions { display: none; }
-.gig-actions.open { display: block; }
+.gig-actions.bottom-sheet { display: block; }
 .action-group { display: flex; flex-direction: column; }
 .action-group h2 { margin: 0; padding: 10px 10px 6px; font-size: var(--size-text); }
-.gig-actions.open .action-group + .action-group { margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--border); }
+.gig-actions.bottom-sheet .action-group + .action-group { margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--border); }
 .action,
 .gig-actions .cover-buttons .btn {
   display: flex;
@@ -1199,11 +1198,10 @@ body.stage { padding-bottom: 0; }
 }
 @media (hover: hover) { .action:not(:disabled):hover, .gig-actions .cover-buttons .btn:not(:disabled):hover { background: var(--raised); } }
 .action:focus-visible, .gig-actions .cover-buttons .btn:focus-visible { outline-offset: -3px; }
-.gig-actions.open > .menu-cancel { margin-top: 6px; }
+.gig-actions.bottom-sheet > .menu-cancel { margin-top: 6px; }
 .gig-actions .cover-buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
 .action.danger { color: var(--error); font-weight: 500; }
 .action:disabled { opacity: 0.5; cursor: not-allowed; }
-.menu-cancel { width: 100%; }
 .stage-pdf-sheet .stage-download { position: static; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0; background: none; border: 0; }
 
 @media (min-width: 900px) {
@@ -1212,19 +1210,21 @@ body.stage { padding-bottom: 0; }
   .gig-page .more-btn, .gig-page .menu-backdrop, .gig-page .menu-cancel { display: none; }
   .gig-page .gig-head h1 { font-size: 34px; }
   .gig-actions,
-  .gig-actions.open {
+  .gig-actions.bottom-sheet {
     position: static;
     display: flex;
     flex-direction: column;
     gap: 16px;
     width: auto;
     max-height: none;
+    overflow: visible;
     margin: 0;
     padding: 0;
     background: none;
+    border-radius: 0;
   }
   .action-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 8px 6px; }
-  .gig-actions.open .action-group + .action-group { margin-top: 0; padding-top: 8px; }
+  .gig-actions.bottom-sheet .action-group + .action-group { margin-top: 0; padding-top: 8px; }
 }
 /* The wide-screen side column must not turn the floor sheet into a grid. */
 @media print { .gig-page:has(> .print-setlist) { display: block; } }
@@ -1363,7 +1363,7 @@ body.stage { padding-bottom: 0; }
 
 /* Listen sheet: always mounted while the song is open; closing only hides it. */
 .listen-sheet { display: none; }
-.listen-sheet.open { display: block; }
+.listen-sheet.bottom-sheet { display: block; }
 
 /* Song form: one form, one Save. Phones: tabs (all mounted, one showing). Wide screens: three columns. */
 .form-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 52px; margin: 0 -8px; }
@@ -1699,8 +1699,6 @@ body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 .cal-legend ul { display: flex; flex-wrap: wrap; flex: 1 1 200px; gap: 8px 16px; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--size-small); }
 .cal-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .cal-ticket { flex: none; display: flex; padding: 2px 4px; border-radius: var(--radius-tiny); background: var(--accent); color: var(--accent-text); }
-/* A day's items share one card there. */
-.list .cal-item { gap: 12px; min-height: 60px; padding: 10px 14px; border: 0; border-radius: 0; }
 .bottom-sheet .cal-offline { font-size: var(--size-small); }
 .cal-facts { display: grid; gap: 12px; }
 .cal-facts p { display: flex; align-items: flex-start; gap: 12px; margin: 0; }
@@ -1790,8 +1788,8 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 .category-name b, .category-name small { display: block; }
 .category-name b { font-weight: 500; }
 .category-name small { color: var(--muted); font-size: var(--size-small); }
-.category-looks { font-weight: 500; }
-.choice-list > .category-looks { margin: 0 0 4px; }
+.group-label { font-weight: 500; }
+.choice-list > .group-label { margin: 0 0 4px; }
 .category-preview { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-ctl); background: var(--bg); }
 .category-preview .cal-bar { flex: none; align-content: flex-start; width: 76px; }
 .category-preview .cal-item { flex: 1; min-width: 0; }
