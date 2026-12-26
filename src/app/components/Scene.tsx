@@ -33,8 +33,8 @@ function Row({ heads, arms, size, opacity }: { heads: number[][]; arms: string; 
   );
 }
 
-/** A stage with its lights and a crowd, and the logo's ring in the middle. `over` covers all of it, once there is
- *  something to see in it. A screen reader reads only `line`. */
+/** A stage with its lights and a crowd, and the logo's ring in the middle. `over` comes after them, for the stylesheet
+ *  to lay over all of it. A screen reader reads `line`, and whatever `over` gives it to read. */
 export default function Scene({ inRing, line, over }: { inRing: ReactNode; line?: string; over?: ReactNode }) {
   return (
     <div className="scene deep">

@@ -18,17 +18,25 @@ interface Props {
   last?: ReactNode;
 }
 
-/** A page that is one short message or form with a scene: above it on a phone, beside it on a wide screen. */
-export default function ScenePage({ title, intro, inRing, over, className, children, last }: Props) {
-  usePageTitle(title);
+/** The scene and what is beside or under it: above it on a phone, beside it on a wide screen. By itself for a page that
+ *  has no title or heading yet, while it loads. */
+export function SceneLayout({ intro, inRing, over, className, children }: Pick<Props, "intro" | "inRing" | "over" | "className" | "children">) {
   return (
     <main className={["page scene-page", intro && "with-intro", className].filter(Boolean).join(" ")}>
       <Scene inRing={inRing} line={intro} over={over} />
-      <div className="scene-form">
-        <h1 tabIndex={-1} className={intro ? "sr-only" : undefined}>{title}</h1>
-        {children}
-        {last && <div className="scene-last">{last}</div>}
-      </div>
+      <div className="scene-form">{children}</div>
     </main>
+  );
+}
+
+/** A page that is one short message or form with a scene. */
+export default function ScenePage({ title, children, last, ...scene }: Props) {
+  usePageTitle(title);
+  return (
+    <SceneLayout {...scene}>
+      <h1 tabIndex={-1} className={scene.intro ? "sr-only" : undefined}>{title}</h1>
+      {children}
+      {last && <div className="scene-last">{last}</div>}
+    </SceneLayout>
   );
 }

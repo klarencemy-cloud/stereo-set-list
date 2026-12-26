@@ -221,7 +221,7 @@ describe("the frame of the site", () => {
   });
 });
 
-describe("the scene of a page about logging in", () => {
+describe("the scene of a page about logging in or joining", () => {
   /** Where the scene and what is beside or under it are, in whole pixels. `under`: how far down the top bar goes. */
   const places = () =>
     page.evaluate(() => {
@@ -335,7 +335,7 @@ describe("the scene of a page about logging in", () => {
   it.each([
     { width: 390, height: 844 },
     { width: 1280, height: 800 },
-  ])("is all a band's photo on its invite, and the stage if the photo can't be had ($width px)", async ({ width, height }) => {
+  ])("shows all of a band's photo on its invite once it has loaded, and the letter until then or without it ($width px)", async ({ width, height }) => {
     const rect = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON());
     /** What is in front in the middle of the scene. */
     const middle = () =>
@@ -343,13 +343,41 @@ describe("the scene of a page about logging in", () => {
         const { left, top, width, height } = document.querySelector(".scene")!.getBoundingClientRect();
         return document.elementFromPoint(left + width / 2, top + height / 2)!.closest(".hq-banner, .ring-in")?.classList[0];
       });
+    /** The photo's answer is held back until it is told whether the photo comes. */
+    let answer = (_comes: boolean) => {};
+    let comes: Promise<boolean>;
+    const hold = () => void (comes = new Promise((done) => (answer = done)));
+    hold();
     await page.setViewport({ width, height });
-    await open(`/join/${INVITE_CODE}`);
-    await page.waitForSelector(".scene .hq-banner img");
-    await settled(page);
-    expect(await rect(".scene .hq-banner")).toEqual(await rect(".scene"));
+    await page.setCacheEnabled(false);
+    await page.setRequestInterception(true);
+    page.on("request", async (request) => {
+      if (!request.url().endsWith("/photo") || (await comes)) await request.continue();
+      else await request.abort();
+    });
+    const asked = async () => {
+      await page.waitForSelector(".scene .hq-banner img");
+      await settled(page);
+    };
+    // Not waiting for the page's "load", which waits for the photo.
+    await page.goto(`${app.url}/join/${INVITE_CODE}`, { waitUntil: "domcontentloaded" });
+    await asked();
+    expect(await middle(), "while the photo is on its way").toBe("ring-in");
+
+    answer(true);
+    await page.waitForSelector(".scene .ring-in", { hidden: true });
     expect(await middle()).toBe("hq-banner");
-    // On a phone the form's round top lies over it.
+    const scene = await rect(".scene");
+    expect(await rect(".scene .hq-banner")).toEqual(scene);
+    // The whole photo is what the banner draws over its blurred copy. On a phone it ends where the form begins.
+    const whole = await page.$eval(".scene .hq-banner", (banner) => {
+      const { backgroundSize, top, bottom } = getComputedStyle(banner, "::after");
+      const box = banner.getBoundingClientRect();
+      return { size: backgroundSize, top: box.top + parseFloat(top), bottom: box.bottom - parseFloat(bottom) };
+    });
+    const form = await rect(".scene-form");
+    expect(whole).toEqual({ size: "contain", top: scene.top, bottom: width < 900 ? form.top : scene.bottom });
+    // On a phone the form's round top lies over the blurred copy.
     if (width < 900) {
       expect(
         await page.evaluate(() => {
@@ -359,13 +387,14 @@ describe("the scene of a page about logging in", () => {
       ).toBe(true);
     }
 
-    await page.setRequestInterception(true);
-    page.on("request", (request) => void (request.url().endsWith("/photo") ? request.abort() : request.continue()));
-    await page.setCacheEnabled(false);
-    await page.reload();
+    hold();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await asked();
+    expect(await middle(), "while the photo is on its way").toBe("ring-in");
+    answer(false);
     await page.waitForSelector(".scene .hq-tile");
     await settled(page);
-    expect(await middle()).toBe("ring-in");
+    expect(await middle(), "without the photo").toBe("ring-in");
   });
 
   it.each<{ what: string; path: Path }>([

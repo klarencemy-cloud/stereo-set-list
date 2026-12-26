@@ -5,8 +5,7 @@ import { ApiError, api, saysLoggedOut } from "../api";
 import { InvitePhoto, type OpenInvite } from "../components/HqPhoto";
 import { OfflineIcon, PeopleIcon, TicketIcon } from "../components/Icons";
 import { Field, SendForm } from "../components/LoginParts";
-import Scene from "../components/Scene";
-import ScenePage from "../components/ScenePage";
+import ScenePage, { SceneLayout } from "../components/ScenePage";
 import { InviteSkeleton } from "../components/Skeleton";
 import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
@@ -43,10 +42,11 @@ type Found = { is: "loading" } | { is: "ended" } | { is: "failed"; says: string;
 
 const saysEnded = (e: unknown) => e instanceof ApiError && e.code === "invite-ended";
 
-/** The band's photo where the scene is, or its letter in the ring if it has none or it can't be had. */
+/** The band's photo where the scene is. Its letter is in the ring until the photo has loaded, and if it has none or it
+ *  can't be had. */
 const bandScene = (invite: OpenInvite) => ({
   inRing: <span>{firstLetter(invite.hqName)}</span>,
-  over: invite.hasCover && <InvitePhoto invite={invite} shape="full" />,
+  over: <InvitePhoto invite={invite} shape="full" />,
   className: "joining",
 });
 
@@ -176,12 +176,9 @@ function Invite({ code }: { code: string | null }) {
   }
   if (!invite || (already && !sending.busy)) {
     return (
-      <main className="page scene-page joining">
-        <Scene inRing={<TicketIcon />} />
-        <div className="scene-form">
-          <InviteSkeleton />
-        </div>
-      </main>
+      <SceneLayout inRing={<TicketIcon />} className="joining">
+        <InviteSkeleton />
+      </SceneLayout>
     );
   }
 
