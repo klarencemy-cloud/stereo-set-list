@@ -118,7 +118,7 @@ A short note on one song in one gig's setlist, written by whoever makes the setl
 _Avoid_: Gig note, song note
 
 **Stage tools**:
-Stage's settings, together: lyrics and chords, columns, text size, Colours and Save. A phone opens them with a button of that name, above the bar that is always there (the slide counter, Notes and Exit); a wide screen has room for them in the bar itself.
+Stage's settings, together: lyrics and chords, columns, text size, Colours and Save. A screen too narrow for them, such as a phone's, opens them with a button of that name, above the bar that is always there (the slide counter, Notes, that button and Exit); a wide screen has them in the bar itself, without the button.
 _Avoid_: Toolbar, drawer
 
 **Stage background**:

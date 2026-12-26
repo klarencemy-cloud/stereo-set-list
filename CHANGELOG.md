@@ -6,8 +6,8 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
-- **Stage's controls stand in one blue block at the bottom.** On a phone it has the slide number, Notes, **Stage tools** and Exit. Tap Stage tools for Lyrics/Both/Chords, columns, text size, Colours and Save. On a computer they are all in one bar. The slides themselves are the same as before.
-- **The controls no longer hide while you're using them.** They still go after 3 seconds, but not while Stage tools, a panel or a note is open, while the mouse is on a button, or on a button you reached with the Tab key.
+- **Stage's controls stand in one blue block at the bottom.** On a phone it has the slide number, Notes, **Stage tools** and Exit. Tap Stage tools for Lyrics/Both/Chords, columns, text size, Colours and Save. On a wide screen they are all in one bar. The slides themselves are the same as before, except while Notes is on: they get the room the block leaves.
+- **The controls no longer hide while you're using them.** They still go after 3 seconds, but not while Stage tools, a panel or a note is open, while the mouse is on a button, or while you're on one you reached with the Tab key.
 - **In Colours, a tick shows the colour you picked.**
 
 ## Unreleased: A new look, part 3
