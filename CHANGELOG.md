@@ -25,7 +25,9 @@ What's new on Stereo Set, newest first.
 - **Logging in, signing up and what goes with them have their new look**: a stage with lights and a crowd, and the logo's ring in the middle. On a phone it is above the form, on a computer beside it. Forgot your password, Check your email, the pages the links in our emails open, and the one that asks for your name have it too. Logging in itself works as before.
 - **When you log in or sign up from an invite, the band's cover photo stands beside its name**, or its first letter without a photo.
 - **The page that asks for your name shows its first letter in the ring** while you type.
-- **After sending such a form, the page moves to where it says how that went**, if that was further down than the screen shows. The sheets and other pages with such a form, such as Account, do so too.
+- **When logging in or signing up doesn't work, or an email was sent, the page moves to where it says so**, right above the button, if that is out of sight. The other forms with one button do so too: those on Account and Create HQ, the box for an invite code, and sheets such as Rename.
+- **While the site is busy logging you in, the switch between Log in and Sign up fades**, like the other buttons that can't be used then.
+- **The sign beside a note or an error is the same size all over the site**, a little smaller than before.
 
 ### Fixed
 
