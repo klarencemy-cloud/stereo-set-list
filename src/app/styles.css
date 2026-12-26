@@ -336,7 +336,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
   text-decoration: none;
   cursor: pointer;
 }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .btn .icon { flex: none; }
 .btn.big { min-height: 52px; border-radius: var(--radius-pill); font-size: var(--size-large); }
 .btn.danger { color: var(--error); border-color: var(--error); }
@@ -345,9 +345,9 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 /* Icon-only buttons (each carries an aria-label): a 44 px circle. */
 .icon-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
 @media (hover: hover) {
-  .btn:not(:disabled):hover, .icon-btn:not(:disabled):hover { background: var(--raised); }
-  .btn.primary:not(:disabled):hover { background: var(--accent-hover); }
-  .btn.danger.full:not(:disabled):hover { background: var(--error-hover); }
+  .btn:not(:disabled, [aria-disabled="true"]):hover, .icon-btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--raised); }
+  .btn.primary:not(:disabled, [aria-disabled="true"]):hover { background: var(--accent-hover); }
+  .btn.danger.full:not(:disabled, [aria-disabled="true"]):hover { background: var(--error-hover); }
 }
 
 /* What lies on the band's blue, which is the same in light and dark. */
@@ -550,6 +550,9 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .bottom-sheet-title h2 { min-width: 0; margin: 0; }
 .action-sheet .btn, .calendar-sheet .btn, .menu-cancel { width: 100%; white-space: normal; }
 .sheet-backdrop.solid { background: var(--bg); }
+/* A question lies over whatever is open when it is asked, the print editor too. */
+.sheet-backdrop:has(+ .question-sheet) { z-index: 101; }
+.question-sheet { z-index: 102; }
 /* Nothing dark behind it, so it needs an edge. */
 .sheet-backdrop.solid + .bottom-sheet { border: 1px solid var(--border); }
 .choice-list { display: grid; gap: 2px; }
@@ -674,9 +677,7 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 /* The open list takes its colours from these, not from what it is in: set both so it reads in dark mode too. */
 .pe-size-select option { background: var(--surface); color: var(--text); }
 .pe-active { flex-basis: 100%; font-size: var(--size-small); }
-.pe-note, .pe-confirm { margin: 0; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
-.pe-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pe-confirm p { margin: 0; flex-basis: 100%; font-weight: 500; }
+.pe-note { margin: 0; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .pe-desk { flex: 1; overflow: auto; padding: 16px 8px; background: var(--desk); }
 .pe-pages { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .pe-page {
@@ -1196,12 +1197,12 @@ body.stage { padding-bottom: 0; }
   justify-content: flex-start;
   cursor: pointer;
 }
-@media (hover: hover) { .action:not(:disabled):hover, .gig-actions .cover-buttons .btn:not(:disabled):hover { background: var(--raised); } }
+@media (hover: hover) { .action:not(:disabled, [aria-disabled="true"]):hover, .gig-actions .cover-buttons .btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--raised); } }
 .action:focus-visible, .gig-actions .cover-buttons .btn:focus-visible { outline-offset: -3px; }
 .gig-actions.bottom-sheet > .menu-cancel { margin-top: 6px; }
 .gig-actions .cover-buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
 .action.danger { color: var(--error); font-weight: 500; }
-.action:disabled { opacity: 0.5; cursor: not-allowed; }
+.action:disabled, .action[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .stage-pdf-sheet .stage-download { position: static; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0; background: none; border: 0; }
 
 @media (min-width: 900px) {

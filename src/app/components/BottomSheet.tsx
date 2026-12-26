@@ -1,34 +1,62 @@
-import { useRef, type ReactNode } from "react";
+import { useId, useRef, type MouseEvent, type ReactNode } from "react";
 import BottomSheetTitle from "./BottomSheetTitle";
 import { usePanelFocus } from "./usePanelFocus";
 
 interface Props {
   title: string;
-  /** For a sheet that asks something: drawn in place of the title and its X, with a Cancel at the bottom. It must show the title too. */
-  question?: ReactNode;
+  /**
+   * For a sheet that asks something: drawn in place of the title and its X. It must show the title too, and the sheet
+   * needs a button that means no.
+   */
+  heading?: ReactNode;
+  /** Under the heading, and read out with it as the sheet opens. */
+  text?: string;
   /** Which sheet it is, for its look. */
   className: string;
   /** Hides the page behind it, instead of only darkening it. */
   solid?: boolean;
+  /**
+   * Takes no press at once (`DOUBLE_TAP`): the second tap of a double tap on what opened it would answer it before anyone
+   * has read it. Only for questions that close with the answer: an `ActionSheet` stays open while the server works.
+   */
+  ignoreDoubleTap?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
+/** The second tap of a double tap comes within this many milliseconds. */
+const DOUBLE_TAP = 400;
+
 /** A sheet over the page: from the bottom on a phone, in the middle on a computer. Pressing beside it or Escape closes it too. */
-export default function BottomSheet({ title, question, className, solid = false, onClose, children }: Props) {
+export default function BottomSheet({ title, heading, text, className, solid = false, ignoreDoubleTap = false, onClose, children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
+  const textId = useId();
+  const openedAt = useRef(performance.now());
+
+  // A key press has no `detail`.
+  function stopDoubleTap(e: MouseEvent) {
+    if (!ignoreDoubleTap || e.detail === 0 || performance.now() - openedAt.current > DOUBLE_TAP) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   usePanelFocus(panel, true, onClose);
   return (
     <>
-      <div className={solid ? "sheet-backdrop solid" : "sheet-backdrop"} onClick={onClose} />
-      <div className={`bottom-sheet ${className}`} ref={panel} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
-        {question ?? <BottomSheetTitle title={title} onClose={onClose} />}
+      <div className={solid ? "sheet-backdrop solid" : "sheet-backdrop"} onClickCapture={stopDoubleTap} onClick={onClose} />
+      <div
+        className={`bottom-sheet ${className}`}
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        aria-describedby={text ? textId : undefined}
+        tabIndex={-1}
+        onClickCapture={stopDoubleTap}
+      >
+        {heading ?? <BottomSheetTitle title={title} onClose={onClose} />}
+        {text && <p id={textId}>{text}</p>}
         {children}
-        {question && (
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-        )}
       </div>
     </>
   );

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LIMITS } from "../../src/shared/types";
 import type { HqDetails, Me } from "../../src/shared/hq";
 import { ALEX, NO_SIGNAL, PHOTO, SERVER_FAILED, beaLogsIn, box, expectScreen, fillStorage, keptPerson, later, loggedOutShown, loginSite, loseHq, lossShown, pick, press, rememberedHq, send, sendButton, settle, title, type, type Answer } from "./loginSite";
+import { answer as answerQuestion } from "./question";
 
 const NEW_HQ: HqDetails = { id: "h9", name: "Night Shift", cover: "", role: "owner", members: [], invite: null };
 const NOBODYS: Me = { ...ALEX, hqs: [] };
@@ -324,8 +325,8 @@ it.each([["without a photo", false], ["with a photo", true]])("an answer that co
   expect(lossShown()).toBe(true);
   expect(box("Title").value).toBe("New song");
   expect(loads).toEqual([]);
-  vi.stubGlobal("confirm", () => true);
   await press("Continue");
+  await answerQuestion("Leave without saving");
   expect(loads).toEqual(["/"]);
   expect(keptHqs()).toEqual(["h9"]);
 });

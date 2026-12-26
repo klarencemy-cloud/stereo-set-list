@@ -91,6 +91,27 @@ async function playRecording() {
   await page.waitForSelector(".now-playing");
 }
 
+async function leaveSongForm() {
+  await page.locator("#song-panel-details input").fill("Another Made Up Title");
+  await press('::-p-aria([name="Cancel"][role="link"])');
+}
+
+async function changeFloorSheet() {
+  await press(".pe-page");
+  await page.keyboard.type("Made up");
+  await press(button("Close"));
+}
+
+/** Every save under `part` finds that a bandmate has saved `theirs` meanwhile. */
+async function bandmateSaved(part: string, theirs: object) {
+  await page.setRequestInterception(true);
+  page.on("request", async (request) => {
+    if (request.method() === "GET" || !request.url().includes(part)) return void request.continue();
+    const current = { ...(await (await fetch(request.url())).json()), ...theirs, updatedAt: "2099-01-01T00:00:00.000Z" };
+    await request.respond({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "Someone else changed this.", current }) });
+  });
+}
+
 describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ width, height }) => {
   const phone = width < 900;
   const SHEET_PLACE = phone ? "from the bottom" : "in the middle, 460 px wide";
@@ -253,7 +274,17 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
 
   const deleteCategory = async (row: string) => {
     await press(row);
+    await page.waitForSelector(".action-sheet");
     await press(button("Delete category"));
+  };
+  /** On a phone, what a gig can do is in its More menu. */
+  const pressInMore = async (what: string) => {
+    if (phone) await press(button("More actions"));
+    await press(button(what));
+  };
+  const changeGigName = async () => {
+    await pressInMore("Edit details");
+    await page.locator("main .field input").fill("Another Made Up Show");
   };
   // `inside`: only that part is looked at.
   it.each<{ what: string; path?: Path; ready: string; opens?: () => Promise<void>; inside?: string; sheet?: string; shows: string[] }>([
@@ -314,12 +345,67 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       what: "a gig's Stage PDF sheet",
       path: () => `/gigs/${app.gigId}`,
       ready: ".gig-primary",
-      opens: async () => {
-        if (phone) await press(button("More actions"));
-        await press(button("Save stage PDF"));
-      },
+      opens: () => pressInMore("Save stage PDF"),
       sheet: ".stage-pdf-sheet",
       shows: ["Close", "Every song in the setlist", "Save stage PDF"],
+    },
+    { what: "leaving with unsaved changes", path: () => `/songs/${app.songIds[0]}/edit`, ready: ".form-tabs", opens: leaveSongForm, sheet: ".question-sheet", shows: ["You have unsaved changes.", "Keep editing", "Leave without saving"] },
+    { what: "deleting a gig", path: () => `/gigs/${app.gigId}`, ready: ".gig-primary", opens: () => pressInMore("Delete gig"), sheet: ".question-sheet", shows: ["This cannot be undone.", "Delete gig", "Cancel"] },
+    {
+      what: "throwing away changes to a print",
+      path: () => `/gigs/${app.gigId}`,
+      ready: ".gig-primary",
+      opens: async () => {
+        await pressInMore("Print setlist");
+        await changeFloorSheet();
+      },
+      sheet: ".question-sheet",
+      shows: ["Nothing here is saved.", "Keep editing", "Throw away"],
+    },
+    ...[
+      { over: "the print editor", opener: "Print setlist", panel: ".pe-page" },
+      { over: "its Stage PDF sheet", opener: "Save stage PDF", panel: ".stage-pdf-sheet" },
+    ].map(({ over, opener, panel }) => ({
+      what: `leaving a gig, over ${over}`,
+      path: "/",
+      ready: ".next-gig",
+      opens: async () => {
+        await press(".next-gig-actions .btn");
+        await page.waitForSelector(".gig-primary");
+        await changeGigName();
+        await pressInMore(opener);
+        await page.waitForSelector(panel);
+        await page.evaluate(() => history.back());
+      },
+      sheet: ".question-sheet",
+      shows: ["You have unsaved changes.", "Keep editing", "Leave without saving"],
+    })),
+    { what: "deleting a song", path: () => `/songs/${app.songIds[0]}/edit`, ready: ".form-tabs", opens: () => press(button("Delete song")), sheet: ".question-sheet", shows: ["This cannot be undone.", "Delete song", "Cancel"] },
+    {
+      what: "deleting an original song",
+      path: "/tracks",
+      ready: ".track-card",
+      opens: async () => {
+        if (phone) await press("[aria-label^='More for']");
+        await press(".track-menu .danger");
+      },
+      sheet: ".question-sheet",
+      shows: ["This also deletes its song page, lyrics and chords.", "Delete", "Cancel"],
+    },
+    {
+      what: "replacing a bandmate's tempo",
+      path: () => `/songs/${app.songIds[0]}`,
+      ready: ".tool-row",
+      opens: async () => {
+        await bandmateSaved("/songs/", { bpm: 88 });
+        await press(button("Metronome · 120"));
+        await press(button("Faster"));
+        await press(button("Save as song tempo"));
+        await press(button("Reload"));
+        await press(button("Save as song tempo"));
+      },
+      sheet: ".question-sheet",
+      shows: ["The song's tempo has changed since you chose yours.", "Replace tempo", "Cancel"],
     },
     // On a computer More isn't a sheet: its buttons are beside the setlist.
     ...(phone
@@ -390,6 +476,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       hq: OWNER,
       opens: async () => {
         await press(button(`Manage ${UNBROKEN_NAME.slice(0, 40)}`));
+        await page.waitForSelector(".action-sheet");
         await press(button("Remove from HQ"));
       },
       shows: [`Remove ${UNBROKEN_NAME.slice(0, 40)}`, "Cancel"],

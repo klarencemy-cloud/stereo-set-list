@@ -35,11 +35,13 @@ import { useFontSize } from "../components/useFontSize";
 import { useShownRecord } from "../components/useShownRecord";
 import { useOtherHq } from "../components/useOtherHq";
 import { usePanelFocus } from "../components/usePanelFocus";
+import { THROW_AWAY_PRINT } from "../questions";
+import { useQuestion } from "../components/useQuestion";
 import { useSwipe } from "../components/useSwipe";
 import { useShowChords } from "../components/useShowChords";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
-import PrintEditor from "../components/PrintEditor";
-import type { PrintJob } from "../components/PrintEditor";
+import { usePrintEditor } from "../components/usePrintEditor";
+import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import BottomSheetTitle from "../components/BottomSheetTitle";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
@@ -58,12 +60,14 @@ export default function SongPage() {
   const [searchParams] = useSearchParams();
   const gigId = gigIdFrom(searchParams);
   const { place, waiting } = useSongPlace(id, gigId);
+  const question = useQuestion(id);
   // The key change and the metronome's tempo save both save through this one copy.
   const shown = useShownRecord<Song, Partial<SongInput>>(id, {
     peek: peekSong,
     load: loadSong,
     save: api.updateSong,
     remember: rememberSong,
+    held: question.open,
     loadFailed: "Could not load this song.",
     elsewhere: useOtherHq("songs"),
   });
@@ -84,7 +88,8 @@ export default function SongPage() {
   const chords = useShowChords();
   const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
-  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
+  const printing = usePrintEditor(id, question);
+  useUnsavedChanges(printing.changed, question.ask, THROW_AWAY_PRINT);
   const [showMetronome, setShowMetronome] = useState(false);
   // For the pill's live dot: the open panel is playing.
   const [metroPlaying, setMetroPlaying] = useState(false);
@@ -95,7 +100,6 @@ export default function SongPage() {
     setRunning(false);
     setListening(false);
     setChoosingPrint(false);
-    setPrintJob(null);
     setShowMetronome(false);
     setMetroPlaying(false);
   }, [id]);
@@ -332,7 +336,7 @@ export default function SongPage() {
             const loaded = await printer.load(async () => [current], withChords);
             if (!loaded) return;
             setChoosingPrint(false);
-            setPrintJob({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded });
+            printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded }, id);
           }}
         />
       )}
@@ -340,6 +344,7 @@ export default function SongPage() {
       {showMetronome && (
         <SongMetronome
           song={song}
+          ask={question.ask}
           onRunning={setMetroPlaying}
           onSaveTempo={(tempo) => shown.save(tempo, "Could not save the tempo.")}
           saving={shown.saving}
@@ -417,7 +422,8 @@ export default function SongPage() {
           )}
         </nav>
       )}
-      {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
+      {printing.editor}
+      {question.sheet}
     </main>
   );
 }

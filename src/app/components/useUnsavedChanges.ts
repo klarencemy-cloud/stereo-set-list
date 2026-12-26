@@ -1,15 +1,15 @@
 import { useEffect, useRef } from "react";
-import { useBlocker } from "react-router-dom";
-
-export const UNSAVED_MESSAGE = "You have unsaved changes. Leave without saving?";
+import { createPath, useBlocker, useNavigate, type NavigateOptions } from "react-router-dom";
+import { LEAVE } from "../questions";
+import type { Question } from "./QuestionSheet";
+import type { Ask } from "./useQuestion";
 
 /**
- * Warns before leaving a page that has unsaved changes: `window.confirm` for in-app navigation, and the browser's
- * own prompt (`beforeunload`) for reload or close. Must be used inside a data router.
- * Call `allowNavigation()` just before navigating away on purpose (after a successful save or delete). The allowance
- * covers only the next navigation; after that, the warning is back on.
+ * Warns before leaving a page that has unsaved changes: with a question of the page (`useQuestion`) for in-app navigation,
+ * and with the browser's own prompt (`beforeunload`) for reload or close. Must be used inside a data router.
  */
-export function useUnsavedChanges(when: boolean): { allowNavigation: () => void } {
+export function useUnsavedChanges(when: boolean, ask: Ask, question: Question = LEAVE) {
+  const navigate = useNavigate();
   const allowRef = useRef(false);
   const blocker = useBlocker(() => {
     if (allowRef.current) {
@@ -21,9 +21,12 @@ export function useUnsavedChanges(when: boolean): { allowNavigation: () => void 
 
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    if (window.confirm(UNSAVED_MESSAGE)) blocker.proceed();
-    else blocker.reset();
-  }, [blocker]);
+    // A save can finish while the question is open: nothing is left to ask about.
+    if (!when) return blocker.proceed();
+    return ask({ ...question, onYes: blocker.proceed, onNo: blocker.reset });
+  }, [blocker, when, question]);
+  const latest = useRef(blocker);
+  latest.current = blocker;
 
   useEffect(() => {
     if (!when) return;
@@ -36,9 +39,18 @@ export function useUnsavedChanges(when: boolean): { allowNavigation: () => void 
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [when]);
 
-  return {
-    allowNavigation: () => {
-      allowRef.current = true;
-    },
-  };
+  /** On to `path` without asking, whatever is unsaved. */
+  function leaveAnyway(path: string, options?: NavigateOptions) {
+    allowRef.current = true;
+    navigate(path, options);
+  }
+
+  /** Once the changes are saved: on to `path`, or to another page the user was being asked about going to. */
+  function leaveSaved(path: string, options?: NavigateOptions) {
+    const { state, location, proceed } = latest.current;
+    if (state === "blocked" && createPath(location) !== path) return proceed();
+    leaveAnyway(path, options);
+  }
+
+  return { leaveAnyway, leaveSaved };
 }

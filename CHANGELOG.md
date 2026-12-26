@@ -2,6 +2,16 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: A new look, part 4
+
+### Changed
+
+- **Questions come in a sheet of the site itself**, not in the browser's grey box: before leaving with unsaved changes, before throwing away changes to a setlist, before deleting a gig or a song, and before replacing a gig's cover photo or a song's tempo that a bandmate changed meanwhile. The print editor's own question looks the same now. Escape or pressing beside it means no.
+- **Leaving asks in two more cases**: with a changed sheet open in the print editor, and while a gig's setlist or details are still being saved. If that save, or a song's or an event's, works while it asks, you go on to the link you pressed.
+- **A gig's, song's or recording's Delete can't be pressed again while it is being deleted**: it says "Deleting..." until then. On a phone, a gig's or recording's is in its More menu, which has closed by then.
+- **A double tap can't answer one of these questions by accident**: the second tap comes too soon to count.
+- **Only closing or reloading the tab still shows the browser's own question.** A site can't draw that one itself.
+
 ## Unreleased: A new look, part 3
 
 ### Changed

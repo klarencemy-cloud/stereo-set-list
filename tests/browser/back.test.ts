@@ -144,6 +144,7 @@ it.each([
   await phoneOf({ ...IN_BOTH, hqs: [{ ...mine, role }, INVITED_HQ] });
   await open("/hq");
   await press(`::-p-xpath(//main//button[contains(., "${row}")])`);
+  await page.waitForSelector(".action-sheet");
   if (role === "owner") await page.locator(".action-sheet input").fill(mine.name);
   await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${action}"])`);
   await shows(lands);
@@ -163,6 +164,7 @@ it.each([
   await phoneOf(PERSON);
   await open("/account");
   await press(`::-p-xpath(//main//button[contains(., "${opens}")])`);
+  await page.waitForSelector(".action-sheet");
   await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${opens}"])`);
   await shows("Continue with Google");
   await goBack();

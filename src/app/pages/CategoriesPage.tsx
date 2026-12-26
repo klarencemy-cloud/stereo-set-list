@@ -267,36 +267,34 @@ function DeleteSheet({ category, others, used, sending, rowOf, onDeleted, onOutd
   return (
     <ActionSheet
       title={`Delete ${category.name}?`}
+      text={
+        used
+          ? `${eventsText(used)} ${used === 1 ? "uses" : "use"} ${category.name}. Choose another category for ${them}. No event is deleted.`
+          : "No events use it. This cannot be undone."
+      }
       sending={sending}
       action={{ label: used ? `Move ${events} and delete` : "Delete category", danger: true, waits: !online, onSend: remove }}
       onClose={onClose}
     >
-      {used ? (
-        <>
-          <p>
-            {eventsText(used)} {used === 1 ? "uses" : "use"} {category.name}. Choose another category for {them}. No event is deleted.
-          </p>
-          <div className="choice-list" role="radiogroup" aria-label={`Move ${them} to`}>
-            <p className="group-label" aria-hidden="true">Move {them} to</p>
-            {others.map((c) => (
-              <label key={c.id} className="choice">
-                <Dot colour={c.colour} />
-                <span className="choice-text">{c.name}</span>
-                <input
-                  type="radio"
-                  name={group}
-                  checked={c.id === moveTo}
-                  onChange={() => {
-                    setMoveTo(c.id);
-                    sending.refuse("");
-                  }}
-                />
-              </label>
-            ))}
-          </div>
-        </>
-      ) : (
-        <p>No events use it. This cannot be undone.</p>
+      {used > 0 && (
+        <div className="choice-list" role="radiogroup" aria-label={`Move ${them} to`}>
+          <p className="group-label" aria-hidden="true">Move {them} to</p>
+          {others.map((c) => (
+            <label key={c.id} className="choice">
+              <Dot colour={c.colour} />
+              <span className="choice-text">{c.name}</span>
+              <input
+                type="radio"
+                name={group}
+                checked={c.id === moveTo}
+                onChange={() => {
+                  setMoveTo(c.id);
+                  sending.refuse("");
+                }}
+              />
+            </label>
+          ))}
+        </div>
       )}
       <NeedsInternet />
     </ActionSheet>

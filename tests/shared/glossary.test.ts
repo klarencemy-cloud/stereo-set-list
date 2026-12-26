@@ -29,7 +29,7 @@ const ALLOWED: { text: string; word: string; why: string }[] = [
   { text: "This video can't play inside the page; it will open on YouTube instead.", word: "Page", why: "the web page, not a stage slide" },
   { text: "Offline mode is still setting up. Reload the page and try again.", word: "Page", why: "the web page, not a stage slide" },
   { text: "This page doesn't exist. The address may be wrong.", word: "Page", why: "the web page, not a stage slide" },
-  { text: "Delete \" … \"? This also deletes its song page, lyrics and chords.", word: "Page", why: "the song page, not a stage slide" },
+  { text: "This also deletes its song page, lyrics and chords.", word: "Page", why: "the song page, not a stage slide" },
   { text: "Fit text to the screen", word: "screen", why: "the phone's screen, not a stage slide" },
   { text: "Download", word: "Download", why: "saves the band recording's file (the song page), not the stage PDF" },
   { text: "Download …", word: "Download", why: "saves the band recording's file (Original Songs), not the stage PDF" },
