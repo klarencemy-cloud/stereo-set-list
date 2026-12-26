@@ -25,6 +25,15 @@ function Icon({ size = 22, children }: { size?: number; children: ReactNode }) {
 
 type IconProps = { size?: number };
 
+/** The logo's bolt. Taller than wide, and coloured in: its size is the height. */
+export function BoltIcon({ size = 22 }: IconProps) {
+  return (
+    <svg className="bolt" height={size} viewBox="130 40 275 415" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M258 47q4-2 10 0l64 19q6 3 3 9L256 224q-1 5 5 4l101-21q26-3 33 21 4 18-11 32L204 446q-8 8-11 0l82-156q1-4-5-3l-92 19q-28 3-37-22-5-18 5-36z" />
+    </svg>
+  );
+}
+
 export function CalendarIcon(p: IconProps) {
   return (
     <Icon {...p}>

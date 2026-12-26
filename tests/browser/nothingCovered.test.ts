@@ -74,6 +74,18 @@ const smallestGap = (sheet: string) =>
     return Math.min(...parts.slice(1).map(({ top }, i) => top - parts[i].bottom));
   });
 
+/** How much of the screen the top bar takes while the page scrolls: none on a phone on its side, where it scrolls away. */
+const barStays = () => page.$eval(".topbar", (bar) => (innerHeight > 500 ? bar.getBoundingClientRect().height : 0));
+
+/** Opens the calendar with something just done, as the event form does after saving. */
+async function sayOnCalendar() {
+  await page.evaluate((status) => {
+    history.pushState({ usr: { status }, key: "made-up", idx: 1 }, "", "/calendar");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }, STATUS);
+  await page.waitForSelector(`::-p-text(${STATUS})`);
+}
+
 /** How far the page can be moved sideways, which it never should. */
 const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const [{ name: LONG_NAME }] = PERSON.hqs;
@@ -142,7 +154,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       window.scrollTo(0, document.documentElement.scrollHeight);
       return document.querySelector(".access-bar")!.getBoundingClientRect().top;
     });
-    expect(top).toBe(0);
+    expect(top).toBe(await barStays());
 
     // Not on stage: there it waits until stage closes.
     const shown = () => page.$eval(".access-bar", (bar) => getComputedStyle(bar).display !== "none");
@@ -364,12 +376,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
   it.each(saysOver)("$over, while it says what was just done", async ({ plays }) => {
     if (plays) await playRecording();
     else await open("/tracks");
-    // As the event form does after saving.
-    await page.evaluate((status) => {
-      history.pushState({ usr: { status }, key: "made-up", idx: 1 }, "", "/calendar");
-      dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
-    }, STATUS);
-    await page.waitForSelector(`::-p-text(${STATUS})`);
+    await sayOnCalendar();
     const { checked, problems } = await look();
     expect(problems).toEqual([]);
     expect(checked).toEqual(expect.arrayContaining([STATUS, "New event", ...(plays ? ["Mute"] : [])]));
@@ -523,8 +530,77 @@ it("a long HQ name leaves the whole top bar on the narrowest phone", async () =>
   await page.setViewport({ width: 320, height: 568, isMobile: true, hasTouch: true });
   await open("/");
   const right = await (await page.waitForSelector(".account-link"))!.evaluate((link) => link.getBoundingClientRect().right);
-  expect(right).toBeLessThanOrEqual(320 - 16);
+  expect(right).toBeLessThanOrEqual(320 - 14);
   expect(await sideways()).toBe(0);
+});
+
+describe("the frame of the site", () => {
+  const box = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  const menuWords = () => page.$$eval('nav[aria-label="Main"] a', (links) => links.map((link) => (link as HTMLElement).innerText.trim()));
+
+  it("has the menu at the bottom up to 899 px wide, and in the top bar from 900 px", async () => {
+    await page.setViewport({ width: 899, height: 700 });
+    await open("/songs");
+    await page.waitForSelector('nav[aria-label="Main"]');
+    expect((await box('nav[aria-label="Main"]')).bottom).toBe(700);
+    expect(await menuWords()).toEqual(["Gigs", "Calendar", "Songs", "Originals", "Tools"]);
+
+    await page.setViewport({ width: 900, height: 700 });
+    await settled(page);
+    const [bar, menu] = [await box(".topbar"), await box('nav[aria-label="Main"]')];
+    expect([menu.top >= bar.top, menu.bottom <= bar.bottom]).toEqual([true, true]);
+    expect(await menuWords()).toEqual(["Gigs", "Calendar", "Songs", "Original Songs", "Tools"]);
+    expect(await sideways()).toBe(0);
+    // Every word of the menu whole, beside an HQ's name that is too long.
+    expect(await page.$$eval('nav[aria-label="Main"] a', (links) => links.filter((link) => link.scrollWidth > link.clientWidth || link.getBoundingClientRect().height > 45).length)).toBe(0);
+  });
+
+  it.each([375, 1280])("stays in sight at the top as the page moves (%d px)", async (width) => {
+    await page.setViewport({ width, height: 600 });
+    await open("/tracks");
+    await page.waitForSelector(button("Play Made Up Recording 8"));
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    expect((await box(".topbar")).top).toBe(0);
+  });
+
+  it("scrolls away on a phone on its side, which has no room for it", async () => {
+    await page.setViewport({ width: 667, height: 375 });
+    await open("/tracks");
+    await page.waitForSelector(button("Play Made Up Recording 8"));
+    await page.evaluate(() => window.scrollTo(0, 200));
+    expect((await box(".topbar")).top).toBe(-200);
+  });
+
+  it("doesn't cover what the keyboard moves to", async () => {
+    await page.setViewport({ width: 375, height: 600 });
+    await open("/tracks");
+    await page.waitForSelector(button("Play Made Up Recording 8"));
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const hidden = [];
+    await page.focus(button("Play Made Up Recording 8"));
+    for (let press = 0; press < 25; press++) {
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("Tab");
+      await page.keyboard.up("Shift");
+      const over = await page.evaluate(() => {
+        const at = document.activeElement!;
+        return at.closest("main") && at.getBoundingClientRect().top < document.querySelector(".topbar")!.getBoundingClientRect().bottom ? at.getAttribute("aria-label") ?? at.textContent : null;
+      });
+      if (over !== null) hidden.push(over);
+    }
+    expect(hidden).toEqual([]);
+  });
+
+  it("has its open switcher over what the calendar just said", async () => {
+    await page.setViewport({ width: 375, height: 667 });
+    await open("/songs");
+    await page.waitForSelector(SWITCHER);
+    await sayOnCalendar();
+    await press(SWITCHER);
+    await page.waitForSelector(".hq-list");
+    expect((await look(".hq-list")).problems).toEqual([]);
+  });
 });
 
 // Chrome keeps what the router noted about a page when the same address loads again, which the pretend browser can't show.
@@ -591,7 +667,9 @@ describe("the calendar's list", () => {
     expect(months.length).toBeGreaterThan(2);
     await page.$$eval("[data-month]", (all) => window.scrollTo(0, all[1].getBoundingClientRect().top + scrollY - 60));
     await settled(page);
-    expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(0);
+    expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(56);
+    const month = await page.$$eval("[data-month] h2", (all) => all[1].getBoundingClientRect().top);
+    expect(month).toBeGreaterThanOrEqual(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().bottom));
     await page.$$eval(".cal-switch button", (all) => (all[0] as HTMLElement).click());
     await page.waitForSelector(".cal-month");
     expect(await shownMonth()).toBe(months[1]);

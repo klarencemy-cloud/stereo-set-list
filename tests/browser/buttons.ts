@@ -1,6 +1,6 @@
 /**
- * Runs inside the page. One line for each button in `within` that squashes its icon, has words wider than itself, or
- * reaches past the side of the screen. A long name cut off with "…" on purpose is fine.
+ * Runs inside the page. One line for each button in `within`, or link of the menu, that squashes its icon, has words
+ * wider than itself, or reaches past the side of the screen. A long name cut off with "…" on purpose is fine.
  * It must not use anything from outside itself: the browser gets only this function's own text.
  */
 export function findBadButtons(within = "body"): string[] {
@@ -8,7 +8,7 @@ export function findBadButtons(within = "body"): string[] {
   const SWIPED = ".tool-row, .chip-row";
   const screen = document.documentElement.clientWidth;
   return [...document.querySelectorAll(within)]
-    .flatMap((part) => [...part.querySelectorAll("button, .btn")])
+    .flatMap((part) => [...part.querySelectorAll("button, .btn, .bottom-nav a")])
     .filter((button) => button.checkVisibility())
     .flatMap((button) => {
       const name = button.getAttribute("aria-label") ?? button.textContent;
@@ -39,7 +39,7 @@ export function findSmall(not: string): string[] {
   const size = (part: Element) => parseFloat(getComputedStyle(part).fontSize);
   const all = (selector: string) => [...document.querySelectorAll(selector)].filter(seen);
 
-  const pressed = all("button, .btn, .choice, .list-row:is(a), .cal-item, select, input:not([type=file])");
+  const pressed = all("button, .btn, .account-link, .bottom-nav a, .choice, .list-row:is(a), .cal-item, select, input:not([type=file])");
   const typed = all("select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file])");
   const written = all("body *").filter((part) => [...part.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()));
   return [
@@ -54,12 +54,12 @@ export function findSmall(not: string): string[] {
 /**
  * Runs inside the page, like findBadButtons. The names of yellow buttons beside another one: yellow is for the one main
  * action of a screen, or of the question or sheet on top of it. The play buttons of a recording that plays are yellow
- * too, as signs of what is playing, and don't count.
+ * too, as signs of what is playing, and so is Log in at the top of every page that needs no login: neither counts.
  */
 export function findSecondYellow(): string[] {
   const places = new Set<Element | null>();
   return [...document.querySelectorAll(".btn.primary, .round-btn.save, .tool-yellow, .bar-play")]
-    .filter((button) => button.checkVisibility())
+    .filter((button) => button.checkVisibility() && !button.closest(".topbar"))
     .filter((button) => {
       const place = button.closest('[role="dialog"], [role="alertdialog"]');
       const second = places.has(place);

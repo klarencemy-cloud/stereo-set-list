@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ROLE_NAMES, type HqSummary, type Me } from "../../shared/hq";
 import { SITE_NAME } from "../config";
@@ -10,13 +11,13 @@ import { isOpenPage } from "../openPages";
 import BottomSheet from "./BottomSheet";
 import ChoiceLink from "./ChoiceLink";
 import HqPhoto from "./HqPhoto";
-import { CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon, TicketIcon } from "./Icons";
+import { BoltIcon, CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon, TicketIcon } from "./Icons";
 import Note from "./Note";
 
 /** Between logging in and Tools, which needs no login. */
 function LoggedOutLink() {
   return isOpenPage(useLocation().pathname) ? (
-    <Link className="btn topbar-end" to="/">
+    <Link className="btn primary topbar-end" to="/">
       Log in
     </Link>
   ) : (
@@ -27,29 +28,39 @@ function LoggedOutLink() {
   );
 }
 
-/** One Main menu: a tab bar fixed to the bottom on phones, the top menu beside the HQ on wide screens. */
+/** One Main menu: fixed to the bottom of a phone, in the top bar on wide screens. */
 function MainMenu() {
   return (
     <nav className="bottom-nav" aria-label="Main">
       <NavLink to="/" end>
-        <TicketIcon />
+        <span className="nav-icon">
+          <TicketIcon size={21} />
+        </span>
         <span>Gigs</span>
       </NavLink>
       <NavLink to="/calendar">
-        <CalendarIcon />
+        <span className="nav-icon">
+          <CalendarIcon size={21} />
+        </span>
         <span>Calendar</span>
       </NavLink>
       <NavLink to="/songs">
-        <NoteIcon />
+        <span className="nav-icon">
+          <NoteIcon size={21} />
+        </span>
         <span>Songs</span>
       </NavLink>
       <NavLink to="/tracks">
-        <DiscIcon />
+        <span className="nav-icon">
+          <DiscIcon size={21} />
+        </span>
         <span className="nav-short">Originals</span>
         <span className="nav-long">Original Songs</span>
       </NavLink>
       <NavLink to="/tools">
-        <SlidersIcon />
+        <span className="nav-icon">
+          <SlidersIcon size={21} />
+        </span>
         <span>Tools</span>
       </NavLink>
     </nav>
@@ -65,7 +76,7 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
       <div className="choice-list">
         {listed.map((hq) => (
           <button key={hq.id} type="button" className="choice" aria-current={hq.id === open.id ? "true" : undefined} onClick={() => onChoose(hq)}>
-            <HqPhoto hq={hq} shape="square" />
+            <HqPhoto hq={hq} shape="round" />
             <span className="choice-text">
               <b>{hq.name}</b>
               <small>{hq.deleted ? "Deleted" : ROLE_NAMES[hq.role]}</small>
@@ -110,11 +121,12 @@ function HqSwitcher({ me, hq }: { me: Me; hq: HqSummary }) {
   return (
     <>
       <button type="button" className="hq-button" aria-label={`${hq.name}. Switch HQ`} aria-haspopup="dialog" aria-expanded={listOpen} onClick={openList}>
-        <HqPhoto hq={hq} shape="square" />
+        <HqPhoto hq={hq} shape="round" />
         <span className="hq-button-name">{hq.name}</span>
         <ChevronDownIcon size={18} />
       </button>
-      {listOpen && <HqList me={me} open={hq} error={error} onChoose={choose} onClose={() => setListOpen(false)} />}
+      {/* Outside the bar: in it, whatever floats over the bar would lie over the sheet too. */}
+      {listOpen && createPortal(<HqList me={me} open={hq} error={error} onChoose={choose} onClose={() => setListOpen(false)} />, document.body)}
     </>
   );
 }
@@ -132,13 +144,15 @@ export default function TopBar() {
         </>
       ) : (
         <div className="topbar-brand">
-          <img className="topbar-logo" src="/logo-64.png" alt="Stereobloc" width={32} height={32} />
+          <span className="topbar-logo" role="img" aria-label="Stereobloc">
+            <BoltIcon size={23} />
+          </span>
           <span>{SITE_NAME}</span>
         </div>
       )}
       {me && (
         <Link className="account-link topbar-end" to="/account" aria-label="Account">
-          {firstLetter(me.displayName)}
+          <span>{firstLetter(me.displayName)}</span>
         </Link>
       )}
       {state.is === "out" && <LoggedOutLink />}

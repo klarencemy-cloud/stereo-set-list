@@ -1,9 +1,13 @@
-// Where the calendar's list is scrolled to. The list stands under a bar that stays at the top while it scrolls.
+// Where the calendar's list is scrolled to. The list stands under a bar that stays in sight while it scrolls,
+// below the top bar where that stays too.
 
 const topOf = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
 
-/** How much of the screen the bar covers: none where it scrolls away with the page. */
-const covers = (bar: HTMLElement) => (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0);
+/** How far from the top of the screen the bar stays: the height of the top bar, if that stays. */
+const stopsAt = (bar: HTMLElement) => parseFloat(getComputedStyle(bar).top) || 0;
+
+/** How much of the screen the bars cover: none where they scroll away with the page. */
+const covers = (bar: HTMLElement) => stopsAt(bar) + (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0);
 
 /** Where to scroll to, to show `date`, or the first day after it. */
 export function placeOf(date: string, list: HTMLElement, bar: HTMLElement): number {
@@ -25,5 +29,5 @@ export function monthInSight(list: HTMLElement, bar: HTMLElement): string {
   return most.month;
 }
 
-/** Where the page is scrolled to when the bar just reaches the top; `before` is the element above it. */
-export const stickPoint = (before: HTMLElement) => topOf(before);
+/** Where the page is scrolled to when the bar just reaches the place where it stays; `before` is the element above it. */
+export const stickPoint = (before: HTMLElement, bar: HTMLElement) => topOf(before) - stopsAt(bar);

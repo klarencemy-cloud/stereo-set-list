@@ -34,7 +34,7 @@ describe("top bar", () => {
     );
     const banner = screen.getByRole("banner");
     expect(banner).toHaveTextContent("Stereo Set");
-    expect(screen.getByRole("img", { name: "Stereobloc" })).toHaveAttribute("src", "/logo-64.png");
+    expect(screen.getByRole("img", { name: "Stereobloc" })).toBeInTheDocument();
     act(() => setPerson(person));
   });
 });

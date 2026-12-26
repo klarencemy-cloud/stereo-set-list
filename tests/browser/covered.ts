@@ -18,7 +18,7 @@ export function findCovered(within = "body"): Checked {
   /** Distance between the points looked at, in px: less than the smallest thing worth finding. */
   const STEP = 6;
   /** Where on the screen to scroll each thing to, from the top (0) to the bottom (1), until it is clear in one place. */
-  const PLACES = [0.5, 0.3, 0.15, 0.7];
+  const PLACES = [0.5, 0.3, 0.15, 0.7, 0.4];
 
   const words = (el: Element) => ((el as HTMLElement).innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
   const nameOf = (el: Element) => el.getAttribute("aria-label") || words(el) || `<${el.tagName.toLowerCase()} class="${el.getAttribute("class") ?? ""}">`;

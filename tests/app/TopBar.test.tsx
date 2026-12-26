@@ -40,7 +40,7 @@ describe("the top bar", () => {
     const account = screen.getByRole("link", { name: "Account" });
     expect(account).toHaveAttribute("href", "/account");
     expect(account).toHaveTextContent("M");
-    expect(screen.queryByAltText("Stereobloc")).toBeNull();
+    expect(screen.queryByRole("img", { name: "Stereobloc" })).toBeNull();
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
   });
 
@@ -48,7 +48,7 @@ describe("the top bar", () => {
     site.logInAs({ ...ALEX, hqs: [] });
     localStorage.removeItem("stereo-set:hq");
     await site.open("/");
-    expect(screen.getByAltText("Stereobloc")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Stereobloc" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Account" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Switch HQ/ })).toBeNull();
   });
