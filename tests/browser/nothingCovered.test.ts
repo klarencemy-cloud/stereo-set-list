@@ -164,6 +164,29 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(checked).toEqual(expect.arrayContaining(["Notes", "Made up words for line number 1"]));
   });
 
+  // They lie over the slide's lines on purpose, so only the controls themselves are looked at.
+  it("stage's tools and panels", async () => {
+    await open(`/songs/${app.songIds[0]}?gig=${app.gigId}`);
+    await press(button("Stage"));
+    const stageTools = async () => void (width < 1040 && (await press(button("Stage tools"))));
+    const shown = async (...names: string[]) => {
+      const { checked, problems } = await look(".stage-controls");
+      expect(problems).toEqual([]);
+      expect(checked).toEqual(expect.arrayContaining(names));
+      expect(await badButtons(".stage-controls")).toEqual([]);
+    };
+    await stageTools();
+    await shown("2 columns", "Bigger text", "Colours", "Save", "Notes", "Exit stage");
+    await press(button("Colours"));
+    await page.waitForSelector(".stage-colours");
+    await shown("Automatic", "Yellow");
+    await press(button("Colours"));
+    await stageTools();
+    await press(button("Save"));
+    await page.waitForSelector(".stage-download");
+    await shown("Save stage PDF");
+  });
+
   it("the top bar, with an HQ name too long for it", async () => {
     await open("/");
     await page.waitForSelector(".next-gig");

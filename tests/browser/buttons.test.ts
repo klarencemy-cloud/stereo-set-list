@@ -60,8 +60,8 @@ async function open(path: string) {
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
 
-/** The tab bar, Now playing, Stage's controls, the calendar's grid and the song bar each have a piece of the redesign of their own. */
-const LATER = ".bottom-nav, .audio-card, .stage-view, .cal-weeks, .song-bar";
+/** The tab bar, Now playing, the calendar's grid and the song bar each have a piece of the redesign of their own. */
+const LATER = ".bottom-nav, .audio-card, .cal-weeks, .song-bar";
 
 // `shows`: a button that is there once the page is, so nothing passes on a page that is still empty.
 it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedOut?: boolean; shows: string }>([
@@ -94,6 +94,10 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedO
   { what: "a song's metronome", path: song, opens: () => press("Metronome · 120"), shows: "Tap tempo" },
   { what: "a gig's song", path: () => `${song()}?gig=${app.gigId}`, shows: "Autoscroll" },
   { what: "a song on stage", path: song, opens: () => press("Stage"), shows: "Notes" },
+  { what: "Stage tools", path: song, opens: () => press("Stage").then(() => press("Stage tools")), shows: "Bigger text" },
+  { what: "stage's Colours", path: song, opens: () => press("Stage").then(() => press("Stage tools")).then(() => press("Colours")), shows: "Automatic" },
+  { what: "stage's Save panel", path: () => `${song()}?gig=${app.gigId}`, opens: () => press("Stage").then(() => press("Stage tools")).then(() => press("Save")), shows: "Save stage PDF" },
+  { what: "a note on stage", path: song, opens: () => press("Stage").then(() => press("Notes")).then(() => page.locator(".stage-row:nth-child(3)").click()), shows: "Done" },
   { what: "Original Songs", path: () => "/tracks", shows: "Upload recording" },
   { what: "a recording being uploaded", path: () => "/tracks", opens: () => press("Upload recording"), shows: "Upload" },
   { what: "a recording being renamed", path: () => "/tracks", opens: () => press("More for Made Up Recording 1").then(() => press("Rename Made Up Recording 1")), shows: "Save" },

@@ -27,10 +27,10 @@ afterEach(() => context.close());
 
 const press = (selector: string) => page.locator(selector).click();
 
-async function openStage({ width, height, textSize = null }: { width: number; height: number; textSize?: number | null }) {
+async function openStage({ width, height, textSize = null, gig = false }: { width: number; height: number; textSize?: number | null; gig?: boolean }) {
   await page.setViewport({ width, height });
   await page.evaluateOnNewDocument((size) => localStorage.setItem("stereo-set:stage-text-size", JSON.stringify(size)), textSize);
-  await page.goto(`${app.url}/songs/${app.songIds[0]}`);
+  await page.goto(`${app.url}/songs/${app.songIds[0]}${gig ? `?gig=${app.gigId}` : ""}`);
   await press(button("Stage"));
   await page.waitForSelector(".stage-row");
   await settled(page);
@@ -62,4 +62,46 @@ it.each([
 ])("at $width by $height with text size $textSize, a song is cut into slides after lines $lines", async ({ lines, ...stage }) => {
   await openStage(stage);
   expect(await lastLines()).toEqual(lines);
+});
+
+it.each([
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+])("at $width by $height, Stage tools and the panels lie over the slide and don't move it", async (size) => {
+  await openStage(size);
+  const slide = () => page.$eval(".stage-slide", (element) => ({ ...element.getBoundingClientRect().toJSON(), words: element.textContent }));
+  const before = await slide();
+  for (const [name, shows] of [["Stage tools", ".stage-tools"], ["Colours", ".stage-colours"], ["Colours", ".stage-bar"], ["Stage tools", ".stage-tools"], ["Save", ".stage-download"]]) {
+    await press(button(name));
+    await page.waitForSelector(shows);
+    await settled(page);
+    expect(await slide(), name).toEqual(before);
+  }
+});
+
+const hidden = () => page.$eval(".stage-view", (stage) => stage.classList.contains("stage-idle"));
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+it("the controls stay while the mouse is on a button, also into the next song, and hide once it is off", async () => {
+  await openStage({ width: 1280, height: 800, gig: true });
+  await page.hover(button("Notes"));
+  await wait(3400);
+  expect(await hidden()).toBe(false);
+  await lastLines();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => document.querySelector(".stage-title")?.textContent?.includes("Title 2"));
+  await wait(3400);
+  expect(await hidden()).toBe(false);
+  await page.mouse.move(640, 300);
+  await page.waitForSelector(".stage-idle", { timeout: 5000 });
+  expect(await page.$eval(".stage-controls", (controls) => getComputedStyle(controls).pointerEvents)).toBe("none");
+});
+
+it("on a wide screen, a click beside the open panel reaches the slide, not the controls around it", async () => {
+  await openStage({ width: 1280, height: 800 });
+  await press(button("Save"));
+  await page.waitForSelector(".stage-download");
+  const { top } = await page.$eval(".stage-download", (panel) => panel.getBoundingClientRect().toJSON());
+  const bar = await page.$eval(".stage-bar", (element) => element.getBoundingClientRect().toJSON());
+  expect(await page.evaluate((x, y) => !!document.elementFromPoint(x, y)!.closest(".stage-controls"), bar.right - 20, top + 10)).toBe(false);
 });

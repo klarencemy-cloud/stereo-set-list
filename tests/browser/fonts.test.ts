@@ -52,30 +52,32 @@ it("a chord sheet, and stage's slides, keep letters of one width", async () => {
   expect(await writing(".stage-title")).toEqual({ font: "ui-monospace", lineHeight: 1.4, letterSpacing: "normal" });
 });
 
-it("stage's controls are in Rubik, but the slide counter isn't: it is also in stage's PDF, which has the device's fonts only", async () => {
+it("stage's controls are in Rubik, the slide counter with them", async () => {
   await open(`/songs/${app.songIds[0]}`);
   await press(button("Stage"));
-  expect((await writing(".stage-toolbar button")).font).toBe("Rubik");
-  expect((await writing(".stage-count")).font).toBe("system-ui");
+  for (const part of [".stage-count", ".stage-controls button", ".stage-tools-btn"]) expect((await writing(part)).font, part).toBe("Rubik");
 });
 
-// With Notes on, the lines get the room the controls leave: one more row of them cuts the song into other slides.
+// The slides of a PDF are drawn with the device's fonts only.
+it("the slide counter in stage's PDF isn't in Rubik", async () => {
+  await open("/songs");
+  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div class="stage-view"><div class="stage-pdf-count">1 / 2</div></div>'));
+  expect((await writing(".stage-pdf-count")).font).toBe("system-ui");
+});
+
+// With Notes on, the lines get the room the controls leave: a second row of them cuts the song into other slides.
 it.each([
-  { width: 375, height: 667, rows: 3 },
-  { width: 390, height: 844, rows: 3 },
-  { width: 844, height: 390, rows: 1 },
-])("at $width by $height, stage's controls keep to this many rows: $rows", async ({ width, height, rows }) => {
+  { width: 375, height: 667 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+  { width: 1040, height: 800 },
+])("at $width by $height, stage's bar keeps to one row", async ({ width, height }) => {
   await page.setViewport({ width, height });
   await open(`/songs/${app.songIds[0]}?gig=${app.gigId}`);
   await press(button("Stage"));
-  await page.waitForSelector(".stage-toolbar");
+  await page.waitForSelector(".stage-bar");
   await settled(page);
-  const middles = await page.$$eval(".stage-toolbar > *", (controls) => controls.map((control) => {
-    const { top, bottom } = control.getBoundingClientRect();
-    return (top + bottom) / 2;
-  }));
-  // Controls of one row share a middle; the next row's is a control's height further down.
-  expect(middles.filter((middle, i) => i === 0 || middle - middles[i - 1] > 20)).toHaveLength(rows);
+  expect(await page.$eval(".stage-bar", (bar) => bar.getBoundingClientRect().height)).toBeLessThanOrEqual(66);
 });
 
 it("a song's key is on pale blue on its own page, as it is in a setlist", async () => {

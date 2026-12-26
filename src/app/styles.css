@@ -908,6 +908,11 @@ body.stage { padding-bottom: 0; }
 .stage-report.bad { display: flex; gap: 8px; }
 .stage-report .icon { flex: none; }
 
+/* Room for a phone whose font is wide. */
+@media (max-width: 379px) {
+  .stage-bar { gap: 4px; }
+  .stage-bar .btn { padding: 0 8px; }
+}
 /* Very large text, or a very narrow window. */
 @media (max-width: 310px) {
   .stage-controls { font-size: var(--size-note); }
