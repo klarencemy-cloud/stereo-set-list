@@ -4,6 +4,7 @@ import type { HqDetails, Role } from "../../src/shared/hq";
 import type { Gig, Song, SongSummary } from "../../src/shared/types";
 import { holdAnswers, logIn, openRehearsal, setMotion, settled } from "./chrome";
 import { app, open, page, type Path, press, usePhone } from "./coveredPhone";
+import { pagesLeftOut } from "./pagesWith";
 import { INVITE_CODE, INVITED_HQ, PERSON, UNBROKEN_NAME } from "./server";
 
 // While a page loads it shows its own shapes: these checks hold back what the server says, and then let it come.
@@ -337,6 +338,10 @@ describe.each([
     const jumps = jumpsBetween(shapes, await placesOf(parts));
     expect(unexpected(jumps, known.filter(({ on = screen }) => on === screen)).join("\n")).toBe("");
   });
+});
+
+it("every page with shapes is among these", () => {
+  expect(pagesLeftOut(/<\w+Skeleton\b/, PAGES)).toEqual([]);
 });
 
 // So the checks above can't pass just because something isn't noticed.

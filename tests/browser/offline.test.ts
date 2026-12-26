@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
 import { logIn } from "./chrome";
 import { app, look, open, page, type Path, press, usePhone } from "./coveredPhone";
+import { addressesLeftOut, pagesLeftOut } from "./pagesWith";
 import { PERSON } from "./server";
 
 // Every page where someone changes something says so once the phone has no internet, before they type.
@@ -71,19 +72,27 @@ describe.each([
   });
 });
 
+/** Pages that show something from the server, and so can fail to. */
+const LOADING: { what: string; path: Path }[] = [
+  { what: "Gigs", path: "/" },
+  { what: "a gig", path: () => `/gigs/${app.gigId}` },
+  { what: "Songs", path: "/songs" },
+  { what: "a song", path: aSong },
+  { what: "Original Songs", path: "/tracks" },
+  { what: "the calendar", path: "/calendar" },
+  { what: "Categories", path: "/calendar/categories" },
+  { what: "the HQ", path: "/hq" },
+  { what: "Edit song", path: () => `${aSong()}/edit` },
+  { what: "Edit event", path: () => `/calendar/events/${app.eventId}` },
+];
+
+it("every page with the note is among these", () => {
+  expect(addressesLeftOut(/<OfflineNote\b/, PAGES)).toEqual([]);
+  expect(pagesLeftOut(/<OfflineNote\b[^]*<\w+Skeleton\b/, LOADING)).toEqual([]);
+});
+
 describe("without internet", () => {
-  it.each([
-    { what: "Gigs", path: "/" },
-    { what: "a gig", path: () => `/gigs/${app.gigId}` },
-    { what: "Songs", path: "/songs" },
-    { what: "a song", path: aSong },
-    { what: "Original Songs", path: "/tracks" },
-    { what: "the calendar", path: "/calendar" },
-    { what: "Categories", path: "/calendar/categories" },
-    { what: "the HQ", path: "/hq" },
-    { what: "Edit song", path: () => `${aSong()}/edit` },
-    { what: "Edit event", path: () => `/calendar/events/${app.eventId}` },
-  ])("$what that couldn't load says so too, but not that it is old", async ({ path }) => {
+  it.each(LOADING)("$what that couldn't load says so too, but not that it is old", async ({ path }) => {
     await page.setRequestInterception(true);
     page.on("request", (request) => void (/\/api\/hq\//.test(request.url()) ? request.abort() : request.continue()));
     await open(path);
