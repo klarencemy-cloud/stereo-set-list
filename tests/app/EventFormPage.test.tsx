@@ -424,7 +424,10 @@ describe("editing an event", () => {
     expect(screen.queryByRole("button", { name: "Save event" })).toBeNull();
     // The way out while there is no form to save.
     expect(screen.queryByRole("button", { name: "Cancel without saving" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    const close = screen.getByRole("button", { name: "Close without saving" });
+    // Before the heading, so it is also the first thing the Tab key comes to.
+    expect(close.compareDocumentPosition(screen.getByRole("heading", { level: 1 }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(close);
     await calendar();
   });
 

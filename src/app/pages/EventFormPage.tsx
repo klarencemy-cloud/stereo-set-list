@@ -114,10 +114,10 @@ function EventFormFor({ id }: {
     return (
       <main className="page event-page">
         <div className="save-head">
-          {heading}
           <button type="button" className="icon-btn" aria-label="Close without saving" onClick={() => goBack({})}>
             <CloseIcon />
           </button>
+          {heading}
         </div>
         <OfflineNote loaded={false} />
         {!missing && <EventFormSkeleton allDay={!!known && formOf(known).allDay} />}

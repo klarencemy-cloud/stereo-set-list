@@ -9,9 +9,9 @@ interface Props {
   save: { onPress: () => void; disabled: boolean; text?: string; label?: string; /** Another button is the main one. */ plain?: boolean };
   big?: boolean;
   unsaved?: boolean;
-  /** What to do before it can be saved, a sentence for each. Read out with Save, which is off then. */
+  /** What to do before it can be saved, a sentence for each, where no field says it. Read out with Save, which is off then. */
   stops?: string[];
-  /** Why the last save failed, where that isn't said at the top of the form. */
+  /** Why the last save failed, for a form halfway down a page: the top, where the others say it, is out of sight there. */
   children?: ReactNode;
 }
 

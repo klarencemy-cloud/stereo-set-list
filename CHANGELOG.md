@@ -15,9 +15,9 @@ What's new on Stereo Set, newest first.
 - **Switch HQ shows each band's cover photo as a circle.**
 - **The bar that says you're logged out, no longer in the HQ, or that the HQ was deleted is blue, with a sign beside its words.** The one that welcomes you after joining is green, with the band cover photo and a tick.
 - **While a page loads, its grey shapes stand where its parts will be**, so much less jumps when it arrives. What the site can't know yet, such as how many gigs or members there are, can still move things a little. The HQ page and an invite have them now too. They fade softly, and stay still on a phone set to less motion.
-- **Cancel and Save are always in sight while you change a song, an event or a setlist.** On a phone they stand at the bottom, above the menu. On a computer they stay at the top, beside the heading. When Save is off, the reason stands right beside it.
+- **Cancel and Save are always in sight while you change a song, an event or a setlist.** On a phone they stand at the bottom, above the menu. On a computer they stay at the top, beside the heading. When a song has no title yet, or a YouTube link was typed but not added, it says beside Save what to do first. A wrong tempo or link is still explained at its own box.
 - **On a phone held sideways the menu is gone while those buttons show**, since there is little room. It is back once you save or cancel.
-- **When a song can't be saved, the page goes to the top**, where it says why, as an event's page did already.
+- **When saving or deleting a song fails, the page goes to the top**, where it says why, as an event's page did already.
 - **The event form's X is now a button that says Cancel, and its tick one that says "Save event".**
 - **Every page where you can change something says so when your phone has no internet**: "Changes need internet." Before, only the calendar and its categories did, and elsewhere you found out when saving failed. The note goes away by itself once the internet is back. It never shows on stage.
 
