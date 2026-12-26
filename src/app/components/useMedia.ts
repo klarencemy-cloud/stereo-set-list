@@ -1,13 +1,5 @@
 import { useEffect, useState } from "react";
-
-function mediaQuery(query: string): MediaQueryList | null {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
-}
-
-/** Whether a CSS media query fits this screen and device at this moment (useMedia follows it as it changes). */
-export function mediaMatches(query: string): boolean {
-  return mediaQuery(query)?.matches ?? false;
-}
+import { mediaMatches, mediaQuery } from "../media";
 
 /** Whether a CSS media query fits now, following it live: the phone goes dark at sunset, say, or is turned. */
 export function useMedia(query: string): boolean {

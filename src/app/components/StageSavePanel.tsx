@@ -4,7 +4,7 @@ import { saveGigWithoutSongs } from "../offline";
 import { loadGig, loadSetlist } from "../songCache";
 import { downloadStagePdf } from "../stagePdfBrowser";
 import type { StagePdfJob, StagePdfProgress } from "../stagePdf";
-import { WarnIcon } from "./Icons";
+import Note, { Said } from "./Note";
 import { useSaveForOffline } from "./useSaveForOffline";
 
 /** A list of titles as a sentence says it: "A", "A and B", "A, B and C". */
@@ -14,16 +14,6 @@ function titleList(titles: string[]): string {
 
 function progressText({ phase, done, total }: StagePdfProgress): string {
   return phase === "loading" ? `Loading songs… ${done} / ${total}` : `Making PDF… ${done} / ${total} songs`;
-}
-
-/** How saving went. */
-function Report({ bad = false, text }: { bad?: boolean; text: string }) {
-  return (
-    <p className={`stage-report${bad ? " bad" : ""}`} role={bad ? "alert" : "status"}>
-      {bad && <WarnIcon />}
-      <span>{text}</span>
-    </p>
-  );
 }
 
 type PdfState =
@@ -47,7 +37,7 @@ async function jobFor(gigId: string | null, songId: string, title: string): Prom
  * Stage's Save panel: from a gig, Save for offline and Save stage PDF (the whole setlist); for a song on its own, Save
  * stage PDF of that song (opening it already kept a copy on this device).
  */
-export default function StageDownload(props: { hidden: boolean; gigId: string | null; songId: string; title: string }) {
+export default function StageSavePanel(props: { hidden: boolean; gigId: string | null; songId: string; title: string }) {
   const { hidden, gigId, songId, title } = props;
   const offline = useSaveForOffline(gigId);
   const [pdf, setPdf] = useState<PdfState>({ kind: "idle" });
@@ -103,8 +93,12 @@ export default function StageDownload(props: { hidden: boolean; gigId: string | 
     setPdf({ kind: "idle" });
   }
 
+  /** How Save for offline went, out of the way while a PDF is made. */
+  const saved = pdf.kind === "working" || pdf.kind === "confirm" ? null : offline.report;
   return (
-    <div className="stage-panel stage-download" role="region" aria-label="Save" hidden={hidden}>
+    <div className="stage-panel stage-save" role="region" aria-label="Save" hidden={hidden}>
+      <Said>{pdf.kind === "done" && pdf.text}</Said>
+      <Said kind={saved?.kind === "plain" ? "plain" : "good"}>{saved?.kind !== "bad" && saved?.text}</Said>
       {pdf.kind === "working" ? (
         <>
           <p role="status">{pdf.progress ? progressText(pdf.progress) : "Getting ready…"}</p>
@@ -124,9 +118,8 @@ export default function StageDownload(props: { hidden: boolean; gigId: string | 
         </>
       ) : (
         <>
-          {pdf.kind === "failed" && <Report bad text={pdf.text} />}
-          {pdf.kind === "done" && <Report text={pdf.text} />}
-          {offline.report && <Report bad={offline.report.kind === "bad"} text={offline.report.text} />}
+          <Note kind="bad">{pdf.kind === "failed" && pdf.text}</Note>
+          <Note kind="bad">{saved?.kind === "bad" && saved.text}</Note>
           {gigId && offline.available && (
             <button type="button" className="btn" disabled={offline.saving} onClick={offline.save}>
               {offline.saving ? "Saving…" : "Save for offline"}

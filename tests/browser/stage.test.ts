@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import { button, logIn, newPhone, openChrome, settled } from "./chrome";
 import { startApp } from "./server";
 
@@ -27,14 +27,32 @@ afterEach(() => context.close());
 
 const press = (selector: string) => page.locator(selector).click();
 
-async function openStage({ width, height, textSize = null, gig = false }: { width: number; height: number; textSize?: number | null; gig?: boolean }) {
+interface Opened {
+  width: number;
+  height: number;
+  textSize?: number | null;
+  gig?: boolean;
+  /** What stage has kept on this phone for the song, by the setting's name. */
+  kept?: Record<string, unknown>;
+}
+
+async function openStage({ width, height, textSize = null, gig = false, kept = {} }: Opened) {
   await page.setViewport({ width, height });
-  await page.evaluateOnNewDocument((size) => localStorage.setItem("stereo-set:stage-text-size", JSON.stringify(size)), textSize);
+  const settings = { "text-size": textSize, ...Object.fromEntries(Object.entries(kept).map(([name, value]) => [`${name}:${app.songIds[0]}`, value])) };
+  await page.evaluateOnNewDocument((all) => {
+    for (const [name, value] of Object.entries(all)) localStorage.setItem(`stereo-set:stage-${name}`, JSON.stringify(value));
+  }, settings);
   await page.goto(`${app.url}/songs/${app.songIds[0]}${gig ? `?gig=${app.gigId}` : ""}`);
   await press(button("Stage"));
   await page.waitForSelector(".stage-row");
   await settled(page);
 }
+
+/** Where the slide showing starts, and the size of its letters. */
+const place = () =>
+  page.$eval(".stage-slide", (element) => ({ top: Math.round(element.getBoundingClientRect().top), letters: Math.round(parseFloat(getComputedStyle(element).fontSize)) }));
+
+const slide = () => page.$eval(".stage-slide", (element) => ({ ...element.getBoundingClientRect().toJSON(), words: element.textContent }));
 
 /** The number of the last line on each slide, turning them with the clicker's key. */
 async function lastLines(): Promise<number[]> {
@@ -52,16 +70,27 @@ async function lastLines(): Promise<number[]> {
   }
 }
 
+const NOTE = { id: "n1", part: "Verse 1", sourceIndex: 1, line: "Made up words for line number 1", text: "A made up note, long enough to be carried onto a line of its own" };
+
 // Written down from stage as it was before its controls became one block.
-it.each([
-  { width: 390, height: 844, textSize: null, lines: [15, 24] },
-  { width: 390, height: 844, textSize: 24, lines: [5, 11, 17, 23, 24] },
-  { width: 844, height: 390, textSize: null, lines: [6, 12, 18, 24] },
-  { width: 1280, height: 800, textSize: null, lines: [14, 24] },
-  { width: 1280, height: 800, textSize: 42, lines: [5, 10, 15, 20, 24] },
-])("at $width by $height with text size $textSize, a song is cut into slides after lines $lines", async ({ lines, ...stage }) => {
+it.each<Opened & { lines: number[]; top: number; letters: number }>([
+  { width: 390, height: 844, lines: [15, 24], top: 51, letters: 19 },
+  { width: 390, height: 844, textSize: 24, lines: [5, 11, 17, 23, 24], top: 51, letters: 24 },
+  { width: 844, height: 390, lines: [6, 12, 18, 24], top: 50, letters: 19 },
+  { width: 1280, height: 800, lines: [14, 24], top: 74, letters: 19 },
+  { width: 1280, height: 800, textSize: 42, lines: [5, 10, 15, 20, 24], top: 74, letters: 42 },
+  { width: 390, height: 844, kept: { "mode:song": "lyrics" }, lines: [24], top: 51, letters: 20 },
+  { width: 1280, height: 800, kept: { columns: { "Verse 1": 2 } }, lines: [24], top: 74, letters: 19 },
+  { width: 844, height: 390, kept: { columns: { "Verse 1": 2 } }, lines: [13, 24], top: 50, letters: 18 },
+  { width: 390, height: 844, kept: { notes: [NOTE] }, lines: [14, 24], top: 51, letters: 19 },
+])("at $width by $height with text size $textSize and $kept, a song is cut into slides after lines $lines", async ({ lines, top, letters, ...stage }) => {
   await openStage(stage);
-  expect(await lastLines()).toEqual(lines);
+  expect({ ...(await place()), lines: await lastLines() }).toEqual({ top, letters, lines });
+});
+
+it("with chords only, the slide starts in the same place with letters of the same size as before", async () => {
+  await openStage({ width: 390, height: 844, kept: { "mode:song": "chords" } });
+  expect({ ...(await place()), count: await page.$eval(".stage-count", (count) => count.textContent) }).toEqual({ top: 51, letters: 24, count: "1 / 1" });
 });
 
 it.each([
@@ -69,9 +98,8 @@ it.each([
   { width: 844, height: 390 },
 ])("at $width by $height, Stage tools and the panels lie over the slide and don't move it", async (size) => {
   await openStage(size);
-  const slide = () => page.$eval(".stage-slide", (element) => ({ ...element.getBoundingClientRect().toJSON(), words: element.textContent }));
   const before = await slide();
-  for (const [name, shows] of [["Stage tools", ".stage-tools"], ["Colours", ".stage-colours"], ["Colours", ".stage-bar"], ["Stage tools", ".stage-tools"], ["Save", ".stage-download"]]) {
+  for (const [name, shows] of [["Stage tools", ".stage-tools"], ["Colours", ".stage-colours"], ["Colours", ".stage-bar"], ["Stage tools", ".stage-tools"], ["Save", ".stage-save"]]) {
     await press(button(name));
     await page.waitForSelector(shows);
     await settled(page);
@@ -79,10 +107,28 @@ it.each([
   }
 });
 
+it.each([
+  { width: 300, height: 700 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+])("at $width by $height, opening a note doesn't move the lines under the finger", async (size) => {
+  await openStage(size);
+  await press(button("Notes"));
+  await page.waitForSelector(".stage-note-panel p");
+  await settled(page);
+  const before = await slide();
+  await press(".stage-row:nth-child(3)");
+  await page.waitForSelector(".stage-note-panel input");
+  await settled(page);
+  const { height, top } = await slide();
+  expect({ height, top }).toEqual({ height: before.height, top: before.top });
+});
+
 const hidden = () => page.$eval(".stage-view", (stage) => stage.classList.contains("stage-idle"));
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-it("the controls stay while the mouse is on a button, also into the next song, and hide once it is off", async () => {
+// Once is enough: these waits are long, and the look makes no difference to them.
+it.runIf(inject("look") === "light")("the controls stay while the mouse is on a button, also into the next song, and hide once it is off", async () => {
   await openStage({ width: 1280, height: 800, gig: true });
   await page.hover(button("Notes"));
   await wait(3400);
@@ -100,8 +146,8 @@ it("the controls stay while the mouse is on a button, also into the next song, a
 it("on a wide screen, a click beside the open panel reaches the slide, not the controls around it", async () => {
   await openStage({ width: 1280, height: 800 });
   await press(button("Save"));
-  await page.waitForSelector(".stage-download");
-  const { top } = await page.$eval(".stage-download", (panel) => panel.getBoundingClientRect().toJSON());
+  await page.waitForSelector(".stage-save");
+  const { top } = await page.$eval(".stage-save", (panel) => panel.getBoundingClientRect().toJSON());
   const bar = await page.$eval(".stage-bar", (element) => element.getBoundingClientRect().toJSON());
   expect(await page.evaluate((x, y) => !!document.elementFromPoint(x, y)!.closest(".stage-controls"), bar.right - 20, top + 10)).toBe(false);
 });

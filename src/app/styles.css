@@ -71,6 +71,7 @@
   --size-note: 13px;
   --size-tiny: 12px;
   --radius-sheet: 24px;
+  --radius-stage: 20px;
   --radius-sheet-wide: 22px;
   /* Half of 44px: round ends on a button of one line, and still a button's shape on one of three. */
   --radius-button: 22px;
@@ -768,20 +769,6 @@ li.setlist-break { padding: 10px 14px; background: var(--bg); color: var(--accen
 /* Stage mode: nothing but the song */
 body.stage .topbar, body.stage .bottom-nav, body.stage .access-bar, body.stage .joined-note { display: none; }
 body.stage { padding-bottom: 0; }
-.stage-exit {
-  position: fixed;
-  top: 8px;
-  right: 8px;
-  z-index: 50;
-  min-height: 44px;
-  padding: 0 16px;
-  font: inherit;
-  font-weight: 500;
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface) 80%, transparent);
-  border: 1px solid var(--outline);
-  cursor: pointer;
-}
 
 /* Stage slides. Automatic colours: black on white, or white on black; chords and part labels red on both. StageView picks the background
    (.stage-on-white or .stage-on-black: the Colours panel's choice, or on Auto the phone's light or dark look).
@@ -791,15 +778,12 @@ body.stage { padding-bottom: 0; }
   --stage-lyrics-auto: #000000;
   --stage-chords-auto: #d70015;
   /* On the controls' blue, the same in light and dark. */
-  --stage-chosen-text: #ffffff;
-  --stage-box: #ffffff;
+  --stage-white: #ffffff;
   --stage-box-hint: #5f6068;
-  --stage-dot-line: #ffffff;
   --stage-swatch-line: rgba(28, 28, 30, 0.45);
   --stage-tick: #000000;
-  --stage-tick-on-black: #ffffff;
-  /* Around the controls, which would be lost on neither a white nor a black slide. */
-  --stage-block-line: rgba(255, 255, 255, 0.14);
+  /* A thin light line, so the block's edge shows on a black slide. */
+  --stage-block-line: rgba(255, 255, 255, 0.12);
   --stage-block-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
   position: fixed;
   inset: 0;
@@ -820,7 +804,7 @@ body.stage { padding-bottom: 0; }
 }
 .stage-view.stage-on-black { --stage-bg: #000000; --stage-lyrics-auto: #ffffff; --stage-chords-auto: #ff3b30; }
 .stage-chord, .stage-label, .stage-title, .stage-note { color: var(--stage-chords, var(--stage-chords-auto)); }
-/* The slide counter on a page of the PDF, where a PDF has always had it. */
+/* The slide counter on a page of the PDF. */
 .stage-pdf-count {
   position: absolute;
   bottom: max(8px, env(safe-area-inset-bottom));
@@ -844,11 +828,10 @@ body.stage { padding-bottom: 0; }
   right: 0;
   z-index: 5;
   padding: 0 8px env(safe-area-inset-bottom, 0px);
-  border-radius: var(--stage-block-radius) var(--stage-block-radius) 0 0;
+  border-radius: var(--radius-stage) var(--radius-stage) 0 0;
   box-shadow: 0 0 0 1px var(--stage-block-line);
   font: 500 var(--size-control)/1.2 var(--font);
   transition: opacity 0.3s;
-  --stage-block-radius: 20px;
 }
 .stage-idle { cursor: none; }
 .stage-idle .stage-controls, .stage-idle .stage-controls > * { pointer-events: none; }
@@ -856,13 +839,13 @@ body.stage { padding-bottom: 0; }
 .stage-controls .btn { min-height: 48px; padding: 0 12px; gap: 7px; border-radius: var(--radius-ctl); }
 .stage-controls .btn:not(.primary) { border: 0; }
 .stage-controls .seg { gap: 3px; margin: 0; padding: 3px; border-radius: var(--radius-medium); background: var(--on-blue); }
-.stage-controls .seg > button { flex: 1 0 auto; min-width: 44px; border-radius: 11px; white-space: nowrap; }
+.stage-controls .seg > button { flex: 1 0 auto; min-width: 44px; border-radius: calc(var(--radius-medium) - 3px); white-space: nowrap; }
 .stage-controls .seg > button:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (hover: hover) { .stage-controls .seg > button:where(:not(:disabled)):hover { background: var(--on-blue); } }
 .stage-controls .btn[aria-pressed="true"]:not(.primary),
 .stage-controls .seg > button[aria-pressed="true"] {
   background: var(--accent-text);
-  color: var(--stage-chosen-text);
+  color: var(--stage-white);
   box-shadow: none;
 }
 .stage-bar { display: flex; align-items: center; gap: 6px; min-height: 60px; }
@@ -878,7 +861,7 @@ body.stage { padding-bottom: 0; }
 .stage-controls > .stage-tools > .btn { min-height: 50px; }
 .stage-show { grid-column: 1 / -1; }
 .stage-dots { display: flex; }
-.stage-dots i { width: 16px; height: 16px; border: 2px solid var(--stage-dot-line); border-radius: 50%; background: var(--stage-lyrics, var(--stage-lyrics-auto)); }
+.stage-dots i { width: 16px; height: 16px; border: 2px solid var(--stage-white); border-radius: 50%; background: var(--stage-lyrics, var(--stage-lyrics-auto)); }
 .stage-dots i + i { margin-left: -5px; background: var(--stage-chords, var(--stage-chords-auto)); }
 
 .stage-panel { padding: 12px 4px 6px; }
@@ -891,22 +874,27 @@ body.stage { padding-bottom: 0; }
 .stage-swatches > span { flex: 1 0 100%; padding: 0 6px; }
 .stage-swatch { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 14%; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .stage-swatch i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--stage-tick); box-shadow: 0 0 0 1px var(--stage-swatch-line); }
-.stage-swatch-dark i { color: var(--stage-tick-on-black); }
+.stage-swatch-dark i { color: var(--stage-white); }
 .stage-swatch .icon { visibility: hidden; }
 .stage-swatch[aria-pressed="true"] .icon { visibility: visible; }
 .stage-swatch[aria-pressed="true"] i { box-shadow: 0 0 0 3px var(--brand-blue), 0 0 0 6px var(--accent-text); }
 /* min-height: as tall with its hint as with its box, so opening a note doesn't move the lines. */
 .stage-note-panel { display: flex; align-items: center; gap: 8px; min-height: 66px; user-select: text; -webkit-user-select: text; }
-.stage-note-panel .input { flex: 1; min-width: 0; border-color: transparent; background: var(--stage-box); color: var(--accent-text); font-weight: 400; }
+.stage-note-panel .input { flex: 1; min-width: 0; border-color: transparent; background: var(--stage-white); color: var(--accent-text); font-weight: 400; }
 .stage-note-panel .input::placeholder { color: var(--stage-box-hint); }
 
 /* The Save panel's buttons and messages, on the gig's own page as well. */
-.stage-download { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.stage-download[hidden] { display: none; }
-.stage-download p { flex: 1 1 100%; margin: 0; font-size: var(--size-text); }
-.stage-download .btn { flex: 1 1 140px; min-height: 48px; }
-.stage-report.bad { display: flex; gap: 8px; }
-.stage-report .icon { flex: none; }
+.stage-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stage-save[hidden] { display: none; }
+.stage-save > p, .stage-save > div { flex: 1 1 100%; }
+.stage-save > div:empty { position: absolute; }
+.stage-save > p { font-size: var(--size-text); }
+.stage-save .note { margin: 0; }
+.stage-save .btn { flex: 1 1 140px; min-height: 48px; }
+/* On the blue, in its own colour. */
+.stage-controls .note { gap: 8px; padding: 0 6px; background: none; color: inherit; font-size: var(--size-text); line-height: 1.4; }
+.stage-controls .note > .icon { align-self: flex-start; margin-top: 1px; }
+.stage-controls .note:not(.bad) > .icon { display: none; }
 
 /* Room for a phone whose font is wide. */
 @media (max-width: 379px) {
@@ -924,39 +912,37 @@ body.stage { padding-bottom: 0; }
   .stage-background, .stage-note-panel { flex-wrap: wrap; }
   .stage-background .seg, .stage-note-panel .input { flex: 1 0 100%; }
   .stage-note-panel .btn { flex: 1; }
+  .stage-note-panel { min-height: 122px; }
 }
 /* A small phone turned sideways: low, so the lines stay in view above. */
 @media (min-width: 480px) and (max-width: 599px) {
-  .stage-tools { display: flex; flex-wrap: wrap; }
-  .stage-tools > * { flex: 1 1 auto; }
   .stage-tools .btn, .stage-tools .seg > button { padding: 0 10px; }
   .stage-colours { grid-template-columns: 1fr auto; gap: 4px; }
-  .stage-swatches { flex-wrap: nowrap; grid-column: 1 / -1; }
-  .stage-swatches > span { flex: 0 0 66px; }
+  .stage-swatches { grid-column: 1 / -1; }
 }
-/* All seven colours keep to one row: beside their name, or under it. */
-@media (min-width: 480px) and (max-width: 599px), (min-width: 820px) { .stage-swatch { min-width: 44px; } }
+/* All seven colours beside their name. */
+@media (min-width: 480px) and (max-width: 599px), (min-width: 820px) {
+  .stage-swatches { flex-wrap: nowrap; }
+  .stage-swatches > span { flex: 0 0 66px; }
+  .stage-swatch { min-width: 44px; }
+}
 @media (min-width: 480px) {
-  .stage-background, .stage-automatic { grid-row: 1; }
-  .stage-automatic { grid-column: 2; }
+  .stage-tools { display: flex; flex-wrap: wrap; }
+  .stage-tools > * { flex: 1 1 auto; }
 }
 @media (min-width: 600px) {
   .stage-controls { left: 50%; right: auto; width: min(100% - 16px, 820px); transform: translateX(-50%); }
-  .stage-tools { display: flex; flex-wrap: wrap; }
-  .stage-tools > * { flex: 1 1 auto; }
   .stage-bar { min-height: 56px; }
-  .stage-colours { grid-template-columns: 1fr 1fr; gap: 8px 20px; }
-  .stage-controls .stage-download .btn { flex: 1 1 auto; padding: 0 20px; }
-  .stage-controls .stage-report { flex: 6 1 240px; }
+  .stage-colours { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
+  .stage-controls .stage-save .btn { flex: 1 1 auto; padding: 0 20px; }
+  .stage-controls .stage-save > div { flex: 6 1 240px; }
 }
 @media (min-width: 600px) and (max-width: 759px) {
   .stage-tools { gap: 6px; }
   .stage-tools .btn, .stage-tools .seg > button { padding: 0 8px; font-size: var(--size-small); }
   .stage-colours { gap: 8px; }
-}
-@media (min-width: 820px) {
-  .stage-swatches { flex-wrap: nowrap; }
-  .stage-swatches > span { flex: 0 0 66px; }
+  .stage-background { gap: 6px; }
+  .stage-background .seg > button { padding: 0 8px; }
 }
 /* Stage tools in the bar (as useToolsInBar has it), and an open panel a block of its own above it. */
 @media (min-width: 1040px) {
@@ -973,7 +959,7 @@ body.stage { padding-bottom: 0; }
     box-shadow: none;
     pointer-events: none;
   }
-  .stage-controls > * { pointer-events: auto; border-radius: var(--stage-block-radius); background: var(--brand-blue); box-shadow: 0 0 0 1px var(--stage-block-line), var(--stage-block-shadow); }
+  .stage-controls > * { pointer-events: auto; border-radius: var(--radius-stage); background: var(--brand-blue); box-shadow: 0 0 0 1px var(--stage-block-line), var(--stage-block-shadow); }
   .stage-bar { gap: 8px; padding: 6px 8px; }
   .stage-bar .btn { min-height: 46px; }
   .stage-bar .seg > button { min-height: 44px; padding: 0 14px; }
@@ -983,10 +969,10 @@ body.stage { padding-bottom: 0; }
   .stage-exit-btn { position: relative; margin-left: 9px; }
   .stage-exit-btn::before { content: ""; position: absolute; left: -9px; top: 11px; bottom: 11px; width: 1px; background: color-mix(in srgb, var(--accent-text) 30%, transparent); }
   .stage-panel { padding: 14px 16px; }
-  .stage-note-panel { width: 640px; }
-  .stage-controls .stage-download { min-width: 330px; max-width: 600px; }
+  .stage-note-panel { width: 640px; min-height: 76px; }
+  .stage-controls .stage-save { min-width: 330px; max-width: 600px; }
   .stage-colours { gap: 12px 32px; }
-  .stage-controls .stage-report { flex: 1 1 100%; }
+  .stage-controls .stage-save > div { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .stage-controls, .stage-tools-btn .icon { transition: none; } }
 
@@ -1643,11 +1629,6 @@ body.stage .now-playing { display: none; }
   .tool-tabs { display: none; }
   .tool-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .tool-panel, .tool-panel.active { display: block; }
-}
-
-.stage-exit {
-  border-radius: var(--radius-ctl);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
 }
 
 /* Every button in the main action's yellow. Here, after the rules that give each its shape and plain colours. */

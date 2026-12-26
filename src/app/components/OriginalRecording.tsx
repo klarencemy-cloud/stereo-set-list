@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fullSongRoute, spotifyEmbedUrl, spotifyLoginUrl, spotifyTrackUrl, type FullSongRoute } from "../../shared/spotify";
 import ExternalLink from "./ExternalLink";
-import { mediaMatches } from "./useMedia";
+import { mediaMatches } from "../media";
 import { useOnline } from "./useOnline";
 
 /** A phone or tablet: its main pointer is a finger. A laptop with a touch screen still counts as a laptop. */

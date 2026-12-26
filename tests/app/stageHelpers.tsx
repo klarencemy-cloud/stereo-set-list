@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { onTestFinished, vi } from "vitest";
+import { TOOLS_IN_BAR } from "../../src/app/components/StageControls";
 import StageView from "../../src/app/components/StageView";
 import type { StageViewProps } from "../../src/app/components/StageView";
+import { fakeMedia } from "./media";
 
 const NO_BREAKS: string[] = [];
 
@@ -21,6 +23,7 @@ export function renderStage(props: Partial<StageViewProps> = {}) {
       onNextSong={null}
       onPrevSong={null}
       onExit={() => cleanup()}
+      toolsOpen={{ current: false }}
       {...props}
     />,
   );
@@ -45,17 +48,11 @@ export function control(name: string): HTMLElement {
 
 export const press = (name: string) => fireEvent.click(control(name));
 
-/** Whether the control called `name` is pressed in: "true" or "false". */
+/** Whether the control called `name` is pressed in: "true" or "false". Opens Stage tools for one of them, as `control` does. */
 export const pressed = (name: string) => control(name).getAttribute("aria-pressed");
 
 /** Has stage drawn as on a screen wide enough for Stage tools in the bar, until the test ends. */
-export function wideScreen() {
-  const real = window.matchMedia;
-  window.matchMedia = ((query: string) => ({ matches: query === "(min-width: 1040px)", media: query })) as typeof window.matchMedia;
-  onTestFinished(() => {
-    window.matchMedia = real;
-  });
-}
+export const wideScreen = () => fakeMedia((query) => ({ matches: query === TOOLS_IN_BAR }));
 
 /** One part of `n` lines, "Line 1" to "Line n". */
 export const longVerse = (n: number) => `[Verse 1]\n${Array.from({ length: n }, (_, i) => `Line ${i + 1}`).join("\n")}`;

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { fakeDarkMode } from "./darkMode";
+import { fakeMedia } from "./media";
+import { AUTOMATIC_BESIDE } from "../../src/app/components/StageColoursPanel";
 import { control, fakeResizeObserver, key, longVerse, press, pressed, renderStage, slide, slideAreaIs, wideScreen } from "./stageHelpers";
 
 // Stage needs only its props and this device's settings: a request to the server fails the test. (The Save panel does
@@ -428,10 +430,6 @@ describe("StageView", () => {
   });
 
   describe("colours", () => {
-    const realMatchMedia = window.matchMedia;
-    afterEach(() => {
-      window.matchMedia = realMatchMedia;
-    });
     const onBlack = () => stage().classList.contains("stage-on-black");
     const swatch = (group: "Lyrics colour" | "Chords colour", name: string) =>
       within(screen.getByRole("group", { name: group })).getByRole("button", { name });
@@ -454,6 +452,17 @@ describe("StageView", () => {
       press("Automatic");
       expect(lyricsColour()).toBe("");
       expect(chordsColour()).toBe("");
+    });
+
+    it.each([
+      ["last on a phone", false],
+      ["after the background, which it stands beside, on a wider screen", true],
+    ])("has Automatic %s", (_where, wide) => {
+      fakeMedia((query) => ({ matches: wide && query === AUTOMATIC_BESIDE }));
+      renderStage();
+      press("Colours");
+      const names = [...document.querySelectorAll(".stage-colours button")].map((b) => b.getAttribute("aria-label") ?? b.textContent);
+      expect(names.indexOf("Automatic")).toBe(wide ? 3 : names.length - 1);
     });
 
     it("on Auto follows the phone going dark while open, and a colour picked by day doesn't follow it", () => {
@@ -619,7 +628,7 @@ describe("StageView", () => {
 
   describe("Stage tools", () => {
     const button = (name: string) => screen.queryByRole("button", { name });
-    const linesColours = () => screen.queryByRole("group", { name: "Lyrics colour" });
+    const lyricsColours = () => screen.queryByRole("group", { name: "Lyrics colour" });
 
     it("on a phone the bar has the counter, Notes, Stage tools and Exit, and Stage tools opens the rest", () => {
       renderStage();
@@ -648,14 +657,14 @@ describe("StageView", () => {
     it("make way for Colours or Save, and their button then has that name and closes it", () => {
       renderStage();
       press("Colours");
-      expect(linesColours()).toBeInTheDocument();
+      expect(lyricsColours()).toBeInTheDocument();
       expect(button("Lyrics")).not.toBeInTheDocument();
       expect(button("Stage tools")).not.toBeInTheDocument();
       expect(button("Colours")).toHaveAttribute("aria-expanded", "true");
       // The button pressed is gone, so the keyboard goes on from the one that took its name.
       expect(button("Colours")).toHaveFocus();
       press("Colours");
-      expect(linesColours()).not.toBeInTheDocument();
+      expect(lyricsColours()).not.toBeInTheDocument();
       expect(button("Lyrics")).not.toBeInTheDocument();
       expect(button("Stage tools")).toHaveFocus();
     });
@@ -671,17 +680,33 @@ describe("StageView", () => {
       expect(button("Lyrics")).toBeInTheDocument();
     });
 
+    it("stay open into the next song, but a panel doesn't", () => {
+      const toolsOpen = { current: false };
+      const song = (songId: string) => {
+        cleanup();
+        renderStage({ songId, toolsOpen });
+      };
+      song("s1");
+      press("Stage tools");
+      song("s2");
+      expect(button("Lyrics")).toBeInTheDocument();
+      press("Colours");
+      song("s3");
+      expect(lyricsColours()).not.toBeInTheDocument();
+      expect(button("Lyrics")).not.toBeInTheDocument();
+    });
+
     it("on a wide screen are all in the bar, with no button to open them", () => {
       wideScreen();
       renderStage();
       expect(button("Stage tools")).not.toBeInTheDocument();
       expect(button("Bigger text")).toBeInTheDocument();
       fireEvent.click(button("Colours")!);
-      expect(linesColours()).toBeInTheDocument();
+      expect(lyricsColours()).toBeInTheDocument();
       expect(button("Lyrics")).toBeInTheDocument();
       expect(button("Colours")).toHaveAttribute("aria-expanded", "true");
       fireEvent.click(button("Save")!);
-      expect(linesColours()).not.toBeInTheDocument();
+      expect(lyricsColours()).not.toBeInTheDocument();
       expect(screen.getByRole("region", { name: "Save" })).toBeVisible();
     });
   });
@@ -802,6 +827,35 @@ describe("StageView", () => {
       tabToExit();
       fireEvent.pointerDown(stage());
       wait(3000);
+      expect(stage()).toHaveClass("stage-idle");
+    });
+
+    it("gives the controls 3 seconds from the moment the Tab key's button is let go of", () => {
+      const exit = () => screen.getByRole("button", { name: "Exit stage" });
+      const letGo: [string, () => void][] = [
+        ["Tab goes on", () => act(() => exit().blur())],
+        ["the slide turns", () => key("ArrowRight")],
+      ];
+      renderStage();
+      for (const [how, go] of letGo) {
+        act(() => exit().blur());
+        fireEvent.keyDown(document.body, { key: "Tab" });
+        act(() => exit().focus());
+        wait(5900);
+        go();
+        wait(2999);
+        expect(stage(), how).not.toHaveClass("stage-idle");
+        wait(1);
+        expect(stage(), how).toHaveClass("stage-idle");
+      }
+    });
+
+    it("a clicker turning slides doesn't keep the controls up", () => {
+      renderStage();
+      pointerMove("mouse");
+      wait(2000);
+      key("ArrowRight");
+      wait(1000);
       expect(stage()).toHaveClass("stage-idle");
     });
 

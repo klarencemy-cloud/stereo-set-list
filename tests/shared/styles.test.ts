@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { AUTOMATIC_BESIDE } from "../../src/app/components/StageColoursPanel";
+import { TOOLS_IN_BAR } from "../../src/app/components/StageControls";
 import { allRules, styleOf, valueOf } from "./stylesheet";
 
 const px = (v: string | undefined) => {
@@ -10,6 +12,13 @@ const px = (v: string | undefined) => {
 describe("the floating song bar", () => {
   it("keeps the next song's title inside its own side, clear of the Speed button", () => {
     expect(styleOf(".bar-next-title")["max-width"]).toBe("min(120px, 100%)");
+  });
+});
+
+describe("stage's controls", () => {
+  it("change their shape at the widths where what is in them changes", () => {
+    expect(styleOf(".stage-tools", TOOLS_IN_BAR)["flex-wrap"]).toBe("nowrap");
+    expect(styleOf(".stage-tools", AUTOMATIC_BESIDE).display).toBe("flex");
   });
 });
 

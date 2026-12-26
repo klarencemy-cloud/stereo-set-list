@@ -168,7 +168,9 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
   it("stage's tools and panels", async () => {
     await open(`/songs/${app.songIds[0]}?gig=${app.gigId}`);
     await press(button("Stage"));
-    const stageTools = async () => void (width < 1040 && (await press(button("Stage tools"))));
+    const stageTools = async () => {
+      if (await page.$(".stage-tools-btn")) await press(button("Stage tools"));
+    };
     const shown = async (...names: string[]) => {
       const { checked, problems } = await look(".stage-controls");
       expect(problems).toEqual([]);
@@ -183,7 +185,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     await press(button("Colours"));
     await stageTools();
     await press(button("Save"));
-    await page.waitForSelector(".stage-download");
+    await page.waitForSelector(".stage-save");
     await shown("Save stage PDF");
   });
 

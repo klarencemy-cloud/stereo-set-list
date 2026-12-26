@@ -1,0 +1,11 @@
+export function mediaQuery(query: string): MediaQueryList | null {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
+}
+
+/** Whether a CSS media query fits this screen and device at this moment (useMedia follows it as it changes). */
+export function mediaMatches(query: string): boolean {
+  return mediaQuery(query)?.matches ?? false;
+}
+
+/** Whether this phone or computer is set to show less movement. */
+export const reducedMotion = () => mediaMatches("(prefers-reduced-motion: reduce)");

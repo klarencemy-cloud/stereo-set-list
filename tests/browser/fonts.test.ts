@@ -1,5 +1,6 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from "vitest";
+import { findBadButtons } from "./buttons";
 import { button, logIn, newPhone, openChrome, settled } from "./chrome";
 import { startApp } from "./server";
 
@@ -60,24 +61,49 @@ it("stage's controls are in Rubik, the slide counter with them", async () => {
 
 // The slides of a PDF are drawn with the device's fonts only.
 it("the slide counter in stage's PDF isn't in Rubik", async () => {
-  await open("/songs");
-  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div class="stage-view"><div class="stage-pdf-count">1 / 2</div></div>'));
-  expect((await writing(".stage-pdf-count")).font).toBe("system-ui");
+  await page.setViewport({ width: 390, height: 844 });
+  await open(`/songs/${app.songIds[0]}`);
+  await press(button("Stage"));
+  await press(button("Stage tools"));
+  await press(button("Save"));
+  // Each page is on the site only while it is being pictured.
+  const drawn = page.evaluate(
+    () =>
+      new Promise((done) => {
+        new MutationObserver((_, watching) => {
+          const count = document.querySelector(".stage-pdf-count");
+          if (!count) return;
+          watching.disconnect();
+          const { left, bottom } = count.getBoundingClientRect();
+          done({ font: getComputedStyle(count).fontFamily.split(",")[0], left, bottom: innerHeight - bottom });
+        }).observe(document.body, { childList: true, subtree: true });
+      }),
+  );
+  await press(button("Save stage PDF"));
+  expect(await drawn).toEqual({ font: "system-ui", left: 8, bottom: 8 });
 });
 
 // With Notes on, the lines get the room the controls leave: a second row of them cuts the song into other slides.
 it.each([
   { width: 375, height: 667 },
   { width: 390, height: 844 },
+  { width: 540, height: 320 },
   { width: 844, height: 390 },
   { width: 1040, height: 800 },
-])("at $width by $height, stage's bar keeps to one row", async ({ width, height }) => {
+])("at $width by $height, stage's bar keeps to one row, with everything in it inside", async ({ width, height }) => {
   await page.setViewport({ width, height });
   await open(`/songs/${app.songIds[0]}?gig=${app.gigId}`);
   await press(button("Stage"));
   await page.waitForSelector(".stage-bar");
   await settled(page);
-  expect(await page.$eval(".stage-bar", (bar) => bar.getBoundingClientRect().height)).toBeLessThanOrEqual(66);
+  const { height: tall, outside } = await page.$eval(".stage-bar", (bar) => {
+    const { left, right, height } = bar.getBoundingClientRect();
+    const inside = (part: Element) => part.getBoundingClientRect().left >= left && part.getBoundingClientRect().right <= right + 0.5;
+    return { height, outside: [...bar.querySelectorAll("button, .stage-count")].filter((part) => !inside(part)).map((part) => part.textContent) };
+  });
+  expect(tall).toBeLessThanOrEqual(66);
+  expect(outside).toEqual([]);
+  expect(await page.evaluate(findBadButtons, ".stage-controls")).toEqual([]);
 });
 
 it("a song's key is on pale blue on its own page, as it is in a setlist", async () => {

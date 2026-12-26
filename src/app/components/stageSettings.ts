@@ -1,6 +1,7 @@
 import { isStageNotes, stageNotesKey } from "../stageNotesOwner";
 import { readSetting, useMovingSetting, useSetting } from "./deviceSetting";
-import { mediaMatches, useMedia } from "./useMedia";
+import { mediaMatches } from "../media";
+import { useMedia } from "./useMedia";
 import { STAGE_MODES } from "../../shared/stage";
 import type { StageMode, StageNote } from "../../shared/stage";
 
@@ -17,7 +18,7 @@ export const STAGE_TEXT_SIZES = [16, 18, 21, 24, 28, 32, 37, 42, 48, 56, 64, 74,
 /** The colours a tap gives the lyrics or the chords. */
 export const STAGE_COLOURS = [
   { name: "White", value: "#ffffff" },
-  { name: "Black", value: "#000000" },
+  { name: "Black", value: "#000000", dark: true },
   { name: "Yellow", value: "#fff200" },
   { name: "Red", value: "#ff3b30" },
   { name: "Orange", value: "#ff9500" },

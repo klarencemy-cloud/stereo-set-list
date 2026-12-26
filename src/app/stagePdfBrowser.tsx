@@ -23,7 +23,7 @@ function PdfScreen(props: { title: string; view: StageView; at: number; of: numb
   const { title, view, at, of, settings, fontSize, dark } = props;
   const scheme = shownBackground(settings.colours.background, dark);
   return (
-    <StageScreen scheme={scheme} style={stageColourVars(settings.colours[scheme])} title={title} controls={<StageCount at={at} of={of} inPdf />}>
+    <StageScreen scheme={scheme} style={stageColourVars(settings.colours[scheme])} title={title} controls={<StageCount at={at} of={of} className="stage-pdf-count" />}>
       <StageSlide view={view} mode={settings.mode} fontSize={fontSize} />
     </StageScreen>
   );

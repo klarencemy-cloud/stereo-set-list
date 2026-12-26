@@ -108,6 +108,6 @@ export const StageScreen = forwardRef<
 });
 
 /** Which screen of the song this is, as "2 / 5": in stage's bar, or in the corner of a page of the PDF. */
-export function StageCount({ at, of, inPdf = false }: { at: number; of: number; inPdf?: boolean }) {
-  return <span className={inPdf ? "stage-pdf-count" : "stage-count"}>{`${at} / ${of}`}</span>;
+export function StageCount({ at, of, className }: { at: number; of: number; className: string }) {
+  return <span className={className}>{`${at} / ${of}`}</span>;
 }

@@ -31,7 +31,7 @@ import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared
 import KeyChip from "../components/KeyChip";
 import { useSaveForOffline } from "../components/useSaveForOffline";
 import BottomSheet from "../components/BottomSheet";
-import StageDownload from "../components/StageDownload";
+import StageSavePanel from "../components/StageSavePanel";
 import { songCountText } from "../components/gigSongs";
 import { songPath, stageEntry } from "../components/songInGig";
 import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../components/Icons";
@@ -574,7 +574,7 @@ export default function GigPage() {
         // Solid: the PDF's pages are drawn underneath while it is made.
         <BottomSheet title="Stage PDF" className="stage-pdf-sheet" solid onClose={() => setStagePdfOpen(false)}>
           <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
-          <StageDownload hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
+          <StageSavePanel hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
         </BottomSheet>
       )}
       {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
