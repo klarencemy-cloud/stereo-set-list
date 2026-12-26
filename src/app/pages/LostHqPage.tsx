@@ -9,6 +9,7 @@ import { Told, explain } from "../noSignal";
 import { formatDay } from "../formatDate";
 import { CANT_SWITCH, currentHqId, goToHq } from "../hq";
 import { lostHq, useMe } from "../me";
+import OfflineNote from "../components/OfflineNote";
 import Note from "../components/Note";
 
 /** Nothing when this person has no other HQ to go to. */
@@ -77,6 +78,7 @@ export function DeletedHqPage({ me, hq }: { me: Me; hq: HqSummary }) {
 
   return (
     <BoxPage title={`${hq.name} was deleted`}>
+      {canRestore && <OfflineNote loaded={false} />}
       {hq.deleted && <p>{whatNow(hq.deleted)}</p>}
       <Note kind="bad">{sending.error}</Note>
       <div className="actions">

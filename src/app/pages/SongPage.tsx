@@ -208,7 +208,7 @@ export default function SongPage() {
     return (
       <main className={pageClass(hasBar && !shown.loadError)}>
         <div className="page-bar">{backLink}</div>
-        {!shown.loadError && <OfflineNote />}
+        <OfflineNote loaded={!shown.loadError} />
         {shown.loadError ? (
           <Note kind="bad">{shown.loadError}</Note>
         ) : (

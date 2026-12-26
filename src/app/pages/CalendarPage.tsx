@@ -45,7 +45,8 @@ export default function CalendarPage() {
     stillAsks: (open) => open.asks === "day" || !!eventOf(open),
   });
   const event = eventOf(sheet);
-  const error = gigsError || eventsError || categoriesError || at("page").error;
+  const loadError = gigsError || eventsError || categoriesError;
+  const error = loadError || at("page").error;
   const open = (next: Sheet) => ask("page", next);
   const openEvent = (id: string) => open({ asks: "event", id });
 
@@ -83,7 +84,7 @@ export default function CalendarPage() {
         </ChangeLink>
       </div>
       <Status said={status} />
-      {!error && <OfflineNote />}
+      <OfflineNote loaded={!loadError} />
       <Note kind="bad">{error}</Note>
       {!items && !error && <CalendarSkeleton month={monthOf(asked?.show, today)} />}
       {items && categories && (

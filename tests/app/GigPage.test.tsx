@@ -280,7 +280,7 @@ describe("GigPage offline saving", () => {
     expect(save).toHaveBeenCalledWith("g1");
     expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
     resolve({ saved: 3, total: 3 });
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved 3 songs for offline."));
+    await waitFor(() => expect(screen.getByText("Saved 3 songs for offline.").closest('[role="status"]')).not.toBeNull());
     expect(screen.getByRole("button", { name: "Save for offline" })).toBeEnabled();
   });
 
@@ -289,7 +289,7 @@ describe("GigPage offline saving", () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Save for offline" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved 2 of 3 songs. Try again with better signal."));
+    await waitFor(() => expect(screen.getByText("Saved 2 of 3 songs. Try again with better signal.").closest('[role="status"]')).not.toBeNull());
     expect(document.querySelector(".note")).not.toHaveClass("good");
   });
 

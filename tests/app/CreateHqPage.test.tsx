@@ -133,6 +133,14 @@ describe("when the photo fails", () => {
     return opened;
   };
 
+  it("when that is because the internet went, it says so too", async () => {
+    site.answers["/api/hq/h9/covers"] = NO_SIGNAL;
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await withPhoto();
+    expectScreen("Night Shift is ready", "changed");
+    expect(screen.getByText("No internet")).toBeInTheDocument();
+  });
+
   it("a photo that fails to upload still leaves the new HQ, and says so", async () => {
     site.answers["/api/hq/h9/covers"] = SERVER_FAILED;
     const { loads } = await withPhoto();

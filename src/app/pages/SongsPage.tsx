@@ -40,7 +40,7 @@ export default function SongsPage() {
           Add song
         </Link>
       </div>
-      {!error && <OfflineNote />}
+      <OfflineNote loaded={!error} />
       <label className="search-box">
         <SearchIcon size={18} />
         <input

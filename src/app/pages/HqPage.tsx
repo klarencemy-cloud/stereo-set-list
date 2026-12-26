@@ -359,6 +359,7 @@ export default function HqPage() {
   if (!hq) {
     return (
       <main className="page hq-page">
+        <OfflineNote loaded={!reading.error} />
         {known && !reading.error ? (
           <HqSkeleton hq={known} />
         ) : (
@@ -445,6 +446,7 @@ export default function HqPage() {
 
   return (
     <main className="page hq-page">
+      <OfflineNote />
       <HqPhoto hq={hq} shape="banner" src={photo?.url} />
       <div className="hq-head">
         <div>
@@ -465,7 +467,6 @@ export default function HqPage() {
           </div>
         )}
       </div>
-      <OfflineNote />
       {outcome("photo")}
       <div className="hq-columns">
         <section>

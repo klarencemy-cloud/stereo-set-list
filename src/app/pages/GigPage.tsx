@@ -130,6 +130,7 @@ export default function GigPage() {
     return (
       <main className="page gig-page">
         <div className="page-bar">{backLink}</div>
+        <OfflineNote loaded={!shown.loadError} />
         {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <GigSkeleton known={peekGig(id)} offline={offline.available} />}
         {question.sheet}
       </main>
@@ -352,8 +353,8 @@ export default function GigPage() {
           <MoreIcon />
         </button>
       </div>
-      <div className="gig-main">
       <OfflineNote />
+      <div className="gig-main">
       {editingDetails ? (
         <form onSubmit={saveDetails}>
           <label className="field">

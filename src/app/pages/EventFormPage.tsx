@@ -119,6 +119,7 @@ function EventFormFor({ id }: {
     return (
       <main className="page event-page">
         {bar(null)}
+        <OfflineNote loaded={false} />
         {!missing && <EventFormSkeleton allDay={!!known && formOf(known).allDay} />}
         {missing && (
           <Note
@@ -238,7 +239,7 @@ function EventFormFor({ id }: {
           <CheckIcon />
         </button>,
       )}
-      <OfflineNote form />
+      <OfflineNote loaded={false} />
       <SaveNotice
         error={conflict?.message ?? sending.error}
         conflict={conflict}

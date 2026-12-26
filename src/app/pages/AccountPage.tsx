@@ -153,7 +153,7 @@ export default function AccountPage() {
   return (
     <main className="page account-page">
       <h1 ref={heading} tabIndex={-1}>Account</h1>
-      <OfflineNote form />
+      <OfflineNote loaded={false} />
       <section className="card">
         <NameForm me={me} sending={at("name")} />
       </section>

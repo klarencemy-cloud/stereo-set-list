@@ -225,6 +225,7 @@ function SongFormFor({ id }: {
     return (
       <main className="page song-form">
         {formBar}
+        <OfflineNote loaded={false} />
         {loadError ? (
           <Note kind="bad" action={<button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}>
             {loadError}
@@ -241,7 +242,7 @@ function SongFormFor({ id }: {
   return (
     <main className="page song-form">
       {formBar}
-      <OfflineNote form />
+      <OfflineNote loaded={false} />
       {dirty && <p className="unsaved-note">Not saved yet</p>}
       {needsTitle && <p id="song-needs-title" className="muted">To save, give the song a title.</p>}
 

@@ -165,7 +165,7 @@ export default function TracksPage() {
           Upload recording
         </button>
       </div>
-      {!shownError && <OfflineNote />}
+      <OfflineNote loaded={!loadError} />
       {uploadOpen && (
         <form id="upload-form" className="card upload-card" onSubmit={onUpload}>
           <label className="field">

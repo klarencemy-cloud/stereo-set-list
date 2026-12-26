@@ -57,7 +57,7 @@ export default function CategoriesPage() {
         </button>
       </div>
       <p className="muted">Every event has a category. Any member can change them. Gigs don't need one.</p>
-      {!error && <OfflineNote />}
+      <OfflineNote loaded={!error} />
       <Outcome sending={at("page")} />
       <Note kind="bad">{error}</Note>
       {!(categories && events) && !error && <CategoriesSkeleton />}

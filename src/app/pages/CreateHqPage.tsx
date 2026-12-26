@@ -101,6 +101,7 @@ export default function CreateHqPage() {
     const photoMissing = photo && !made.cover ? photo : null;
     return (
       <BoxPage title={`${made.name} is ready`}>
+        <OfflineNote loaded={false} />
         {preview}
         <Note kind="bad">{sending.error}</Note>
         <div className="actions">
@@ -130,7 +131,7 @@ export default function CreateHqPage() {
   return (
     <BoxPage title="Name your HQ">
       <p className="muted">Usually your band's name. You can change it later.</p>
-      <OfflineNote form />
+      <OfflineNote loaded={false} />
       <SendForm sending={sending} action={cantTell ? "Check again" : "Create HQ"} waits={reading} onSend={send}>
         <Field boxes={boxes} name="hqName" label="HQ name" maxLength={LIMITS.hqName} autoComplete="off" />
         <div className="field" role="group" aria-labelledby="hq-photo-label">

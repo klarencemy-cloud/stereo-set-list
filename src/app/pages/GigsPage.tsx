@@ -106,7 +106,7 @@ export default function GigsPage() {
           </button>
         )}
       </div>
-      {!error && <OfflineNote />}
+      <OfflineNote loaded={!error} />
       {creating && (
         <form onSubmit={create} noValidate>
           <div className="gig-head">
