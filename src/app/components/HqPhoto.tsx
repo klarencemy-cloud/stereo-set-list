@@ -2,6 +2,9 @@ import { useState } from "react";
 import { coverUrl, hqCoverUrl } from "../cover";
 import { firstLetter } from "../firstLetter";
 
+/** Under the buttons that change an HQ's photo. */
+export const PHOTO_HINT = "Any shape works. The whole photo shows.";
+
 interface Props {
   /** Addresses this site builds, best first, or "" for one there isn't. */
   photos: string[];

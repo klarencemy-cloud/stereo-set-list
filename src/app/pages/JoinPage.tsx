@@ -166,7 +166,7 @@ function Invite({ code }: { code: string | null }) {
   }
   if (found.is === "loading" || (already && !sending.busy)) {
     return (
-      <main className="page box-page" aria-busy="true">
+      <main className="page box-page">
         <InviteSkeleton />
       </main>
     );

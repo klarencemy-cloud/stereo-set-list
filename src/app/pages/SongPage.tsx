@@ -45,7 +45,7 @@ import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import BottomSheetTitle from "../components/BottomSheetTitle";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
-import { fillMissingFields, shownSheet } from "../../shared/song";
+import { fillMissingFields, hasListen, shownSheet } from "../../shared/song";
 import { KeyBox } from "../components/KeyChip";
 import { webLinkFrom } from "../../shared/webLink";
 import Note from "../components/Note";
@@ -54,6 +54,8 @@ const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 
 /** One list, not a new one per draw: stage cuts its slides again when it is handed a new list. */
 const NO_BREAKS: string[] = [];
+
+const pageClass = (hasBar: boolean) => (hasBar ? "page song-page has-song-bar" : "page song-page");
 
 export default function SongPage() {
   const { id = "" } = useParams();
@@ -161,6 +163,11 @@ export default function SongPage() {
     nowPlaying.stop();
   }, [stage.on]);
 
+  // The floating bar: only when opened from a gig and there is a song before or after (as the old Previous / Next row).
+  // While this song's place is waited for, the bar keeps its last answer, so the controls don't jump about.
+  const hasBar = waiting ? lastHadBar.current : !!(prev || next);
+  lastHadBar.current = hasBar;
+
   const goNext = next ? () => navigate(next.to) : null;
   const goPrev = prev ? () => navigate(prev.to, { state: { stageAt: "end" } satisfies StageState }) : null;
 
@@ -198,9 +205,13 @@ export default function SongPage() {
       );
     }
     return (
-      <main className="page song-page">
+      <main className={pageClass(hasBar && !shown.loadError)}>
         <div className="page-bar">{backLink}</div>
-        {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <SongSkeleton fontSize={font.size} />}
+        {shown.loadError ? (
+          <Note kind="bad">{shown.loadError}</Note>
+        ) : (
+          <SongSkeleton known={peekList("songs")?.find((s) => s.id === id)} hasBar={hasBar} hasNote={!!place?.note} fontSize={font.size} />
+        )}
       </main>
     );
   }
@@ -225,11 +236,7 @@ export default function SongPage() {
     );
   }
 
-  const hasListen = !!spotifyTrackId || referenceVideos.length > 0;
-  // The floating bar: only when opened from a gig and there is a song before or after (as the old Previous / Next row).
-  // While this song's place is waited for, the bar keeps its last answer, so the controls don't jump about.
-  const hasBar = waiting ? lastHadBar.current : !!(prev || next);
-  lastHadBar.current = hasBar;
+  const canListen = hasListen(song);
   // The next song's key, from the songs list its title came from: this phone's copy of the song itself may be older.
   const nextSong = peekList("songs")?.find((s) => s.id === next?.id);
   const nextKey = nextSong ? keyText(shownBandKey(nextSong)) : "";
@@ -247,7 +254,7 @@ export default function SongPage() {
   );
 
   return (
-    <main className={hasBar ? "page song-page has-song-bar" : "page song-page"}>
+    <main className={pageClass(hasBar)}>
       <div className="page-bar song-bar-top">
         {backLink}
         {place && <span className="song-place muted">{`${place.at} of ${place.of}`}</span>}
@@ -293,7 +300,7 @@ export default function SongPage() {
           <button type="button" className={chords.on ? "tool-btn tool-on" : "tool-btn"} aria-pressed={!chords.on} onClick={chords.toggle}>
             {chords.on ? "Chords: on" : "Chords: off"}
           </button>
-          {hasListen && (
+          {canListen && (
             <button
               type="button"
               className="tool-btn"
@@ -354,7 +361,7 @@ export default function SongPage() {
       {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
       {/* The players live in the Listen sheet, mounted while the song is open (closing only hides it, so a preview
           keeps playing). On stage only the chords show: neither player (stage returns before this). */}
-      {hasListen && (
+      {canListen && (
         <>
           {listening && <div className="sheet-backdrop" onClick={() => setListening(false)} />}
           <section

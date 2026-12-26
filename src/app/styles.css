@@ -768,7 +768,7 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 }
 
 /* Setlist: set breaks and notes */
-li.setlist-break { padding: 10px 14px; background: var(--bg); color: var(--accent-ink); font-weight: 600; }
+.setlist-break:not(.list-row) { padding: 10px 14px; background: var(--bg); color: var(--accent-ink); font-weight: 600; }
 .setlist-note { font-size: var(--size-control); }
 .setlist-note-edit { flex-basis: 100%; }
 
@@ -1505,9 +1505,9 @@ body.stage { padding-bottom: 0; }
 .form-bar h1 { margin: 0; font-size: var(--size-text); font-weight: 600; }
 .unsaved-note { margin: 0 0 6px; text-align: right; font-size: var(--size-tiny); font-weight: 500; color: var(--accent-ink); }
 .form-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 -16px 8px; border-bottom: 1px solid var(--raised); }
+.form-tabs button, .skeleton .form-tabs { min-height: 46px; }
 .form-tabs button {
   position: relative;
-  min-height: 46px;
   border: 0;
   border-bottom: 3px solid transparent;
   background: none;
@@ -1547,8 +1547,9 @@ body.stage { padding-bottom: 0; }
   .chords-write, .chords-write.active, .chords-preview, .chords-preview.active { display: block; }
   .chords-preview { grid-column: 1 / -1; }
   .chords-write + .chords-preview { grid-column: 2; }
-  .chords-write textarea { min-height: 60vh; }
-  .chords-preview .sheet { max-height: 70vh; overflow: auto; font-size: 11px; }
+  .song-form { --write-h: 60vh; --preview-h: 70vh; }
+  .chords-write textarea { min-height: var(--write-h); }
+  .chords-preview .sheet { max-height: var(--preview-h); overflow: auto; font-size: 11px; }
 }
 
 /* Songs page */
@@ -1819,7 +1820,7 @@ button.cal-day { cursor: pointer; }
 /* The bar about access already stays under the top bar: room for a band's longest name at each width. */
 :root:has(.access-bar) { --under-topbar-h: 128px; }
 @media (min-width: 600px) { :root:has(.access-bar) { --under-topbar-h: 90px; } }
-@media (min-width: 900px) { :root:has(.access-bar) { --under-topbar-h: 64px; } }
+@media (min-width: 900px) { :root:has(.access-bar) { --under-topbar-h: 68px; } }
 body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 
 .cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0 0; }
@@ -1853,7 +1854,8 @@ body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 .event-text::placeholder { color: var(--muted); opacity: 1; }
 .event-title { font-size: var(--size-subheading); font-weight: 600; }
 .event-title::placeholder { font-weight: 400; }
-textarea.event-text { min-height: 96px; resize: vertical; }
+textarea.event-text, .skeleton .event-text.notes { min-height: 96px; }
+textarea.event-text { resize: vertical; }
 .event-card.with-icon { display: flex; align-items: flex-start; gap: 12px; }
 .with-icon > .icon { flex: none; margin-top: 15px; color: var(--muted); }
 .event-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 56px; padding: 6px 0; }
@@ -1923,17 +1925,18 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 
 /* Skeletons (Skeleton.tsx): grey shapes in a loading page's own layout, which fade in and out. They stay still on a device
    set to reduce motion. */
-.skeleton .bone { display: block; flex: none; max-width: 100%; border: 0; background: var(--raised); }
+.skeleton .bone { display: block; flex: none; max-width: 100%; border-color: transparent; background: var(--raised); white-space: nowrap; pointer-events: none; }
 .skeleton .bone::before, .skeleton .bone::after { content: none; }
+/* As wide as the words of the element it stands in for, and what is beside them (`like` and `beside` of a Bone). */
+.skeleton .bone[data-like]::before { content: attr(data-like); margin-right: var(--beside); visibility: hidden; }
 /* :where() lets a real element's class (gig-cover, track-play) keep its own corners. */
 :where(.skeleton .bone) { border-radius: var(--radius-small); }
 .skeleton .words { display: inline-block; height: .9em; vertical-align: -.1em; }
 /* As wide as the icon in it, which is drawn narrower. */
 .bone-icon { flex: none; display: flex; justify-content: center; width: 20px; }
-.skeleton .form-tabs { justify-items: center; align-items: center; min-height: 47px; }
+.skeleton .form-tabs { justify-items: center; align-items: center; box-sizing: content-box; }
 .skeleton .tool-row { overflow: hidden; }
 .skeleton .tool-scroll::after { content: none; }
-.skeleton .event-text.notes { min-height: 96px; }
 /* As the fieldset it stands in for does, it keeps the room under its last box to itself. */
 .skeleton .reference-videos-editor { display: flow-root; }
 .skeleton .event-main { --kind: var(--raised); }

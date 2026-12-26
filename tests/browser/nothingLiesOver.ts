@@ -58,6 +58,9 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         return document.querySelector(".access-bar")!.getBoundingClientRect().top;
       });
       expect(top).toBe(await barStays());
+      // What the keyboard moves to keeps clear of the whole bar.
+      const [height, room] = await page.$eval(".access-bar", (bar) => [bar.getBoundingClientRect().height, parseFloat(getComputedStyle(bar).getPropertyValue("--under-topbar-h"))]);
+      expect(room).toBeGreaterThanOrEqual(height);
 
       // Not on stage: there it waits until stage closes.
       const shown = () => page.$eval(".access-bar", (bar) => getComputedStyle(bar).display !== "none");

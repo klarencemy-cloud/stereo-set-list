@@ -36,6 +36,12 @@ export function fillMissingFields<T extends Partial<LaterFields>>(song: T): T & 
   };
 }
 
+/** Whether the song has something to play in its Listen sheet. */
+export function hasListen(song: Partial<LaterFields>): boolean {
+  const { spotifyTrackId, referenceVideos } = fillMissingFields(song);
+  return !!spotifyTrackId || referenceVideos.length > 0;
+}
+
 /**
  * Makes the two keys agree. A song may have no key yet (an original nobody has worked out, or a
  * song imported from a playlist before its chords); then the band key is empty too. A song that

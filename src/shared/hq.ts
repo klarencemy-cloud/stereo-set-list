@@ -11,6 +11,11 @@ export function can(role: Role, action: HqAction): boolean {
   return role === "owner" || (role === "admin" && !OWNER_ONLY.includes(action));
 }
 
+/** What the HQ page offers this role under "This HQ", in that order. The owner hands the HQ over instead of leaving. */
+export type HqChoice = "rename" | "handOver" | "leave" | "delete";
+export const hqChoices = (role: Role): HqChoice[] =>
+  (["rename", "handOver", "leave", "delete"] as const).filter((choice) => (choice === "leave" ? role !== "owner" : can(role, choice)));
+
 /** Removing a member goes with making admins, removing an admin with taking admin away. */
 export function canRemove(by: Role, target: Role): boolean {
   if (target === "owner") return false;

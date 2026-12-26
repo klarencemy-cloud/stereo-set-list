@@ -1,5 +1,6 @@
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { inject } from "vitest";
+import type { Me } from "../../src/shared/hq";
 import { HQ_ID, PERSON } from "./server";
 
 declare module "vitest" {
@@ -45,12 +46,32 @@ export const setMotion = (page: Page, motion: "no-preference" | "reduce") =>
     { name: "prefers-reduced-motion", value: motion },
   ]);
 
-/** Every page opened from now on finds PERSON logged in, with their HQ open. */
-export const logIn = (page: Page) =>
+/** Every page opened from now on finds `me` logged in, with their HQ open. */
+export const logIn = (page: Page, me: Me = PERSON) =>
   page.evaluateOnNewDocument((id, me) => {
     localStorage.setItem("stereo-set:hq", id);
     localStorage.setItem("stereo-set:me", me);
-  }, HQ_ID, JSON.stringify(PERSON));
+  }, HQ_ID, JSON.stringify(me));
+
+/**
+ * Keeps back every answer about a band or an invite, so a page stays loading. What it returns lets them come, from then
+ * on too. `only`: just the ones from these addresses. `rewrite` changes what an address answers.
+ */
+export async function holdAnswers(page: Page, { only = /./, rewrite = (_path: string, json: string) => json } = {}) {
+  let release = () => {};
+  const come = new Promise<void>((done) => (release = done));
+  await page.setRequestInterception(true);
+  page.on("request", async (request) => {
+    const { pathname } = new URL(request.url());
+    if (!/^\/api\/(hq|invites)\//.test(pathname) || /\/(covers|photo)\b/.test(pathname)) return void request.continue();
+    if (only.test(pathname)) await come;
+    const answer = await fetch(request.url());
+    const body = rewrite(pathname, await answer.text());
+    // The page can be closed by now.
+    await request.respond({ status: answer.status, contentType: "application/json", body }).catch(() => {});
+  });
+  return release;
+}
 
 /** Finds a button by the name a screen reader says. */
 export const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;

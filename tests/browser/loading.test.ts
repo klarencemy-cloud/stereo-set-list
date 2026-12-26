@@ -1,97 +1,288 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { setMotion, settled } from "./chrome";
-import { app, open, page, type Path, usePhone } from "./coveredPhone";
-import { INVITE_CODE, INVITED_HQ, UNBROKEN_NAME } from "./server";
+import type { CalendarEvent } from "../../src/shared/calendar";
+import type { HqDetails, Role } from "../../src/shared/hq";
+import type { Gig, Song, SongSummary } from "../../src/shared/types";
+import { holdAnswers, logIn, setMotion, settled } from "./chrome";
+import { app, open, page, type Path, press, usePhone } from "./coveredPhone";
+import { INVITE_CODE, INVITED_HQ, PERSON, UNBROKEN_NAME } from "./server";
 
 // While a page loads it shows its own shapes: these checks hold back what the server says, and then let it come.
 usePhone();
 
-/** The made-up names as long as most are: a longer one takes one more line, which no shape can know beforehand. */
-const usual = (json: string) =>
-  json.replaceAll(/ With A (Very )?Long Title/g, "").replaceAll(INVITED_HQ.name, "Other Band").replaceAll(UNBROKEN_NAME.slice(0, 40), "Max");
-
-/** Keeps back every answer about a band. What it returns lets them come, now and from then on. */
-async function holdAnswers() {
-  let release = () => {};
-  const come = new Promise<void>((done) => (release = done));
-  await page.setRequestInterception(true);
-  page.on("request", async (request) => {
-    if (!/\/api\/(hq|invites)\//.test(request.url()) || /covers|photo/.test(request.url())) return void request.continue();
-    await come;
-    const answer = await fetch(request.url());
-    let body = usual(await answer.text());
-    // More gigs to come, with a photo, and no more on one day than it has room for.
-    const change = (rows: (all: { id: string; name: string; title: string; trackId?: string }[]) => object[]) => (body = JSON.stringify(rows(JSON.parse(body))));
-    if (/\/gigs$/.test(request.url())) {
-      change((gigs) => [...gigs, ...["later1", "later2"].map((id) => ({ ...gigs.find((gig) => gig.name === "Made Up Gig"), id }))].map((gig) => ({ ...gig, cover: "square" })));
-    }
-    if (/\/gigs\/\w/.test(request.url())) body = JSON.stringify({ ...JSON.parse(body), cover: "square" });
-    // An original's row has one line more, for what it is.
-    if (/\/songs$/.test(request.url())) change((songs) => songs.filter((song) => !song.trackId));
-    if (/\/events$/.test(request.url())) change((events) => events.filter((event) => event.title === "Made Up Rehearsal"));
-    await request.respond({ status: answer.status, contentType: "application/json", body }).catch(() => {});
-  });
-  return release;
-}
-
 const SHAPES = '[data-testid="skeleton"]';
 
-/** Where each of these parts of the page is, as many as there are on it. */
-const placesOf = (parts: string[]) =>
+type Screen = "a phone" | "a computer";
+interface Place { left: number; top: number; width: number; height: number }
+/** The parts of a page to compare, in the page's own selectors. Each has to be there: one that finds nothing is a mistake. */
+type Parts = Record<string, Place[]>;
+/** A jump that is known to happen, and why it can't be helped. `on`: on that screen only. */
+interface Known { jump: RegExp; why: string; on?: Screen }
+
+/** What moves, changes size, goes away or comes without a shape when the page takes the place of its shapes. */
+function jumpsBetween(shapes: Parts, arrived: Parts): string[] {
+  return Object.entries(shapes).flatMap(([part, before]) => {
+    const after = arrived[part];
+    if (before.length === 0 && after.length === 0) return [`${part}: nothing found`];
+    const count = before.length === after.length ? [] : [`${part}: ${before.length} shapes, then ${after.length}`];
+    return count.concat(
+      before.slice(0, after.length).flatMap((from, n) =>
+        (["left", "top", "width", "height"] as const)
+          .filter((side) => Math.abs(from[side] - after[n][side]) > 1)
+          .map((side) => `${part} ${n + 1}: ${side} ${from[side]} -> ${after[n][side]}`),
+      ),
+    );
+  });
+}
+
+/** Leaves out the known jumps, and adds the ones that don't happen (any more). */
+function unexpected(jumps: string[], known: Known[]): string[] {
+  const isKnown = (line: string) => known.some(({ jump }) => jump.test(line));
+  return [
+    ...jumps.filter((line) => !isKnown(line)),
+    ...known.filter(({ jump }) => !jumps.some((line) => jump.test(line))).map(({ jump }) => `known, but doesn't happen: ${jump}`),
+  ];
+}
+
+const placesOf = (parts: string[]): Promise<Parts> =>
   page.evaluate(
     (parts) =>
-      parts.map((part) =>
-        [...document.querySelectorAll(`main ${part}`)]
-          .filter((el) => el.checkVisibility())
-          .map((el) => {
-            const { left, top, height } = el.getBoundingClientRect();
-            return { left, top, height };
-          }),
+      Object.fromEntries(
+        parts.map((part) => [
+          part,
+          [...document.querySelectorAll(`main ${part}`)]
+            .filter((el) => el.checkVisibility())
+            .map((el) => {
+              const { left, top, width, height } = el.getBoundingClientRect();
+              return { left, top, width, height };
+            }),
+        ]),
       ),
     parts,
   );
 
-const PAGES: { what: string; path: Path; parts: string[] }[] = [
-  { what: "Gigs", path: "/", parts: ["h1", "h2", ".next-gig", ".gig-cover", ".next-gig h3", ".next-gig-actions", ".list-row"] },
-  { what: "a gig", path: () => `/gigs/${app.gigId}`, parts: [".back-link", ".gig-head", "h1", ".gig-cover", ".gig-primary", ".setlist-head", ".setlist-row", ".action-group"] },
-  { what: "Songs", path: "/songs", parts: ["h1", ".search-box", ".chip-row", ".song-row"] },
-  { what: "a song", path: () => `/songs/${app.songIds[0]}`, parts: [".back-link", "h1", ".song-by", ".song-info", ".tool-row", ".transpose-note", ".sheet-line:nth-child(-n + 7)"] },
-  { what: "Edit song", path: () => `/songs/${app.songIds[0]}/edit`, parts: ["h1", ".form-tabs", ".form-panel", ".field", ".danger-zone"] },
-  { what: "Original Songs", path: "/tracks", parts: ["h1", ".track-card", ".track-play", ".track-title", ".track-menu"] },
-  { what: "the calendar", path: "/calendar", parts: ["h1", ".cal-switch", ".cal-nav", ".cal-weeks", ".cal-day"] },
+/** The made-up names as long as most are: a longer one takes one more line, which no shape can know beforehand. */
+const usualNames = (json: string) =>
+  json.replaceAll(/ With A (Very )?Long Title/g, "").replaceAll(INVITED_HQ.name, "Other Band").replaceAll(UNBROKEN_NAME.slice(0, 40), "Max");
+
+/** What the server answers instead, by what is asked for. */
+interface Answers {
+  gigs?: (stored: Gig[]) => Gig[];
+  gig?: (stored: Gig) => Gig;
+  songs?: (stored: SongSummary[]) => SongSummary[];
+  song?: (stored: Song) => Song;
+  events?: (stored: CalendarEvent[]) => CalendarEvent[];
+}
+const ASKED: Record<keyof Answers, RegExp> = { gigs: /\/gigs$/, gig: /\/gigs\/\w+/, songs: /\/songs$/, song: /\/songs\/\w+/, events: /\/events$/ };
+
+interface Case {
+  what: string;
+  path: Path;
+  /** Opened from another page, which has all it needs, by a link there. Only the answer it then waits for is held back. */
+  from?: { path: Path; link: string; waitsFor: keyof Answers };
+  role?: Role;
+  hq?: Partial<HqDetails>;
+  answers?: Answers;
+  parts: string[];
+  /** Parts that only one of the two screens shows. */
+  only?: Partial<Record<Screen, string[]>>;
+  known?: Known[];
+}
+
+const aGig = () => `/gigs/${app.gigId}`;
+const aSong = () => `/songs/${app.songIds[0]}`;
+/** The song in the middle of that gig, with something in its Listen sheet. */
+const inTheGig = () => `/songs/${app.songIds[1]}?gig=${app.gigId}`;
+
+const FROM_GIGS = { path: "/", link: ".next-gig-actions a", waitsFor: "songs" } as const;
+const FROM_GIG = { path: aGig, link: ".setlist-row", waitsFor: "song" } as const;
+const FROM_SONGS = { path: "/songs", link: ".song-row", waitsFor: "song" } as const;
+
+const GIGS_PARTS = ["h1", "h2", ".next-gig", ".next-gig .gig-cover", ".next-gig-text", ".next-gig-actions", ".list-row"];
+const GIG_PARTS = [".back-link", ".gig-head", "h1", ".gig-cover", ".gig-primary", ".setlist-head", ".setlist-head > *"];
+const ACTIONS = { "a computer": [".action-group", ".action-group > h2"] };
+const SONG_PARTS = [".back-link", "h1", ".song-info", ".song-info > *", ".tool-row", ".tool-row > *", ".transpose-note"];
+const WORDS = ".sheet-line:nth-child(-n + 7)";
+const BAR_PARTS = [".song-bar", ".song-bar > *", ".bar-middle > *"];
+const CALENDAR_PARTS = ["h1", ".cal-switch", ".cal-nav", ".cal-weeks", ".cal-day", ".cal-legend"];
+const HQ_PARTS = ["h1", ".hq-banner", ".hq-head", "h2", ".hq-columns .card", ".member", "section:last-child .choice"];
+const INVITE_PARTS = [".invite-link", ".invite-code", ".hq-columns .actions > *", ".invite-other"];
+const PHOTO_PARTS = [".hq-photo-buttons", ".hq-photo-buttons .btn", ".hq-photo-buttons small", ".member .btn"];
+
+const LEGEND: Known = { jump: /^\.cal-legend 1: height/, why: "how many categories there are isn't known", on: "a phone" };
+const KEY: Known = { jump: /^\.(song-info|tool-row) > \* \d+: (left|width)/, why: "its key and tempo, which are in some of these, aren't known" };
+const howMany = (part: string, what: string): Known => ({ jump: new RegExp(`^${part.replaceAll(".", "\\.")}: \\d+ shapes, then`), why: `how many ${what} there are isn't known` });
+
+/** As many to come as there are shapes for. */
+const fourToCome = (gigs: Gig[]) => {
+  const next = gigs.find(({ date }) => date === "2099-01-01")!;
+  return [next, ...["later1", "later2", "later3"].map((id) => ({ ...next, id, date: "2099-02-02" }))];
+};
+const onlyPast = (gigs: Gig[]) => gigs.filter(({ date }) => date !== "2099-01-01");
+/** Everything a gig can have that takes room. */
+const full = (gig: Gig): Gig => ({
+  ...gig,
+  cover: "square",
+  start: "20:00",
+  location: "A Made Up Hall",
+  setlist: [...gig.setlist!.map((item) => ({ ...item, note: "Made up note" })), { type: "break", id: "b1", label: "Made up break" }],
+});
+const empty = (gig: Gig): Gig => ({ ...gig, setlist: [] });
+const ofTheGig = (change: (gig: Gig) => Gig): Answers => ({ gig: change, gigs: (all) => all.map((gig) => (gig.id === app.gigId ? change(gig) : gig)) });
+const onlyRehearsals = (events: CalendarEvent[]) => events.filter(({ title }) => /Rehearsal/.test(title));
+
+const PAGES: Case[] = [
+  { what: "Gigs", path: "/", answers: { gigs: fourToCome }, parts: GIGS_PARTS },
+  {
+    what: "Gigs, with one to come and one that was,",
+    path: "/",
+    parts: [...GIGS_PARTS, ".show-past"],
+    known: [howMany("h2", "sections"), howMany(".list-row", "gigs"), howMany(".show-past", "past gigs")],
+  },
+  {
+    what: "Gigs, with only one that was,",
+    path: "/",
+    answers: { gigs: onlyPast },
+    parts: [...GIGS_PARTS, ".show-past"],
+    known: [{ jump: /: \d+ shapes, then \d+$/, why: "whether a gig is to come isn't known" }],
+  },
+  { what: "a gig", path: aGig, parts: [...GIG_PARTS, ".setlist-row"], only: ACTIONS, known: [howMany(".setlist-row", "songs")] },
+  { what: "a gig opened from Gigs", path: aGig, from: FROM_GIGS, parts: [...GIG_PARTS, ".setlist-row"], only: ACTIONS },
+  {
+    what: "a gig with everything, opened from Gigs,",
+    path: aGig,
+    from: FROM_GIGS,
+    answers: ofTheGig(full),
+    parts: [...GIG_PARTS, ".gig-facts", ".setlist-row", ".setlist-break"],
+    only: ACTIONS,
+  },
+  { what: "a gig without songs, opened from Gigs,", path: aGig, from: FROM_GIGS, answers: ofTheGig(empty), parts: GIG_PARTS.filter((part) => part !== ".gig-primary"), only: ACTIONS },
+  { what: "Songs", path: "/songs", answers: { songs: (all) => all.filter(({ trackId }) => !trackId) }, parts: ["h1", ".search-box", ".chip-row", ".song-row"], known: [howMany(".song-row", "songs")] },
+  {
+    what: "Songs, with originals,",
+    path: "/songs",
+    parts: ["h1", ".search-box", ".chip-row", ".song-row"],
+    known: [howMany(".song-row", "songs"), { jump: /^\.song-row \d+: (top|height)/, why: "which songs are originals, with a badge under the title, isn't known" }],
+  },
+  { what: "a song", path: aSong, parts: [...SONG_PARTS, ".song-by", WORDS], known: [KEY] },
+  { what: "a song from a gig", path: inTheGig, parts: [...SONG_PARTS, ".song-by", WORDS, ...BAR_PARTS], known: [KEY, { jump: /^\.tool-row > \*: 7 shapes, then 8/, why: "whether it has something for Listen isn't known" }] },
+  { what: "a song opened from Songs", path: aSong, from: FROM_SONGS, parts: [...SONG_PARTS, ".song-by", WORDS] },
+  { what: "a song opened from its gig", path: inTheGig, from: FROM_GIG, parts: [...SONG_PARTS, ".song-by", WORDS, ...BAR_PARTS] },
+  {
+    what: "a song with a note, opened from its gig,",
+    path: inTheGig,
+    from: FROM_GIG,
+    answers: ofTheGig(full),
+    parts: [...SONG_PARTS, ".song-by", ".setlist-note", WORDS, ...BAR_PARTS],
+  },
+  {
+    what: "a gig's only song, opened from it,",
+    path: inTheGig,
+    from: FROM_GIG,
+    answers: ofTheGig((gig) => ({ ...gig, setlist: gig.setlist!.slice(1, 2) })),
+    parts: [...SONG_PARTS, ".song-by", WORDS],
+  },
+  {
+    what: "an original without an artist, opened from Songs,",
+    path: aSong,
+    from: FROM_SONGS,
+    answers: { songs: (all) => all.map((song) => ({ ...song, artist: "", trackId: "t1" })), song: (song) => ({ ...song, artist: "", trackId: "t1" }) },
+    parts: [...SONG_PARTS, ".track-player", ".track-player .btn", WORDS],
+  },
+  { what: "Edit song", path: () => `${aSong()}/edit`, parts: ["h1", ".form-panel", ".field", ".danger-zone"], only: { "a phone": [".form-tabs"] } },
+  {
+    what: "Original Songs",
+    path: "/tracks",
+    parts: ["h1", ".track-card", ".track-play", ".track-title"],
+    only: { "a computer": [".track-menu"] },
+    known: [howMany(".track-card", "recordings"), howMany(".track-play", "recordings"), howMany(".track-title", "recordings"), { ...howMany(".track-menu", "recordings"), on: "a computer" }],
+  },
+  { what: "the calendar", path: "/calendar", answers: { events: onlyRehearsals }, parts: CALENDAR_PARTS, known: [LEGEND] },
+  {
+    what: "the calendar, with a full day,",
+    path: "/calendar",
+    parts: CALENDAR_PARTS,
+    known: [{ jump: /^\.cal-(weeks|day|legend) \d+: (top|height)/, why: "whether a day has more than fits, which makes them all higher, isn't known" }],
+  },
+  {
+    what: "the calendar, with nothing planned,",
+    path: "/calendar",
+    answers: { events: () => [], gigs: () => [] },
+    parts: CALENDAR_PARTS,
+    known: [LEGEND, { jump: /^\.cal-\S+ \d+: top/, why: "whether anything is planned isn't known, and a note says so when nothing is" }],
+  },
   { what: "Edit event", path: () => `/calendar/events/${app.eventId}`, parts: ["h1", ".event-card", ".event-row", ".section-label"] },
-  { what: "Categories", path: "/calendar/categories", parts: ["h1", ".category-row", ".category-row b"] },
-  { what: "the HQ", path: "/hq", parts: ["h1", ".hq-banner", "h2", ".hq-columns .card", ".invite-link", ".invite-code"] },
+  { what: "Categories", path: "/calendar/categories", parts: ["h1", ".category-row", ".category-name"], known: [howMany(".category-row", "categories"), howMany(".category-name", "categories")] },
+  { what: "the HQ, as a member", path: "/hq", parts: [...HQ_PARTS, ...INVITE_PARTS] },
+  { what: "the HQ, as an admin", path: "/hq", role: "admin", parts: [...HQ_PARTS, ...INVITE_PARTS, ...PHOTO_PARTS], known: [{ jump: /^\.member \.btn/, why: "who else is an admin, and can't be managed by one, isn't known" }] },
+  {
+    what: "the HQ with a photo, as an owner with three others,",
+    path: "/hq",
+    role: "owner",
+    hq: { cover: "wide" },
+    parts: [...HQ_PARTS, ...INVITE_PARTS, ...PHOTO_PARTS],
+    known: [howMany(".member", "members"), howMany(".member .btn", "members"), { jump: /^(h2 3|\.hq-columns \.card 3|section:last-child \.choice \d): top|^\.hq-columns \.card 2: height/, why: "how many members there are isn't known" }],
+  },
+  {
+    what: "an HQ without an invite",
+    path: "/hq",
+    hq: { invite: null },
+    parts: HQ_PARTS,
+    known: [
+      { jump: /^\.hq-columns \.card 1: height/, why: "whether an invite still works isn't known" },
+      { jump: /^(h2 [23]|\.hq-columns \.card [23]|\.member \d|section:last-child \.choice \d): top/, why: "the same, for what is under it", on: "a phone" },
+    ],
+  },
   { what: "an invite", path: `/join/${INVITE_CODE}`, parts: ["h1", ".hq-banner", ".invited-by", ".actions"] },
 ];
 
 describe.each([
   { screen: "a phone", width: 390, height: 844 },
   { screen: "a computer", width: 1280, height: 800 },
-])("on $screen", ({ width, height }) => {
+] as const)("on $screen", ({ screen, width, height }) => {
   beforeEach(() => page.setViewport({ width, height, isMobile: width < 900, hasTouch: width < 900 }));
 
-  it.each(PAGES)("nothing jumps when $what arrives", async ({ path, parts }) => {
-    const come = await holdAnswers();
-    await open(path);
+  it.each(PAGES)("nothing jumps when $what arrives", async ({ path, from, role = "member", hq = {}, answers = {}, parts: all, only = {}, known = [] }) => {
+    const me = { ...PERSON, hqs: [{ ...PERSON.hqs[0], role, cover: hq.cover ?? "" }] };
+    app.answerMe(me);
+    app.answerHq(hq);
+    await logIn(page, me);
+    const come = await holdAnswers(page, {
+      only: from && ASKED[from.waitsFor],
+      rewrite(address, json) {
+        const change = Object.entries(answers).find(([what]) => ASKED[what as keyof Answers].test(address))?.[1] as ((stored: unknown) => unknown) | undefined;
+        return usualNames(change ? JSON.stringify(change(JSON.parse(json))) : json);
+      },
+    });
+    const address = typeof path === "string" ? path : path();
+    await open(from?.path ?? address);
+    if (from) await press(`${from.link}[href="${address}"]`);
     await page.waitForSelector(SHAPES);
     await settled(page);
-    const before = await placesOf(parts);
+    const parts = [...all, ...(only[screen] ?? [])];
+    const shapes = await placesOf(parts);
     expect(await page.evaluate((shapes) => [...document.querySelectorAll(`${shapes} .bone`)].filter((el) => el.checkVisibility() && el.getBoundingClientRect().width < 4).length, SHAPES), "shapes too narrow to see").toBe(0);
     come();
     await page.waitForSelector(SHAPES, { hidden: true });
     await settled(page);
-    const after = await placesOf(parts);
-    const jumps = parts.flatMap((part, i) => {
-      if (before[i].length === 0 && after[i].length > 0) return [`${part} has no shape`];
-      return before[i].flatMap((from, n) => {
-        const to = after[i][n];
-        if (!to) return [];
-        const moved = (["left", "top", "height"] as const).filter((side) => Math.abs(from[side] - to[side]) > 1);
-        return moved.map((side) => `${part} ${n + 1}: ${side} ${from[side]} -> ${to[side]}`);
-      });
-    });
-    expect(jumps.join("\n")).toBe("");
+    const jumps = jumpsBetween(shapes, await placesOf(parts));
+    expect(unexpected(jumps, known.filter(({ on = screen }) => on === screen)).join("\n")).toBe("");
+  });
+});
+
+// So the checks above can't pass just because something isn't noticed.
+describe("the comparison notices", () => {
+  const place = { left: 0, top: 0, width: 100, height: 50 };
+  it.each([
+    { what: "a part that is nowhere", before: [], after: [], line: ".row: nothing found" },
+    { what: "a part without a shape", before: [place], after: [place, place], line: ".row: 1 shapes, then 2" },
+    { what: "a shape of nothing", before: [place, place], after: [place], line: ".row: 2 shapes, then 1" },
+    { what: "another width", before: [place], after: [{ ...place, width: 130 }], line: ".row 1: width 100 -> 130" },
+  ])("$what", ({ before, after, line }) => {
+    expect(jumpsBetween({ ".row": before }, { ".row": after })).toEqual([line]);
+  });
+
+  it("a known jump that is gone", () => {
+    expect(unexpected([], [{ jump: /^\.row: 2/, why: "" }])).toEqual(["known, but doesn't happen: /^\\.row: 2/"]);
   });
 });
 
@@ -100,7 +291,7 @@ it.each([
   { motion: "no-preference", moves: true },
 ] as const)("the shapes of a loading page move: $moves, on a phone set to $motion", async ({ motion, moves }) => {
   await setMotion(page, motion);
-  await holdAnswers();
+  await holdAnswers(page);
   await open("/songs");
   await page.waitForSelector(SHAPES);
   expect(await page.evaluate((shapes) => document.querySelector(shapes)!.getAnimations({ subtree: true }).length > 0, SHAPES)).toBe(moves);

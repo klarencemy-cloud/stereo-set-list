@@ -1,8 +1,15 @@
 import { Fragment, useEffect, useState } from "react";
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { can, type HqSummary } from "../../shared/hq";
+import { can, hqChoices, type HqSummary } from "../../shared/hq";
+import { setlistOf, songIdsOf } from "../../shared/setlist";
+import { hasListen, songTempo } from "../../shared/song";
+import { keyText } from "../../shared/transpose";
+import type { Gig, SetlistItem, SongSummary } from "../../shared/types";
 import { monthWeeks } from "../calendarItems";
-import HqPhoto from "./HqPhoto";
+import { timePlaceOf } from "../timePlace";
+import { photoButtons } from "./GigCover";
+import HqPhoto, { PHOTO_HINT } from "./HqPhoto";
+import { shownBandKey } from "./useSpelling";
 
 /** How long a page waits before showing its skeleton, so a fast load never flashes it. */
 export const SKELETON_DELAY_MS = 200;
@@ -40,13 +47,18 @@ export function Skeleton({ className, children }: { className?: string; children
 interface BoneProps {
   /** px, or any CSS size. Without a width it has that of its class. */
   w?: number | string;
-  h: number | string;
+  /** Without a height it has that of its class. */
+  h?: number | string;
   /** A real element's class, for its shape and place (e.g. gig-cover). */
   className?: string;
+  /** Instead of a width: the words the real element has, for one that is as wide as its words. They don't show. */
+  like?: string;
+  /** What the real element has beside those words, in px. */
+  beside?: number;
 }
 
-function Bone({ w, h, className = "" }: BoneProps) {
-  return <span className={`${className} bone`} style={{ width: w, height: h }} />;
+function Bone({ w, h, className = "", like, beside = 0 }: BoneProps) {
+  return <span className={`${className} bone`} data-like={like} style={{ width: w, height: h, "--beside": `${beside}px` } as CSSProperties} />;
 }
 
 /** Stands in for words, in an element that has them on the page: as high as its letters, on a line as high as its lines. */
@@ -163,6 +175,14 @@ export function CalendarSkeleton({ month }: { month: string }) {
           ))}
         </div>
       </div>
+      <div className="cal-legend">
+        <ul>
+          {[44, 86, 86].map((w, i) => (
+            <li key={i}><Words w={w} /></li>
+          ))}
+        </ul>
+        <Bone className="btn" like="Edit categories" />
+      </div>
     </Skeleton>
   );
 }
@@ -215,6 +235,7 @@ export function CategoriesSkeleton() {
             <b><Words w={w} /></b>
             <small><Words w="32%" /></small>
           </span>
+          <Bone w={20} h={20} />
         </Row>
       ))}
     </Skeleton>
@@ -260,7 +281,14 @@ export function TracksSkeleton() {
   );
 }
 
-export function GigSkeleton() {
+/** Songs with no note: what a setlist nothing is known of most likely has. */
+const SOME_SONGS = TITLES.map((_, i): SetlistItem => ({ type: "song", songId: `${i}` }));
+
+/** `known`: the gig as this phone has it from Gigs, if it does. `offline`: whether this device can save for offline. */
+export function GigSkeleton({ known, offline }: { known: Gig | undefined; offline: boolean }) {
+  const items = known ? setlistOf(known) : SOME_SONGS;
+  const hasSongs = songIdsOf(items).length > 0;
+  const { start, location } = timePlaceOf(known ?? {});
   return (
     <Skeleton className="gig-skeleton">
       <div className="gig-main">
@@ -269,34 +297,44 @@ export function GigSkeleton() {
           <div className="grow">
             <h1><Words w="70%" /></h1>
             <p><Words w="50%" /></p>
+            {(start || location) && <span className="gig-facts"><span><span><Words w={150} /></span></span></span>}
           </div>
         </div>
-        <div className="gig-primary">
-          <Bone w="100%" h={44} />
-          <Bone w="100%" h={44} />
-        </div>
+        {(hasSongs || offline) && (
+          <div className="gig-primary">
+            {hasSongs && <Bone w="100%" h={44} />}
+            {offline && <Bone w="100%" h={44} />}
+          </div>
+        )}
         <div className="setlist-head">
-          <h2><Words w={72} /></h2>
-          <Bone w={106} h={44} />
+          <h2><Words w={57} /></h2>
+          <Bone className="btn" like="Edit setlist" />
         </div>
+        {!hasSongs && <p><Words w="60%" /></p>}
         <div className="list">
-          {TITLES.map((w) => (
-            <Row key={w} className="setlist-row">
-              <span className="grow">
-                <span className="setlist-line">
-                  <span className="setlist-num"><Words w={14} /></span>
-                  <span className="setlist-title"><Words w={w} /></span>
-                  <KeyBone />
+          {items.map((item, i) =>
+            item.type === "break" ? (
+              <div key={i} className="setlist-break"><Words w="30%" /></div>
+            ) : (
+              <Row key={i} className="setlist-row">
+                <span className="grow">
+                  <span className="setlist-line">
+                    <span className="setlist-num"><Words w={14} /></span>
+                    <span className="setlist-title"><Words w={TITLES[i % TITLES.length]} /></span>
+                    <KeyBone />
+                  </span>
+                  {item.note && <span className="setlist-note block"><Words w="50%" /></span>}
                 </span>
-              </span>
-            </Row>
-          ))}
+              </Row>
+            ),
+          )}
         </div>
       </div>
       {/* Gig, Setlist, and Delete gig. */}
       <div className="gig-actions">
-        {[3, 4].map((actions) => (
-          <div key={actions} className="action-group">
+        {/* Most gigs start without a photo of their own. */}
+        {[1 + photoButtons(!!known?.cover).length, hasSongs ? 4 : 1].map((actions, i) => (
+          <div key={i} className="action-group">
             <h2><Words w={70} /></h2>
             {TITLES.slice(0, actions).map((w) => (
               <span key={w} className="action"><Words w={w} /></span>
@@ -311,24 +349,55 @@ export function GigSkeleton() {
   );
 }
 
-/** `fontSize`: the chord sheet's, on this phone. */
-export function SongSkeleton({ fontSize }: { fontSize: number }) {
+interface SongSkeletonProps {
+  /** The song in this phone's Songs list, if it is there. */
+  known: SongSummary | undefined;
+  /** Whether the song bar will be there, with Autoscroll and Speed in it. */
+  hasBar: boolean;
+  /** Whether the setlist has a note for it. */
+  hasNote: boolean;
+  /** The chord sheet's, on this phone. */
+  fontSize: number;
+}
+
+export function SongSkeleton({ known, hasBar, hasNote, fontSize }: SongSkeletonProps) {
+  const key = known ? keyText(shownBandKey(known)) : "G";
+  const bpm = known ? songTempo(known).bpm : null;
+  // A tool's icon, with the room beside it.
+  const ICON = 22;
   return (
     <Skeleton>
       <h1 className="song-title"><Words w="65%" /></h1>
-      <p className="song-by"><Words w="35%" /></p>
+      {(!known || known.artist) && <p className="song-by"><Words w="35%" /></p>}
       <p className="song-info">
-        <Bone w={72} h={29} className="key-chip" />
-        <Bone w={76} h={29} className="info-chip" />
+        <Bone className="key-chip" like={`Key: ${key}`} />
+        <Bone className="info-chip" like={known?.capo ? `Capo: ${known.capo}` : "No capo"} />
       </p>
+      {hasNote && <p className="setlist-note"><Words w="50%" /></p>}
       <div className="tool-scroll">
         <div className="tool-row">
-          {[116, 86, 148, 90, 44, 98].map((w) => (
-            <Bone key={w} w={w} h={46} />
-          ))}
+          {!hasBar && <Bone className="tool-btn" like="Autoscroll" beside={ICON} />}
+          {!hasBar && <Bone className="tool-btn" like="Speed: 1" />}
+          {/* Its two buttons of 44 px, and the room between and in its parts. */}
+          <Bone className="tool-btn" like={`Transpose ${key}`} beside={73} h={46} />
+          <Bone className="tool-btn" w={96} />
+          <Bone className="tool-btn" like="♯" />
+          <Bone className="tool-btn" like="Chords: on" />
+          {known && hasListen(known) && <Bone className="tool-btn" like="Listen" beside={ICON} />}
+          <Bone className="tool-btn" like={bpm === null ? "Metronome" : `Metronome · ${bpm}`} />
+          <Bone className="tool-btn" like="Stage" beside={ICON} />
+          <Bone className="tool-btn" like="Print lyrics" />
         </div>
       </div>
       <p className="transpose-note"><Words w={210} /></p>
+      {known?.trackId && (
+        <div className="track-player">
+          <div className="actions">
+            <Bone className="btn" like="Play" />
+            <Bone className="btn" like="Download" />
+          </div>
+        </div>
+      )}
       <div className="sheet sheet-full" style={{ fontSize }}>
         {[1, 2].map((verse) => (
           <Fragment key={verse}>
@@ -339,6 +408,16 @@ export function SongSkeleton({ fontSize }: { fontSize: number }) {
           </Fragment>
         ))}
       </div>
+      {hasBar && (
+        <div className="song-bar">
+          <span className="bar-prev"><Words w={70} /></span>
+          <span className="bar-middle">
+            <Bone className="bar-play" />
+            <Bone className="bar-speed" like="Speed: 1" />
+          </span>
+          <span className="bar-next"><Words w={84} /></span>
+        </div>
+      )}
     </Skeleton>
   );
 }
@@ -374,7 +453,7 @@ export function SongFormSkeleton() {
               <div className="grow">
                 <Field />
               </div>
-              <Bone w={84} h={44} />
+              <Bone className="btn" like="Import" />
             </div>
             {/* Only the text size buttons: this panel shows on wide screens, where Write / Preview is hidden. */}
             <div className="chords-switch">
@@ -383,12 +462,12 @@ export function SongFormSkeleton() {
           </div>
           <div className="chords-write active">
             {/* The text box, with the room its line leaves under it. */}
-            <Field h="calc(60vh + 6px)" />
+            <Field h="calc(var(--write-h) + 6px)" />
             <p className="chords-hint"><Words w="50%" /></p>
           </div>
           <div className="chords-preview">
             <h2><Words w={60} /></h2>
-            <Bone h="70vh" className="sheet" />
+            <Bone h="var(--preview-h)" className="sheet" />
           </div>
         </div>
       </div>
@@ -398,7 +477,6 @@ export function SongFormSkeleton() {
 
 /** An HQ's own page: its photo and name are known, and what this person's role shows there. */
 export function HqSkeleton({ hq }: { hq: HqSummary }) {
-  const choices = (["rename", "handOver", "delete"] as const).filter((action) => can(hq.role, action)).length + (hq.role === "owner" ? 0 : 1);
   return (
     <>
       <HqPhoto hq={hq} shape="banner" />
@@ -412,10 +490,11 @@ export function HqSkeleton({ hq }: { hq: HqSummary }) {
         {can(hq.role, "changeCover") && (
           <Shapes className="hq-photo-buttons">
             <div className="cover-buttons">
-              <Bone w={130} h={44} />
-              {hq.cover && <Bone w={134} h={44} />}
+              {photoButtons(!!hq.cover).map((words) => (
+                <Bone key={words} className="btn" like={words} />
+              ))}
             </div>
-            <small><Words w={250} /></small>
+            <small><Bone className="words" like={PHOTO_HINT} /></small>
           </Shapes>
         )}
       </div>
@@ -443,13 +522,15 @@ export function HqSkeleton({ hq }: { hq: HqSummary }) {
           <section>
             <h2 className="section-label"><Words w={84} /></h2>
             <div className="card">
-              {TITLES.slice(0, 5).map((w) => (
-                <div key={w} className="choice">
+              {TITLES.slice(0, 5).map((w, i) => (
+                <div key={w} className="choice member">
                   <Bone w={36} h={36} className="choice-icon" />
                   <span className="choice-text">
                     <b><Words w={w} /></b>
                     <small><Words w={56} /></small>
                   </span>
+                  {/* The owner comes first, and most of the others are members. */}
+                  {can(hq.role, "makeAdmin") && i > 0 && <Bone className="btn" like="Manage" />}
                 </div>
               ))}
             </div>
@@ -457,10 +538,10 @@ export function HqSkeleton({ hq }: { hq: HqSummary }) {
           <section>
             <h2 className="section-label"><Words w={76} /></h2>
             <div className="card">
-              {TITLES.slice(0, choices).map((w) => (
-                <div key={w} className="choice">
+              {hqChoices(hq.role).map((choice, i) => (
+                <div key={choice} className="choice">
                   <span className="choice-text">
-                    <b className="block"><Words w={w} /></b>
+                    <b className="block"><Words w={TITLES[i]} /></b>
                     <small><Words w="70%" /></small>
                   </span>
                 </div>
