@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { changeList, useList, withRowIfThere, withoutRow } from "../listCache";
 import { explain, failureOf } from "../noSignal";
+import { askToDelete } from "../questions";
 import { downloadTrack, titleFromFileName, uploadTrack } from "../upload";
 import type { Track } from "../../shared/types";
 import { useHere } from "../components/useHere";
@@ -24,6 +25,7 @@ export default function TracksPage() {
   const { busy: uploading, error: uploadError, send } = useSend();
   const [loadingId, setLoadingId] = useState("");
   const [openingId, setOpeningId] = useState("");
+  const [deletingIds, setDeletingIds] = useState<string[]>([]);
   const [renamingId, setRenamingId] = useState("");
   const [draft, setDraft] = useState("");
   // The upload form opens from Upload recording; it stays open while an upload runs or has failed.
@@ -102,22 +104,23 @@ export default function TracksPage() {
     if (!opened) setOpeningId("");
   };
 
-  const askToDelete = (t: Track) =>
-    question.ask({
-      kind: "delete",
-      title: `Delete "${t.title}"?`,
+  const onDelete = (t: Track) =>
+    askToDelete(question.ask, {
+      name: t.title,
       text: "This also deletes its song page, lyrics and chords.",
       yes: "Delete",
-      onYes: () => void onDelete(t),
+      onYes: () => void removeTrack(t),
     });
 
-  const onDelete = async (t: Track) => {
+  const removeTrack = async (t: Track) => {
+    setDeletingIds((ids) => [...ids, t.id]);
     await attempt("delete a song", async () => {
       await api.deleteTrack(t.id);
       if (player.now?.trackId === t.id) player.stop();
       changeList("tracks", (rows) => withoutRow(rows, t.id));
       await reload();
     });
+    setDeletingIds((ids) => ids.filter((id) => id !== t.id));
   };
 
   const shownError = error || loadError;
@@ -266,7 +269,7 @@ export default function TracksPage() {
                   Rename
                 </button>
               )}
-              <button type="button" className="btn danger" onClick={() => askToDelete(t)} aria-label={`Delete ${t.title}`}>
+              <button type="button" className="btn danger" disabled={deletingIds.includes(t.id)} onClick={() => onDelete(t)} aria-label={`Delete ${t.title}`}>
                 Delete
               </button>
             </div>

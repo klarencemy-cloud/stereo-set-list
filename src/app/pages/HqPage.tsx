@@ -185,8 +185,13 @@ function DeleteSheet({ hq, sending, onDelete, onClose }: { hq: HqDetails; sendin
   const same = asShown(boxes.typed.hqName) === asShown(hq.name);
   const who = hq.members.length > 1 ? `All ${hq.members.length} members lose` : "You lose";
   return (
-    <ActionSheet title={`Delete ${hq.name}?`} sending={sending} action={{ label: "Delete HQ", danger: true, waits: !same, onSend: onDelete }} onClose={onClose}>
-      <p>{who} its gigs, songs and recordings. The owner or an admin can bring it back for {RESTORE_TIME}.</p>
+    <ActionSheet
+      title={`Delete ${hq.name}?`}
+      text={`${who} its gigs, songs and recordings. The owner or an admin can bring it back for ${RESTORE_TIME}.`}
+      sending={sending}
+      action={{ label: "Delete HQ", danger: true, waits: !same, onSend: onDelete }}
+      onClose={onClose}
+    >
       <Field boxes={boxes} name="hqName" label={`Type ${hq.name} to delete it`} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
     </ActionSheet>
   );
@@ -200,14 +205,17 @@ function HandOverSheet({ hq, sending, onHandOver, onClose }: { hq: HqDetails; se
   if (others.length === 0) {
     // The same question with nobody to choose, so it keeps its Cancel.
     return (
-      <ActionSheet title={title} sending={sending} onClose={onClose}>
-        <p>Nobody else is in this HQ yet.</p>
-      </ActionSheet>
+      <ActionSheet title={title} text="Nobody else is in this HQ yet." sending={sending} onClose={onClose} />
     );
   }
   return (
-    <ActionSheet title={title} sending={sending} action={{ label: "Hand over", waits: !to, onSend: () => to && onHandOver(to) }} onClose={onClose}>
-      <p>The new owner has the final say on admins and can hand the HQ over. You stay as an admin.</p>
+    <ActionSheet
+      title={title}
+      text="The new owner has the final say on admins and can hand the HQ over. You stay as an admin."
+      sending={sending}
+      action={{ label: "Hand over", waits: !to, onSend: () => to && onHandOver(to) }}
+      onClose={onClose}
+    >
       <div className="choice-list" role="radiogroup" aria-label="New owner">
         {others.map((member) => (
           <label key={member.id} className="choice">
@@ -492,9 +500,13 @@ export default function HqPage() {
       </div>
 
       {sheet?.asks === "invite" && (
-        <ActionSheet title="Make a new invite?" sending={sending} action={{ label: "Make a new invite", onSend: newInvite }} onClose={closeSheet}>
-          <p>The current link and code stop working straight away.</p>
-        </ActionSheet>
+        <ActionSheet
+          title="Make a new invite?"
+          text="The current link and code stop working straight away."
+          sending={sending}
+          action={{ label: "Make a new invite", onSend: newInvite }}
+          onClose={closeSheet}
+        />
       )}
       {sheet?.asks === "rename" && <RenameSheet name={hq.name} sending={sending} onSave={rename} onClose={closeSheet} />}
       {sheet?.asks === "handOver" && <HandOverSheet hq={hq} sending={sending} onHandOver={handOver} onClose={closeSheet} />}
@@ -504,12 +516,11 @@ export default function HqPage() {
       {sheet?.asks === "leave" && (
         <ActionSheet
           title={`Leave ${hq.name}?`}
+          text="You lose access to its gigs, songs and recordings. What you added stays with the band. To come back, you need a new invite."
           sending={sending}
           action={{ label: "Leave", danger: true, onSend: () => end("left", "leave", () => api.hq.leave(id)) }}
           onClose={closeSheet}
-        >
-          <p>You lose access to its gigs, songs and recordings. What you added stays with the band. To come back, you need a new invite.</p>
-        </ActionSheet>
+        />
       )}
       {sheet?.asks === "manage" && member && (
         <ManageSheet
@@ -522,11 +533,13 @@ export default function HqPage() {
         />
       )}
       {sheet?.asks === "remove" && member && (
-        <ActionSheet title={`Remove ${member.name}?`} sending={sending} action={{ label: `Remove ${member.name}`, danger: true, onSend: () => removeMember(member) }} onClose={closeSheet}>
-          <p>
-            {member.name} loses access to {hq.name}. What they added stays.{invite && " The current invite stops working too."}
-          </p>
-        </ActionSheet>
+        <ActionSheet
+          title={`Remove ${member.name}?`}
+          text={`${member.name} loses access to ${hq.name}. What they added stays.${invite ? " The current invite stops working too." : ""}`}
+          sending={sending}
+          action={{ label: `Remove ${member.name}`, danger: true, onSend: () => removeMember(member) }}
+          onClose={closeSheet}
+        />
       )}
     </main>
   );

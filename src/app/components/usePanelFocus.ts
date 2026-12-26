@@ -9,7 +9,8 @@ const openPanels: object[] = [];
 /**
  * What every menu, sheet and dialog laid over the page does with the keyboard's (and screen reader's) focus while
  * `open`: it moves onto the panel, Tab goes round inside it, Escape calls `onEscape`, and once closed it goes back to
- * what opened it. With one panel over another, only the top one hears the keys. The panel needs `tabIndex={-1}`, so it can take the focus itself.
+ * what opened it. With one panel over another, only the top one hears the keys. The panel needs `tabIndex={-1}`, so it
+ * can take the focus itself.
  */
 export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEscape?: () => void): void {
   const escape = useRef(onEscape);

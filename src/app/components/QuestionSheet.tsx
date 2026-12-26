@@ -1,4 +1,3 @@
-import { useRef, type MouseEvent } from "react";
 import BottomSheet from "./BottomSheet";
 
 export interface Question {
@@ -18,22 +17,16 @@ const KINDS = {
   replace: { no: "Cancel", noLook: "btn", yesLook: "btn primary", noFirst: false, sideBySide: false },
 };
 
-/** The second tap of a double tap comes within this many milliseconds. */
-const DOUBLE_TAP = 400;
-
-/** Asks before something is lost. Escape and a press beside it mean no. */
+/**
+ * Asks before something is lost, and closes with the answer: the page then does it. Escape and a press beside it mean no.
+ * A question that stays open while the server answers is an `ActionSheet`.
+ */
 export default function QuestionSheet({ question, onYes, onNo }: { question: Question; onYes: () => void; onNo: () => void }) {
   const { title, text, yes } = question;
   const { no, noLook, yesLook, noFirst, sideBySide } = KINDS[question.kind];
-  const openedAt = useRef(performance.now());
-
-  // A double tap on what asked can land here, where nobody read the question yet. A key press has no `detail`.
-  function sayYes(e: MouseEvent) {
-    if (e.detail === 0 || performance.now() - openedAt.current > DOUBLE_TAP) onYes();
-  }
 
   const buttons = [
-    <button key="yes" type="button" className={yesLook} onClick={sayYes}>
+    <button key="yes" type="button" className={yesLook} onClick={onYes}>
       {yes}
     </button>,
     <button key="no" type="button" className={noLook} onClick={onNo}>

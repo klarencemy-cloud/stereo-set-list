@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { songTempo } from "../../shared/song";
 import type { Song } from "../../shared/types";
-import { askToReplace } from "../askToReplace";
+import { askToReplace } from "../questions";
 import { useMetronome } from "../metronome/useMetronome";
 import { DEFAULT_TEMPO, MetronomeControls, mergeTempo, type Tempo } from "./Metronome";
 import type { Ask } from "./useQuestion";

@@ -4,6 +4,7 @@ import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { HqSummary, Me } from "../../src/shared/hq";
 import { fakeLocation } from "./fakeLocation";
+import { useQuestion } from "../../src/app/components/useQuestion";
 import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
 import { answer as answerQuestion, asked } from "./question";
 
@@ -250,11 +251,12 @@ describe("losing access while a page is open", () => {
     answers["/api/me"] = LOGGED_OUT;
     function Form() {
       const [text, setText] = useState("");
-      const { leaving } = useUnsavedChanges(text !== "");
+      const question = useQuestion();
+      useUnsavedChanges(text !== "", question.ask);
       return (
         <>
           <input aria-label="Words" value={text} onChange={(e) => setText(e.target.value)} />
-          {leaving}
+          {question.sheet}
         </>
       );
     }
@@ -326,7 +328,9 @@ describe("losing access while a page is open", () => {
     keep(A);
     answers["/api/me"] = LOGGED_OUT;
     function Form() {
-      return <>{useUnsavedChanges(true).leaving}</>;
+      const question = useQuestion();
+      useUnsavedChanges(true, question.ask);
+      return <>{question.sheet}</>;
     }
     const { router } = await openApp("/", Form);
     await press("Continue");

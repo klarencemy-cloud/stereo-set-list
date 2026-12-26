@@ -102,6 +102,23 @@ async function changeFloorSheet() {
   await press(button("Close"));
 }
 
+/** Every save under `part` finds that a bandmate has saved `theirs` meanwhile. */
+async function bandmateSaved(part: string, theirs: object) {
+  await page.setRequestInterception(true);
+  page.on("request", async (request) => {
+    if (request.method() === "GET" || !request.url().includes(part)) return void request.continue();
+    const current = { ...(await (await fetch(request.url())).json()), ...theirs, updatedAt: "2099-01-01T00:00:00.000Z" };
+    await request.respond({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "Someone else changed this.", current }) });
+  });
+}
+
+/** Presses something in a sheet that asks: the first moment after it opens, a press is taken for a double tap's second. */
+async function pressInSheet(selector: string) {
+  await page.waitForSelector(".action-sheet");
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  await press(selector);
+}
+
 describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ width, height }) => {
   const phone = width < 900;
   const SHEET_PLACE = phone ? "from the bottom" : "in the middle, 460 px wide";
@@ -264,12 +281,16 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
 
   const deleteCategory = async (row: string) => {
     await press(row);
-    await press(button("Delete category"));
+    await pressInSheet(button("Delete category"));
   };
   /** On a phone, what a gig can do is in its More menu. */
   const pressInMore = async (what: string) => {
     if (phone) await press(button("More actions"));
     await press(button(what));
+  };
+  const changeGigName = async () => {
+    await pressInMore("Edit details");
+    await page.locator("main .field input").fill("Another Made Up Show");
   };
   // `inside`: only that part is looked at.
   it.each<{ what: string; path?: Path; ready: string; opens?: () => Promise<void>; inside?: string; sheet?: string; shows: string[] }>([
@@ -347,6 +368,51 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       sheet: ".question-sheet",
       shows: ["Nothing here is saved.", "Keep editing", "Throw away"],
     },
+    ...[
+      { over: "the print editor", opener: "Print setlist", panel: ".pe-page" },
+      { over: "its Stage PDF sheet", opener: "Save stage PDF", panel: ".stage-pdf-sheet" },
+    ].map(({ over, opener, panel }) => ({
+      what: `leaving a gig with unsaved changes, over ${over}`,
+      path: "/",
+      ready: ".next-gig",
+      opens: async () => {
+        await press(".next-gig-actions .btn");
+        await page.waitForSelector(".gig-primary");
+        await changeGigName();
+        await pressInMore(opener);
+        await page.waitForSelector(panel);
+        await page.evaluate(() => history.back());
+      },
+      sheet: ".question-sheet",
+      shows: ["You have unsaved changes.", "Keep editing", "Leave without saving"],
+    })),
+    { what: "deleting a song", path: () => `/songs/${app.songIds[0]}/edit`, ready: ".form-tabs", opens: () => press(button("Delete song")), sheet: ".question-sheet", shows: ["This cannot be undone.", "Delete song", "Cancel"] },
+    {
+      what: "deleting an original song",
+      path: "/tracks",
+      ready: ".track-card",
+      opens: async () => {
+        if (phone) await press("[aria-label^='More for']");
+        await press(".track-menu .danger");
+      },
+      sheet: ".question-sheet",
+      shows: ["This also deletes its song page, lyrics and chords.", "Delete", "Cancel"],
+    },
+    {
+      what: "replacing a tempo a bandmate changed",
+      path: () => `/songs/${app.songIds[0]}`,
+      ready: ".tool-row",
+      opens: async () => {
+        await bandmateSaved("/songs/", { bpm: 88 });
+        await press(button("Metronome · 120"));
+        await press(button("Faster"));
+        await press(button("Save as song tempo"));
+        await press(button("Reload"));
+        await press(button("Save as song tempo"));
+      },
+      sheet: ".question-sheet",
+      shows: ["The song's tempo has changed since you chose yours.", "Replace tempo", "Cancel"],
+    },
     // On a computer More isn't a sheet: its buttons are beside the setlist.
     ...(phone
       ? [{ what: "a gig's More sheet", path: () => `/gigs/${app.gigId}`, ready: ".gig-primary", opens: () => press(button("More actions")), sheet: ".gig-actions", shows: ["Edit details", "Save stage PDF", "Delete gig", "Cancel"] }]
@@ -416,7 +482,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       hq: OWNER,
       opens: async () => {
         await press(button(`Manage ${UNBROKEN_NAME.slice(0, 40)}`));
-        await press(button("Remove from HQ"));
+        await pressInSheet(button("Remove from HQ"));
       },
       shows: [`Remove ${UNBROKEN_NAME.slice(0, 40)}`, "Cancel"],
     },

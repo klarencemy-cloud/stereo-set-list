@@ -60,7 +60,7 @@ const save = () => screen.queryByRole("button", { name: "Save as song tempo" });
 
 /** The panel on a page that shows its question, as the song page does. */
 function Panel({ song: s, saving = false, onRunning }: { song: Song; saving?: boolean; onRunning?: (r: boolean) => void }) {
-  const question = useQuestion();
+  const question = useQuestion(s.id);
   return (
     <>
       <SongMetronome song={s} ask={question.ask} onSaveTempo={onSaveTempo} saving={saving} onRunning={onRunning} />

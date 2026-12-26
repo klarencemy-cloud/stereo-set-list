@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 
+/** Any dialog whose name ends in a question mark: also an `ActionSheet` that asks. */
 const sheet = () => screen.queryByRole("dialog", { name: /\?$/ });
 
 /** The question on the screen, all its words, or null when nothing is asked. */

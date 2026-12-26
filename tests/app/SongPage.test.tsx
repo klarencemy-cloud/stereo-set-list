@@ -878,6 +878,7 @@ describe("SongPage metronome pill", () => {
   it("replaces only the tempo that was on show when it asked: one arriving meanwhile makes the save a conflict", async () => {
     rememberSong({ ...song, bpm: null, beatsPerBar: null });
     const now = Date.now();
+    onTestFinished(() => void vi.restoreAllMocks());
     vi.spyOn(Date, "now").mockReturnValue(now + CACHE_TTL_MS + 1);
     let arrive = () => {};
     mocked.getSong.mockReturnValue(new Promise((resolve) => (arrive = () => resolve({ ...song, bpm: 99, updatedAt: "z" }))));
@@ -892,7 +893,6 @@ describe("SongPage metronome pill", () => {
     expect(pill()).toHaveTextContent("Metronome · 88");
     await answer("Replace tempo");
     expect(mocked.updateSong).toHaveBeenLastCalledWith("s1", { bpm: 121, beatsPerBar: 4 }, "y");
-    vi.restoreAllMocks();
   });
 
   it("shows a tempo saved from the panel at once", async () => {

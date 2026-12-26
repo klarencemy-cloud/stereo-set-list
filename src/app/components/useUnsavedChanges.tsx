@@ -1,14 +1,14 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { useBlocker } from "react-router-dom";
-import QuestionSheet from "./QuestionSheet";
+import type { Ask } from "./useQuestion";
 
 /**
- * Warns before leaving a page that has unsaved changes: with `leaving`, a sheet the page has to show, for in-app
- * navigation, and with the browser's own prompt (`beforeunload`) for reload or close. Must be used inside a data router.
- * Call `allowNavigation()` just before navigating away on purpose (after a successful save or delete). The allowance
+ * Warns before leaving a page that has unsaved changes: with a question of the page (`useQuestion`) for in-app navigation,
+ * and with the browser's own prompt (`beforeunload`) for reload or close. Must be used inside a data router.
+ * Call the returned `allowNavigation()` just before navigating away on purpose (after a successful save or delete). The allowance
  * covers only the next navigation; after that, the warning is back on.
  */
-export function useUnsavedChanges(when: boolean): { allowNavigation: () => void; leaving: ReactNode } {
+export function useUnsavedChanges(when: boolean, ask: Ask): () => void {
   const allowRef = useRef(false);
   const blocker = useBlocker(() => {
     if (allowRef.current) {
@@ -18,9 +18,18 @@ export function useUnsavedChanges(when: boolean): { allowNavigation: () => void;
     return when;
   });
 
-  // A save can finish while the question is open: nothing is left to ask about.
   useEffect(() => {
-    if (blocker.state === "blocked" && !when) blocker.proceed();
+    if (blocker.state !== "blocked") return;
+    // A save can finish while the question is open: nothing is left to ask about.
+    if (!when) return blocker.proceed();
+    ask({
+      kind: "leave",
+      title: "Leave without saving?",
+      text: "You have unsaved changes.",
+      yes: "Leave without saving",
+      onYes: blocker.proceed,
+      onNo: blocker.reset,
+    });
   }, [blocker, when]);
 
   useEffect(() => {
@@ -34,17 +43,7 @@ export function useUnsavedChanges(when: boolean): { allowNavigation: () => void;
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [when]);
 
-  return {
-    allowNavigation: () => {
-      allowRef.current = true;
-    },
-    leaving: blocker.state === "blocked" && when && (
-      <QuestionSheet
-        key="leaving"
-        question={{ kind: "leave", title: "Leave without saving?", text: "You have unsaved changes.", yes: "Leave without saving" }}
-        onYes={blocker.proceed}
-        onNo={blocker.reset}
-      />
-    ),
+  return () => {
+    allowRef.current = true;
   };
 }

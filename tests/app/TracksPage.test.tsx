@@ -14,6 +14,7 @@ import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 
 beforeEach(() => clearLists());
 import { downloadFileName } from "../../src/app/upload";
+import { later } from "./later";
 import { answer, asked, escape, pressBeside } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -242,6 +243,17 @@ describe("TracksPage after a change", () => {
     renderPage();
     expect(screen.getByText("Better")).toBeInTheDocument();
     expect(screen.queryByText("Demo Song")).toBeNull();
+  });
+
+  it("can't start a second delete of a recording while the first is on its way", async () => {
+    const { promise, fail } = later<void>();
+    mocked.deleteTrack.mockReturnValue(promise);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
+    await answer("Delete");
+    expect(screen.getByRole("button", { name: "Delete Demo Song" })).toBeDisabled();
+    await fail(new ApiError(500, "The server is down."));
+    expect(screen.getByRole("button", { name: "Delete Demo Song" })).toBeEnabled();
   });
 
   it("takes a deleted recording away, also when the list can't be asked for again", async () => {

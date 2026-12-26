@@ -20,6 +20,7 @@ import { TimePicker } from "../components/TimePicker";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend } from "../components/useSend";
+import { useQuestion } from "../components/useQuestion";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import Note from "../components/Note";
 
@@ -91,7 +92,8 @@ function EventFormFor({ id }: {
   }, [id, attempt]);
 
   const dirty = !!newName?.trim() || JSON.stringify(form) !== JSON.stringify(start);
-  const { allowNavigation, leaving } = useUnsavedChanges(dirty);
+  const question = useQuestion();
+  const allowNavigation = useUnsavedChanges(dirty, question.ask);
 
   function goBack(state: CalendarState) {
     navigate("/calendar", { state, replace: true });
@@ -133,7 +135,7 @@ function EventFormFor({ id }: {
             {missing}
           </Note>
         )}
-        {leaving}
+        {question.sheet}
       </main>
     );
   }
@@ -411,7 +413,7 @@ function EventFormFor({ id }: {
           onChange={(e) => change({ notes: e.target.value })}
         />
       </div>
-      {leaving}
+      {question.sheet}
     </main>
   );
 }

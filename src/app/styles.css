@@ -550,6 +550,9 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .bottom-sheet-title h2 { min-width: 0; margin: 0; }
 .action-sheet .btn, .calendar-sheet .btn, .menu-cancel { width: 100%; white-space: normal; }
 .sheet-backdrop.solid { background: var(--bg); }
+/* A question lies over whatever is open when it is asked, the print editor too. */
+.sheet-backdrop:has(+ .question-sheet) { z-index: 101; }
+.question-sheet { z-index: 102; }
 /* Nothing dark behind it, so it needs an edge. */
 .sheet-backdrop.solid + .bottom-sheet { border: 1px solid var(--border); }
 .choice-list { display: grid; gap: 2px; }

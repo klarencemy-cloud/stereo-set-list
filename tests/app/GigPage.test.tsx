@@ -38,6 +38,7 @@ import { FROM_CALENDAR } from "../../src/app/calendarPlace";
 import GigPage from "../../src/app/pages/GigPage";
 import { clearLists, loadList, peekList } from "../../src/app/listCache";
 import { loadGigAndSongs, clearSongCache } from "../../src/app/songCache";
+import { later } from "./later";
 import { answer, asked, escape, pressBeside } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -114,7 +115,7 @@ describe("GigPage playlist import", () => {
     const alpha = screen.getByText("Alpha — A").closest("label")!;
     expect(within(alpha).getByText("in setlist")).toBeInTheDocument();
     expect(within(alpha).getByRole("checkbox")).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 2 songs" }));
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
     expect(mocked.importSongs).toHaveBeenCalledWith([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }]);
     expect(mocked.updateGig.mock.calls[0][1]).toEqual({ setlist: sl("s1", "s2", "s3", "s9") });
@@ -174,7 +175,7 @@ describe("GigPage playlist import", () => {
 
     fireEvent.click(box("Clocks — Coldplay"));
     expect(screen.queryByText(/to go on/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 2 songs" }));
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
     expect(mocked.importSongs).toHaveBeenCalledWith([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }]);
   });
@@ -708,7 +709,7 @@ describe("GigPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Delta — Key: D" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: E" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 2 songs" }));
     expect(await screen.findByText(setlistRow("3. Delta — Key: D"))).toBeInTheDocument();
     expect(screen.getByText(setlistRow("4. Gamma — Key: E"))).toBeInTheDocument();
     saveSetlist();
@@ -801,6 +802,23 @@ describe("GigPage", () => {
     await act(() => router.navigate("/gigs/g2"));
     await screen.findByRole("heading", { name: "Spring Show" });
     expect(asked()).toBeNull();
+    // Nor does it wait for the way back.
+    await act(() => router.navigate(-1));
+    await screen.findByRole("heading", { name: "Winter Show" });
+    expect(asked()).toBeNull();
+  });
+
+  it("can't start a second delete while the first is on its way, and can again once it failed", async () => {
+    const { promise, fail } = later<void>();
+    mocked.deleteGig.mockReturnValue(promise);
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    expect(screen.getByRole("button", { name: "Deleting..." })).toBeDisabled();
+    await fail(new ApiError(500, "The server is down."));
+    expect(screen.getByRole("button", { name: "Delete gig" })).toBeEnabled();
+    expect(screen.getByText("The server is down.")).toBeInTheDocument();
   });
 
   it("does nothing on the second tap of a double tap on Delete gig", async () => {
@@ -1760,6 +1778,10 @@ describe("GigPage leaving with unsaved changes", () => {
     await leave();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(asked()).toContain("Leave without saving?");
+    // The question it took the place of is gone.
+    await answer("Keep editing");
+    expect(asked()).toBeNull();
+    expect(mocked.deleteGig).not.toHaveBeenCalled();
   });
 });
 
@@ -1806,6 +1828,6 @@ describe("GigPage menus and the keyboard", () => {
     fireEvent.click(within(editor).getByRole("button", { name: "Close" }));
     expect(screen.getByRole("dialog", { name: "Throw away your changes?" })).toHaveFocus();
     await answer("Keep editing");
-    expect(editor).toContainElement(document.activeElement as HTMLElement);
+    expect(editor).toHaveFocus();
   });
 });

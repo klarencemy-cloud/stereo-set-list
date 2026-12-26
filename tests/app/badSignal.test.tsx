@@ -4,6 +4,7 @@ import { Outlet, RouterProvider, createMemoryRouter } from "react-router-dom";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 import PlaylistImport from "../../src/app/components/PlaylistImport";
 import TrackPlayer from "../../src/app/components/TrackPlayer";
+import { useQuestion } from "../../src/app/components/useQuestion";
 import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
 import { clearLists } from "../../src/app/listCache";
 import GigPage from "../../src/app/pages/GigPage";
@@ -35,7 +36,8 @@ function slowly(request: string, answer: Answer): () => Promise<void> {
 }
 
 function HalfFilledForm() {
-  useUnsavedChanges(true);
+  const question = useQuestion();
+  useUnsavedChanges(true, question.ask);
   return <p>a half-filled form</p>;
 }
 

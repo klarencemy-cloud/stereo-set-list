@@ -2,18 +2,20 @@ import { describe, it, expect } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import { useState } from "react";
 import { Link, RouterProvider, createMemoryRouter } from "react-router-dom";
+import { useQuestion } from "../../src/app/components/useQuestion";
 import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
 import { answer, asked, escape, pressBeside } from "./question";
 
 function Probe({ when }: { when: boolean }) {
   const [unsaved, setUnsaved] = useState(when);
-  const { allowNavigation, leaving } = useUnsavedChanges(unsaved);
+  const question = useQuestion();
+  const allowNavigation = useUnsavedChanges(unsaved, question.ask);
   return (
     <>
       <button onClick={allowNavigation}>allow</button>
       <button onClick={() => setUnsaved(false)}>saved</button>
       <Link to="/other">away</Link>
-      {leaving}
+      {question.sheet}
     </>
   );
 }

@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
 import { cameFromCalendar } from "../calendarPlace";
-import { askToReplace } from "../askToReplace";
+import { askToDelete, askToReplace } from "../questions";
 import { formatGigDate } from "../formatDate";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -54,6 +54,7 @@ export default function GigPage() {
   const [importing, setImporting] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
   const question = useQuestion(id);
   // The setlist, the details, the cover photo and Import Playlist all save through this one copy.
   const shown = useShownRecord<Gig, Partial<GigInput>>(id, {
@@ -100,7 +101,7 @@ export default function GigPage() {
     editingDetails &&
     gig !== null &&
     (name !== gig.name || date !== gig.date || !sameTimePlace(timePlace, timePlaceOf(gig)));
-  const { allowNavigation, leaving } = useUnsavedChanges(setlistChanged || detailsChanged);
+  const allowNavigation = useUnsavedChanges(setlistChanged || detailsChanged, question.ask);
 
   const fromCalendar = cameFromCalendar(useLocation().state);
   const backTo = fromCalendar ? "/calendar" : "/";
@@ -116,7 +117,7 @@ export default function GigPage() {
       <main className="page gig-page">
         <div className="page-bar">{backLink}</div>
         {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <GigSkeleton />}
-        {leaving}
+        {question.sheet}
       </main>
     );
   }
@@ -291,17 +292,12 @@ export default function GigPage() {
     refreshSongs();
   }
 
-  function askToDelete({ id: gigId, name }: Gig) {
-    question.ask({
-      kind: "delete",
-      title: `Delete "${name}"?`,
-      text: "This cannot be undone.",
-      yes: "Delete gig",
-      onYes: () => void removeGig(gigId),
-    });
+  function askToDeleteGig(g: Gig) {
+    askToDelete(question.ask, { name: g.name, text: "This cannot be undone.", yes: "Delete gig", onYes: () => void removeGig(g.id) });
   }
 
   async function removeGig(gigId: string) {
+    setDeletingId(gigId);
     try {
       await api.deleteGig(gigId);
       if (!shown.stillOpen(gigId)) return;
@@ -309,6 +305,8 @@ export default function GigPage() {
       navigate(backTo);
     } catch (e) {
       if (shown.stillOpen(gigId)) setError(messageOf(e, "Could not delete the gig."));
+    } finally {
+      setDeletingId((now) => (now === gigId ? "" : now));
     }
   }
 
@@ -581,7 +579,9 @@ export default function GigPage() {
           </section>
         )}
         <section className="action-group">
-          <button type="button" className="action danger" onClick={() => askToDelete(gig)}>Delete gig</button>
+          <button type="button" className="action danger" disabled={deletingId === gig.id} onClick={() => askToDeleteGig(gig)}>
+            {deletingId === gig.id ? "Deleting..." : "Delete gig"}
+          </button>
         </section>
         {menuOpen && (
           <button type="button" className="btn menu-cancel">
@@ -597,7 +597,7 @@ export default function GigPage() {
         </BottomSheet>
       )}
       {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
-      {leaving || question.sheet}
+      {question.sheet}
       {ids.length > 0 && !printJob && (
         // For the browser's own Print (Ctrl+P): the floor sheet as it opens in the print editor. Invisible on
         // screen, the only thing on paper (see @media print in styles.css).

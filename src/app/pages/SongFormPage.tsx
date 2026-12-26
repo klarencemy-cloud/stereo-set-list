@@ -12,6 +12,7 @@ import { usePageTitle } from "../components/usePageTitle";
 import { useOtherHq } from "../components/useOtherHq";
 import { useSend } from "../components/useSend";
 import { useQuestion } from "../components/useQuestion";
+import { askToDelete } from "../questions";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
 import ChordSheet from "../components/ChordSheet";
@@ -116,7 +117,7 @@ function SongFormFor({ id }: {
 
   const dirty = form !== null && isUnsaved(form);
   const question = useQuestion();
-  const { allowNavigation, leaving } = useUnsavedChanges(dirty);
+  const allowNavigation = useUnsavedChanges(dirty, question.ask);
   const problems = form ? problemsOf(form) : [];
   const needsTitle = problems.includes("title");
   const wrongTempo = problems.includes("tempo");
@@ -161,12 +162,11 @@ function SongFormFor({ id }: {
     });
   }
 
-  function askToDelete() {
+  function askToDeleteSong() {
     if (!id || !form) return;
     const isOriginal = Boolean(form.loaded?.trackId);
-    question.ask({
-      kind: "delete",
-      title: `Delete "${form.title || "this song"}"?`,
+    askToDelete(question.ask, {
+      name: form.title || "this song",
       text: `${isOriginal ? "This also deletes its recording. " : ""}This cannot be undone.`,
       yes: "Delete song",
       onYes: () => removeSong(id, isOriginal),
@@ -353,7 +353,7 @@ function SongFormFor({ id }: {
           )}
           {editing && (
             <p className="danger-zone">
-              <button type="button" className="btn danger" disabled={sending.busy} onClick={askToDelete}>
+              <button type="button" className="btn danger" disabled={sending.busy} onClick={askToDeleteSong}>
                 {deleting ? "Deleting..." : "Delete song"}
               </button>
             </p>
@@ -480,7 +480,7 @@ function SongFormFor({ id }: {
           </div>
         </section>
       </div>
-      {leaving || question.sheet}
+      {question.sheet}
     </main>
   );
 }
