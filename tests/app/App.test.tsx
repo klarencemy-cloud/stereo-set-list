@@ -55,7 +55,7 @@ describe("the menu", () => {
     expect(screen.getByRole("banner")).toContainElement(nav);
   });
 
-  it("gives every tab a decorative icon and marks the current one", () => {
+  it("gives every page in the menu a decorative icon and marks the current one", () => {
     const nav = renderAt("/tools");
     const links = nav.querySelectorAll("a");
     expect(Array.from(links, (a) => a.getAttribute("href"))).toEqual(["/", "/calendar", "/songs", "/tracks", "/tools"]);
@@ -73,7 +73,6 @@ describe("the menu", () => {
   ])("marks at %s: %s", (path, name) => {
     const marked = [...renderAt(path).querySelectorAll('[aria-current="page"]')];
     expect(marked.map((link) => link.textContent)).toEqual(name ? [name] : []);
-    expect(marked.every((link) => link.matches(".active"))).toBe(true);
   });
 
   it("labels Original Songs 'Originals' on phones and in full on wide screens", () => {
@@ -85,7 +84,7 @@ describe("the menu", () => {
 });
 
 describe("ErrorBoundary", () => {
-  it("shows a message and Reload button instead of a blank page, keeping the bottom nav", () => {
+  it("shows a message and Reload button instead of a blank page, keeping the menu", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     render(
       <MemoryRouter initialEntries={["/songs"]}>

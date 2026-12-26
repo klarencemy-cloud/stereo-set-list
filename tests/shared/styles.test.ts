@@ -45,14 +45,16 @@ describe("room under a page while a band recording plays", () => {
   const phone = "(max-width: 599px)";
   const card = 2 + 2 * 10 + px(styleOf(".audio-card-close").height) + px(styleOf(".audio-card").gap)
     + px(styleOf(".audio-card-toggle").height) + px(styleOf(".audio-card-row", phone)["row-gap"]) + px(styleOf(".audio-card-seek").height);
-  const menu = px(styleOf(":root")["--tabbar-h"]);
+  const menu = px(styleOf(":root")["--menu-h"]);
   /** Under every page already: the menu and 4px. */
   const under = menu + 4;
+  /** The length a value comes to: one, or some added up. */
+  const sum = (value: string) => value.match(/var\([^)]+\)|[\d.]+px/g)!.reduce((total, part) => total + px(valueOf(part)), 0);
   /** The room at a page's end is a variable, which what the keyboard moves to keeps clear of too. */
-  const roomWhere = (what: string) => px(styleOf(`:root:has(${what})`)["--floats"]);
+  const roomWhere = (what: string) => sum(styleOf(`:root:has(${what})`)["--floats-h"]);
 
   it("is what the pages have at their end", () => {
-    for (const page of ["body.has-player main.page", ".song-page.has-song-bar"]) expect(styleOf(page)["padding-bottom"]).toBe("var(--floats)");
+    for (const page of ["body.has-player main.page", ".song-page.has-song-bar"]) expect(styleOf(page)["padding-bottom"]).toBe("var(--floats-h)");
   });
 
   it("clears the card on any page", () => {

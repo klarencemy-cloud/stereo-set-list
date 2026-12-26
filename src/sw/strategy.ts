@@ -28,7 +28,7 @@ export interface CacheLike {
 
 export type Route = "asset" | "api" | "audio" | "cover" | "logo" | "mutate" | "navigate" | "watch" | "pass";
 
-/** The site's logo: in the browser's tab, and on the pages for logging in. */
+/** The site's logo: in the browser's tab, on a phone's home screen, and on the pages for logging in. */
 const LOGOS = ["/logo-64.png", "/logo-192.png"];
 
 /** An address in an HQ: the HQ's own part ("/api/hq/h1/"), and the rest ("songs/s1"). Both "" for any other address. */

@@ -7,7 +7,7 @@ interface Props {
   photos: string[];
   /** The HQ's: its first letter stands in when none of the photos can be shown. */
   name: string;
-  /** Pixels: of the sides, or of a banner's height. A --photo set in the stylesheet goes before the sides. */
+  /** Pixels: of the sides, or of a banner's height. A --photo set in the stylesheet wins over it for the sides. */
   size: number;
   /** As wide as its place, showing the whole photo over its own blurred copy. */
   banner?: boolean;

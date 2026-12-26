@@ -14,7 +14,7 @@ function exitFullscreen(): void {
 export const stageIsOpen = () => document.body.classList.contains("stage");
 
 /**
- * Stage mode: while `on`, `document.body` has the class `stage` (CSS hides the top bar and bottom nav) and the
+ * Stage mode: while `on`, `document.body` has the class `stage` (CSS hides the top bar and the menu) and the
  * browser is asked for fullscreen where it supports that. Without fullscreen support it still works, just
  * without the browser chrome going away.
  */

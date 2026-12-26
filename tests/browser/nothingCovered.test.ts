@@ -593,8 +593,8 @@ describe("the frame of the site", () => {
         if (!at.closest("main") || at.closest(STAYS)) return null;
         const { left, right, top, bottom } = at.getBoundingClientRect();
         const over = [...document.querySelectorAll(STAYS)].filter((bar) => {
-          const box = bar.getBoundingClientRect();
-          return box.left < right && box.right > left && box.top < bottom + LINE && box.bottom > top - LINE;
+          const its = bar.getBoundingClientRect();
+          return its.left < right && its.right > left && its.top < bottom + LINE && its.bottom > top - LINE;
         });
         return over.map((bar) => `"${at.getAttribute("aria-label") ?? at.textContent}" at ${Math.round(top)} is under ${bar.className || bar.tagName}`);
       });
@@ -605,13 +605,21 @@ describe("the frame of the site", () => {
     return hidden;
   }
 
-  it.each<{ what: string; path: Path; shows: string; opens?: () => Promise<unknown>; height?: number }>([
+  it.each<{ what: string; path: Path; shows: string; lost?: true; opens?: () => Promise<unknown>; width?: number; height?: number }>([
     { what: "Original Songs", path: "/tracks", shows: button("Play Made Up Recording 8") },
     { what: "Original Songs, playing", path: "/tracks", shows: button("Play Made Up Recording 8"), opens: playRecording, height: 667 },
     { what: "a gig's song", path: "/", shows: ".next-gig-actions a", opens: openGigSong },
+    { what: "Original Songs, access lost", path: "/tracks", shows: ".access-bar", lost: true, opens: () => page.waitForSelector(button("Play Made Up Recording 8")), width: 320 },
+    { what: "the calendar's month", path: "/calendar", shows: ".cal-month button.cal-day" },
     { what: "the calendar's list", path: "/calendar", shows: button("List"), opens: () => press(button("List")).then(() => page.waitForSelector(".cal-list")) },
-  ])("doesn't cover what the keyboard moves to ($what)", async ({ path, shows, opens, height = 600 }) => {
-    await page.setViewport({ width: 375, height });
+  ])("doesn't cover what the keyboard moves to ($what)", async ({ path, shows, lost, opens, width = 375, height = 600 }) => {
+    await page.setViewport({ width, height });
+    if (lost) {
+      app.answerMe({ ...PERSON, hqs: [{ ...PERSON.hqs[0], name: UNBROKEN_NAME }] });
+      await open(path);
+      await page.waitForSelector(".hq-button");
+      app.answerMe({ ...PERSON, hqs: [] });
+    }
     await open(path);
     await page.waitForSelector(shows);
     await opens?.();

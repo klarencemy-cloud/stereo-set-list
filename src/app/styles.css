@@ -85,9 +85,15 @@
   --topbar-stays: var(--topbar-h);
   --topbar-side: 14px;
   /* What a page has under the top bar that stays too, and the room it keeps at its end for what floats there. */
-  --under-topbar: 0px;
-  --floats: 0px;
-  --tabbar-h: 62px;
+  --under-topbar-h: 0px;
+  --floats-h: 0px;
+  --menu-h: 62px;
+  /* How much of the screen the menu takes at the bottom, with the iPhone home bar where the browser reports it. */
+  --menu-stays: calc(var(--menu-h) + env(safe-area-inset-bottom, 0px));
+  /* The song bar with the gap over it, and what stays in sight on the calendar: its buttons, and the list's month. */
+  --song-bar-h: 74px;
+  --cal-tools-h: 66px;
+  --cal-month-h: 46px;
   /* The colours of the calendar's categories. */
   --cat-green: #1a7a50;
   --cat-orange: #b34612;
@@ -134,21 +140,17 @@
 html, body { margin: 0; overflow-x: hidden; overflow-x: clip; }
 /* What the keyboard moves to stops clear of the bars and of what floats, with room for the line around it. */
 html {
-  --menu-stays: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
-  scroll-padding: calc(var(--topbar-stays) + var(--under-topbar) + 16px) 0 calc(var(--menu-stays) + var(--floats) + 16px);
+  scroll-padding: calc(var(--topbar-stays) + var(--under-topbar-h) + 16px) 0 calc(var(--menu-stays) + var(--floats-h) + 16px);
 }
-:root:has(.cal-tools) { --under-topbar: 66px; }
-:root:has(.cal-list) { --under-topbar: 112px; }
-:root:has(.has-song-bar) { --floats: 110px; }
-:root:has(.has-player) { --floats: 168px; }
-:root:has(.has-player .has-song-bar) { --floats: 242px; }
+:root:has(.has-song-bar) { --floats-h: 110px; }
+:root:has(.has-player) { --floats-h: 168px; }
+:root:has(.has-player .has-song-bar) { --floats-h: calc(168px + var(--song-bar-h)); }
 
 body {
   background: var(--bg);
   color: var(--text);
   font: var(--size-text)/1.5 var(--font);
-  /* Room for the fixed menu, plus the iPhone home bar where the browser reports it. */
-  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 4px);
+  padding-bottom: calc(var(--menu-stays) + 4px);
 }
 
 b, strong { font-weight: 600; }
@@ -171,7 +173,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .topbar-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 /* The last thing in the bar: who is logged in, or the way to log in. */
 .topbar-end { gap: 8px; margin-left: auto; }
-.text-button.topbar-end { padding: 0 10px; }
 .topbar-logo { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--brand-blue); color: var(--brand-yellow); }
 .topbar-logo .bolt { filter: drop-shadow(1px 0 0 var(--accent-text)) drop-shadow(-1px 0 0 var(--accent-text)) drop-shadow(0 1px 0 var(--accent-text)) drop-shadow(0 -1px 0 var(--accent-text)); }
 @media (max-height: 500px) {
@@ -187,7 +188,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 
 /* A band's photo (HqPhoto), or its HQ's first letter. */
 .hq-photo { flex: none; display: block; overflow: hidden; border-radius: var(--radius-small); background: var(--raised); }
-.hq-photo.round { border-radius: 50%; }
+.hq-photo.round { border-radius: 50%; background: var(--brand-blue); }
 .hq-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hq-tile { flex: none; display: flex; align-items: center; justify-content: center; background: var(--brand-blue); color: var(--accent-text); font-weight: 600; line-height: 1; }
 /* The whole photo over its own blurred copy, both drawn from the background. */
@@ -211,7 +212,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .icon-link { gap: 8px; }
 
 /* Welcomes someone to the HQ they just joined (JoinedNote). In the page's flow, never floating. */
-.joined-note { margin: 0; padding: 12px var(--topbar-side); border-bottom: 1px solid var(--border); background: var(--raised); font-weight: 500; overflow-wrap: anywhere; }
+.joined-note { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--raised); font-weight: 500; overflow-wrap: anywhere; }
 .joined-note:empty { display: none; }
 @media print { .joined-note { display: none; } }
 
@@ -263,7 +264,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px var(--topbar-side);
+  padding: 8px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--raised);
 }
@@ -303,6 +304,8 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-small); background: none; color: var(--accent-ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
 @media (hover: hover) { .text-button:not(:disabled):hover { text-decoration: underline; } }
 .text-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.text-button.topbar-end { padding: 0 10px; border-radius: var(--radius-button); }
+@media (hover: hover) { .text-button.topbar-end:not(:disabled):hover { background: var(--raised); text-decoration: none; } }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 form > .row, .playlist-import > .row, .playlist-panel > .row { margin-top: 12px; }
@@ -474,22 +477,21 @@ button.list-row:not(:disabled) { cursor: pointer; }
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-height: var(--tabbar-h);
+  min-height: calc(var(--menu-h) - 1px);
   color: var(--muted);
   font-size: var(--size-tiny);
   font-weight: 500;
-  line-height: 1.2;
   text-decoration: none;
 }
 .nav-icon { display: flex; align-items: center; justify-content: center; width: 52px; height: 28px; border-radius: var(--radius-medium); }
-.bottom-nav a.active { color: var(--text); }
-.bottom-nav a.active .nav-icon { background: var(--accent); color: var(--accent-text); }
+.bottom-nav a[aria-current] { color: var(--text); }
+.bottom-nav a[aria-current] .nav-icon { background: var(--accent); color: var(--accent-text); }
 .nav-long { display: none; }
 
 @media (min-width: 900px) {
-  :root { --topbar-h: 64px; --topbar-side: 28px; --size-title: 40px; }
-  html { --menu-stays: 0px; }
+  :root { --topbar-h: 64px; --topbar-side: 28px; --menu-stays: 0px; --size-title: 40px; }
   body { padding-bottom: 0; }
+  .access-bar, .joined-note { padding-inline: var(--topbar-side); }
   .hq-button { --photo: 42px; flex: 0 1 auto; max-width: 340px; font-size: var(--size-subheading); }
   .bottom-nav {
     position: static;
@@ -513,7 +515,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
   }
   .nav-icon { width: auto; height: auto; }
   @media (hover: hover) { .bottom-nav a:hover { background: var(--raised); } }
-  .bottom-nav a.active { background: var(--accent); color: var(--accent-text); }
+  .bottom-nav a[aria-current] { background: var(--accent); color: var(--accent-text); }
   .bottom-nav + .topbar-end { margin-left: 0; }
   .nav-short { display: none; }
   .nav-long { display: inline; }
@@ -603,6 +605,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .bottom-sheet h2.choice b { font-size: var(--size-heading); font-weight: 600; line-height: 1.2; }
 /* The switcher's photos are its only circles. */
 .hq-list .choice-icon { width: auto; height: auto; background: none; }
+.hq-list .choice .icon { width: 20px; height: 20px; }
 @media (min-width: 900px) {
   .bottom-sheet { inset: 0; width: 460px; height: fit-content; margin: auto; padding: 22px; border-radius: var(--radius-sheet-wide); }
   /* The switcher opens under the HQ's name. */
@@ -1348,12 +1351,12 @@ body.stage { padding-bottom: 0; }
 .tool-btn[aria-expanded="true"], .tool-btn[aria-pressed="true"]:not(.tool-yellow) { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
 
 /* Floating song bar: above the menu, opened from a gig. */
-.song-page.has-song-bar { padding-bottom: var(--floats); }
+.song-page.has-song-bar { padding-bottom: var(--floats-h); }
 .song-bar {
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px);
+  bottom: calc(var(--menu-stays) + 12px);
   z-index: 15;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -1528,7 +1531,7 @@ body.stage { padding-bottom: 0; }
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px);
+  bottom: calc(var(--menu-stays) + 12px);
   z-index: 15;
   box-shadow: var(--shadow-float);
 }
@@ -1568,15 +1571,15 @@ body.stage { padding-bottom: 0; }
 .audio-card-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
 .audio-card-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
 /* Room for the card at its tallest: on Android the volume has a line of its own. */
-body.has-player main.page { padding-bottom: var(--floats); }
+body.has-player main.page { padding-bottom: var(--floats-h); }
 /* On a song opened from a gig the card sits just above the song bar (64px tall), so neither covers the other. */
-.has-song-bar ~ .now-playing { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px + 74px); }
+.has-song-bar ~ .now-playing { bottom: calc(var(--menu-stays) + 12px + var(--song-bar-h)); }
 body.stage .now-playing { display: none; }
 @media (min-width: 900px) {
   .track-more-btn { display: none; }
   .track-menu, .track-menu.open { display: flex; flex-basis: auto; padding: 0; gap: 8px; }
   .now-playing { left: 50%; right: auto; width: min(640px, 92vw); transform: translateX(-50%); bottom: 16px; }
-  .has-song-bar ~ .now-playing { bottom: calc(16px + 74px); }
+  .has-song-bar ~ .now-playing { bottom: calc(16px + var(--song-bar-h)); }
 }
 @media (max-width: 899px) { .tracks-page h1 { font-size: 24px; } }
 /* The button goes under the heading only where it doesn't fit beside it, even with the heading on two lines. */
@@ -1654,8 +1657,12 @@ button.cal-item { cursor: pointer; }
 
 /* The last lines can be scrolled clear of what .cal-status says, and that lies above Now playing. */
 .calendar-page.page { --from-end: 16px; max-width: 1160px; padding-bottom: calc(var(--from-end) + 80px); }
-body.has-player main.page.calendar-page { --from-end: var(--floats); padding-bottom: calc(var(--from-end) + 80px); }
+body.has-player main.page.calendar-page { --from-end: var(--floats-h); padding-bottom: calc(var(--from-end) + 80px); }
 .calendar-page h1:focus { outline: none; }
+/* On a phone the month's name and its buttons are a second row. */
+@media (max-width: 599px) { :root:has(.cal-month) { --cal-tools-h: 116px; } }
+:root:has(.cal-tools) { --under-topbar-h: var(--cal-tools-h); }
+:root:has(.cal-list) { --under-topbar-h: calc(var(--cal-tools-h) + var(--cal-month-h)); }
 .cal-tools { position: sticky; top: var(--topbar-stays); z-index: 3; margin: 4px -16px 0; padding: 6px 16px; background: var(--bg); }
 .cal-switch { margin: 0; }
 .cal-nav { display: flex; align-items: center; gap: 4px; margin: 6px 0 0; }
@@ -1668,7 +1675,7 @@ body.has-player main.page.calendar-page { --from-end: var(--floats); padding-bot
 .cal-weeks {
   --head: 262px;
   --least: 108px;
-  grid-auto-rows: minmax(var(--least), max(var(--least), calc((100svh - var(--head) - var(--tabbar-h)) / var(--rows))));
+  grid-auto-rows: minmax(var(--least), max(var(--least), calc((100svh - var(--head) - var(--menu-stays)) / var(--rows))));
   border-top: 1px solid var(--border);
   border-left: 1px solid var(--border);
 }
@@ -1705,7 +1712,7 @@ button.cal-day { cursor: pointer; }
   .cal-more { font-size: var(--size-tiny); line-height: 17px; letter-spacing: 0; }
 }
 @media (min-width: 900px) {
-  .cal-weeks { --head: 240px; --least: 108px; --tabbar-h: 0px; }
+  .cal-weeks { --head: 240px; --least: 108px; }
   .cal-weeks:has(.cal-more) { --least: 124px; }
   .cal-bar { flex-wrap: nowrap; }
   .cal-bar-time { flex: none; }
@@ -1713,7 +1720,7 @@ button.cal-day { cursor: pointer; }
 }
 
 .cal-list { padding-top: 6px; }
-.cal-months h2 { position: sticky; top: calc(var(--topbar-stays) + 66px); z-index: 2; margin: 0; padding: 10px 0 8px; background: var(--bg); font-size: var(--size-subheading); font-weight: 600; }
+.cal-months h2 { position: sticky; top: calc(var(--topbar-stays) + var(--cal-tools-h)); z-index: 2; margin: 0; padding: 10px 0 8px; background: var(--bg); font-size: var(--size-subheading); font-weight: 600; }
 .cal-list-day { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .cal-list-items { grid-column: 2; align-self: center; min-width: 0; }
 .cal-list-items > p { margin: 0; }
@@ -1726,13 +1733,13 @@ button.cal-day { cursor: pointer; }
   .cal-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
 }
 @media (max-height: 500px) {
-  :root:has(.cal-tools) { --under-topbar: 0px; }
-  :root:has(.cal-list) { --under-topbar: 46px; }
+  :root:has(.cal-tools) { --under-topbar-h: 0px; }
+  :root:has(.cal-list) { --under-topbar-h: var(--cal-month-h); }
   .cal-tools { position: static; }
   .cal-months h2 { top: 0; }
 }
-/* The bar about access already stays under the top bar. */
-:root:has(.access-bar) { --under-topbar: 100px; }
+/* The bar about access already stays under the top bar: room for a band's longest name on a 320px screen. */
+:root:has(.access-bar) { --under-topbar-h: 128px; }
 body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 
 .cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0 0; }
@@ -1748,8 +1755,7 @@ body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 .cal-notes { white-space: pre-line; }
 .cal-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cal-status { margin: 0; }
-.cal-status:not(:empty) { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + var(--from-end)); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--text); color: var(--bg); overflow-wrap: anywhere; pointer-events: none; }
-@media (min-width: 900px) { .cal-status:not(:empty) { bottom: var(--from-end); } }
+.cal-status:not(:empty) { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--menu-stays) + var(--from-end)); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--text); color: var(--bg); overflow-wrap: anywhere; pointer-events: none; }
 @media print { .cal-status { display: none; } }
 
 /* The event form. The bar at its left has the colour of the chosen category. */

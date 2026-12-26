@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ROLE_NAMES, type HqSummary, type Me } from "../../shared/hq";
@@ -29,12 +29,14 @@ function LoggedOutLink() {
 }
 
 /** `under`: where the pages opened from this one are, if not under its own address. */
-function MenuLink({ to, under = to, icon, children }: { to: string; under?: string; icon: ReactNode; children: ReactNode }) {
+function MenuLink({ to, under = to, Icon, children }: { to: string; under?: string; Icon: ComponentType<{ size?: number }>; children: ReactNode }) {
   const { pathname } = useLocation();
   const open = pathname === to || pathname.startsWith(`${under}/`);
   return (
-    <Link to={to} className={open ? "active" : undefined} aria-current={open ? "page" : undefined}>
-      <span className="nav-icon">{icon}</span>
+    <Link to={to} aria-current={open ? "page" : undefined}>
+      <span className="nav-icon">
+        <Icon size={21} />
+      </span>
       {children}
     </Link>
   );
@@ -44,20 +46,20 @@ function MenuLink({ to, under = to, icon, children }: { to: string; under?: stri
 function MainMenu() {
   return (
     <nav className="bottom-nav" aria-label="Main">
-      <MenuLink to="/" under="/gigs" icon={<TicketIcon size={21} />}>
+      <MenuLink to="/" under="/gigs" Icon={TicketIcon}>
         <span>Gigs</span>
       </MenuLink>
-      <MenuLink to="/calendar" icon={<CalendarIcon size={21} />}>
+      <MenuLink to="/calendar" Icon={CalendarIcon}>
         <span>Calendar</span>
       </MenuLink>
-      <MenuLink to="/songs" icon={<NoteIcon size={21} />}>
+      <MenuLink to="/songs" Icon={NoteIcon}>
         <span>Songs</span>
       </MenuLink>
-      <MenuLink to="/tracks" icon={<DiscIcon size={21} />}>
+      <MenuLink to="/tracks" Icon={DiscIcon}>
         <span className="nav-short">Originals</span>
         <span className="nav-long">Original Songs</span>
       </MenuLink>
-      <MenuLink to="/tools" icon={<SlidersIcon size={21} />}>
+      <MenuLink to="/tools" Icon={SlidersIcon}>
         <span>Tools</span>
       </MenuLink>
     </nav>
@@ -78,14 +80,14 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
               <b>{hq.name}</b>
               <small>{hq.deleted ? "Deleted" : ROLE_NAMES[hq.role]}</small>
             </span>
-            {hq.id === open.id && <CheckIcon size={20} />}
+            {hq.id === open.id && <CheckIcon />}
           </button>
         ))}
       </div>
       <div className="choice-list">
-        <ChoiceLink to="/hq/new" icon={<PlusIcon size={20} />} title="Create an HQ" onClick={onClose} />
-        <ChoiceLink to="/join" icon={<KeyIcon size={20} />} title="Join with a code" onClick={onClose} />
-        <ChoiceLink to="/hq" icon={<PeopleIcon size={20} />} title="Members and invite" line={open.name} onClick={onClose} />
+        <ChoiceLink to="/hq/new" icon={<PlusIcon />} title="Create an HQ" onClick={onClose} />
+        <ChoiceLink to="/join" icon={<KeyIcon />} title="Join with a code" onClick={onClose} />
+        <ChoiceLink to="/hq" icon={<PeopleIcon />} title="Members and invite" line={open.name} onClick={onClose} />
       </div>
     </BottomSheet>
   );
@@ -142,7 +144,7 @@ export default function TopBar() {
       ) : (
         <div className="topbar-brand">
           <span className="topbar-logo" role="img" aria-label="Stereobloc">
-            <BoltIcon size={34} />
+            <BoltIcon size={36} />
           </span>
           <span>{SITE_NAME}</span>
         </div>

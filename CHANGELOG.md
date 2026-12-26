@@ -6,9 +6,9 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
-- **The bar at the top has its new shape and stays in sight while a page scrolls.** It shows the HQ's photo as a circle, its name, and the account button. On a phone held sideways, or any screen as low as that, it scrolls away with the page, since there is little room.
+- **The bar at the top has its new shape and stays in sight while a page scrolls.** It shows the band cover photo as a circle, its name, and the account button. On a phone held sideways, or any screen as low as that, it scrolls away with the page, since there is little room.
 - **The menu has its new look.** The page that's open is marked yellow on a phone too, and Gigs stays marked while you're on a gig's page. On a computer the menu has icons and sits at the right, beside the account button.
-- **Without an HQ open, the bar shows the bolt**, and Log in at the top of Tools is a yellow button, beside Tools' own.
+- **Without an HQ open, the bar shows the bolt**, and Log in at the top of a page that needs no login, such as Tools, is a yellow button.
 
 ## Unreleased: A new look, part 3
 
@@ -23,7 +23,7 @@ What's new on Stereo Set, newest first.
 ### Changed
 
 - **Buttons, boxes to type in, lists and messages have their new shapes on every page.** Buttons are round-ended and tall enough for a thumb, lists are rows in one white card, and each message has a sign beside its words.
-- **One yellow button a screen**, for the main thing to do there. Only Tools has two on a computer, where the tuner and the metronome are side by side. The play buttons of a recording that is playing are yellow too.
+- **One yellow button a screen**, for the main thing to do there. Tools has more: on a computer the tuner and the metronome are side by side, and without a login Log in is at the top. The play buttons of a recording that is playing are yellow too.
 - **A song whose key isn't known shows `?`** in every list, in Songs too.
 - **The recording that's playing says "Now playing"** in its row on Original Songs.
 - **Cancel invite is a plain button now**, not a red one.
