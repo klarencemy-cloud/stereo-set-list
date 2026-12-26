@@ -45,16 +45,22 @@ describe("room under a page while a band recording plays", () => {
   const phone = "(max-width: 599px)";
   const card = 2 + 2 * 10 + px(styleOf(".audio-card-close").height) + px(styleOf(".audio-card").gap)
     + px(styleOf(".audio-card-toggle").height) + px(styleOf(".audio-card-row", phone)["row-gap"]) + px(styleOf(".audio-card-seek").height);
-  const tabBar = px(styleOf(":root")["--tabbar-h"]);
-  /** Under every page already: the tab bar and 4px. */
-  const under = tabBar + 4;
+  const menu = px(styleOf(":root")["--tabbar-h"]);
+  /** Under every page already: the menu and 4px. */
+  const under = menu + 4;
+  /** The room at a page's end is a variable, which what the keyboard moves to keeps clear of too. */
+  const roomWhere = (what: string) => px(styleOf(`:root:has(${what})`)["--floats"]);
+
+  it("is what the pages have at their end", () => {
+    for (const page of ["body.has-player main.page", ".song-page.has-song-bar"]) expect(styleOf(page)["padding-bottom"]).toBe("var(--floats)");
+  });
 
   it("clears the card on any page", () => {
-    expect(under + px(styleOf("body.has-player main.page")["padding-bottom"])).toBeGreaterThanOrEqual(tabBar + 12 + card);
+    expect(under + roomWhere(".has-player")).toBeGreaterThanOrEqual(menu + 12 + card);
   });
 
   it("clears the card where it sits above a gig's song bar", () => {
-    expect(under + px(styleOf("body.has-player main.page.has-song-bar")["padding-bottom"])).toBeGreaterThanOrEqual(tabBar + 12 + 74 + card);
+    expect(under + roomWhere(".has-player .has-song-bar")).toBeGreaterThanOrEqual(menu + 12 + 74 + card);
   });
 });
 
