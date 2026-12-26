@@ -10,7 +10,7 @@ type Props = {
       /** From 0 (empty) to 1 (full), for a ring that fills up. */
       progress?: number;
     }
-  /** In something a screen reader skips, such as Scene, it says nothing. */
+  /** Only to look at: a screen reader skips it, with what is drawn inside. */
   | { label?: undefined; progress?: undefined }
 );
 
@@ -18,7 +18,7 @@ type Props = {
 export default function Ring({ label, progress, children }: Props) {
   if (progress === undefined) {
     return (
-      <div className="ring" role={label && "img"} aria-label={label}>
+      <div className="ring" role={label && "img"} aria-label={label} aria-hidden={label ? undefined : true}>
         <svg viewBox="38 38 438 438" aria-hidden="true" focusable="false">
           <path className="ring-line" strokeWidth="32" d="M226 60A200 200 0 0 0 176 440M357 85A200 200 0 0 1 220 456" />
         </svg>
