@@ -119,7 +119,7 @@ _Avoid_: Gig note, song note
 
 **Stage tools**:
 Stage's settings, together: lyrics and chords, columns, text size, Colours and Save. A phone opens them with a button of that name, above the bar that is always there (the slide counter, Notes and Exit); a wide screen has room for them in the bar itself.
-_Avoid_: Toolbar, drawer, stage settings
+_Avoid_: Toolbar, drawer
 
 **Stage background**:
 White or black behind the slides. Chosen in the Colours panel as Auto, White or Black: Auto follows the phone's light or dark mode, switching the moment the phone does; White and Black never change by themselves.
