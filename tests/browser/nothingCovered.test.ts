@@ -221,6 +221,30 @@ describe("the frame of the site", () => {
   });
 });
 
+/** Holds back a band's photo until it is told, by `answer`, whether the photo comes. `hold` does the same for the next time. */
+async function holdPhoto() {
+  let tell = (_comes: boolean) => {};
+  let comes: Promise<boolean>;
+  const hold = () => void (comes = new Promise((done) => (tell = done)));
+  hold();
+  await page.setCacheEnabled(false);
+  await page.setRequestInterception(true);
+  page.on("request", async (request) => {
+    if (!/\/(photo|covers\/\w+)$/.test(request.url()) || (await comes)) await request.continue();
+    else await request.abort();
+  });
+  return { hold, answer: (comes: boolean) => tell(comes) };
+}
+
+/** The whole photo is what the banner draws over its blurred copy: how it fits it in there, and where. */
+const wholePhoto = () =>
+  page.$eval(".hq-banner", (banner) => {
+    const { display, backgroundSize, top, bottom } = getComputedStyle(banner, "::after");
+    if (display === "none") return null;
+    const box = banner.getBoundingClientRect();
+    return { size: backgroundSize, top: box.top + parseFloat(top), bottom: box.bottom - parseFloat(bottom) };
+  });
+
 describe("the scene of a page about logging in or joining", () => {
   /** Where the scene and what is beside or under it are, in whole pixels. `under`: how far down the top bar goes. */
   const places = () =>
@@ -351,18 +375,8 @@ describe("the scene of a page about logging in or joining", () => {
         const { left, top, width, height } = document.querySelector(".scene")!.getBoundingClientRect();
         return document.elementFromPoint(left + width / 2, top + height / 2)!.closest(".hq-banner, .ring-in")?.classList[0];
       });
-    /** The photo's answer is held back until it is told whether the photo comes. */
-    let answer = (_comes: boolean) => {};
-    let comes: Promise<boolean>;
-    const hold = () => void (comes = new Promise((done) => (answer = done)));
-    hold();
     await page.setViewport({ width, height });
-    await page.setCacheEnabled(false);
-    await page.setRequestInterception(true);
-    page.on("request", async (request) => {
-      if (!request.url().endsWith("/photo") || (await comes)) await request.continue();
-      else await request.abort();
-    });
+    const photo = await holdPhoto();
     const asked = async () => {
       await page.waitForSelector(".scene .hq-banner img");
       await settled(page);
@@ -372,17 +386,13 @@ describe("the scene of a page about logging in or joining", () => {
     await asked();
     expect(await middle(), "while the photo is on its way").toBe("ring-in");
 
-    answer(true);
+    photo.answer(true);
     await page.waitForSelector(".scene .ring-in", { hidden: true });
     expect(await middle()).toBe("hq-banner");
     const scene = await rect(".scene");
     expect(await rect(".scene .hq-banner")).toEqual(scene);
     // The whole photo is what the banner draws over its blurred copy. On a phone it ends where the form begins.
-    const whole = await page.$eval(".scene .hq-banner", (banner) => {
-      const { backgroundSize, top, bottom } = getComputedStyle(banner, "::after");
-      const box = banner.getBoundingClientRect();
-      return { size: backgroundSize, top: box.top + parseFloat(top), bottom: box.bottom - parseFloat(bottom) };
-    });
+    const whole = await wholePhoto();
     const form = await rect(".scene-form");
     expect(whole).toEqual({ size: "contain", top: scene.top, bottom: width < 900 ? form.top : scene.bottom });
     // On a phone the form's round top lies over the blurred copy.
@@ -395,11 +405,11 @@ describe("the scene of a page about logging in or joining", () => {
       ).toBe(true);
     }
 
-    hold();
+    photo.hold();
     await page.reload({ waitUntil: "domcontentloaded" });
     await asked();
     expect(await middle(), "while the photo is on its way").toBe("ring-in");
-    answer(false);
+    photo.answer(false);
     await page.waitForSelector(".scene .hq-tile");
     await settled(page);
     expect(await middle(), "without the photo").toBe("ring-in");
@@ -427,6 +437,106 @@ describe("the scene of a page about logging in or joining", () => {
       expect(form.right, `${width} px`).toBeLessThanOrEqual(scene.left);
       expect(await sideways(), `${width} px`).toBe(0);
     }
+  });
+});
+
+describe("the HQ page", () => {
+  const openHq = async (width: number, height = 800) => {
+    const me = { ...PERSON, hqs: [{ ...PERSON.hqs[0], role: "owner" as const, cover: "wide" }] };
+    app.answerMe(me);
+    await logIn(page, me);
+    await page.setViewport({ width, height });
+    await page.goto(`${app.url}/hq`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".member");
+    await settled(page);
+  };
+  const boxes = (selector: string) => page.$$eval(selector, (all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+  const LEFT = [".hq-banner", ".hq-head h1", ".hq-photo-buttons", ".invite"];
+  const RIGHT = [".hq-columns section:not(.invite)"];
+
+  it.each([360, 899])("has everything under each other at %i px wide: photo, name, photo buttons, invite, members and This HQ", async (width) => {
+    await openHq(width);
+    const parts = (await Promise.all([...LEFT, ...RIGHT].map(boxes))).flat();
+    expect(parts).toHaveLength(6);
+    for (const [i, part] of parts.slice(1).entries()) expect(part.top).toBeGreaterThanOrEqual(parts[i].bottom);
+    expect(await sideways()).toBe(0);
+  });
+
+  it.each([900, 1280])("has the invite under the name, and the members beside them, at %i px wide", async (width) => {
+    await openHq(width);
+    const [photo, name, photoButtons, invite] = (await Promise.all(LEFT.map(boxes))).flat();
+    const [members, thisHq] = await boxes(RIGHT[0]);
+    expect(name.top).toBeGreaterThanOrEqual(photo.bottom);
+    expect(photoButtons.top).toBeGreaterThanOrEqual(photo.bottom);
+    expect(invite.top).toBeGreaterThanOrEqual(Math.max(name.bottom, photoButtons.bottom));
+    expect(members.top).toBe(photo.top);
+    expect(members.left).toBeGreaterThan(photo.right);
+    expect(thisHq.left).toBe(members.left);
+    expect(thisHq.top).toBeGreaterThanOrEqual(members.bottom);
+    expect(await sideways()).toBe(0);
+  });
+
+  it.each([
+    { width: 390, where: "under both the link and the code" },
+    { width: 1280, where: "each beside what it copies" },
+  ])("has Copy link and Copy code $where at $width px wide, and the keyboard goes along the invite's buttons as they are seen", async ({ width }) => {
+    await openHq(width);
+    const [link, code] = await boxes(".invite-link, .invite-code");
+    const [copyLink, copyCode] = await boxes(".invite-copy .btn");
+    if (width < 900) {
+      expect(copyLink.top).toBeGreaterThanOrEqual(code.bottom);
+      expect(copyCode.top).toBe(copyLink.top);
+    } else {
+      for (const [button, what] of [[copyLink, link], [copyCode, code]]) {
+        expect(button.left).toBeGreaterThanOrEqual(what.right);
+        expect([button.top, button.bottom]).toEqual([what.top, what.bottom]);
+      }
+    }
+    await page.focus(".invite .btn");
+    const reached = [];
+    for (let i = 0; i < 4; i++) {
+      if (i) await page.keyboard.press("Tab");
+      reached.push(await page.evaluate(() => {
+        const { left, top } = document.activeElement!.getBoundingClientRect();
+        return { name: document.activeElement!.textContent, left, top: top + scrollY };
+      }));
+    }
+    expect(reached.map(({ name }) => name)).toEqual(["Copy link", "Copy code", "New invite", "Cancel invite"]);
+    expect([...reached].sort((a, b) => a.top - b.top || a.left - b.left)).toEqual(reached);
+  });
+
+  it.each([390, 1280])("selects all of the link or the code when copying is blocked (%i px)", async (width) => {
+    await page.evaluateOnNewDocument(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
+    await openHq(width);
+    for (const [what, text] of [["link", `${app.url}/join/${INVITE_CODE}`], ["code", INVITE_CODE]]) {
+      await press(button(`Copy ${what}`));
+      await page.waitForSelector(`::-p-text(The ${what} is selected)`);
+      expect(await page.evaluate(() => getSelection()!.toString())).toBe(text);
+    }
+  });
+
+  it.each([390, 1280])("shows the band's whole photo once it has loaded, and the letter until then or without it (%i px)", async (width) => {
+    const letter = () =>
+      page.evaluate(() => {
+        const { left, top, width, height } = document.querySelector(".hq-banner")!.getBoundingClientRect();
+        return document.elementFromPoint(left + width / 2, top + height / 2)!.matches(".hq-tile");
+      });
+    const photo = await holdPhoto();
+    await openHq(width);
+    expect(await letter(), "while the photo is on its way").toBe(true);
+    expect(await wholePhoto()).toBeNull();
+
+    photo.answer(true);
+    await page.waitForSelector(".hq-banner .hq-tile", { hidden: true });
+    const [{ top, bottom }] = await boxes(".hq-banner");
+    expect(await wholePhoto()).toEqual({ size: "contain", top, bottom });
+
+    photo.hold();
+    await openHq(width);
+    photo.answer(false);
+    await page.waitForSelector(".hq-banner img", { hidden: true });
+    expect(await page.$(".hq-banner img")).toBeNull();
+    expect(await letter(), "without the photo").toBe(true);
   });
 });
 

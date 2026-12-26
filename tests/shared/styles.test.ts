@@ -118,6 +118,13 @@ describe("colours", () => {
       expect(contrast(shown(color), shown(background))).toBeGreaterThanOrEqual(4.5);
     });
 
+    it.each([".note.bad", ".note.good"])("%s on the band's blue is the one of a light page, which can be read (4.5:1)", (selector) => {
+      const { background, color } = styleOf(selector);
+      const onBlue = [background, color].map((value) => valueOf(value, { ...vars, ...styleOf(".deep") }));
+      expect(onBlue).toEqual([background, color].map((value) => valueOf(value, styleOf(":root"))));
+      expect(contrast(onBlue[0], onBlue[1])).toBeGreaterThanOrEqual(4.5);
+    });
+
     it("a button in a note about what went wrong isn't in the note's red", () => {
       expect(contrast(shown(styleOf(".note.bad .btn").color), of("--surface"))).toBeGreaterThanOrEqual(4.5);
       expect(shown(styleOf(".note.bad .btn").color)).not.toBe(of("--error"));

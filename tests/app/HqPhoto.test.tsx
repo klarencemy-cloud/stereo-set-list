@@ -51,6 +51,15 @@ it("a banner draws its photo from the same address, quoted", () => {
   expect(document.querySelector<HTMLElement>(".hq-banner")?.style.backgroundImage ?? "").toBe("");
 });
 
+it("a banner shows the letter until its photo is there, and again until another one is", () => {
+  const { rerender } = render(<HqPhoto hq={{ name: "Stereobloc HQ", cover: ID }} shape="banner" />);
+  expect(document.body.textContent).toBe("S");
+  fireEvent.load(image()!);
+  expect(document.body.textContent).toBe("");
+  rerender(<HqPhoto hq={{ name: "Stereobloc HQ", cover: "c2" }} shape="banner" />);
+  expect(document.body.textContent).toBe("S");
+});
+
 it("a name is only ever text", () => {
   render(<HqPhoto hq={{ name: "<img src=x>", cover: "" }} shape="round" />);
   expect(document.body.textContent).toBe("I");
