@@ -6,7 +6,7 @@ import { defineWorkspace } from "vitest/config";
 export default defineWorkspace([
   {
     extends: "./vite.config.ts",
-    test: { name: "app", environment: "jsdom", include: ["tests/app/**/*.test.{ts,tsx}"] },
+    test: { name: "app", environment: "jsdom", setupFiles: ["tests/app/setup.ts"], include: ["tests/app/**/*.test.{ts,tsx}"] },
   },
   {
     extends: "./vite.config.ts",

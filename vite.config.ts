@@ -20,6 +20,5 @@ export default defineConfig({
   // Shared by both sets of tests; vitest.workspace.ts says which run in jsdom and which in Node.
   test: {
     globals: true,
-    setupFiles: ["tests/app/setup.ts"],
   },
 });

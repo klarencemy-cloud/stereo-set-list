@@ -316,6 +316,8 @@ describe("serveTrackAudio", () => {
   }
 
   const bytesOf = async (res: Response) => new Uint8Array(await res.arrayBuffer());
+  /** toEqual goes through millions of bytes one by one, which took 16 seconds. */
+  const sameBytes = (a: Uint8Array, b: Uint8Array) => Buffer.compare(a, b) === 0;
 
   it("first play: asks the network for exactly what the player asked, and saves each whole piece", async () => {
     const { store, load, serve } = setup();
@@ -345,11 +347,11 @@ describe("serveTrackAudio", () => {
     expect(res.headers.get("Content-Length")).toBe(String(P - 100));
     expect(res.headers.get("Content-Type")).toBe("audio/mpeg");
     expect(res.headers.get("ETag")).toBe('"t1"');
-    expect(await bytesOf(res)).toEqual(fileBytes(100, P - 1));
+    expect(sameBytes(await bytesOf(res), fileBytes(100, P - 1))).toBe(true);
 
     const probe = await serve("bytes=0-1");
     expect(probe.headers.get("Content-Range")).toBe(`bytes 0-1/${SIZE}`);
-    expect(await bytesOf(probe)).toEqual(fileBytes(0, 1));
+    expect(sameBytes(await bytesOf(probe), fileBytes(0, 1))).toBe(true);
     expect(load).not.toHaveBeenCalled();
   });
 

@@ -52,7 +52,13 @@ The live site runs on **Supabase** since 2026-12-19: project `stereo-set-list` (
 
 ## Testing
 
-Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app/setup.ts`); everything else runs in node, except `tests/browser/` (`npm run check:covered`), which drives a real Chrome because jsdom lays nothing out. Server tests use `memoryKV()` rather than mocking Blobs. `RUN_SUPABASE_TESTS=1` runs the KV contract against the real Supabase project (see Commands); otherwise that test is skipped.
+Vitest with `globals: true`. `tests/app/**` run under jsdom (setup in `tests/app/setup.ts`, whose `quickReload.ts` keeps `vi.resetModules` fast); everything else runs in node, except `tests/browser/` (`npm run check:covered`), which drives a real Chrome because jsdom lays nothing out. Server tests use `memoryKV()` rather than mocking Blobs. `RUN_SUPABASE_TESTS=1` runs the KV contract against the real Supabase project (see Commands); otherwise that test is skipped.
+
+Run only what tells you something new:
+
+- While building, run the test files of what you're changing (`npx vitest run <files>`), not the whole suite. For a Chrome check, the same: `npm run check:covered -- --project light <file>`.
+- Once the work is done, just before the PR: `npm test` and `npm run build` once, and all of `npm run check:covered` once if the change is one it is for (see Commands). After a fix from there or from a review, run again what failed and what the fix touches. CI runs everything on every PR.
+- Don't start a full run while another agent's is going on this computer (4 cores): both get slower, and tests can time out.
 
 ## Conventions (learned from past bugs)
 
