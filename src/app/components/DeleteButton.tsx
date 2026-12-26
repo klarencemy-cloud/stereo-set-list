@@ -19,7 +19,7 @@ export default function DeleteButton({ className, label, what, deleting, blocked
     <button
       type="button"
       className={className}
-      aria-disabled={blocked}
+      aria-disabled={blocked || undefined}
       aria-label={what && `${deleting ? "Deleting" : label} ${what}`}
       onClick={() => blocked || onAsk()}
     >

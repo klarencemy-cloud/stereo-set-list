@@ -391,9 +391,9 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 .field .input { margin-top: 6px; font-weight: 400; }
 .field small { display: block; margin-top: 6px; color: var(--muted); font-size: var(--size-small); font-weight: 400; line-height: 1.4; }
 
-/* Whatever is switched off fades ("Add photo" is a label). As strong as two classes, so a class's own cursor or look
-   doesn't win over it. */
-:is(button:disabled, button[aria-disabled="true"], .file-btn.disabled) { opacity: 0.5; cursor: not-allowed; }
+/* Whatever is switched off fades ("Add photo" is a label). As strong as two classes, to win over rules such as
+   .tool-group button. */
+:is(button:disabled, button[aria-disabled="true"], .file-btn.disabled) { opacity: 0.45; cursor: default; }
 
 .sheet-input { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 
@@ -874,7 +874,7 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
   touch-action: none;
   cursor: grab;
 }
-.drag-handle:active { cursor: grabbing; }
+.drag-handle:active:not(:disabled) { cursor: grabbing; }
 
 /* Stage mode: nothing but the song */
 body.stage .topbar, body.stage .bottom-nav, body.stage .access-bar, body.stage .joined-note { display: none; }
@@ -1391,8 +1391,8 @@ body.stage { padding-bottom: 0; }
   font-weight: 500;
   text-align: left;
   justify-content: flex-start;
-  cursor: pointer;
 }
+.action { cursor: pointer; }
 @media (hover: hover) { .action:not(:disabled, [aria-disabled="true"]):hover, .gig-actions .cover-buttons .btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--raised); } }
 .action:focus-visible, .gig-actions .cover-buttons .btn:focus-visible { outline-offset: -3px; }
 .gig-actions.bottom-sheet > .menu-cancel { margin-top: 6px; }
@@ -1640,8 +1640,6 @@ body.stage { padding-bottom: 0; }
   color: var(--text);
   cursor: pointer;
 }
-/* Disabled only while its recording loads, which isn't switched off. */
-.track-play:disabled { opacity: 1; cursor: progress; }
 .track-title { min-width: 0; overflow-wrap: anywhere; }
 .track-card small { display: block; color: var(--muted); font-size: var(--size-note); }
 .track-card > .icon-btn { color: var(--muted); }
@@ -1962,8 +1960,6 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 }
 
 .category-head { flex-wrap: wrap; }
-/* Without internet the rows are still there to read: only the pencil goes. */
-.category-row:disabled { opacity: 1; cursor: default; }
 .category-row:disabled > .icon { visibility: hidden; }
 .category-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .category-name b, .category-name small { display: block; }
