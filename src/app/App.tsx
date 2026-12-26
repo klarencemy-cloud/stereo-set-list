@@ -139,8 +139,8 @@ export function AppRoutes() {
 export default function App() {
   // A data router (rather than <BrowserRouter>) so pages can warn before being left (useBlocker).
   // ScrollRestoration opens a new page at the top, and Back where that page was left.
-  const [router] = useState(() =>
-    createBrowserRouter([
+  const [router] = useState(() => {
+    const router = createBrowserRouter([
       {
         path: "*",
         element: (
@@ -151,7 +151,12 @@ export default function App() {
           </>
         ),
       },
-    ]),
-  );
+    ]);
+    // Once, when ScrollRestoration starts, the router looks up where the first page was left before. RouterProvider doesn't
+    // hear it yet, so the page went there at the next change instead: when a form asked about leaving. Now it has looked
+    // before anything is there to find. Pages opened after that, and Back, look for their own place.
+    router.enableScrollRestoration({}, () => 0)();
+    return router;
+  });
   return <RouterProvider router={router} />;
 }
