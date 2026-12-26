@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { button, openRehearsal, openToday, setMotion, settled } from "./chrome";
 import { app, badButtons, barStays, editSetlist, hiddenFromKeyboard, LAST_RECORDING, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
-import { PERSON, UNBROKEN_NAME } from "./server";
+import { INVITE_CODE, PERSON, UNBROKEN_NAME } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
 // opens the built app in the Chrome on this computer. It has happened three times: the next song's title over the Speed
@@ -276,6 +276,8 @@ describe("the scene of a page about logging in", () => {
   it.each<{ what: string; path: Path }>([
     { what: "Log in", path: "/" },
     { what: "Forgot your password?", path: "/forgot" },
+    { what: "entering an invite code", path: "/join" },
+    { what: "an invite that has ended", path: "/join/nonsense" },
   ])("has a crowd along its whole width, on $what", async ({ path }) => {
     for (const [width, height] of [[700, 900], [760, 360], [844, 390], [899, 700]]) {
       await openLoggedOut(path, width, height);
@@ -287,18 +289,20 @@ describe("the scene of a page about logging in", () => {
     }
   });
 
+  /** For what a form says went wrong, and its button: whether each is all in sight. */
+  const inSight = () =>
+    page.evaluate(() => {
+      const screen = { top: document.querySelector(".topbar")!.getBoundingClientRect().bottom, bottom: innerHeight };
+      return [...document.querySelectorAll('.scene-form :is([role="alert"], [type="submit"])')].map((part) => {
+        const { top, bottom, height } = part.getBoundingClientRect();
+        return height > 0 && top >= screen.top && bottom <= screen.bottom;
+      });
+    });
+
   it("shows why logging in failed, and the button to try again, on a small phone", async () => {
     await openLoggedOut("/", 360, 640);
     await page.locator('input[type="email"]').fill("somebody@example.com");
     await page.locator('input[type="password"]').fill("made up password");
-    const inSight = () =>
-      page.evaluate(() => {
-        const screen = { top: document.querySelector(".topbar")!.getBoundingClientRect().bottom, bottom: innerHeight };
-        return [...document.querySelectorAll('.scene-form :is([role="alert"], [type="submit"])')].map((part) => {
-          const { top, bottom, height } = part.getBoundingClientRect();
-          return height > 0 && top >= screen.top && bottom <= screen.bottom;
-        });
-      });
     // The second time, the same words come back.
     for (const time of ["first", "second"]) {
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -312,9 +316,54 @@ describe("the scene of a page about logging in", () => {
     }
   });
 
+  it("shows why joining failed, and the button to try again, on a small phone", async () => {
+    await page.setViewport({ width: 360, height: 640 });
+    await open(`/join/${INVITE_CODE}`);
+    await page.waitForSelector(".invited-by b");
+    await page.setOfflineMode(true);
+    // The second time, the same words come back.
+    for (const time of ["first", "second"]) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.$eval('.scene-form [type="submit"]', (submit) => (submit as HTMLElement).click());
+      await page.waitForSelector('.scene-form [role="alert"]');
+      await page.waitForSelector('.scene-form [type="submit"]:not(:disabled)');
+      await settled(page);
+      expect(await inSight(), `the ${time} time`).toEqual([true, true]);
+    }
+  });
+
+  it.each([
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ])("is all a band's photo on its invite, and the stage if the photo can't be had ($width px)", async ({ width, height }) => {
+    const rect = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON());
+    /** What is in front in the middle of the scene. */
+    const middle = () =>
+      page.evaluate(() => {
+        const { left, top, width, height } = document.querySelector(".scene")!.getBoundingClientRect();
+        return document.elementFromPoint(left + width / 2, top + height / 2)!.closest(".hq-banner, .ring-in")?.classList[0];
+      });
+    await page.setViewport({ width, height });
+    await open(`/join/${INVITE_CODE}`);
+    await page.waitForSelector(".scene .hq-banner img");
+    await settled(page);
+    expect(await rect(".scene .hq-banner")).toEqual(await rect(".scene"));
+    expect(await middle()).toBe("hq-banner");
+
+    await page.setRequestInterception(true);
+    page.on("request", (request) => void (request.url().endsWith("/photo") ? request.abort() : request.continue()));
+    await page.setCacheEnabled(false);
+    await page.reload();
+    await page.waitForSelector(".scene .hq-tile");
+    await settled(page);
+    expect(await middle()).toBe("ring-in");
+  });
+
   it.each<{ what: string; path: Path }>([
     { what: "Log in", path: "/" },
     { what: "Forgot your password?", path: "/forgot" },
+    { what: "entering an invite code", path: "/join" },
+    { what: "an invite", path: `/join/${INVITE_CODE}` },
   ])("is above the form up to 899 px wide, and beside it down to the bottom from 900 px, on $what", async ({ path }) => {
     for (const [width, height] of [[360, 640], [760, 360], [844, 390], [899, 700]]) {
       await openLoggedOut(path, width, height);

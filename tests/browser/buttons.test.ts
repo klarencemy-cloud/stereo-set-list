@@ -67,6 +67,14 @@ async function editSetlistWhilePlaying() {
   await page.waitForSelector(".now-playing.one-line");
 }
 
+async function joinWithoutConnection() {
+  await page.waitForSelector(".invited-by b");
+  // Not by taking the network away, which the service worker's own requests don't notice.
+  await page.evaluate(() => void (window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))));
+  await page.locator('.scene-form [type="submit"]').click();
+  await page.waitForSelector('.scene-form [role="alert"]');
+}
+
 /** Signs up on the page that is open, up to where it says an email was sent. */
 async function signUp() {
   await page.locator('input[autocomplete="nickname"]').fill("Somebody");
@@ -81,9 +89,9 @@ const gig = () => `/gigs/${app.gigId}`;
 /** The calendar's grid and the song bar each have a piece of the redesign of their own. */
 const LATER = ".cal-weeks, .song-bar";
 
-// `shows`: a button that is there once the page is, so nothing passes on a page that is still empty. `me`: who is logged
+// `shows`: a button (or a link, by `role`) that is there once the page is, so nothing passes on a page that is still empty. `me`: who is logged
 // in, null for nobody.
-it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me | null; shows: string }>([
+it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me | null; shows: string; role?: "link" }>([
   { what: "Gigs", path: () => "/", shows: "Show past gigs" },
   { what: "a new gig", path: () => "/", opens: () => press("New gig"), shows: "Create gig" },
   { what: "a gig", path: gig, shows: "Save for offline" },
@@ -130,6 +138,12 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me
   { what: "Log in, from an invite", path: () => `/join/${INVITE_CODE}`, me: null, opens: () => press("Log in to join"), shows: "Forgot password?" },
   { what: "Sign up, from an invite", path: () => `/join/${INVITE_CODE}`, me: null, opens: () => press("Sign up to join"), shows: "Sign up" },
   { what: "Check your email", path: () => "/?login=signup", me: null, opens: signUp, shows: "Send it again" },
+  { what: "an invite", path: () => `/join/${INVITE_CODE}`, shows: "Join Another Made Up Band With A Very Long Name HQ" },
+  { what: "an invite that couldn't be joined", path: () => `/join/${INVITE_CODE}`, opens: joinWithoutConnection, shows: "Join Another Made Up Band With A Very Long Name HQ" },
+  { what: "an invite, logged out", path: () => `/join/${INVITE_CODE}`, me: null, shows: "Sign up to join" },
+  { what: "an invite that has ended", path: () => "/join/nonsense", me: null, shows: "Log in or sign up", role: "link" },
+  { what: "entering an invite code", path: () => "/join", shows: "Continue" },
+  { what: "No HQ yet", path: () => "/", me: { ...PERSON, hqs: [] }, shows: "Just use the tuner and metronome", role: "link" },
   { what: "Forgot your password?", path: () => "/forgot", me: null, shows: "Send the link" },
   { what: "an email link's page to finish signing up", path: () => "/confirm?token_hash=x", me: null, shows: "Finish signing up" },
   { what: "an email link's page for a new password", path: () => "/new-password?token_hash=x", me: null, shows: "Save and log in" },
@@ -138,13 +152,13 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me
   { what: "Switch HQ", path: () => "/hq", opens: () => press(`${PERSON.hqs[0].name}. Switch HQ`), shows: "Close" },
   { what: "the HQ page", path: () => "/hq", shows: "New invite" },
   { what: "Account", path: () => "/account", shows: "Delete account" },
-])("every button holds its icon and words on a phone, on $what", async ({ path, opens, me = PERSON, shows }) => {
+])("every button holds its icon and words on a phone, on $what", async ({ path, opens, me = PERSON, shows, role = "button" }) => {
   app.answerMe(me);
   // Nothing kept on this phone about who was logged in before.
   if (me !== PERSON) await page.evaluateOnNewDocument(() => localStorage.clear());
   await open(path());
   await opens?.();
-  await page.waitForSelector(button(shows));
+  await page.waitForSelector(`::-p-aria([name="${shows}"][role="${role}"])`);
   expect(await badButtons()).toEqual([]);
   expect(await page.evaluate(findSmall, LATER)).toEqual([]);
   expect(await page.evaluate(findSecondYellow)).toEqual([]);
