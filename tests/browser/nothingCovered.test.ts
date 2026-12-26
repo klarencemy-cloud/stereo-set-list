@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { blockCopying, button, logIn, openRehearsal, openToday, setMotion, settled } from "./chrome";
-import { app, badButtons, barStays, editSetlist, hiddenFromKeyboard, LAST_RECORDING, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
+import { app, badButtons, barStays, editSetlist, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
@@ -513,6 +513,62 @@ describe("the HQ page", () => {
       await page.waitForSelector(`::-p-text(The ${what} is selected)`);
       expect(await page.evaluate(() => getSelection()!.toString())).toBe(text);
     }
+  });
+
+  /** Has a button right above the menu, so what stands under it is out of sight. */
+  const scrollLowest = async (name: string) => (await page.waitForSelector(button(name)))!.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  const noteIsClear = () =>
+    page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const { top, bottom } = box("main .note");
+      return top >= box(".topbar").bottom && bottom <= box(".bottom-nav").top;
+    });
+  const MANY = Array.from({ length: 25 }, (_, n) => ({ id: `b${n}`, name: `Bandmate ${n}`, role: "member" as const, isYou: false }));
+  it.each([
+    // Near the top of the page, so only out of sight on a low screen. Its button goes with the photo, and the focus with it.
+    { what: "a photo", height: 480, pressed: "Remove photo", says: "Photo removed", focus: null },
+    { what: "copying", pressed: "Copy link", says: "Link copied" },
+    { what: "the first of many members", pressed: "Manage Bandmate 0", opens: () => press(button("Make admin")), says: "Bandmate 0 is now an admin" },
+    {
+      what: "the HQ itself",
+      pressed: `Rename HQ ${LONG_NAME}`,
+      opens: async () => {
+        await page.locator(".action-sheet input").fill("New Name HQ");
+        await press(button("Save"));
+      },
+      says: "Saved",
+      focus: "Rename HQ New Name HQ",
+    },
+  ])("moves to where it says how it went, clear of the bars, without taking the focus there ($what)", async ({ height = 844, pressed, opens, says, focus = pressed }) => {
+    app.answerHq({ members: MANY });
+    await openHq(390, height);
+    await scrollLowest(pressed);
+    await press(button(pressed));
+    await opens?.();
+    await page.waitForSelector(".sheet-backdrop", { hidden: true });
+    await page.waitForSelector(`main ::-p-text(${says})`);
+    await settled(page);
+    expect(await noteIsClear()).toBe(true);
+    if (focus) expect(await page.$eval(button(focus), (el) => el === document.activeElement)).toBe(true);
+  });
+
+  it("moves to where it says so again when the same comes twice, and stays put when that is in sight", async () => {
+    await openHq(390, 844);
+    const copy = async () => {
+      await page.evaluate(() => document.querySelector("main .note")?.setAttribute("data-before", ""));
+      await press(button("Copy link"));
+      await page.waitForSelector("main .note:not([data-before])");
+      await settled(page);
+      return page.evaluate(() => scrollY);
+    };
+    await scrollLowest("Copy link");
+    const moved = await copy();
+    expect(await noteIsClear()).toBe(true);
+    await page.evaluate(() => window.scrollBy(0, 20));
+    expect(await copy()).toBe(moved + 20);
+    await scrollLowest("Copy link");
+    expect(await noteIsClear()).toBe(false);
+    expect(await copy()).toBe(moved);
   });
 
   it.each([390, 1280])("shows the band's whole photo once it has loaded, and the letter until then or without it (%i px)", async (width) => {

@@ -29,10 +29,10 @@ describe("a note", () => {
 
 describe("how the last thing done went", () => {
   it("has its status there before the words come, so they are read out", () => {
-    const { rerender } = render(<Outcome sending={{ error: "", said: "" }} />);
+    const { rerender } = render(<Outcome sending={{ error: "", said: "", times: 0 }} />);
     const status = screen.getByRole("status");
     expect(status).toBeEmptyDOMElement();
-    rerender(<Outcome sending={{ error: "", said: "Saved." }} />);
+    rerender(<Outcome sending={{ error: "", said: "Saved.", times: 1 }} />);
     expect(screen.getByRole("status")).toBe(status);
     expect(status).toHaveTextContent("Saved.");
     expect(status.querySelector("svg.icon")).not.toBeNull();

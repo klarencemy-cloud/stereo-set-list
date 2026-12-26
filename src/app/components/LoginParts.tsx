@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, useRef, type InputHTMLAttributes, type ReactNode } from "react";
 import { LIMITS, PASSWORD } from "../../shared/types";
 import { api } from "../api";
 import Note from "./Note";
@@ -63,10 +63,6 @@ export function SendForm({ sending, onSend, action, quiet, danger, waits = false
 }) {
   const errorId = useId();
   const button = useRef<HTMLButtonElement>(null);
-  // How it went is said right above the button, which can be out of sight. So can an error the page opens with.
-  useEffect(() => {
-    if (sending.error || sending.said) button.current?.scrollIntoView?.({ block: "nearest" });
-  }, [sending.error, sending.said, sending.times]);
   return (
     <form
       aria-describedby={sending.error ? errorId : undefined}
@@ -76,7 +72,7 @@ export function SendForm({ sending, onSend, action, quiet, danger, waits = false
       }}
     >
       {children}
-      <Outcome sending={sending} errorId={errorId} />
+      <Outcome sending={sending} errorId={errorId} under={button} />
       <button ref={button} type="submit" className={danger ? "btn danger full" : quiet ? "btn" : "btn primary"} disabled={sending.busy || waits}>
         {action}
       </button>

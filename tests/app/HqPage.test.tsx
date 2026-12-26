@@ -45,6 +45,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   copyWith(undefined);
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
 const meAs = (role: Role, others: Me["hqs"] = []): Me => ({ ...ALEX, hqs: [{ ...ALEX.hqs[0], role }, ...others] });
@@ -179,6 +180,21 @@ describe("the invite", () => {
     await act(async () => void (await new Promise((done) => setTimeout(done, 1300))));
     expect(screen.queryByText(CODE)).toBeNull();
     expect(has("Create an invite")).toBe(true);
+  });
+
+  it("moves to how it went when it is said, not when the invite runs out later", async () => {
+    await openHq(hqAs("member", { invite: { code: CODE, expiresAt: new Date(Date.now() + 1200).toISOString() } }));
+    const moved: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function () {
+      moved.push(this.textContent);
+    };
+    copyWith(async () => {});
+    await press("Copy link");
+    expect(moved).toEqual(["Link copied"]);
+    await act(async () => void (await new Promise((done) => setTimeout(done, 1300))));
+    expect(has("Create an invite")).toBe(true);
+    expect(said()).toBe("Link copied");
+    expect(moved).toHaveLength(1);
   });
 
   it("asking for a new invite ends when the invite does", async () => {

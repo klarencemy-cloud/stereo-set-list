@@ -33,7 +33,8 @@ What's new on Stereo Set, newest first.
 - **When joining a band doesn't work, the page moves to where it says so**, right above the Join button, if that is out of sight.
 - **The HQ page has the new look.** Its cover photo is bigger, and Invite the band is a blue block with a yellow Copy link. On a computer the photo, the name and the invite are on the left, and Members and This HQ on the right. On a phone they stand under each other, in the same order as before. Everyone can still do what they could.
 - **On a computer, Copy link and Copy code each stand beside what they copy.**
-- **While a band's or a gig's wide cover photo loads, the first letter shows in its place.**
+- **While a band's or a gig's wide cover photo loads, the first letter shows in its place.** When you change the photo on the HQ page, a photo stays in sight all the while.
+- **On the HQ page, Account and Categories, the page moves to where it says how something went**, if that is out of sight. After managing the first of many members, it was said below the whole list.
 - **Buttons that can't be used now all fade, and by the same amount.** Some did not fade before: the choices on the HQ and Account pages while the site is busy, a recording's Play and Download while it downloads, its name while its song page opens, and the categories without internet.
 - **Not found, Something went wrong, Can't reach the site, and the page for an HQ you're no longer in or that was deleted have the new look**, with the stage and the ring. The new-address page has it too, but the old site shows it only after it is built again.
 - **On a deleted HQ's page, the ring shows the last day it can be brought back**, when the site knows it. If bringing it back doesn't work, the page moves to where it says why, right above the button, if that is out of sight.
