@@ -549,8 +549,9 @@ button.list-row:not(:disabled) { cursor: pointer; }
 /* A choice as a row of a list. */
 .list > .choice { padding: 10px 14px; }
 .list > .choice > .icon { color: var(--muted); }
-.list > .choice b { font-weight: 500; }
-.list > .choice small { font-size: var(--size-small); }
+/* The same in a sheet. */
+:is(.list > .choice, .bottom-sheet .choice) b { font-weight: 500; }
+:is(.list > .choice, .bottom-sheet .choice) small { font-size: var(--size-small); line-height: 1.35; }
 .list > .choice.danger small { color: inherit; }
 
 /* One line that says how something went, or something to know (Note). */
@@ -770,8 +771,6 @@ main.hq-page { padding-top: 16px; }
 .choice-list { display: grid; gap: 2px; }
 .bottom-sheet .choice-list + .choice-list { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .bottom-sheet .choice { min-height: 56px; padding: 8px 10px; border-radius: var(--radius-medium); }
-.bottom-sheet .choice b { font-weight: 500; }
-.bottom-sheet .choice small { font-size: var(--size-small); line-height: 1.35; }
 .bottom-sheet .choice[aria-current] { background: var(--raised); }
 @media (hover: hover) { .choice-list .choice:hover { background: var(--raised); } }
 /* Whom it is about, in place of a title. */
