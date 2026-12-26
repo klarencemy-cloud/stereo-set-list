@@ -16,10 +16,16 @@ export function todayISO(): string {
   return `${n.getFullYear()}-${twoDigits(n.getMonth() + 1)}-${twoDigits(n.getDate())}`;
 }
 
+/** "2027-01-23T09:30:00.000Z" -> its 23 and "January", as the day is on this phone; both "" when it isn't a date. */
+export function dayParts(time: string): { day: string; month: string } {
+  const at = new Date(time);
+  return Number.isNaN(at.getTime()) ? { day: "", month: "" } : { day: String(at.getDate()), month: MONTHS[at.getMonth()] };
+}
+
 /** "2027-01-23T09:30:00.000Z" -> "23 January", as the day is on this phone; "" when it isn't a date. */
 export function formatDay(time: string): string {
-  const at = new Date(time);
-  return Number.isNaN(at.getTime()) ? "" : at.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  const { day, month } = dayParts(time);
+  return day && `${day} ${month}`;
 }
 
 /** Midnight at the start of the day after `from`, on this phone. */

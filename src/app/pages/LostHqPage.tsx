@@ -9,7 +9,7 @@ import { useSend } from "../components/useSend";
 import { asUs } from "../components/useSure";
 import { Told, explain } from "../noSignal";
 import { firstLetter } from "../firstLetter";
-import { formatDay } from "../formatDate";
+import { dayParts, formatDay } from "../formatDate";
 import { CANT_SWITCH, currentHqId, goToHq } from "../hq";
 import { lostHq, useMe } from "../me";
 import OfflineNote from "../components/OfflineNote";
@@ -17,10 +17,9 @@ import Note from "../components/Note";
 
 const buttonClass = (primary: boolean) => (primary ? "btn primary" : "btn");
 
-/** Nothing when this person has no other HQ to go to. */
-function OtherHqButton({ me, primary }: { me: Me; primary: boolean }) {
+/** Nothing when there is no other HQ to go to. */
+function OtherHqButton({ other, primary }: { other: HqSummary | undefined; primary: boolean }) {
   const [stuck, setStuck] = useState(false);
-  const [other] = otherHqs(me, currentHqId());
   if (!other) return null;
   return (
     <>
@@ -44,12 +43,13 @@ function JoinLink({ primary }: { primary: boolean }) {
 export function LostHqPage({ me }: { me: Me }) {
   const lost = lostHq();
   const name = lost?.id === currentHqId() ? lost.name : null;
+  const [other] = otherHqs(me, currentHqId());
   return (
     <ScenePage title={`You're no longer in ${name ?? "that HQ"}`} className="lost-hq" inRing={name ? <span>{firstLetter(name)}</span> : <BoltIcon />}>
       <p>Its gigs, songs and recordings were taken off this phone. Everything you added stays with the band.</p>
       <div className="actions">
-        <OtherHqButton me={me} primary />
-        <JoinLink primary={otherHqs(me, currentHqId()).length === 0} />
+        <OtherHqButton other={other} primary />
+        <JoinLink primary={!other} />
       </div>
     </ScenePage>
   );
@@ -65,8 +65,8 @@ function whatNow({ until, canRestore }: NonNullable<HqSummary["deleted"]>): stri
 
 /** The last day a deleted HQ can be brought back, or its letter when the day isn't known. */
 function InDeletedRing({ hq }: { hq: HqSummary }) {
-  const [day, month] = formatDay(hq.deleted?.until ?? "").split(" ");
-  if (!month) return <span>{firstLetter(hq.name)}</span>;
+  const { day, month } = dayParts(hq.deleted?.until ?? "");
+  if (!day) return <span>{firstLetter(hq.name)}</span>;
   return (
     <span className="until">
       until<b>{day}</b>
@@ -94,7 +94,7 @@ export function DeletedHqPage({ me, hq }: { me: Me; hq: HqSummary }) {
       explain,
     });
 
-  const alone = otherHqs(me, hq.id).length === 0;
+  const [other] = otherHqs(me, hq.id);
 
   return (
     <ScenePage title={`${hq.name} was deleted`} className="lost-hq" inRing={<InDeletedRing hq={hq} />}>
@@ -102,8 +102,8 @@ export function DeletedHqPage({ me, hq }: { me: Me; hq: HqSummary }) {
       {hq.deleted && <p>{whatNow(hq.deleted)}</p>}
       <div className="actions">
         {canRestore && <SendForm sending={sending} action="Bring it back" onSend={bringBack} />}
-        <OtherHqButton me={me} primary={!canRestore} />
-        {alone && <JoinLink primary={!canRestore} />}
+        <OtherHqButton other={other} primary={!canRestore} />
+        {!other && <JoinLink primary={!canRestore} />}
       </div>
     </ScenePage>
   );
