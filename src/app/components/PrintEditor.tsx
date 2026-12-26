@@ -7,6 +7,7 @@ import type { SheetPart } from "../../shared/sheet";
 import { applyStyle, selectAll, sizeAt, useKeptSelection } from "./richText";
 import type { Align, TextStyle } from "./richText";
 import { usePanelFocus } from "./usePanelFocus";
+import { useQuestion } from "./useQuestion";
 
 /** What the print editor opens with: a gig's floor sheet, or lyric sheets for one song or a whole setlist. */
 export type PrintJob =
@@ -59,11 +60,11 @@ const keepSelection = {
  */
 export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   const [changed, setChanged] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const question = useQuestion();
   const [pdfNote, setPdfNote] = useState(false);
   const pageTitle = useRef<string | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
-  usePanelFocus(dialog, true);
+  usePanelFocus(dialog, true, close);
 
   const restoreTitle = () => {
     if (pageTitle.current === null) return;
@@ -91,17 +92,15 @@ export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: 
   }
 
   function close() {
-    if (changed) setConfirming(true);
-    else onClose();
+    if (!changed) return onClose();
+    question.ask({
+      kind: "throwAway",
+      title: "Throw away your changes?",
+      text: "Nothing here is saved.",
+      yes: "Throw away",
+      onYes: onClose,
+    });
   }
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
 
   return createPortal(
     <div ref={dialog} tabIndex={-1} className="print-editor" role="dialog" aria-modal="true" aria-label="Print editor">
@@ -122,30 +121,12 @@ export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: 
           In the print window, choose <strong>Save as PDF</strong> as the printer, then save.
         </p>
       )}
-      {confirming && (
-        <div className="pe-confirm" role="alertdialog" aria-label="Throw away your changes?">
-          <p>Throw away your changes? Nothing here is saved.</p>
-          <button
-            type="button"
-            className="btn"
-            autoFocus
-            onClick={() => {
-              setConfirming(false);
-              dialog.current?.focus({ preventScroll: true });
-            }}
-          >
-            Keep editing
-          </button>
-          <button type="button" className="btn danger full" onClick={onClose}>
-            Throw away
-          </button>
-        </div>
-      )}
       {job.kind === "floor" ? (
         <FloorSheet titles={job.titles} onChanged={setChanged} />
       ) : (
         <LyricSheets songs={job.songs} withChords={job.withChords} onChanged={setChanged} />
       )}
+      {question.sheet}
     </div>,
     document.body,
   );

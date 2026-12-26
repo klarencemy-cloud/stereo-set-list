@@ -13,10 +13,11 @@ vi.mock("../../src/app/api", async () => {
 import { api, ApiError } from "../../src/app/api";
 import { NowPlayingProvider, useNowPlaying } from "../../src/app/components/NowPlaying";
 import SongPage from "../../src/app/pages/SongPage";
-import { clearSongCache, loadSong, peekSong } from "../../src/app/songCache";
+import { clearSongCache, loadSong, peekSong, rememberSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
 import { fakeResizeObserver, key, longVerse, pressed, serveGig, serveInstead, servedSong, slide, slideAreaIs } from "./stageHelpers";
+import { answer, asked } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -761,7 +762,7 @@ describe("SongPage print lyrics", () => {
     expect(bigger).toBeDisabled();
     // A changed look counts as a change: Close asks first.
     fireEvent.click(within(editor()).getByRole("button", { name: "Close" }));
-    fireEvent.click(within(editor()).getByRole("button", { name: "Keep editing" }));
+    await answer("Keep editing");
     fireEvent.click(within(editor()).getByRole("button", { name: "Reset" }));
     expect(body().style.fontSize).toBe("14pt");
     // Or pick the size straight from the list between A− and A+.
@@ -865,11 +866,33 @@ describe("SongPage metronome pill", () => {
 
     // Their tempo is the one on the page now: replacing it is asked about first.
     mocked.updateSong.mockClear();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await answer("Cancel");
+    expect(asked()).toBeNull();
     expect(mocked.updateSong).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
+    await answer("Replace tempo");
+    expect(mocked.updateSong.mock.calls).toEqual([["s1", { bpm: 121, beatsPerBar: 4 }, "z"]]);
+  });
+
+  it("replaces only the tempo that was on show when it asked: one arriving meanwhile makes the save a conflict", async () => {
+    rememberSong(song);
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + CACHE_TTL_MS + 1);
+    let arrive = () => {};
+    mocked.getSong.mockReturnValue(new Promise((resolve) => (arrive = () => resolve({ ...song, bpm: 99, updatedAt: "z" }))));
+    mocked.updateSong.mockRejectedValue(new ApiError(409, "Someone else changed this song.", { ...song, bpm: 88, updatedAt: "y" }));
+    renderPage();
+    fireEvent.click(pill());
+    fireEvent.click(screen.getByRole("button", { name: "Faster" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
+    await act(async () => arrive());
+    expect(pill()).toHaveTextContent("Metronome · 88");
+    await answer("Replace tempo");
+    expect(mocked.updateSong).toHaveBeenLastCalledWith("s1", { bpm: 121, beatsPerBar: 4 }, "y");
+    vi.restoreAllMocks();
   });
 
   it("shows a tempo saved from the panel at once", async () => {

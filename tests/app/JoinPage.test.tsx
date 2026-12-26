@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HqDetails, InviteView, Me } from "../../src/shared/hq";
 import { ALEX, INVITE_ENDED, LOGGED_OUT, NO_SIGNAL, SERVER_FAILED, beaLogsIn, box, expectScreen, fillStorage, keptPerson, loggedOutShown, loginSite, loseHq, lossShown, press, rememberedHq, send, settle, title, type, type Answer } from "./loginSite";
+import { answer as answerQuestion } from "./question";
 
 const CODE = "K7QM-42XP";
 const LOOK = `/api/invites/${CODE}`;
@@ -219,8 +220,8 @@ it("an answer that comes on another page, after an HQ was lost, leaves that page
   expect(lossShown()).toBe(true);
   expect(box("Title").value).toBe("New song");
   expect(loads).toEqual([]);
-  vi.stubGlobal("confirm", () => true);
   await press("Continue");
+  await answerQuestion("Leave without saving");
   expect(loads).toEqual(["/"]);
   expect(keptHqs()).toEqual(["h9"]);
 });

@@ -674,9 +674,7 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 /* The open list takes its colours from these, not from what it is in: set both so it reads in dark mode too. */
 .pe-size-select option { background: var(--surface); color: var(--text); }
 .pe-active { flex-basis: 100%; font-size: var(--size-small); }
-.pe-note, .pe-confirm { margin: 0; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
-.pe-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pe-confirm p { margin: 0; flex-basis: 100%; font-weight: 500; }
+.pe-note { margin: 0; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .pe-desk { flex: 1; overflow: auto; padding: 16px 8px; background: var(--desk); }
 .pe-pages { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .pe-page {

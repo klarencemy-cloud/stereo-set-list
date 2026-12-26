@@ -1,0 +1,14 @@
+import { act, fireEvent, screen, within } from "@testing-library/react";
+
+const sheet = () => screen.queryByRole("dialog", { name: /\?$/ });
+
+/** The question on the screen, all its words, or null when nothing is asked. */
+export const asked = () => sheet()?.textContent ?? null;
+
+/** Presses one of the question's buttons. */
+export const answer = (name: string) => act(async () => void fireEvent.click(within(sheet()!).getByRole("button", { name })));
+
+export const escape = () => act(async () => void fireEvent.keyDown(document.activeElement ?? document, { key: "Escape" }));
+
+/** Presses the darkened page beside the question. */
+export const pressBeside = () => act(async () => void fireEvent.click(sheet()!.previousElementSibling!));

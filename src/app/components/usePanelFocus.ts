@@ -3,10 +3,13 @@ import type { RefObject } from "react";
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), iframe, [contenteditable="true"]';
 
+/** The open panels, the one on top last. */
+const openPanels: object[] = [];
+
 /**
  * What every menu, sheet and dialog laid over the page does with the keyboard's (and screen reader's) focus while
  * `open`: it moves onto the panel, Tab goes round inside it, Escape calls `onEscape`, and once closed it goes back to
- * what opened it. The panel needs `tabIndex={-1}`, so it can take the focus itself.
+ * what opened it. With one panel over another, only the top one hears the keys. The panel needs `tabIndex={-1}`, so it can take the focus itself.
  */
 export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEscape?: () => void): void {
   const escape = useRef(onEscape);
@@ -17,8 +20,11 @@ export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEs
     const el = panel.current;
     const opener = document.activeElement as HTMLElement | null;
     el?.focus({ preventScroll: true });
+    const me = {};
+    openPanels.push(me);
 
     function onKey(e: KeyboardEvent) {
+      if (openPanels[openPanels.length - 1] !== me) return;
       if (e.key === "Escape") return escape.current?.();
       if (e.key !== "Tab" || !el) return;
       const stops = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -32,6 +38,7 @@ export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEs
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      openPanels.splice(openPanels.indexOf(me), 1);
       // Only when closing left the focus nowhere (or in the panel): something else may have taken it meanwhile.
       const at = document.activeElement;
       if (!at || at === document.body || el?.contains(at)) opener?.focus?.({ preventScroll: true });

@@ -11,6 +11,7 @@ import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useOtherHq } from "../components/useOtherHq";
 import { useSend } from "../components/useSend";
+import { useQuestion } from "../components/useQuestion";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
 import ChordSheet from "../components/ChordSheet";
@@ -114,7 +115,8 @@ function SongFormFor({ id }: {
   }
 
   const dirty = form !== null && isUnsaved(form);
-  const { allowNavigation } = useUnsavedChanges(dirty);
+  const question = useQuestion();
+  const { allowNavigation, leaving } = useUnsavedChanges(dirty);
   const problems = form ? problemsOf(form) : [];
   const needsTitle = problems.includes("title");
   const wrongTempo = problems.includes("tempo");
@@ -159,18 +161,25 @@ function SongFormFor({ id }: {
     });
   }
 
-  function removeSong() {
+  function askToDelete() {
     if (!id || !form) return;
     const isOriginal = Boolean(form.loaded?.trackId);
-    if (!window.confirm(
-        `Delete "${form.title || "this song"}"?${isOriginal ? " This also deletes its recording." : ""} This cannot be undone.`,
-      )) return;
+    question.ask({
+      kind: "delete",
+      title: `Delete "${form.title || "this song"}"?`,
+      text: `${isOriginal ? "This also deletes its recording. " : ""}This cannot be undone.`,
+      yes: "Delete song",
+      onYes: () => removeSong(id, isOriginal),
+    });
+  }
+
+  function removeSong(songId: string, isOriginal: boolean) {
     setDeleting(true);
     importing.refuse("");
     void sending.send({
       toDo: "delete a song",
       work: async () => {
-        await api.deleteSong(id);
+        await api.deleteSong(songId);
         return goOn(isOriginal ? "/tracks" : "/songs");
       },
       explain: (e) => {
@@ -344,7 +353,7 @@ function SongFormFor({ id }: {
           )}
           {editing && (
             <p className="danger-zone">
-              <button type="button" className="btn danger" disabled={sending.busy} onClick={removeSong}>
+              <button type="button" className="btn danger" disabled={sending.busy} onClick={askToDelete}>
                 {deleting ? "Deleting..." : "Delete song"}
               </button>
             </p>
@@ -471,6 +480,7 @@ function SongFormFor({ id }: {
           </div>
         </section>
       </div>
+      {leaving || question.sheet}
     </main>
   );
 }

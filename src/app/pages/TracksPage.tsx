@@ -9,6 +9,7 @@ import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend } from "../components/useSend";
 import { useNowPlaying } from "../components/NowPlaying";
+import { useQuestion } from "../components/useQuestion";
 import { TracksSkeleton } from "../components/Skeleton";
 import { DownloadIcon, MoreIcon, PlayIcon, UploadIcon } from "../components/Icons";
 import Note from "../components/Note";
@@ -31,6 +32,7 @@ export default function TracksPage() {
   const navigate = useNavigate();
   const here = useHere();
   const player = useNowPlaying();
+  const question = useQuestion();
   const fileInput = useRef<HTMLInputElement>(null);
   // The title we filled in from a file name; only that (or an empty title) may be replaced by a later pick.
   const autoTitle = useRef("");
@@ -100,8 +102,16 @@ export default function TracksPage() {
     if (!opened) setOpeningId("");
   };
 
+  const askToDelete = (t: Track) =>
+    question.ask({
+      kind: "delete",
+      title: `Delete "${t.title}"?`,
+      text: "This also deletes its song page, lyrics and chords.",
+      yes: "Delete",
+      onYes: () => void onDelete(t),
+    });
+
   const onDelete = async (t: Track) => {
-    if (!window.confirm(`Delete "${t.title}"? This also deletes its song page, lyrics and chords.`)) return;
     await attempt("delete a song", async () => {
       await api.deleteTrack(t.id);
       if (player.now?.trackId === t.id) player.stop();
@@ -256,13 +266,14 @@ export default function TracksPage() {
                   Rename
                 </button>
               )}
-              <button type="button" className="btn danger" onClick={() => onDelete(t)} aria-label={`Delete ${t.title}`}>
+              <button type="button" className="btn danger" onClick={() => askToDelete(t)} aria-label={`Delete ${t.title}`}>
                 Delete
               </button>
             </div>
           </li>
         ))}
       </ul>
+      {question.sheet}
     </main>
   );
 }

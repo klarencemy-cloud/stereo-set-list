@@ -1,76 +1,116 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
-import { RouterProvider, createMemoryRouter } from "react-router-dom";
-import { UNSAVED_MESSAGE, useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
-
-afterEach(() => vi.restoreAllMocks());
+import { useState } from "react";
+import { Link, RouterProvider, createMemoryRouter } from "react-router-dom";
+import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
+import { answer, asked, escape, pressBeside } from "./question";
 
 function Probe({ when }: { when: boolean }) {
-  const { allowNavigation } = useUnsavedChanges(when);
-  return <button onClick={allowNavigation}>allow</button>;
+  const [unsaved, setUnsaved] = useState(when);
+  const { allowNavigation, leaving } = useUnsavedChanges(unsaved);
+  return (
+    <>
+      <button onClick={allowNavigation}>allow</button>
+      <button onClick={() => setUnsaved(false)}>saved</button>
+      <Link to="/other">away</Link>
+      {leaving}
+    </>
+  );
 }
 
 function setup(when: boolean) {
   const router = createMemoryRouter(
     [
+      { path: "/before", element: <div>page before</div> },
       { path: "/form", element: <Probe when={when} /> },
       { path: "/other", element: <div>other page</div> },
     ],
-    { initialEntries: ["/form"] },
+    { initialEntries: ["/before", "/form"] },
   );
   render(<RouterProvider router={router} />);
   return router;
 }
 
 describe("useUnsavedChanges", () => {
-  it("exposes the message", () => {
-    expect(UNSAVED_MESSAGE).toBe("You have unsaved changes. Leave without saving?");
-  });
-
   it("does not ask when there is nothing to lose", async () => {
-    const confirm = vi.spyOn(window, "confirm");
     const router = setup(false);
     await act(() => router.navigate("/other"));
-    expect(confirm).not.toHaveBeenCalled();
+    expect(asked()).toBeNull();
     expect(screen.getByText("other page")).toBeInTheDocument();
   });
 
-  it("asks, and stays when cancelled", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    const router = setup(true);
-    await act(() => router.navigate("/other"));
-    expect(confirm).toHaveBeenCalledWith(UNSAVED_MESSAGE);
-    expect(screen.queryByText("other page")).not.toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/form");
+  it("asks in a sheet that takes the focus, with staying as the first and main button", async () => {
+    setup(true);
+    screen.getByText("away").focus();
+    await act(async () => void fireEvent.click(screen.getByText("away")));
+    const sheet = screen.getByRole("dialog", { name: "Leave without saving?" });
+    expect(sheet).toHaveFocus();
+    expect(sheet).toHaveAccessibleDescription("You have unsaved changes.");
+    const [first, second] = sheet.querySelectorAll("button");
+    expect(first).toHaveTextContent("Keep editing");
+    expect(first).toHaveClass("primary");
+    expect(second).toHaveTextContent("Leave without saving");
+    expect(second).toHaveClass("danger");
   });
 
-  it("leaves when confirmed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it.each([
+    ["Keep editing", () => answer("Keep editing")],
+    ["Escape", escape],
+    ["a press beside it", pressBeside],
+  ])("stays, with the focus back where it was, on %s", async (_how, no) => {
+    const router = setup(true);
+    screen.getByText("away").focus();
+    await act(() => router.navigate("/other"));
+    await no();
+    expect(asked()).toBeNull();
+    expect(router.state.location.pathname).toBe("/form");
+    expect(screen.getByText("away")).toHaveFocus();
+    // And the next try asks again.
+    await act(() => router.navigate("/other"));
+    expect(asked()).not.toBeNull();
+  });
+
+  it("leaves when told to", async () => {
     const router = setup(true);
     await act(() => router.navigate("/other"));
+    await answer("Leave without saving");
+    expect(screen.getByText("other page")).toBeInTheDocument();
+    expect(asked()).toBeNull();
+  });
+
+  it("asks for the browser's Back too, and goes back there", async () => {
+    const router = setup(true);
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/form");
+    await answer("Leave without saving");
+    expect(await screen.findByText("page before")).toBeInTheDocument();
+  });
+
+  it("goes on by itself once the changes are saved while it asks", async () => {
+    const router = setup(true);
+    await act(() => router.navigate("/other"));
+    await act(async () => void fireEvent.click(screen.getByText("saved")));
     expect(screen.getByText("other page")).toBeInTheDocument();
   });
 
   it("allowNavigation lets the next navigation through without asking", async () => {
-    const confirm = vi.spyOn(window, "confirm");
     const router = setup(true);
     fireEvent.click(screen.getByText("allow"));
     await act(() => router.navigate("/other"));
-    expect(confirm).not.toHaveBeenCalled();
+    expect(asked()).toBeNull();
     expect(screen.getByText("other page")).toBeInTheDocument();
   });
 
   it("allowNavigation covers only one navigation, then warnings come back", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const router = setup(true);
     fireEvent.click(screen.getByText("allow"));
     // Stays on the same page, so the hook (and its allowance) survives.
     await act(() => router.navigate("/form?x=1"));
-    expect(confirm).not.toHaveBeenCalled();
+    expect(asked()).toBeNull();
     expect(router.state.location.search).toBe("?x=1");
 
     await act(() => router.navigate("/other"));
-    expect(confirm).toHaveBeenCalledWith(UNSAVED_MESSAGE);
+    expect(asked()).not.toBeNull();
     expect(router.state.location.pathname).toBe("/form");
   });
 

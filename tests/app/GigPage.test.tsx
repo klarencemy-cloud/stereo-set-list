@@ -38,6 +38,7 @@ import { FROM_CALENDAR } from "../../src/app/calendarPlace";
 import GigPage from "../../src/app/pages/GigPage";
 import { clearLists, loadList, peekList } from "../../src/app/listCache";
 import { loadGigAndSongs, clearSongCache } from "../../src/app/songCache";
+import { answer, asked, escape, pressBeside } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -371,11 +372,16 @@ describe("GigPage print setlist", () => {
     await openFloorSheet();
     floorSheet().firstElementChild!.textContent = "OPENER";
     fireEvent.input(floorSheet());
-    fireEvent.click(within(editor()).getByRole("button", { name: "Close" }));
-    fireEvent.click(within(editor()).getByRole("button", { name: "Keep editing" }));
-    expect(floorLines()).toEqual(["OPENER", "BETA"]);
-    fireEvent.click(within(editor()).getByRole("button", { name: "Close" }));
-    fireEvent.click(within(editor()).getByRole("button", { name: "Throw away" }));
+    const close = () => fireEvent.click(within(editor()).getByRole("button", { name: "Close" }));
+    for (const no of [() => answer("Keep editing"), escape, pressBeside]) {
+      close();
+      expect(asked()).toBe("Throw away your changes?Nothing here is saved.Keep editingThrow away");
+      await no();
+      expect(asked()).toBeNull();
+      expect(floorLines()).toEqual(["OPENER", "BETA"]);
+    }
+    await escape();
+    await answer("Throw away");
     expect(screen.queryByRole("dialog", { name: "Print editor" })).not.toBeInTheDocument();
     expect(mocked.updateGig).not.toHaveBeenCalled();
   });
@@ -424,7 +430,7 @@ describe("GigPage print setlist", () => {
     expect(exec).toHaveBeenCalledWith("bold", false, undefined);
     expect(exec).toHaveBeenCalledWith("justifyCenter", false, undefined);
     fireEvent.click(within(editor()).getByRole("button", { name: "Close" }));
-    expect(within(editor()).getByRole("button", { name: "Throw away" })).toBeInTheDocument();
+    expect(asked()).toContain("Throw away");
   });
 
   it("steps the selected words' size with A− and A+, beside a list of sizes", async () => {
@@ -729,24 +735,28 @@ describe("GigPage", () => {
   });
 
   it("Cancel throws the changes away, asking first, and saves nothing", async () => {
-    const confirm = vi.spyOn(window, "confirm");
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    const cancel = () => fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     // Nothing changed: no question.
-    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
-    expect(confirm).not.toHaveBeenCalled();
+    cancel();
+    expect(asked()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove Alpha" }));
-    confirm.mockReturnValueOnce(false);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
-    expect(screen.queryByRole("button", { name: "Drag Alpha" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Drag Beta" })).toBeInTheDocument();
-    confirm.mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+    for (const no of [() => answer("Keep editing"), escape, pressBeside]) {
+      cancel();
+      expect(asked()).toBe("Throw away your changes to the setlist?Keep editingThrow away");
+      await no();
+      expect(asked()).toBeNull();
+      expect(screen.queryByRole("button", { name: "Drag Alpha" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Drag Beta" })).toBeInTheDocument();
+    }
+    cancel();
+    await answer("Throw away");
     expect(await screen.findByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
+    expect(asked()).toBeNull();
     expect(mocked.updateGig).not.toHaveBeenCalled();
-    confirm.mockRestore();
   });
 
   it("Save with nothing changed just closes the editor", async () => {
@@ -758,32 +768,56 @@ describe("GigPage", () => {
     expect(mocked.updateGig).not.toHaveBeenCalled();
   });
 
-  it("deletes the gig after confirm and goes home", async () => {
+  it("deletes the gig once, after asking, and goes home", async () => {
     mocked.deleteGig.mockResolvedValue(undefined);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
-    await waitFor(() => expect(mocked.deleteGig).toHaveBeenCalledWith("g1"));
+    expect(asked()).toBe('Delete "Winter Show"?This cannot be undone.Delete gigCancel');
+    await answer("Delete gig");
+    expect(mocked.deleteGig.mock.calls).toEqual([["g1"]]);
     expect(await screen.findByText("home")).toBeInTheDocument();
   });
 
-  it("shows Delete gig without entering setlist edit mode", async () => {
-    mocked.deleteGig.mockResolvedValue(undefined);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("does not delete the gig when the answer is no", async () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
-    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
-    await waitFor(() => expect(mocked.deleteGig).toHaveBeenCalledWith("g1"));
+    for (const no of [() => answer("Cancel"), escape, pressBeside]) {
+      fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+      await no();
+      expect(asked()).toBeNull();
+    }
+    expect(mocked.deleteGig).not.toHaveBeenCalled();
   });
 
-  it("does not delete when the confirm is cancelled", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("drops the question when another gig opens, so its answer can't land on that one", async () => {
+    mocked.getGig.mockImplementation(async (id: string) => ({ ...gig, id, name: id === "g1" ? "Winter Show" : "Spring Show" }));
+    const router = createMemoryRouter([{ path: "/gigs/:id", element: <GigPage /> }], { initialEntries: ["/gigs/g1"] });
+    render(<RouterProvider router={router} />);
+    await screen.findByRole("heading", { name: "Winter Show" });
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    expect(asked()).toContain("Winter Show");
+    await act(() => router.navigate("/gigs/g2"));
+    await screen.findByRole("heading", { name: "Spring Show" });
+    expect(asked()).toBeNull();
+  });
+
+  it("does nothing on the second tap of a double tap on Delete gig", async () => {
+    mocked.deleteGig.mockResolvedValue(undefined);
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    const opened = vi.spyOn(performance, "now").mockReturnValue(1000);
     fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    const yes = within(screen.getByRole("dialog")).getByRole("button", { name: "Delete gig" });
+    opened.mockReturnValue(1200);
+    fireEvent.click(yes, { detail: 2 });
     expect(mocked.deleteGig).not.toHaveBeenCalled();
+    expect(asked()).not.toBeNull();
+    opened.mockReturnValue(2000);
+    await act(async () => void fireEvent.click(yes, { detail: 1 }));
+    opened.mockRestore();
+    expect(mocked.deleteGig).toHaveBeenCalledTimes(1);
   });
 
   it("edits the gig name and date", async () => {
@@ -822,8 +856,8 @@ describe("GigPage", () => {
     expect(await screen.findByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/calendar");
     expect(screen.queryByRole("link", { name: "All gigs" })).toBeNull();
     mocked.deleteGig.mockResolvedValue(undefined);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
     expect(await screen.findByText("the calendar")).toBeInTheDocument();
   });
 
@@ -1109,22 +1143,21 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
 
   it("Cancel in the setlist editor after a conflict asks first, then shows their version, with no message", async () => {
     await failFromSetlist(conflict(theirGig));
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     cancelSetlist();
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await answer("Keep editing");
     expect(rowOf("Drag Beta")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
 
-    confirm.mockReturnValueOnce(true);
     cancelSetlist();
+    await answer("Throw away");
     expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("Cancel in the setlist editor clears the message of a save that just failed, too", async () => {
     await failFromSetlist(new ApiError(500, "The server is down."));
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     cancelSetlist();
+    await answer("Throw away");
     expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -1137,8 +1170,8 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
     expect(rowOf("Drag Beta")).toBeInTheDocument();
 
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     cancelSetlist();
+    await answer("Throw away");
     expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -1682,46 +1715,51 @@ describe("GigPage leaving with unsaved changes", () => {
   }
 
   it("asks first when the setlist has changes, and keeps them when you stay", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await editSetlist();
     await leave();
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await answer("Keep editing");
     expect(rowOf("Drag Beta")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
-    confirm.mockReturnValue(true);
     await leave();
+    await answer("Leave without saving");
     expect(screen.getByText("home")).toBeInTheDocument();
   });
 
   it("asks when the name or date was changed", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
     await leave();
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await answer("Keep editing");
     expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
   });
 
   it("doesn't ask when nothing changed, or once it is saved", async () => {
-    const confirm = vi.spyOn(window, "confirm");
     await editSetlist();
     saveSetlist();
     await screen.findByRole("button", { name: "Edit setlist" });
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     await leave();
-    expect(confirm).not.toHaveBeenCalled();
+    expect(asked()).toBeNull();
     expect(screen.getByText("home")).toBeInTheDocument();
   });
 
   it("deleting the gig asks only about the delete", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     mocked.deleteGig.mockResolvedValue(undefined);
     await editSetlist();
-    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Delete gig" })));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    expect(asked()).toBeNull();
     expect(await screen.findByText("home")).toBeInTheDocument();
+  });
+
+  it("asks one thing at a time when Back is pressed while the page asks", async () => {
+    await editSetlist();
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    await leave();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(asked()).toContain("Leave without saving?");
   });
 });
 
@@ -1744,6 +1782,14 @@ describe("GigPage menus and the keyboard", () => {
     expect(more).toHaveFocus();
   });
 
+  it("moves from the More menu to the question about deleting, and back to the menu's button", async () => {
+    const more = await open("Delete gig");
+    expect(document.getElementById("gig-actions")).not.toHaveClass("bottom-sheet");
+    expect(screen.getByRole("dialog", { name: 'Delete "Winter Show"?' })).toHaveFocus();
+    await escape();
+    expect(more).toHaveFocus();
+  });
+
   it("moves to the Stage PDF sheet, a named dialog, and Escape closes it", async () => {
     await open("Save stage PDF");
     const sheet = screen.getByRole("dialog", { name: "Stage PDF" });
@@ -1758,8 +1804,8 @@ describe("GigPage menus and the keyboard", () => {
     expect(editor).toHaveFocus();
     fireEvent.input(within(editor).getByRole("textbox", { name: "Floor sheet" }));
     fireEvent.click(within(editor).getByRole("button", { name: "Close" }));
-    expect(within(editor).getByRole("button", { name: "Keep editing" })).toHaveFocus();
-    fireEvent.click(within(editor).getByRole("button", { name: "Keep editing" }));
-    expect(editor).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Throw away your changes?" })).toHaveFocus();
+    await answer("Keep editing");
+    expect(editor).toContainElement(document.activeElement as HTMLElement);
   });
 });

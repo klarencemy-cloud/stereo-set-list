@@ -14,6 +14,7 @@ import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 
 beforeEach(() => clearLists());
 import { downloadFileName } from "../../src/app/upload";
+import { answer, asked, escape, pressBeside } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const track = { id: "t1", title: "Demo Song", size: 3, parts: 1, uploadedParts: 1, createdAt: "x" };
@@ -208,13 +209,17 @@ describe("TracksPage song links", () => {
     expect(screen.queryByText(/song page/)).not.toBeInTheDocument();
   });
 
-  it("the delete confirmation mentions the song page", async () => {
+  it("asks before deleting, also about the song page, and no deletes nothing", async () => {
     mocked.listTracks.mockResolvedValue([{ ...track, songId: "s1" }]);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("lyrics and chords"));
-    confirm.mockRestore();
+    await screen.findByRole("button", { name: "Delete Demo Song" });
+    for (const no of [() => answer("Cancel"), escape, pressBeside]) {
+      fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
+      expect(asked()).toBe('Delete "Demo Song"?This also deletes its song page, lyrics and chords.DeleteCancel');
+      await no();
+      expect(asked()).toBeNull();
+    }
+    expect(mocked.deleteTrack).not.toHaveBeenCalled();
   });
 });
 
@@ -240,10 +245,11 @@ describe("TracksPage after a change", () => {
   });
 
   it("takes a deleted recording away, also when the list can't be asked for again", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mocked.deleteTrack.mockResolvedValue(undefined);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
+    await answer("Delete");
+    expect(mocked.deleteTrack.mock.calls).toEqual([["t1"]]);
     await waitFor(() => expect(mocked.listTracks).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Demo Song")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -385,12 +391,12 @@ describe("TracksPage Now playing card", () => {
   });
 
   it("deleting the playing track stops it", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mocked.deleteTrack.mockResolvedValue(undefined);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
     await screen.findByRole("region", { name: "Now playing" });
     fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
+    await answer("Delete");
     await waitFor(() => expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument());
   });
 
@@ -412,13 +418,13 @@ describe("TracksPage Now playing card", () => {
   });
 
   it("makes Upload recording the main button again once the recording being renamed is deleted", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mocked.deleteTrack.mockResolvedValue(undefined);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
     expect(screen.getByRole("button", { name: "Upload recording" })).not.toHaveClass("primary");
     mocked.listTracks.mockResolvedValue([]);
     fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
+    await answer("Delete");
     await waitFor(() => expect(screen.getByRole("button", { name: "Upload recording" })).toHaveClass("primary"));
   });
 

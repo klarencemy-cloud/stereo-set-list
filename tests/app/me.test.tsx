@@ -5,6 +5,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { HqSummary, Me } from "../../src/shared/hq";
 import { fakeLocation } from "./fakeLocation";
 import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
+import { answer as answerQuestion, asked } from "./question";
 
 const ME = "stereo-set:me";
 const HQ = "stereo-set:hq";
@@ -247,23 +248,28 @@ describe("losing access while a page is open", () => {
   it("unsaved text still warns on Continue, and staying changes nothing", async () => {
     keep(A);
     answers["/api/me"] = LOGGED_OUT;
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     function Form() {
       const [text, setText] = useState("");
-      useUnsavedChanges(text !== "");
-      return <input aria-label="Words" value={text} onChange={(e) => setText(e.target.value)} />;
+      const { leaving } = useUnsavedChanges(text !== "");
+      return (
+        <>
+          <input aria-label="Words" value={text} onChange={(e) => setText(e.target.value)} />
+          {leaving}
+        </>
+      );
     }
     await openApp("/tools", Form);
     fireEvent.change(screen.getByLabelText("Words"), { target: { value: "typed" } });
     await press("Continue");
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await answerQuestion("Keep editing");
+    expect(asked()).toBeNull();
     expect(screen.getByLabelText("Words")).toHaveValue("typed");
     expect(bar()).toHaveTextContent(OUT);
     expect(keptId()).toBe("A");
     expect(load).not.toHaveBeenCalled();
 
-    confirm.mockReturnValue(true);
     await press("Continue");
+    await answerQuestion("Leave without saving");
     expect(keptId()).toBeNull();
     expect(load.mock.calls).toEqual([["/"]]);
   });
@@ -319,15 +325,14 @@ describe("losing access while a page is open", () => {
   it("a Continue that was stayed on doesn't turn a later change of the address into a move", async () => {
     keep(A);
     answers["/api/me"] = LOGGED_OUT;
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     function Form() {
-      useUnsavedChanges(true);
-      return <></>;
+      return <>{useUnsavedChanges(true).leaving}</>;
     }
     const { router } = await openApp("/", Form);
     await press("Continue");
-    vi.mocked(window.confirm).mockReturnValue(true);
+    await answerQuestion("Keep editing");
     await act(() => router.navigate("/?q=x"));
+    await answerQuestion("Leave without saving");
     await settle();
     expect(router.state.location.search).toBe("?q=x");
     expect(bar()).toHaveTextContent(OUT);

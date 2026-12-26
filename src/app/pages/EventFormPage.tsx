@@ -91,7 +91,7 @@ function EventFormFor({ id }: {
   }, [id, attempt]);
 
   const dirty = !!newName?.trim() || JSON.stringify(form) !== JSON.stringify(start);
-  const { allowNavigation } = useUnsavedChanges(dirty);
+  const { allowNavigation, leaving } = useUnsavedChanges(dirty);
 
   function goBack(state: CalendarState) {
     navigate("/calendar", { state, replace: true });
@@ -133,6 +133,7 @@ function EventFormFor({ id }: {
             {missing}
           </Note>
         )}
+        {leaving}
       </main>
     );
   }
@@ -410,6 +411,7 @@ function EventFormFor({ id }: {
           onChange={(e) => change({ notes: e.target.value })}
         />
       </div>
+      {leaving}
     </main>
   );
 }

@@ -12,6 +12,7 @@ import { changeList, loadList, useList } from "../../src/app/listCache";
 import EventFormPage from "../../src/app/pages/EventFormPage";
 import { anEvent, RECORDING, REHEARSAL, startCalendar } from "./calendarBand";
 import { later } from "./later";
+import { answer, asked } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 beforeEach(() => startCalendar(mocked, { events: [anEvent()] }));
@@ -100,13 +101,13 @@ describe("a new event", () => {
   });
 
   it("leaves the page the band member went to alone when the save is done late", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const made = later<unknown>();
     mocked.createEvents.mockReturnValue(made.promise);
     await open();
     await type("Vocals");
     save();
     fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    await answer("Leave without saving");
     const left = await calendar();
     await made.answer([anEvent()]);
     expect(await calendar()).toEqual(left);
@@ -116,13 +117,13 @@ describe("a new event", () => {
     ["before", [anEvent()]],
     ["after", [anEvent(), anEvent({ id: "e2" })]],
   ])("is once on a calendar that loaded %s it was stored, when the save is done late", async (_when, loaded) => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const made = later<unknown>();
     mocked.createEvents.mockReturnValue(made.promise);
     await open();
     await type("Vocals");
     save();
     fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    await answer("Leave without saving");
     mocked.listEvents.mockResolvedValue(loaded);
     const calendarList = renderHook(() => useList("events"));
     await waitFor(() => expect(calendarList.result.current.list).toHaveLength(loaded.length));
@@ -181,11 +182,11 @@ describe("a new event", () => {
   });
 
   it("asks before what was typed is left", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await open();
     await type("Vocals");
     fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
-    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    await answer("Keep editing");
+    expect(asked()).toBeNull();
     expect(await title()).toHaveValue("Vocals");
   });
 });
@@ -375,7 +376,6 @@ describe("editing an event", () => {
   });
 
   it("keeps one event's answers off another event's form", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mocked.listEvents.mockResolvedValue([anEvent(), anEvent({ id: "e2", title: "Second", updatedAt: "e2-v1" })]);
     const saved = later();
     mocked.updateEvent.mockReturnValue(saved.promise);
@@ -383,6 +383,7 @@ describe("editing an event", () => {
     await type("My set");
     save();
     await act(() => router.navigate("/calendar/events/e2"));
+    await answer("Leave without saving");
     await waitFor(async () => expect(await title()).toHaveValue("Second"));
     expect(screen.getByRole("button", { name: "Save event" })).toBeEnabled();
     await saved.fail(new ApiError(409, "Someone else changed this event.", anEvent({ title: "Their set", updatedAt: "e1-v2" })));

@@ -35,6 +35,7 @@ import { useFontSize } from "../components/useFontSize";
 import { useShownRecord } from "../components/useShownRecord";
 import { useOtherHq } from "../components/useOtherHq";
 import { usePanelFocus } from "../components/usePanelFocus";
+import { useQuestion } from "../components/useQuestion";
 import { useSwipe } from "../components/useSwipe";
 import { useShowChords } from "../components/useShowChords";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
@@ -58,12 +59,14 @@ export default function SongPage() {
   const [searchParams] = useSearchParams();
   const gigId = gigIdFrom(searchParams);
   const { place, waiting } = useSongPlace(id, gigId);
+  const question = useQuestion(id);
   // The key change and the metronome's tempo save both save through this one copy.
   const shown = useShownRecord<Song, Partial<SongInput>>(id, {
     peek: peekSong,
     load: loadSong,
     save: api.updateSong,
     remember: rememberSong,
+    held: question.open,
     loadFailed: "Could not load this song.",
     elsewhere: useOtherHq("songs"),
   });
@@ -340,6 +343,7 @@ export default function SongPage() {
       {showMetronome && (
         <SongMetronome
           song={song}
+          ask={question.ask}
           onRunning={setMetroPlaying}
           onSaveTempo={(tempo) => shown.save(tempo, "Could not save the tempo.")}
           saving={shown.saving}
@@ -418,6 +422,7 @@ export default function SongPage() {
         </nav>
       )}
       {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
+      {question.sheet}
     </main>
   );
 }
