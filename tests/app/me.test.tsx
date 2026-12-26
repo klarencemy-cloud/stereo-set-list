@@ -12,7 +12,7 @@ const HQ = "stereo-set:hq";
 const LOST = "stereo-set:hq-lost";
 const NOTES = "stereo-set:stage-notes:s1";
 const OUT = "You've been logged out.";
-const UNREACHABLE = "Can't reach the site. Check your signal and try again.";
+const UNREACHABLE = "Check your signal and try again.";
 
 const hq = (id: string, name: string, more: Partial<HqSummary> = {}): HqSummary => ({ id, name, cover: "", role: "member", ...more });
 const h1 = hq("h1", "Stereobloc HQ");

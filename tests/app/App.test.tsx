@@ -438,6 +438,12 @@ describe("which page opens", () => {
     it("makes no date up when it isn't known", async () => {
       await visit("/", alex({ ...h1, deleted: { until: "", canRestore: true } }), "h1");
       expect(screen.getByRole("main")).not.toHaveTextContent(/invalid|until/i);
+      expect(document.querySelector(".ring-in")).toHaveTextContent(/^S$/);
+    });
+
+    it("draws the last day in the ring", async () => {
+      await visit("/", alex(deleted(h1)), "h1");
+      expect(document.querySelector(".ring-in")).toHaveTextContent(/^until23January$/);
     });
 
     it.each([...SHARED, ...EMAIL_LINKS])("%s still shows %s", async (path, heading) => {

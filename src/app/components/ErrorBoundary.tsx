@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import Note from "./Note";
+import { WarnIcon } from "./Icons";
+import { SceneLayout } from "./ScenePage";
 
 interface Props {
   children: ReactNode;
@@ -35,12 +36,16 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main className="page">
-        <Note kind="bad">Something went wrong</Note>
-        <button type="button" className="btn primary" onClick={this.reload}>
-          Reload
-        </button>
-      </main>
+      <SceneLayout inRing={<WarnIcon />}>
+        <div role="alert">
+          <h1>Something went wrong</h1>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={this.reload}>
+            Reload
+          </button>
+        </div>
+      </SceneLayout>
     );
   }
 }
