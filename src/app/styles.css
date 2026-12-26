@@ -361,7 +361,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 /* Something to do that looks like a link. */
 .text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-small); background: none; color: var(--accent-ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
 @media (hover: hover) { .text-button:not(:disabled):hover { text-decoration: underline; } }
-.text-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .text-button.topbar-end, .scene-form .text-button { padding: 0 10px; border-radius: var(--radius-button); }
 @media (hover: hover) { .text-button.topbar-end:hover, .scene-form .text-button:not(:disabled):hover { background: var(--raised); text-decoration: none; } }
 
@@ -391,6 +390,10 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 .field { display: block; margin: 14px 0; font-size: var(--size-control); font-weight: 500; }
 .field .input { margin-top: 6px; font-weight: 400; }
 .field small { display: block; margin-top: 6px; color: var(--muted); font-size: var(--size-small); font-weight: 400; line-height: 1.4; }
+
+/* Whatever is switched off fades ("Add photo" is a label). As strong as two classes, to win over rules such as
+   .tool-group button. */
+:is(button:disabled, button[aria-disabled="true"], .file-btn.disabled) { opacity: 0.45; cursor: default; }
 
 .sheet-input { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 
@@ -423,7 +426,6 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
   text-decoration: none;
   cursor: pointer;
 }
-.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .btn .icon { flex: none; }
 .btn.big, .scene-form .btn { min-height: 52px; border-radius: var(--radius-pill); font-size: var(--size-large); }
 .btn.danger { color: var(--error); border-color: var(--error); }
@@ -468,7 +470,6 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
   cursor: pointer;
 }
 .seg > [aria-pressed="true"], .seg > [aria-selected="true"] { background: var(--chosen); box-shadow: var(--shadow-chosen); }
-.seg > button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Rows in one white card. */
 .list { list-style: none; margin: 12px 0; padding: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
@@ -873,8 +874,7 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
   touch-action: none;
   cursor: grab;
 }
-.drag-handle:active { cursor: grabbing; }
-.drag-handle:disabled { opacity: 0.4; cursor: not-allowed; }
+.drag-handle:active:not(:disabled) { cursor: grabbing; }
 
 /* Stage mode: nothing but the song */
 body.stage .topbar, body.stage .bottom-nav, body.stage .access-bar, body.stage .joined-note { display: none; }
@@ -1279,7 +1279,6 @@ body.stage { padding-bottom: 0; }
 /* "Add photo" is a label around a hidden file picker, styled as a button. */
 .file-btn { cursor: pointer; }
 .file-btn:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
-.file-btn.disabled { opacity: 0.5; cursor: not-allowed; }
 
 
 /* Gigs page */
@@ -1392,14 +1391,13 @@ body.stage { padding-bottom: 0; }
   font-weight: 500;
   text-align: left;
   justify-content: flex-start;
-  cursor: pointer;
 }
+.action { cursor: pointer; }
 @media (hover: hover) { .action:not(:disabled, [aria-disabled="true"]):hover, .gig-actions .cover-buttons .btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--raised); } }
 .action:focus-visible, .gig-actions .cover-buttons .btn:focus-visible { outline-offset: -3px; }
 .gig-actions.bottom-sheet > .menu-cancel { margin-top: 6px; }
 .gig-actions .cover-buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
 .action.danger { color: var(--error); font-weight: 500; }
-.action:disabled, .action[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .stage-pdf-sheet .stage-panel, .stage-pdf-sheet .stage-panel p { padding: 0; }
 
 @media (min-width: 900px) {
@@ -1435,7 +1433,6 @@ body.stage { padding-bottom: 0; }
 .list-row.editing .setlist-note-edit .input { min-height: 44px; padding-block: 8px; background: var(--bg); }
 .list-row.editing.setlist-break .input { font-weight: 600; color: var(--accent-ink); }
 .remove-btn { color: var(--muted); flex: none; }
-.remove-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .add-break { width: 100%; margin-top: 16px; border-style: dashed; border-color: var(--accent-ink); background: transparent; color: var(--accent-ink); font-weight: 600; }
 .list-row.editing .drag-handle { width: 36px; }
 .list-row.editing.setlist-break .grow { flex: 1 1 0; }
@@ -1494,7 +1491,6 @@ body.stage { padding-bottom: 0; }
   font-size: var(--size-large);
   cursor: pointer;
 }
-.tool-group button:disabled, .tool-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .transpose-label { color: var(--muted); font-size: var(--size-note); padding: 0 2px; }
 .transpose-key { color: var(--accent-ink); font-weight: 600; }
 .tool-on { background: var(--key-bg); border-color: var(--accent-ink); color: var(--accent-ink); }
@@ -1644,7 +1640,6 @@ body.stage { padding-bottom: 0; }
   color: var(--text);
   cursor: pointer;
 }
-.track-play:disabled { cursor: progress; }
 .track-title { min-width: 0; overflow-wrap: anywhere; }
 .track-card small { display: block; color: var(--muted); font-size: var(--size-note); }
 .track-card > .icon-btn { color: var(--muted); }

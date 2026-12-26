@@ -68,3 +68,53 @@ export function findSecondYellow(): string[] {
     })
     .map((button) => button.getAttribute("aria-label") ?? button.textContent ?? "");
 }
+
+/**
+ * Runs inside the page, like findBadButtons. One line for each button or "Add photo" label on screen that looks the same
+ * switched off as on: each is changed for a moment to the other of the two. A button that is on is switched off by
+ * `disabled` (with aria-disabled too, where it has that attribute), and again by aria-disabled alone. It compares the
+ * opacity, filter, background, border colours and the colour of words and icons, of it and what is in it, not of
+ * ::before and ::after. The cursor doesn't count: a phone has none.
+ */
+export function findSameWhenOff(): string[] {
+  // Or the style right after the change is still the old one.
+  const still = document.createElement("style");
+  still.textContent = "*, *::before, *::after { transition: none !important; }";
+  document.head.append(still);
+  const look = (button: Element) =>
+    JSON.stringify(
+      [button, ...button.querySelectorAll("*")].map((part) => {
+        if (!part.checkVisibility({ visibilityProperty: true })) return null;
+        const style = getComputedStyle(part);
+        // A colour is seen only where something is drawn in it: words, an icon, a border with a width.
+        const drawn = part instanceof SVGElement || [...part.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+        const borders = ["top", "right", "bottom", "left"].map((side) => parseFloat(style.getPropertyValue(`border-${side}-width`)) && style.getPropertyValue(`border-${side}-color`));
+        return [style.opacity, style.filter, style.backgroundColor, drawn && style.color, borders];
+      }),
+    );
+  const put = (part: Element, name: string, value: string | null) => (value === null ? part.removeAttribute(name) : part.setAttribute(name, value));
+  /** What it looks like with these attributes, which are then put back. */
+  const lookWith = (part: Element, attributes: Record<string, string | null>) => {
+    const kept = Object.keys(attributes).map((name) => [name, part.getAttribute(name)] as const);
+    for (const [name, value] of Object.entries(attributes)) put(part, name, value);
+    const seen = look(part);
+    for (const [name, value] of kept) put(part, name, value);
+    return seen;
+  };
+  /** The attributes that would turn it from on to off, or back. */
+  const others = (part: Element): Record<string, string | null>[] => {
+    // A label can't be disabled: it has a class instead.
+    if (part.matches(".file-btn")) return [{ class: part.classList.contains("disabled") ? part.className.replace(/\bdisabled\b/, "") : `${part.className} disabled` }];
+    if (part.matches(':disabled, [aria-disabled="true"]')) return [{ disabled: null, "aria-disabled": null }];
+    return [{ disabled: "", ...(part.hasAttribute("aria-disabled") && { "aria-disabled": "true" }) }, { "aria-disabled": "true" }];
+  };
+  const same = [...document.querySelectorAll("button, .file-btn")]
+    .filter((part) => part.checkVisibility({ visibilityProperty: true }))
+    .filter((part) => {
+      const now = look(part);
+      return others(part).some((attributes) => lookWith(part, attributes) === now);
+    })
+    .map((part) => `"${part.getAttribute("aria-label") ?? part.textContent}" doesn't look switched off`);
+  still.remove();
+  return same;
+}
