@@ -80,7 +80,7 @@ It asks you questions one at a time until the change is clear. Answer them. This
 ```text
 /implement
 ```
-Builds the change test-first, reviews it and commits it. Start it on a `feat/<slug>` branch. Opening a PR isn't one of its steps: the agent may do it without asking, or you can ask for it. It never merges.
+Builds the change test-first, commits it, then reviews it and commits any fixes on top. Start it on a `feat/<slug>` branch. Opening a PR isn't one of its steps: the agent may do it without asking, or you can ask for it. It never merges.
 
 ### Big feature
 
