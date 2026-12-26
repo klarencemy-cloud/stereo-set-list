@@ -160,6 +160,8 @@ describe("opening the app", () => {
     answers["/api/me"] = answer;
     await openApp();
     expect(screen.getByText(UNREACHABLE)).toBeInTheDocument();
+    expect(heading("Can't reach the site")).toBeInTheDocument();
+    expect(document.title).toBe("Can't reach the site · Stereo Set");
     expect(heading("Gigs")).toBeNull();
     await press("Try again");
     expect(screen.getByText(UNREACHABLE)).toBeInTheDocument();

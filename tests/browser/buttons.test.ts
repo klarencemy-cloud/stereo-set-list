@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
 import { button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, settled } from "./chrome";
 import type { Me } from "../../src/shared/hq";
-import { INVITE_CODE, PERSON, startApp } from "./server";
+import { INVITE_CODE, PERSON, deletedPerson, startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
 // service worker stays on here, unlike in nothingCovered: without one the gig page has no Save for offline.
@@ -92,9 +92,9 @@ const LATER = ".cal-weeks, .song-bar";
 /** An HQ that isn't the made-up one this phone has open, so whoever has only it finds theirs gone. */
 const OTHER_HQ = { ...PERSON.hqs[0], id: "h2", name: "Another Made Up Band With A Very Long Name HQ" };
 const TAKEN_OUT = { ...PERSON, hqs: [OTHER_HQ] };
-const DELETED = { ...PERSON, hqs: [{ ...PERSON.hqs[0], deleted: { until: "2099-01-23T12:00:00.000Z", canRestore: true } }, OTHER_HQ] };
+const DELETED = { ...PERSON, hqs: [...deletedPerson(true).hqs, OTHER_HQ] };
 
-/** From now on, a request to an address with `address` in it gets `body` instead, or without one finds no signal. */
+/** From now on, a request to an address that ends in `address` gets `body` instead, or without one finds no signal. */
 const answers = (address: string, body?: string) =>
   page.evaluateOnNewDocument((address, body) => {
     const real = window.fetch;
@@ -108,7 +108,8 @@ async function failToBringBack() {
 }
 
 // `shows`: a button (or a link, by `role`) that is there once the page is, so nothing passes on a page that is still
-// empty. `me`: who is logged in, null for nobody. `before`: what the phone is set to before the page is opened.
+// empty. `me`: who is logged in, null for nobody. `before`: what is set up before the page is opened, on the phone or
+// in how its requests are answered.
 it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; opens?: () => Promise<void>; me?: Me | null; shows: string; role?: "link" }>([
   { what: "Gigs", path: () => "/", shows: "Show past gigs" },
   { what: "a new gig", path: () => "/", opens: () => press("New gig"), shows: "Create gig" },
@@ -174,6 +175,7 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "an HQ they are no longer in, with no other", path: () => "/", me: { ...PERSON, hqs: [] }, before: () => logIn(page, { ...PERSON, hqs: [] }), shows: "Join with a code", role: "link" },
   { what: "a deleted HQ", path: () => "/", me: DELETED, before: () => logIn(page, DELETED), shows: "Bring it back" },
   { what: "a deleted HQ that couldn't be brought back", path: () => "/", me: DELETED, before: () => logIn(page, DELETED).then(() => answers("/restore")), opens: failToBringBack, shows: "Bring it back" },
+  { what: "a deleted HQ that only others can bring back, with no other", path: () => "/", me: deletedPerson(false), before: () => logIn(page, deletedPerson(false)), shows: "Join with a code", role: "link" },
   { what: "an address with no page", path: () => "/nowhere", shows: "All gigs", role: "link" },
   { what: "Can't reach the site", path: () => "/", me: null, before: () => answers("/api/me"), shows: "Try again" },
   { what: "a page that went wrong", path: () => "/songs", before: () => answers("/songs", "[null]"), shows: "Reload" },
