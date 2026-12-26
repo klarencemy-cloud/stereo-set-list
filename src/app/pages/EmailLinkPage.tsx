@@ -111,7 +111,11 @@ function EmailLink({ path, search }: { path: keyof typeof PAGES; search: string 
   }
   if (view === "ended") {
     return (
-      <ScenePage title={LINK_ENDED} inRing={<MailIcon />}>
+      <ScenePage
+        title={LINK_ENDED}
+        inRing={<MailIcon />}
+        last={toLogIn && <HaveAccount disabled={sending.busy} onLogIn={() => toLogIn(email)} />}
+      >
         <p className="muted">Enter your email and we'll send a new one.</p>
         <SendForm
           sending={sending}
@@ -129,25 +133,19 @@ function EmailLink({ path, search }: { path: keyof typeof PAGES; search: string 
         >
           <EmailField boxes={boxes} />
         </SendForm>
-        {toLogIn && (
-          <div className="scene-last">
-            <HaveAccount disabled={sending.busy} onLogIn={() => toLogIn(email)} />
-          </div>
-        )}
       </ScenePage>
     );
   }
   return (
-    <ScenePage title={page.title} inRing={page.icon}>
+    <ScenePage
+      title={page.title}
+      inRing={page.icon}
+      last={mayBeUsedUp && <TextButton disabled={sending.busy} onClick={() => setView("forgot")}>Forgot password?</TextButton>}
+    >
       {page.line && <p>{page.line}</p>}
       <SendForm sending={sending} action={page.action} onSend={finish}>
         <NewPasswordField boxes={boxes} label={page.label} />
       </SendForm>
-      {mayBeUsedUp && (
-        <div className="scene-last">
-          <TextButton disabled={sending.busy} onClick={() => setView("forgot")}>Forgot password?</TextButton>
-        </div>
-      )}
     </ScenePage>
   );
 }

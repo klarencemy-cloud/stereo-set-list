@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 const WRONG = "That email and password don't match. Try again.";
-const INVITE = { code: "K7QM-42XP", hqName: "Stereobloc HQ", photo: "" };
+const INVITE = { code: "K7QM-42XP", hqName: "Stereobloc HQ", hasCover: false };
 const openInvited = (start?: "login" | "signup") =>
   site.open("/join/K7QM-42XP", async () => {
     const { default: WelcomePage } = await import("../../src/app/pages/WelcomePage");

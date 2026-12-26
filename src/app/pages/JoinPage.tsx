@@ -3,14 +3,13 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { INVITE_TIME, tidyInviteCode, type HqSummary, type InviteView } from "../../shared/hq";
 import { ApiError, api, saysLoggedOut } from "../api";
 import BoxPage from "../components/BoxPage";
-import HqPhoto from "../components/HqPhoto";
+import { InvitePhoto } from "../components/HqPhoto";
 import { Field, SendForm } from "../components/LoginParts";
 import { InviteSkeleton } from "../components/Skeleton";
 import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
 import { useSend } from "../components/useSend";
 import { asUs } from "../components/useSure";
-import { invitePhotoUrl } from "../cover";
 import { enterHq } from "../enterHq";
 import { CANT_SWITCH, currentHqId } from "../hq";
 import { addHq, checkedMe, memoryMe, useLoss, useMe } from "../me";
@@ -172,12 +171,11 @@ function Invite({ code }: { code: string | null }) {
     );
   }
 
-  const { invite } = found;
-  const photo = invite.hasCover ? invitePhotoUrl(code!) : "";
-  if (!person && form) return <WelcomePage invite={{ code: code!, hqName: invite.hqName, photo }} start={form} />;
+  const invite = { ...found.invite, code: code! };
+  if (!person && form) return <WelcomePage invite={invite} start={form} />;
   return (
     <BoxPage title={`Join ${invite.hqName}?`}>
-      <HqPhoto hq={{ name: invite.hqName, cover: "" }} shape="banner" src={photo} />
+      <InvitePhoto invite={invite} shape="banner" />
       <p className="invited-by">
         <b>{invite.invitedBy ? `${invite.invitedBy} invited you` : "You're invited"}</b>
         <small className="muted">{invite.members === 1 ? "1 member" : `${invite.members} members`}</small>

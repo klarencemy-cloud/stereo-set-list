@@ -31,7 +31,11 @@ export default function NamePage({ me }: { me: Me }) {
   }
 
   return (
-    <ScenePage title="What should your band call you?" inRing={firstLetter(boxes.typed.displayName) || <BoltIcon />}>
+    <ScenePage
+      title="What should your band call you?"
+      inRing={firstLetter(boxes.typed.displayName) || <BoltIcon />}
+      last={<TextButton disabled={sending.busy} onClick={() => void sending.send(LOG_OUT_HERE)}>Log out</TextButton>}
+    >
       <OfflineNote loaded={false} />
       <SendForm sending={sending} action="Continue" onSend={save}>
         <Field
@@ -47,9 +51,6 @@ export default function NamePage({ me }: { me: Me }) {
           maxLength={LIMITS.displayName}
         />
       </SendForm>
-      <div className="scene-last">
-        <TextButton disabled={sending.busy} onClick={() => void sending.send(LOG_OUT_HERE)}>Log out</TextButton>
-      </div>
     </ScenePage>
   );
 }

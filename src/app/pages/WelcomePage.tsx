@@ -5,7 +5,7 @@ import { LIMITS } from "../../shared/types";
 import { ApiError, api, googleLoginUrl } from "../api";
 import { finishLogin } from "../finishLogin";
 import { needConnection } from "../noSignal";
-import HqPhoto from "../components/HqPhoto";
+import { InvitePhoto, type OpenInvite } from "../components/HqPhoto";
 import { BoltIcon, GoogleIcon } from "../components/Icons";
 import Note from "../components/Note";
 import { CheckEmail, EmailField, Field, ForgotPassword, NewPasswordField, SendForm, TextButton } from "../components/LoginParts";
@@ -34,13 +34,6 @@ function afterLogin(): string {
   if (here.searchParams.has(LOGIN_PARAM)) here.searchParams.delete(LOGIN_PARAM);
   // Whole, or a path that starts with "//" would name another site.
   return here.href;
-}
-
-/** The invite that was opened. `photo` is the address of the band's, "" without one. */
-interface OpenInvite {
-  code: string;
-  hqName: string;
-  photo: string;
 }
 
 /** Log in, sign up, and what goes with them. */
@@ -110,9 +103,14 @@ export default function WelcomePage({ invite, start }: { invite?: OpenInvite; st
 
   const signingUp = view === "signup";
   return (
-    <ScenePage title={signingUp ? "Sign up" : "Log in"} intro="Your band's gigs, songs and recordings in one place." inRing={<BoltIcon />}>
+    <ScenePage
+      title={signingUp ? "Sign up" : "Log in"}
+      intro="Your band's gigs, songs and recordings in one place."
+      inRing={<BoltIcon />}
+      last={<PrivacyLink />}
+    >
       {invite && (
-        <Note icon={<HqPhoto hq={{ name: invite.hqName, cover: "" }} shape="round" src={invite.photo} />}>
+        <Note icon={<InvitePhoto invite={invite} shape="round" />}>
           You're joining <strong>{invite.hqName}</strong>. Log in or sign up and you're in.
         </Note>
       )}
@@ -157,9 +155,6 @@ export default function WelcomePage({ invite, start }: { invite?: OpenInvite; st
           </>
         )}
       </SendForm>
-      <div className="scene-last">
-        <PrivacyLink />
-      </div>
     </ScenePage>
   );
 }
