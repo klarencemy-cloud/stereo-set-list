@@ -876,7 +876,7 @@ describe("SongPage metronome pill", () => {
   });
 
   it("replaces only the tempo that was on show when it asked: one arriving meanwhile makes the save a conflict", async () => {
-    rememberSong(song);
+    rememberSong({ ...song, bpm: null, beatsPerBar: null });
     const now = Date.now();
     vi.spyOn(Date, "now").mockReturnValue(now + CACHE_TTL_MS + 1);
     let arrive = () => {};
