@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
@@ -9,7 +9,7 @@ vi.mock("../../src/app/api", async () => {
 import { api, ApiError } from "../../src/app/api";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import TracksPage from "../../src/app/pages/TracksPage";
-import { clearLists } from "../../src/app/listCache";
+import { changeList, clearLists } from "../../src/app/listCache";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 
 beforeEach(() => clearLists());
@@ -318,8 +318,12 @@ describe("TracksPage redesign", () => {
     // Streamed: the player starts on the first few hundred KB; nothing is downloaded first.
     expect(player.querySelector("audio")).toHaveAttribute("src", "/api/hq/h1/tracks/t1/audio");
     expect(mocked.getTrackPart).not.toHaveBeenCalled();
+    const row = (name: string) => screen.getByRole("button", { name }).closest("li");
+    expect(row("Play Demo Song")).toHaveTextContent("Now playing");
     fireEvent.click(screen.getByRole("button", { name: "Play Second" }));
     await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second"));
+    expect(row("Play Second")).toHaveTextContent("Now playing");
+    expect(row("Play Demo Song")).not.toHaveTextContent("Now playing");
     expect(document.querySelectorAll("audio")).toHaveLength(1);
     expect(document.querySelector("audio")).toHaveAttribute("src", "/api/hq/h1/tracks/t2/audio");
   });
@@ -398,6 +402,31 @@ describe("TracksPage Now playing card", () => {
     fireEvent.change(screen.getByLabelText("Title for Demo Song"), { target: { value: "Better" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Better"));
+  });
+
+  it("still says that a recording is playing while it is being renamed", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
+    expect(within(screen.getByLabelText("Title for Demo Song").closest("li")!).getByText("Now playing")).toBeInTheDocument();
+  });
+
+  it("makes Upload recording the main button again once the recording being renamed is deleted", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocked.deleteTrack.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
+    expect(screen.getByRole("button", { name: "Upload recording" })).not.toHaveClass("primary");
+    mocked.listTracks.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Upload recording" })).toHaveClass("primary"));
+  });
+
+  it("makes Upload recording the main button again once a bandmate deleted the recording being renamed", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
+    act(() => changeList("tracks", () => []));
+    expect(screen.getByRole("button", { name: "Upload recording" })).toHaveClass("primary");
   });
 
   it("a song that can't be streamed says why in the card", async () => {

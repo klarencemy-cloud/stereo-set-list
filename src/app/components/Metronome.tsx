@@ -3,6 +3,7 @@ import { BEATS_PER_BAR, MAX_BPM, MIN_BPM, bpmFromTaps, clampBpm } from "../metro
 import { useMetronome } from "../metronome/useMetronome";
 import { useWakeLock } from "./useWakeLock";
 import BeatDisplay from "./BeatDisplay";
+import Note from "./Note";
 
 export const METRONOME_KEY = "stereo-set:metronome";
 /**
@@ -50,10 +51,13 @@ export function MetronomeControls({
   tempo,
   onChange,
   metro,
+  quiet = false,
 }: {
   tempo: Tempo;
   onChange: (next: Partial<Tempo>) => void;
   metro: ReturnType<typeof useMetronome>;
+  /** Start isn't the main action of the page it is on. */
+  quiet?: boolean;
 }) {
   const taps = useRef<number[]>([]);
   const { bpm, beatsPerBar } = tempo;
@@ -86,12 +90,11 @@ export function MetronomeControls({
           +
         </button>
       </div>
-      <div className="seg" role="group" aria-label="Beats per bar">
+      <div className="seg metro-beats" role="group" aria-label="Beats per bar">
         {BEATS_PER_BAR.map((n) => (
           <button
             key={n}
             type="button"
-            className={n === beatsPerBar ? "active" : ""}
             aria-pressed={n === beatsPerBar}
             onClick={() => onChange({ beatsPerBar: n })}
           >
@@ -99,13 +102,13 @@ export function MetronomeControls({
           </button>
         ))}
       </div>
-      {metro.error && <p role="alert" className="error">{metro.error}</p>}
+      <Note kind="bad">{metro.error}</Note>
       <p className="actions">
         <button type="button" className="btn" onClick={tap}>Tap tempo</button>
         {metro.running ? (
           <button type="button" className="btn" onClick={metro.stop}>Stop</button>
         ) : (
-          <button type="button" className="btn primary" onClick={metro.start}>Start</button>
+          <button type="button" className={quiet ? "btn" : "btn primary"} onClick={metro.start}>Start</button>
         )}
       </p>
       <p className="muted tool-note">

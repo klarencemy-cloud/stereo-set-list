@@ -28,12 +28,13 @@ import { useOtherHq } from "../components/useOtherHq";
 import type { PlaylistTrack } from "../../shared/playlist";
 import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
-import { shownBandKey } from "../components/useSpelling";
+import KeyChip from "../components/KeyChip";
 import { useSaveForOffline } from "../components/useSaveForOffline";
 import StageDownload from "../components/StageDownload";
 import { songCountText } from "../components/gigSongs";
 import { songPath, stageEntry } from "../components/songInGig";
 import { ChevronLeftIcon, DownloadIcon, MonitorIcon, MoreIcon } from "../components/Icons";
+import Note, { Said } from "../components/Note";
 
 export default function GigPage() {
   const { id = "" } = useParams();
@@ -113,7 +114,7 @@ export default function GigPage() {
     return (
       <main className="page gig-page">
         <div className="page-bar">{backLink}</div>
-        {shown.loadError ? <p role="alert" className="error">{shown.loadError}</p> : <GigSkeleton />}
+        {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <GigSkeleton />}
       </main>
     );
   }
@@ -350,7 +351,7 @@ export default function GigPage() {
       {!editing && (stage || offline.available) && (
         <div className="gig-primary">
           {stage && (
-            <Link className="btn primary" to={stage.to} state={stage.state}>
+            <Link className={editingDetails || importing ? "btn" : "btn primary"} to={stage.to} state={stage.state}>
               <MonitorIcon size={18} />
               Stage mode
             </Link>
@@ -367,7 +368,7 @@ export default function GigPage() {
         {editing && (
           <button
             type="button"
-            className="btn small quiet"
+            className="btn quiet"
             aria-label="Cancel setlist changes"
             disabled={shown.saving}
             onClick={cancelEditing}
@@ -379,7 +380,7 @@ export default function GigPage() {
         {editing ? (
           <button
             type="button"
-            className="btn small primary"
+            className={editingDetails ? "btn" : "btn primary"}
             aria-label="Save setlist"
             disabled={shown.saving}
             onClick={() => void saveSetlist()}
@@ -388,7 +389,12 @@ export default function GigPage() {
           </button>
         ) : (
           // Off during an import: its save would put the songs taken out here back, or be refused for being older.
-          <button type="button" className="btn small" disabled={importBusy} onClick={startEditing}>
+          <button
+            type="button"
+            className={stage || editingDetails || importing ? "btn" : "btn primary"}
+            disabled={importBusy}
+            onClick={startEditing}
+          >
             Edit setlist
           </button>
         )}
@@ -409,7 +415,7 @@ export default function GigPage() {
             </button>
             <button
               type="button"
-              className="btn primary"
+              className={editingDetails ? "btn" : "btn primary"}
               disabled={importBusy || shown.saving || !canAddTicked}
               onClick={addFromPlaylist}
             >
@@ -432,29 +438,23 @@ export default function GigPage() {
           }}
         />
       )}
-      {printer.error && <p role="alert" className="error">{printer.error}</p>}
-      {offline.report &&
-        (offline.report.ok ? (
-          <p role="status" className="muted">{offline.report.text}</p>
-        ) : (
-          <p role="alert" className="error">{offline.report.text}</p>
-        ))}
+      <Note kind="bad">{printer.error}</Note>
+      <Note kind="bad">{offline.report?.kind === "bad" && offline.report.text}</Note>
+      <Said kind={offline.report?.kind === "plain" ? "plain" : "good"}>{offline.report?.kind !== "bad" && offline.report?.text}</Said>
       {/* No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.
           Nor while a cover photo uploads: it would then be saved over theirs. */}
       <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} busy={importBusy || coverBusy} />
-      {error && <p role="alert" className="error">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {unsavedPhoto && (
-        <p className="row">
-          <span className="muted">Your new cover photo isn't saved.</span>
-          <button
-            type="button"
-            className="btn"
-            disabled={coverBusy || shown.saving}
-            onClick={tryCoverAgain}
-          >
-            Try again
-          </button>
-        </p>
+        <Note
+          action={
+            <button type="button" className="btn" disabled={coverBusy || shown.saving} onClick={tryCoverAgain}>
+              Try again
+            </button>
+          }
+        >
+          Your new cover photo isn't saved.
+        </Note>
       )}
       {!editing && ids.length === 0 && <p className="muted">No songs in the setlist yet.</p>}
       {editing ? (
@@ -487,16 +487,11 @@ export default function GigPage() {
                         <span className="setlist-line">
                           <span className="setlist-num">{`${n}.`}</span>{" "}
                           <span className="setlist-title">{s.title}</span>
-                          {s.bandKey && (
-                            <span className="key-chip">
-                              <span className="sr-only"> — Key: </span>
-                              {shownBandKey(s)}
-                            </span>
-                          )}
+                          <KeyChip song={s} />
                         </span>
                         {item.note && <span className="setlist-note muted block">{item.note}</span>}
                       </span>
-                      {s.hasChords === false && <span className="badge muted">No chords yet</span>}
+                      {s.hasChords === false && <span className="badge missing">No chords yet</span>}
                     </Link>
                   </li>
                 );

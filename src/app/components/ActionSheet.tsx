@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { SendForm } from "./LoginParts";
 import { usePanelFocus } from "./usePanelFocus";
 import type { Sending } from "./useSend";
+import Note from "./Note";
 
 interface Props {
   title: string;
@@ -37,7 +38,7 @@ export default function ActionSheet({ title, heading, sending, action, more, onC
         ) : (
           <>
             {children}
-            {sending.error && <p className="error" role="alert">{sending.error}</p>}
+            <Note kind="bad">{sending.error}</Note>
           </>
         )}
         {more}

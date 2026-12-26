@@ -6,6 +6,7 @@ import { DEFAULT_A4, MAX_A4, MIN_A4, clampA4, noteFromFrequency } from "../tuner
 import { approach } from "../tuner/smooth";
 import { useTuner } from "../tuner/useTuner";
 import { useWakeLock } from "./useWakeLock";
+import Note from "./Note";
 
 export const A4_KEY = "stereo-set:tuner-a4";
 /** Meter ticks every 10 cents, -50 to +50. */
@@ -205,11 +206,11 @@ export default function Tuner() {
           <span>+50</span>
         </div>
       </div>
-      {tuner.error && <p role="alert" className="error">{tuner.error}</p>}
+      <Note kind="bad">{tuner.error}</Note>
       {tuner.listening ? (
-        <button type="button" className="btn tuner-go" onClick={tuner.stop}>Stop tuner</button>
+        <button type="button" className="btn big tuner-go" onClick={tuner.stop}>Stop tuner</button>
       ) : (
-        <button type="button" className="btn primary tuner-go" disabled={tuner.starting} onClick={tuner.start}>
+        <button type="button" className="btn big primary tuner-go" disabled={tuner.starting} onClick={tuner.start}>
           {tuner.starting ? "Starting…" : "Start tuner"}
         </button>
       )}
@@ -241,7 +242,7 @@ export default function Tuner() {
           +
         </button>
         {a4 !== DEFAULT_A4 && (
-          <button type="button" className="tuner-reset" onClick={() => update(DEFAULT_A4)}>
+          <button type="button" className="text-button" onClick={() => update(DEFAULT_A4)}>
             Reset to 440
           </button>
         )}

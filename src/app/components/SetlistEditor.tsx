@@ -15,7 +15,7 @@ import { dragAnnouncements } from "./dragAnnouncements";
 import SortableRow from "./SortableRow";
 import { LIMITS } from "../../shared/types";
 import type { SetlistItem, SongSummary } from "../../shared/types";
-import { shownBandKey } from "./useSpelling";
+import KeyChip from "./KeyChip";
 import { CloseIcon, PlusIcon } from "./Icons";
 
 interface Props {
@@ -177,12 +177,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                   <span className="grow setlist-line">
                     <span className="setlist-num">{`${songNumber}.`}</span>{" "}
                     <span className="setlist-title">{song.title}</span>
-                    {song.bandKey && (
-                      <span className="key-chip">
-                        <span className="sr-only"> — Key: </span>
-                        {shownBandKey(song)}
-                      </span>
-                    )}
+                    <KeyChip song={song} />
                   </span>
                   {buttons}
                   <span className="setlist-note-edit">

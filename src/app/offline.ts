@@ -106,9 +106,9 @@ export async function saveGigForOffline(gigId: string): Promise<{ saved: number;
   return { saved, total: ids.length };
 }
 
-/** What a Save for offline button says after: `ok` false for a failure, shown as an alert. */
+/** What a Save for offline button says after: `bad` is a failure, shown as an alert, and `plain` means some songs are missing. */
 export interface OfflineSaveReport {
-  ok: boolean;
+  kind: "bad" | "plain" | "good";
   text: string;
 }
 
@@ -116,14 +116,10 @@ export interface OfflineSaveReport {
 export function offlineSaveReport(outcome: { saved: number; total: number } | { error: unknown }): OfflineSaveReport {
   if ("error" in outcome) {
     const { error } = outcome;
-    return { ok: false, text: error instanceof Error && error.message === NOT_READY ? NOT_READY : "Could not save for offline." };
+    return { kind: "bad", text: error instanceof Error && error.message === NOT_READY ? NOT_READY : "Could not save for offline." };
   }
   const { saved, total } = outcome;
-  return {
-    ok: true,
-    text:
-      saved === total
-        ? `Saved ${saved} ${saved === 1 ? "song" : "songs"} for offline.`
-        : `Saved ${saved} of ${total} songs. Try again with better signal.`,
-  };
+  return saved === total
+    ? { kind: "good", text: `Saved ${saved} ${saved === 1 ? "song" : "songs"} for offline.` }
+    : { kind: "plain", text: `Saved ${saved} of ${total} songs. Try again with better signal.` };
 }

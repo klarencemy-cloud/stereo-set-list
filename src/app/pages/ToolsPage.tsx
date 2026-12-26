@@ -19,7 +19,7 @@ export default function ToolsPage() {
   return (
     <main className="page tools-page">
       <h1>Tools</h1>
-      <div className="tool-tabs" role="tablist" aria-label="Tool">
+      <div className="seg tool-tabs" role="tablist" aria-label="Tool">
         {TOOLS.map((t) => (
           <button
             key={t.key}
@@ -53,7 +53,7 @@ export default function ToolsPage() {
             <strong>Playing in a band?</strong>
           </p>
           <p className="muted">Log in to see your gigs, songs and recordings.</p>
-          <Link className="btn primary" to="/?login=signup">
+          <Link className="btn" to="/?login=signup">
             Sign up
           </Link>
         </section>

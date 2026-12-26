@@ -33,10 +33,10 @@ export function PrintLyricsChoice({ busy, onPick }: { busy: boolean; onPick: (wi
   return (
     <div className="print-choice" role="group" aria-label="Print lyrics">
       <span className="print-choice-label">Print lyrics:</span>
-      <button type="button" className="btn primary" disabled={busy} onClick={() => onPick(true)}>
+      <button type="button" className="btn" disabled={busy} onClick={() => onPick(true)}>
         Lyrics + chords
       </button>
-      <button type="button" className="btn primary" disabled={busy} onClick={() => onPick(false)}>
+      <button type="button" className="btn" disabled={busy} onClick={() => onPick(false)}>
         Lyrics only
       </button>
       {busy && <span className="muted">Preparing…</span>}

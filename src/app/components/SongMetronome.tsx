@@ -58,7 +58,7 @@ function SongMetronomePanel({ song, onSaveTempo, saving, onRunning }: Props) {
 
   return (
     <section className="tool song-metronome" aria-label="Metronome">
-      <MetronomeControls tempo={tempo} onChange={change} metro={metro} />
+      <MetronomeControls tempo={tempo} onChange={change} metro={metro} quiet />
       {differs && (
         <p className="actions">
           <button type="button" className="btn" disabled={saving} onClick={() => void save()}>

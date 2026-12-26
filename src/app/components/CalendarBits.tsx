@@ -4,7 +4,8 @@ import { CATEGORY_COLOURS, type Category, type CategoryColour } from "../../shar
 import { itemFacts, type ItemLooks } from "../calendarItems";
 import type { CalendarState } from "../calendarPlace";
 import { formatLongDate } from "../formatDate";
-import { CheckIcon, DotIcon, TicketIcon } from "./Icons";
+import { CheckIcon, DotIcon, OfflineIcon, TicketIcon } from "./Icons";
+import Note from "./Note";
 import { useOnline } from "./useOnline";
 
 const wordOf = (colour: CategoryColour) => colour[0].toUpperCase() + colour.slice(1);
@@ -94,9 +95,10 @@ export const NeedsInternet = () => (useOnline() ? null : <p className="cal-offli
 /** Shown while the phone has no internet, on the pages of the calendar. */
 export function OfflineNote() {
   return (
-    <div className="cal-note">
+    <Note icon={<OfflineIcon />}>
       <b>No internet</b>
+      <br />
       This is what this phone last loaded. {CHANGES_NEED_INTERNET}
-    </div>
+    </Note>
   );
 }

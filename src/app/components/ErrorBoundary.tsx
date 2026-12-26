@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import Note from "./Note";
 
 interface Props {
   children: ReactNode;
@@ -35,7 +36,7 @@ export default class ErrorBoundary extends Component<Props, State> {
     if (!this.state.failed) return this.props.children;
     return (
       <main className="page">
-        <p role="alert" className="error">Something went wrong</p>
+        <Note kind="bad">Something went wrong</Note>
         <button type="button" className="btn primary" onClick={this.reload}>
           Reload
         </button>

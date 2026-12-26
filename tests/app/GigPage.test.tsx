@@ -117,7 +117,7 @@ describe("GigPage playlist import", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
     expect(mocked.importSongs).toHaveBeenCalledWith([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }]);
     expect(mocked.updateGig.mock.calls[0][1]).toEqual({ setlist: sl("s1", "s2", "s3", "s9") });
-    expect(await screen.findByText(setlistRow("4. Yellow"))).toBeInTheDocument();
+    expect(await screen.findByText(setlistRow("4. Yellow — Key: ?"))).toBeInTheDocument();
     expect(screen.queryByLabelText("Spotify playlist")).not.toBeInTheDocument();
   });
 
@@ -270,7 +270,7 @@ describe("GigPage offline saving", () => {
     expect(save).toHaveBeenCalledWith("g1");
     expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
     resolve({ saved: 3, total: 3 });
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved 3 songs for offline.");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved 3 songs for offline."));
     expect(screen.getByRole("button", { name: "Save for offline" })).toBeEnabled();
   });
 
@@ -279,7 +279,8 @@ describe("GigPage offline saving", () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Save for offline" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved 2 of 3 songs. Try again with better signal.");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved 2 of 3 songs. Try again with better signal."));
+    expect(document.querySelector(".note")).not.toHaveClass("good");
   });
 
   it("shows the not-ready message", async () => {
@@ -629,6 +630,15 @@ describe("GigPage print lyrics", () => {
 });
 
 describe("GigPage", () => {
+  it("makes Edit setlist the main button while the setlist has no songs", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, setlist: [] });
+    renderGig();
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toHaveClass("primary");
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    expect(screen.getByRole("button", { name: "Edit setlist" })).not.toHaveClass("primary");
+  });
+
   it("shows name, formatted date and numbered setlist rows linking to songs", async () => {
     renderGig();
     expect(await screen.findByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
@@ -690,8 +700,8 @@ describe("GigPage", () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Delta — D" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — E" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Delta — Key: D" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: E" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
     expect(await screen.findByText(setlistRow("3. Delta — Key: D"))).toBeInTheDocument();
     expect(screen.getByText(setlistRow("4. Gamma — Key: E"))).toBeInTheDocument();
@@ -706,7 +716,7 @@ describe("GigPage", () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — E" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: E" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
     saveSetlist();
     expect(await screen.findByRole("alert")).toHaveTextContent("too many");
@@ -864,14 +874,14 @@ describe("GigPage setlist items", () => {
     expect(screen.getByText(setlistRow("2. Beta — Key: C"))).toBeInTheDocument();
   });
 
-  it("leaves the key off a song that has no key yet, in view, edit and the add picker", async () => {
+  it("shows a ? for a key that isn't known, in view, edit and the add picker", async () => {
     mocked.listSongs.mockResolvedValue([mk("s1", "Alpha", "A"), mk("s2", "Beta", ""), mk("s3", "Gamma", "")]);
     renderGig();
-    expect(await screen.findByText(setlistRow("2. Beta"))).toBeInTheDocument();
+    expect(await screen.findByText(setlistRow("2. Beta — Key: ?"))).toBeInTheDocument();
     expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    expect(within(rowOf("Drag Beta")).getByText(setlistRow("2. Beta"))).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Gamma" })).toBeInTheDocument();
+    expect(within(rowOf("Drag Beta")).getByText(setlistRow("2. Beta — Key: ?"))).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: ?" })).toBeInTheDocument();
   });
 
   it("still lists the songs of a legacy gig that only has songIds", async () => {

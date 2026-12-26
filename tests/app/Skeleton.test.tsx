@@ -130,7 +130,7 @@ describe("a skeleton has a shape for every part of the real page's rows, so noth
   const gigWithSong = { ...gig, setlist: [{ type: "song", songId: "s1" }], songIds: ["s1"] };
 
   it.each([
-    { part: "Gigs row", path: "/", call: "listGigs", answer: [gig, { ...gig, id: "g2" }], row: ".gig-row" },
+    { part: "Gigs row", path: "/", call: "listGigs", answer: [gig, { ...gig, id: "g2" }], row: ".list-row" },
     { part: "Songs row", path: "/songs", call: "listSongs", answer: [song], row: ".song-row" },
     { part: "Original Songs card", path: "/tracks", call: "listTracks", answer: [track], row: ".track-card" },
     { part: "Original Songs card's buttons", path: "/tracks", call: "listTracks", answer: [track], row: ".track-menu" },

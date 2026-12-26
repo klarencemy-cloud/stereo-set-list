@@ -22,6 +22,7 @@ import { MAX_CAPO, type Song } from "../../shared/types";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../../shared/metronome";
 import { isSpotifyShortLink } from "../../shared/spotify";
 import { webLinkFrom } from "../../shared/webLink";
+import Note from "../components/Note";
 
 const ALL_KEYS = KEYS.flatMap((k) => [k, `${k}m`]);
 
@@ -191,13 +192,13 @@ function SongFormFor({ id }: {
 
   const formBar = (
     <div className="form-bar">
-      <Link className="btn quiet small" to={id ? songPath(id, gigId) : "/songs"}>
+      <Link className="btn quiet" to={id ? songPath(id, gigId) : "/songs"}>
         Cancel
       </Link>
       <h1>{editing ? "Edit song" : "Add song"}</h1>
       <button
         type="button"
-        className="btn primary small"
+        className="btn primary"
         disabled={!canSave}
         aria-describedby={needsTitle ? "song-needs-title" : undefined}
         onClick={save}
@@ -213,12 +214,9 @@ function SongFormFor({ id }: {
       <main className="page song-form">
         {formBar}
         {loadError ? (
-          <>
-            <p className="error" role="alert">{loadError}</p>
-            <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
-              Try again
-            </button>
-          </>
+          <Note kind="bad" action={<button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}>
+            {loadError}
+          </Note>
         ) : (
           <SongFormSkeleton />
         )}
@@ -247,8 +245,8 @@ function SongFormFor({ id }: {
           }}
         />
       )}
-      {sending.error && <p className="error" role="alert">{sending.error}</p>}
-      {importing.error && <p className="error" role="alert">{importing.error}</p>}
+      <Note kind="bad">{sending.error}</Note>
+      <Note kind="bad">{importing.error}</Note>
       {videoLinkLeft && (
         <p className="muted">To save, clear the YouTube link box, or fix the link so its video is added.</p>
       )}
@@ -383,10 +381,10 @@ function SongFormFor({ id }: {
           <div className="chords-tools">
             {!editing && (
               <div className="seg" role="group" aria-label="How to add">
-                <button type="button" className={mode === "link" ? "active" : ""} onClick={() => setMode("link")}>
+                <button type="button" aria-pressed={mode === "link"} onClick={() => setMode("link")}>
                   Import from link
                 </button>
-                <button type="button" className={mode === "paste" ? "active" : ""} onClick={() => setMode("paste")}>
+                <button type="button" aria-pressed={mode === "paste"} onClick={() => setMode("paste")}>
                   Paste chords
                 </button>
               </div>
@@ -413,7 +411,7 @@ function SongFormFor({ id }: {
             {wrongLink && <FieldError id="song-link-error">Paste a web link, or leave this empty.</FieldError>}
             {showsWrite && (
               <div className="chords-switch">
-                <div className="seg-mini" role="group" aria-label="Chords view">
+                <div className="seg" role="group" aria-label="Chords view">
                   <button type="button" aria-pressed={chordsView === "write"} onClick={() => setChordsView("write")}>
                     Write
                   </button>

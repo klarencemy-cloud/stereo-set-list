@@ -1,8 +1,8 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
-import { findBadButtons } from "./buttons";
+import { findBadButtons, findSmall, findSecondYellow } from "./buttons";
 import { button, logIn, newPhone, openChrome, settled } from "./chrome";
-import { startApp } from "./server";
+import { PERSON, startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
 // service worker stays on here, unlike in nothingCovered: without one the gig page has no Save for offline.
@@ -34,6 +34,11 @@ const pressTab = (name: string) => page.locator(`::-p-aria([name="${name}"][role
 /** Phones and computers differ in how wide the site's font is. Space between the letters stands in for a wide one. */
 const FONTS = { "this computer's font": "normal", "a wide font": "0.15em" };
 
+async function newCategory() {
+  await page.locator(".event-category").click();
+  await page.locator(".event-menu .add").click();
+}
+
 async function badButtons() {
   const bad: string[] = [];
   for (const width of [360, 375]) {
@@ -55,16 +60,24 @@ async function open(path: string) {
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
 
+/** The tab bar, Now playing, Stage's controls, the calendar's grid and the song bar each have a piece of the redesign of their own. */
+const LATER = ".bottom-nav, .audio-card, .stage-view, .cal-weeks, .song-bar";
+
 // `shows`: a button that is there once the page is, so nothing passes on a page that is still empty.
-it.each<{ what: string; path: () => string; opens?: () => Promise<void>; shows: string }>([
+it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedOut?: boolean; shows: string }>([
   { what: "Gigs", path: () => "/", shows: "Show past gigs" },
   { what: "a new gig", path: () => "/", opens: () => press("New gig"), shows: "Create gig" },
   { what: "a gig", path: gig, shows: "Save for offline" },
   { what: "a gig's menu", path: gig, opens: () => press("More actions"), shows: "Delete gig" },
+  { what: "a gig's details being edited", path: gig, opens: () => press("More actions").then(() => press("Edit details")), shows: "Save" },
+  { what: "songs from a playlist for a gig", path: gig, opens: () => press("More actions").then(() => press("Import Playlist")), shows: "Paste track list" },
   { what: "a gig's setlist being edited", path: gig, opens: () => press("Edit setlist"), shows: "Save setlist" },
+  { what: "both of a gig's edits", path: gig, opens: () => press("Edit setlist").then(() => press("More actions")).then(() => press("Edit details")), shows: "Save setlist" },
+  { what: "a gig's lyrics to print", path: gig, opens: () => press("More actions").then(() => press("Print lyrics")), shows: "Lyrics only" },
   { what: "the calendar's month", path: () => "/calendar", shows: "Next month" },
   { what: "the calendar's list", path: () => "/calendar", opens: () => press("List"), shows: "Show past" },
   { what: "a new event", path: () => "/calendar/new", shows: "Save event" },
+  { what: "a new event's new category", path: () => "/calendar/new", opens: newCategory, shows: "Add category" },
   { what: "an event being edited", path: () => `/calendar/events/${app.eventId}`, shows: "Save event" },
   { what: "Categories", path: () => "/calendar/categories", shows: "Add a category" },
   { what: "Songs", path: () => "/songs", shows: "No chords" },
@@ -73,19 +86,28 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; shows: 
   { what: "a song's chords in the form", path: () => `${song()}/edit`, opens: () => pressTab("Chords"), shows: "Import" },
   { what: "a song's links in the form", path: () => `${song()}/edit`, opens: () => pressTab("Links"), shows: "Save" },
   { what: "a song", path: song, shows: "Print lyrics" },
+  { what: "a song's lyrics to print", path: song, opens: () => press("Print lyrics"), shows: "Lyrics only" },
+  { what: "a song's metronome", path: song, opens: () => press("Metronome · 120"), shows: "Tap tempo" },
   { what: "a gig's song", path: () => `${song()}?gig=${app.gigId}`, shows: "Autoscroll" },
   { what: "a song on stage", path: song, opens: () => press("Stage"), shows: "Notes" },
   { what: "Original Songs", path: () => "/tracks", shows: "Upload recording" },
+  { what: "a recording being uploaded", path: () => "/tracks", opens: () => press("Upload recording"), shows: "Upload" },
+  { what: "a recording being renamed", path: () => "/tracks", opens: () => press("More for Made Up Recording 1").then(() => press("Rename Made Up Recording 1")), shows: "Save" },
   { what: "a recording playing", path: () => "/tracks", opens: () => press("Play Made Up Recording 1"), shows: "Mute" },
   { what: "the tuner", path: () => "/tools", shows: "Start tuner" },
   { what: "the metronome", path: () => "/tools", opens: () => pressTab("Metronome"), shows: "Start" },
+  { what: "Tools, logged out", path: () => "/tools", loggedOut: true, opens: async () => void (await page.waitForSelector(".tools-sign-up")), shows: "Start tuner" },
   { what: "the HQ page", path: () => "/hq", shows: "New invite" },
   { what: "Account", path: () => "/account", shows: "Delete account" },
-])("every button holds its icon and words on a phone, on $what", async ({ path, opens, shows }) => {
+])("every button holds its icon and words on a phone, on $what", async ({ path, opens, loggedOut, shows }) => {
+  app.answerMe(loggedOut ? null : PERSON);
+  if (loggedOut) await page.evaluateOnNewDocument(() => localStorage.clear());
   await open(path());
   await opens?.();
   await page.waitForSelector(button(shows));
   expect(await badButtons()).toEqual([]);
+  expect(await page.evaluate(findSmall, LATER)).toEqual([]);
+  expect(await page.evaluate(findSecondYellow)).toEqual([]);
 });
 
 it.each([
@@ -100,6 +122,32 @@ it.each([
   const tops = await page.$$eval(`${row} > *`, (all) => all.map((one) => one.getBoundingClientRect().top));
   expect(tops).toHaveLength(2);
   expect(tops[0]).toBe(tops[1]);
+});
+
+it.each([
+  { what: "Original Songs", path: () => "/tracks", shows: "Upload recording" },
+  { what: "a gig's setlist being edited", path: gig, opens: () => press("Edit setlist"), shows: "Save setlist" },
+])("a line divides the rows on $what", async ({ path, opens, shows }) => {
+  await open(path());
+  await opens?.();
+  await page.waitForSelector(button(shows));
+  await page.waitForSelector(".list > li + li");
+  const lines = await page.$$eval(".list > li + li", (rows) => rows.map((row) => getComputedStyle(row).borderTopWidth));
+  expect(new Set(lines)).toEqual(new Set(["1px"]));
+});
+
+it("a row being dragged isn't cut off by its list", async () => {
+  await open(gig());
+  await press("Edit setlist");
+  const grip = (await page.waitForSelector(".list .drag-handle"))!;
+  await grip.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const handle = await grip.boundingBox();
+  await page.mouse.move(handle!.x + 10, handle!.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(handle!.x + 10, handle!.y - 40, { steps: 5 });
+  await page.waitForSelector(".list > .dragging");
+  expect(await page.$eval(".dragging", (row) => getComputedStyle(row.parentElement!).overflow)).toBe("visible");
+  await page.mouse.up();
 });
 
 // So the check of every page can't pass just because something isn't noticed.

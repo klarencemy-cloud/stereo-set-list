@@ -5,6 +5,7 @@ import { SPOTIFY_PAGE_TRACKS, parseTrackList, songMatchKey, songsByMatchKey, uni
 import { songIdsOf } from "../../shared/setlist";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import TooManySongs from "./TooManySongs";
+import Note from "./Note";
 
 interface Props {
   /** Every song, to mark the tracks that are already in the Songs list. */
@@ -116,7 +117,7 @@ export default function PlaylistImport({ songs, setlist, onTicked, onCover, disa
           </button>
         )}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {pasting && (
         <label className="field">
           Paste track list
@@ -133,21 +134,21 @@ export default function PlaylistImport({ songs, setlist, onTicked, onCover, disa
       {!pasting && loaded && <h3>{loaded.name}</h3>}
       {!pasting && loaded?.truncated && <p className="muted">Spotify only shows the first {SPOTIFY_PAGE_TRACKS} tracks.</p>}
       {tracks.length > 0 && (
-        <ul className="add-songs-list">
+        <ul className="list add-songs-list">
           {tracks.map((t) => {
             const k = songMatchKey(t.title, t.artist);
             const status = statusOf(t);
             const locked = status === "in setlist";
             return (
               <li key={k}>
-                <label className="add-songs-row">
+                <label className="list-row add-songs-row">
                   <input
                     type="checkbox"
                     checked={!locked && !unticked.has(k)}
                     disabled={disabled || locked}
                     onChange={() => toggle(t)}
                   />
-                  <span>{t.artist ? `${t.title} — ${t.artist}` : t.title}</span>{" "}
+                  <span className="grow">{t.artist ? `${t.title} — ${t.artist}` : t.title}</span>{" "}
                   <span className="muted">{status}</span>
                 </label>
               </li>

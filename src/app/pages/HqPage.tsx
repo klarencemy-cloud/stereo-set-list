@@ -21,6 +21,7 @@ import { firstLetter } from "../firstLetter";
 import { formatSoon, nextMidnight } from "../formatDate";
 import { currentHqId } from "../hq";
 import { hqChanged, hqEnded, useOpenHq } from "../me";
+import Note from "../components/Note";
 
 type Member = HqDetails["members"][number];
 type Invite = NonNullable<HqDetails["invite"]>;
@@ -148,9 +149,7 @@ function InviteCard({ invite, now, sending, onSend, onNew, onCancel, children }:
       {children}
       <div className="invite-other">
         <TextButton disabled={sending.busy} onClick={onNew}>New invite</TextButton>
-        <span className="danger">
-          <TextButton disabled={sending.busy} onClick={onCancel}>Cancel invite</TextButton>
-        </span>
+        <TextButton disabled={sending.busy} onClick={onCancel}>Cancel invite</TextButton>
       </div>
     </div>
   );
@@ -349,12 +348,9 @@ export default function HqPage() {
       <main className="page">
         <h1>{known?.name ?? "HQ"}</h1>
         {reading.error ? (
-          <>
-            <p className="error" role="alert">{reading.error}</p>
-            <button type="button" className="btn" onClick={load}>
-              Try again
-            </button>
-          </>
+          <Note kind="bad" action={<button type="button" className="btn" onClick={load}>Try again</button>}>
+            {reading.error}
+          </Note>
         ) : (
           <p className="muted">Loading...</p>
         )}
@@ -472,7 +468,7 @@ export default function HqPage() {
                 <div key={m.id} className="choice member">
                   <Person member={m} />
                   {canManage(hq.role, m) && (
-                    <button type="button" className="btn small" aria-label={`Manage ${m.name}`} disabled={sending.busy} onClick={() => ask("members", { asks: "manage", id: m.id })}>
+                    <button type="button" className="btn" aria-label={`Manage ${m.name}`} disabled={sending.busy} onClick={() => ask("members", { asks: "manage", id: m.id })}>
                       Manage
                     </button>
                   )}

@@ -204,6 +204,16 @@ describe("GigsPage new gig", () => {
 });
 
 describe("GigsPage next gig and past gigs", () => {
+  it("makes New gig the main button only once it is known that there is no next gig", async () => {
+    let answer: (gigs: never[]) => void = () => {};
+    mocked.listGigs.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderList();
+    expect(screen.getByRole("button", { name: "New gig" })).not.toHaveClass("primary");
+    answer([]);
+    await screen.findByText("No gigs yet. Add the first one.");
+    expect(screen.getByRole("button", { name: "New gig" })).toHaveClass("primary");
+  });
+
   const g = (id: string, name: string, date: string, songs: string[] = []) => ({
     id, name, date, setlist: songs.map((songId) => ({ type: "song" as const, songId })), songIds: songs, cover: "",
   });

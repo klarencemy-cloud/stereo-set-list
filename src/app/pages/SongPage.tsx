@@ -4,7 +4,7 @@ import { api } from "../api";
 import { loadSong, peekSong, rememberSong } from "../songCache";
 import { peekList } from "../listCache";
 import type { Song, SongInput } from "../../shared/types";
-import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
+import { keyText, spellKey, transposeKey, usesFlats } from "../../shared/transpose";
 import { shownBandKey, useSpelling } from "../components/useSpelling";
 import ChordSheet from "../components/ChordSheet";
 import TrackPlayer from "../components/TrackPlayer";
@@ -44,7 +44,9 @@ import type { PrintJob } from "../components/PrintEditor";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
 import { fillMissingFields, shownSheet } from "../../shared/song";
+import { KeyBox } from "../components/KeyChip";
 import { webLinkFrom } from "../../shared/webLink";
+import Note from "../components/Note";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 
@@ -190,13 +192,14 @@ export default function SongPage() {
       <main className="page song-page">
         {exitStage}
         <div className="page-bar">{backLink}</div>
-        {shown.loadError ? <p role="alert" className="error">{shown.loadError}</p> : <SongSkeleton />}
+        {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <SongSkeleton />}
       </main>
     );
   }
 
   const { content, keyUnknown } = shownSheet(song, spelling);
-  const shownKey = spellKey(song.bandKey, song.originalKey, spelling) || "?";
+  const bandKey = spellKey(song.bandKey, song.originalKey, spelling);
+  const shownKey = keyText(bandKey);
   const showsFlats = usesFlats(spelling);
   const source = webLinkFrom(song.sourceUrl ?? "");
   // An older copy may lack these: that reads as not filled in, so no tempo and no players.
@@ -226,7 +229,7 @@ export default function SongPage() {
   lastHadBar.current = hasBar;
   // The next song's key, from the songs list its title came from: this phone's copy of the song itself may be older.
   const nextSong = peekList("songs")?.find((s) => s.id === next?.id);
-  const nextKey = nextSong ? shownBandKey(nextSong) : "";
+  const nextKey = nextSong ? keyText(shownBandKey(nextSong)) : "";
 
   const autoscroll = (
     <button type="button" className={hasBar ? "bar-play" : "tool-btn tool-yellow"} aria-label="Autoscroll" aria-pressed={running} onClick={() => setRunning((r) => !r)}>
@@ -257,7 +260,7 @@ export default function SongPage() {
         </p>
       )}
       <p className="song-info">
-        <span className="key-chip info-chip">Key: <strong>{shownKey}</strong></span>
+        <KeyBox bandKey={bandKey}>Key: <strong>{shownKey}</strong></KeyBox>
         <span className="info-chip">{song.capo > 0 ? `Capo: ${song.capo}` : "No capo"}</span>
         {source && <ExternalLink href={source}>Source</ExternalLink>}
       </p>
@@ -333,7 +336,7 @@ export default function SongPage() {
           }}
         />
       )}
-      {printer.error && <p role="alert" className="error">{printer.error}</p>}
+      <Note kind="bad">{printer.error}</Note>
       {showMetronome && (
         <SongMetronome
           song={song}
@@ -344,7 +347,7 @@ export default function SongPage() {
       )}
       {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
       <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />
-      {error && <p role="alert" className="error">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
       {/* The players live in the Listen sheet, mounted while the song is open (closing only hides it, so a preview
           keeps playing). On stage only the chords show: neither player (stage returns before this). */}

@@ -136,7 +136,7 @@ export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: 
           >
             Keep editing
           </button>
-          <button type="button" className="btn danger" onClick={onClose}>
+          <button type="button" className="btn danger full" onClick={onClose}>
             Throw away
           </button>
         </div>
@@ -201,7 +201,7 @@ function SizeControl({
   const down = value === null ? undefined : [...sizes].reverse().find((s) => s < value);
   const up = value === null ? undefined : sizes.find((s) => s > value);
   return (
-    <div className="pill pill-split pe-size-control" role="group" aria-label={label}>
+    <div className="tool-group pe-size-control" role="group" aria-label={label}>
       <button
         type="button"
         aria-label={smaller}

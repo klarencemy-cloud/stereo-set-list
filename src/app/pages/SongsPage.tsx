@@ -2,11 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useList } from "../listCache";
 import { usePageTitle } from "../components/usePageTitle";
-import { shownBandKey } from "../components/useSpelling";
+import KeyChip from "../components/KeyChip";
 import { ChevronRightIcon, PlusIcon, SearchIcon } from "../components/Icons";
 import { SongsSkeleton } from "../components/Skeleton";
 import { matchesSearch } from "../../shared/songSearch";
 import type { SongSummary } from "../../shared/types";
+import Note from "../components/Note";
 
 const FILTERS = [
   { key: "all", label: "All", keep: () => true },
@@ -55,7 +56,7 @@ export default function SongsPage() {
           </button>
         ))}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {songs === null && !error && <SongsSkeleton />}
       {songs !== null && shown.length === 0 && (
         <p className="muted">{songs.length === 0 ? "No songs yet. Add the first one." : "No matches."}</p>
@@ -68,9 +69,9 @@ export default function SongsPage() {
                 <strong>{s.title}</strong>
                 {s.artist && <span className="muted block">{s.artist}</span>}
                 {s.trackId && <span className="badge">Original</span>}
-                {s.hasChords === false && <span className="badge muted">No chords yet</span>}
+                {s.hasChords === false && <span className="badge missing">No chords yet</span>}
               </span>
-              {s.bandKey && <span className="key-chip">{shownBandKey(s)}</span>}
+              <KeyChip song={s} />
               <ChevronRightIcon />
             </Link>
           </li>

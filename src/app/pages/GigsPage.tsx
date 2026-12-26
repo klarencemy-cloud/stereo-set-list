@@ -20,6 +20,7 @@ import { ChevronRightIcon, MonitorIcon, PlusIcon } from "../components/Icons";
 import type { PlaylistTrack } from "../../shared/playlist";
 import { songsOver } from "../../shared/setlist";
 import type { Gig, GigInput, SetlistItem, SongSummary } from "../../shared/types";
+import Note from "../components/Note";
 
 /** What the ticked songs have to fit in: a new gig has nothing in its setlist yet. */
 const EMPTY_SETLIST: SetlistItem[] = [];
@@ -91,13 +92,14 @@ export default function GigsPage() {
   const today = todayISO();
   const sections = splitGigs(gigs ?? [], today);
   const [next, ...later] = sections.upcoming;
+  const loading = gigs === null && !error;
 
   return (
     <main className="page gigs-page">
       <div className="row">
         <h1>Gigs</h1>
         {!creating && (
-          <button type="button" className="btn primary" onClick={() => setCreating(true)}>
+          <button type="button" className={next || loading ? "btn" : "btn primary"} onClick={() => setCreating(true)}>
             <PlusIcon size={18} />
             New gig
           </button>
@@ -116,7 +118,7 @@ export default function GigsPage() {
               onError={setCoverError}
             />
           </div>
-          {coverError && <p className="error" role="alert">{coverError}</p>}
+          <Note kind="bad">{coverError}</Note>
           <label className="field">
             Name
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -131,14 +133,14 @@ export default function GigsPage() {
           ) : (
             <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
           )}
-          {formError && <p className="error" role="alert">{formError}</p>}
+          <Note kind="bad">{formError}</Note>
           <div className="row">
             <button type="button" className="btn" disabled={saving} onClick={() => setCreating(false)}>Cancel</button>
             <button type="submit" className="btn primary" disabled={saving || reading || tooManyTicked}>Create gig</button>
           </div>
         </form>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {gigs === null && !error && <GigsSkeleton />}
       {gigs !== null && gigs.length === 0 && <p className="muted">No gigs yet. Add the first one.</p>}
       {gigs !== null && gigs.length > 0 && (
@@ -146,7 +148,7 @@ export default function GigsPage() {
           {next && (
             <section className="gigs-section" aria-labelledby="gigs-next">
               <h2 id="gigs-next" className="section-label">Next up</h2>
-              <NextGigCard gig={next} today={today} />
+              <NextGigCard gig={next} today={today} primary={!creating} />
             </section>
           )}
           {(!next || later.length > 0) && (
@@ -189,21 +191,22 @@ function whenLabel(date: string, today: string): string {
   return days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
 }
 
-function NextGigCard({ gig, today }: { gig: Gig; today: string }) {
+/** `primary` unless the page's main action is somewhere else. */
+function NextGigCard({ gig, today, primary }: { gig: Gig; today: string; primary: boolean }) {
   const stage = stageEntry(gig);
   return (
     <article className="card next-gig">
       <Link className="next-gig-main" to={`/gigs/${gig.id}`}>
         <GigCover src={gigCoverSrc(gig)} size={140} wide />
         <span className="next-gig-text">
-          <span className="key-chip when-chip">{whenLabel(gig.date, today)}</span>
+          <span className="badge">{whenLabel(gig.date, today)}</span>
           <h3>{gig.name}</h3>
           <span className="muted">{formatGigDate(gig.date)} · {songCount(gig)}</span>
           <GigTimePlaceLine gig={gig} />
         </span>
       </Link>
       <div className="next-gig-actions">
-        <Link className="btn primary" to={`/gigs/${gig.id}`}>Open setlist</Link>
+        <Link className={primary ? "btn primary" : "btn"} to={`/gigs/${gig.id}`}>Open setlist</Link>
         {stage && (
           <Link className="btn" to={stage.to} state={stage.state}>
             <MonitorIcon size={18} />
@@ -217,10 +220,10 @@ function NextGigCard({ gig, today }: { gig: Gig; today: string }) {
 
 function GigRows({ gigs }: { gigs: Gig[] }) {
   return (
-    <ul className="gig-rows">
+    <ul className="list">
       {gigs.map((g) => (
         <li key={g.id}>
-          <Link className="gig-row" to={`/gigs/${g.id}`}>
+          <Link className="list-row" to={`/gigs/${g.id}`}>
             <GigCover src={gigCoverSrc(g)} size={56} />
             <span className="grow">
               <strong>{g.name}</strong>

@@ -53,7 +53,7 @@ function Field() {
   return (
     <div className="field">
       <Bone w={84} h={15} style={{ margin: "4px 0 8px" }} />
-      <Bone w="100%" h={44} />
+      <Bone w="100%" h={48} />
     </div>
   );
 }
@@ -66,7 +66,7 @@ export function GigsSkeleton() {
   return (
     <Skeleton>
       <div className="gigs-section">
-        <Bone w={64} h={12} style={{ marginBottom: 12 }} />
+        <Bone w={78} h={18} style={{ margin: "4px 0 14px" }} />
         <div className="card next-gig">
           <div className="next-gig-main">
             <Bone w="100%" h={140} className="gig-cover wide" />
@@ -83,10 +83,10 @@ export function GigsSkeleton() {
         </div>
       </div>
       <div className="gigs-section">
-        <Bone w={78} h={12} style={{ marginBottom: 12 }} />
-        <div className="gig-rows">
+        <Bone w={96} h={18} style={{ margin: "4px 0 14px" }} />
+        <div className="list">
           {TITLES.slice(0, 3).map((w) => (
-            <div key={w} className="gig-row">
+            <div key={w} className="list-row">
               <Bone w={56} h={56} className="gig-cover" />
               <TwoLines w={w} />
               <Chevron />
@@ -134,9 +134,9 @@ export function EventFormSkeleton() {
 
 export function CategoriesSkeleton() {
   return (
-    <Skeleton className="category-rows">
+    <Skeleton className="list">
       {TITLES.slice(0, 2).map((w) => (
-        <div key={w} className="category-row">
+        <div key={w} className="list-row category-row">
           <Bone w={14} h={14} style={{ borderRadius: "50%" }} />
           <TwoLines w={w} />
         </div>
@@ -161,9 +161,9 @@ export function SongsSkeleton() {
 
 export function TracksSkeleton() {
   return (
-    <Skeleton className="track-list">
+    <Skeleton className="list">
       {TITLES.slice(0, 5).map((w) => (
-        <div key={w} className="track-card card">
+        <div key={w} className="list-row track-card">
           <Bone w={44} h={44} className="track-play" />
           <span className="grow track-title">
             <Bone w={w} h={16} />

@@ -11,11 +11,12 @@ import ChoiceLink from "./ChoiceLink";
 import HqPhoto from "./HqPhoto";
 import { CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon, TicketIcon } from "./Icons";
 import { usePanelFocus } from "./usePanelFocus";
+import Note from "./Note";
 
 /** Between logging in and Tools, which needs no login. */
 function LoggedOutLink() {
   return isOpenPage(useLocation().pathname) ? (
-    <Link className="btn small topbar-end" to="/">
+    <Link className="btn topbar-end" to="/">
       Log in
     </Link>
   ) : (
@@ -64,7 +65,7 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
     <>
       <div className="sheet-backdrop hq-list-backdrop" onClick={onClose} />
       <div className="bottom-sheet hq-list" ref={panel} role="dialog" aria-modal="true" aria-label="Switch HQ" tabIndex={-1}>
-        {error && <p className="error" role="alert">{error}</p>}
+        <Note kind="bad">{error}</Note>
         {listed.map((hq) => (
           <button key={hq.id} type="button" className="choice" aria-current={hq.id === open.id ? "true" : undefined} onClick={() => onChoose(hq)}>
             <HqPhoto hq={hq} shape="square" />

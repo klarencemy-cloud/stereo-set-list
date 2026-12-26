@@ -3,7 +3,7 @@ import { songsOver } from "../../shared/setlist";
 import { matchesSearch } from "../../shared/songSearch";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import TooManySongs from "./TooManySongs";
-import { shownBandKey } from "./useSpelling";
+import KeyChip from "./KeyChip";
 
 interface Props {
   /** Songs not in the setlist yet, sorted by title. */
@@ -46,20 +46,21 @@ export default function AddSongsPicker({ songs, setlist, busy, onAdd }: Props) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <ul className="add-songs-list">
+      <ul className="list add-songs-list">
         {shown.map((s) => (
           <li key={s.id}>
-            <label className="add-songs-row">
+            <label className="list-row add-songs-row">
               <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-              <span>{s.bandKey ? `${s.title} — ${shownBandKey(s)}` : s.title}</span>
-              {s.hasChords === false && <span className="badge muted">No chords yet</span>}
+              <span className="grow">{s.title}</span>
+              <KeyChip song={s} />
+              {s.hasChords === false && <span className="badge missing">No chords yet</span>}
             </label>
           </li>
         ))}
-        {shown.length === 0 && <li className="muted">No matches.</li>}
+        {shown.length === 0 && <li className="muted no-matches">No matches.</li>}
       </ul>
       <TooManySongs tickedCount={picked.length} setlist={setlist} />
-      <button type="button" className="btn primary" disabled={!canAdd} onClick={add}>
+      <button type="button" className="btn" disabled={!canAdd} onClick={add}>
         {picked.length === 0 ? "Add songs" : `Add ${picked.length} ${picked.length === 1 ? "song" : "songs"}`}
       </button>
     </div>

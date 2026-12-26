@@ -47,11 +47,11 @@ describe("SongsPage original songs", () => {
     expect(screen.queryByText("Wonderwall")).not.toBeInTheDocument();
   });
 
-  it("shows no key for a song whose key is not known yet", async () => {
+  it("shows a ? for a song whose key is not known yet", async () => {
     mocked.listSongs.mockResolvedValue([regular, { ...original, originalKey: "", bandKey: "" }]);
     renderPage();
     const row = (await screen.findByText("My Demo")).closest("a")!;
-    expect(row.querySelector(".key-chip")).toBeNull();
+    expect(within(row).getByText("?")).toHaveTextContent("Key: ?");
     const other = screen.getByText("Wonderwall").closest("a")!;
     expect(within(other).getByText("C")).toHaveClass("key-chip");
   });

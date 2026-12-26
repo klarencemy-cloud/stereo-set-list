@@ -16,6 +16,7 @@ import { CalendarSkeleton } from "../components/Skeleton";
 import { useOnline } from "../components/useOnline";
 import { usePageSend } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
+import Note from "../components/Note";
 
 type Sheet = { asks: "day"; date: string } | { asks: "event" | "delete"; id: string };
 
@@ -81,15 +82,16 @@ export default function CalendarPage() {
       </div>
       <Status said={status} />
       {!online && <OfflineNote />}
-      {error && <p className="error" role="alert">{error}</p>}
+      <Note kind="bad">{error}</Note>
       {!items && !error && <CalendarSkeleton />}
       {items && categories && (
         <>
           {items.length === 0 && (
-            <div className="cal-note">
+            <Note icon={<CalendarIcon />}>
               <b>Nothing planned yet</b>
+              <br />
               Add your first event with New event. Your gigs appear here by themselves.
-            </div>
+            </Note>
           )}
           <Views days={days} today={today} show={asked?.show} onDay={(date) => open({ asks: "day", date })} onEvent={openEvent} />
           <div className="cal-legend">
@@ -205,7 +207,7 @@ function Views({ days, today, show, onDay, onEvent }: {
     <>
       <div ref={before} />
       <div className="cal-tools" ref={bar}>
-        <div className="cal-switch" role="group" aria-label="Show as">
+        <div className="seg cal-switch" role="group" aria-label="Show as">
           {views.map(({ is, name, Icon }) => (
             <button key={is} type="button" aria-pressed={view === is} onClick={() => switchTo(is)}>
               <Icon size={18} />

@@ -21,34 +21,34 @@ describe("AddSongsPicker", () => {
   it("filters by title or artist", () => {
     setup();
     fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "gam" } });
-    expect(screen.getByRole("checkbox", { name: "Gamma — A" })).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "Alpha — A" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: A" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Alpha — Key: A" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "zed" } });
-    expect(screen.getByRole("checkbox", { name: "Gamma — A" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: A" })).toBeInTheDocument();
   });
 
   it('finds "Señorita" when "senorita" is typed', () => {
     render(<AddSongsPicker songs={[mk("s1", "Alpha"), mk("s2", "Se\u00f1orita")]} setlist={[]} busy={false} onAdd={() => {}} />);
     fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "senorita" } });
-    expect(screen.getByRole("checkbox", { name: "Se\u00f1orita — A" })).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "Alpha — A" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Se\u00f1orita — Key: A" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Alpha — Key: A" })).not.toBeInTheDocument();
   });
 
   it("adds the ticked songs in the order they were ticked", () => {
     const { onAdd } = setup();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — A" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Delta — A" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: A" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Delta — Key: A" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
     expect(onAdd).toHaveBeenCalledWith(["s3", "s4"]);
   });
 
   it("keeps a ticked song ticked after the search text changes", () => {
     setup();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — A" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: A" }));
     fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "alp" } });
     expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "" } });
-    expect(screen.getByRole("checkbox", { name: "Gamma — A" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: A" })).toBeChecked();
   });
 
   it("is disabled when nothing is ticked", () => {
@@ -58,18 +58,18 @@ describe("AddSongsPicker", () => {
 
   it("is disabled while busy", () => {
     setup({ busy: true });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — A" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: A" }));
     expect(screen.getByRole("button", { name: "Add 1 song" })).toBeDisabled();
   });
 
   it("adds nothing while the ticked songs don't fit in the setlist, and says how many to untick", () => {
     const { onAdd } = setup({ setlist: setlistOfSongs(98) });
-    for (const name of ["Alpha — A", "Delta — A", "Gamma — A"]) fireEvent.click(screen.getByRole("checkbox", { name }));
+    for (const name of ["Alpha — Key: A", "Delta — Key: A", "Gamma — Key: A"]) fireEvent.click(screen.getByRole("checkbox", { name }));
     expect(screen.getByRole("status")).toHaveTextContent("Only 2 more songs fit in this setlist. Untick 1 song to go on.");
     expect(screen.getByRole("button", { name: "Add 3 songs" })).toBeDisabled();
-    expect(screen.getByRole("checkbox", { name: "Alpha — A" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Alpha — Key: A" })).toBeChecked();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Alpha — A" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Alpha — Key: A" }));
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     fireEvent.click(screen.getByRole("button", { name: "Add 2 songs" }));
     expect(onAdd).toHaveBeenCalledWith(["s4", "s3"]);
@@ -78,10 +78,10 @@ describe("AddSongsPicker", () => {
   it("clears the selection and the search after adding", () => {
     setup();
     fireEvent.change(screen.getByLabelText("Find songs to add"), { target: { value: "gam" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — A" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: A" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
     expect(screen.getByLabelText("Find songs to add")).toHaveValue("");
-    expect(screen.getByRole("checkbox", { name: "Gamma — A" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: A" })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Add songs" })).toBeDisabled();
   });
 
@@ -99,6 +99,6 @@ describe("AddSongsPicker", () => {
       />,
     );
     expect(screen.getAllByText("No chords yet")).toHaveLength(1);
-    expect(screen.getByText("No chords yet").closest("label")).toHaveTextContent("Empty — A");
+    expect(screen.getByText("No chords yet").closest("label")).toHaveTextContent("Empty — Key: A");
   });
 });

@@ -53,7 +53,7 @@ function ListDay({ date, today, items, onEvent }: { date: string; today: string;
       <div className="cal-list-items">
         {date === today && <p className="cal-today" aria-hidden="true">Today</p>}
         {items.length ? (
-          <ul className="gig-rows">
+          <ul className="cal-items">
             {items.map((item) => (
               <CalendarItemRow key={`${item.kind}-${item.id}`} item={item} onEvent={onEvent} />
             ))}
