@@ -32,10 +32,10 @@ What's new on Stereo Set, newest first.
 - **The box for an invite code, "This invite has ended", an invite that can't be opened, and the page for when you're in no HQ yet have the stage as well.** On that last one, the plus of Create an HQ stands on yellow, since it is the main thing to do there.
 - **When joining a band doesn't work, the page moves to where it says so**, right above the Join button, if that is out of sight.
 - **Buttons that can't be used now all fade, and by the same amount.** Some did not fade before: the choices on the HQ and Account pages while the site is busy, a recording's Play and Download while it downloads, its name while its song page opens, and the categories without internet.
-- **Not found, Something went wrong, Can't reach the site, the page for an HQ you're no longer in or that was deleted, and the new-address page on the old site have the new look**, with the stage and the ring.
+- **Not found, Something went wrong, Can't reach the site, and the page for an HQ you're no longer in or that was deleted have the new look**, with the stage and the ring. The new-address page has it too, but the old site shows it only after it is built again.
 - **On a deleted HQ's page, the ring shows the last day it can be brought back**, when the site knows it. If bringing it back doesn't work, the page moves to where it says why, right above the button, if that is out of sight.
 - **When the site can't be reached, the page now has a heading**, "Can't reach the site", which is also the browser tab's name.
-- **Not found has a yellow All gigs button** where the small link at the top was.
+- **Not found has a yellow All gigs button** instead of the small link at the top.
 - **Privacy has the new look**: each part under its own line, with its heading beside it on a computer. The words are the same.
 
 ### Fixed
