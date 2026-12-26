@@ -56,6 +56,16 @@ async function look(within?: string) {
 /** A name someone else chose can be too long for a button. */
 const badButtons = (within: string) => page.evaluate(findBadButtons, within);
 
+/** Where an open sheet is: from the bottom on a phone, in the middle on a computer, and never past the screen. */
+const placeOf = (sheet: string) =>
+  page.$eval(sheet, (el) => {
+    const { left, right, top, bottom, width } = el.getBoundingClientRect();
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+    if (top < 0 || left < 0 || right > innerWidth || bottom > innerHeight + 1) return "past the screen";
+    if (near(bottom, innerHeight) && near(width, innerWidth)) return "from the bottom";
+    return near(left + right, innerWidth) && near(top + bottom, innerHeight) ? `in the middle, ${width} px wide` : `at ${left}, ${top}`;
+  });
+
 /** How far the page can be moved sideways, which it never should. */
 const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const [{ name: LONG_NAME }] = PERSON.hqs;
@@ -74,6 +84,7 @@ async function playRecording() {
 }
 
 describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ width, height }) => {
+  const SHEET_PLACE = width < 900 ? "from the bottom" : "in the middle, 460 px wide";
   beforeEach(() => page.setViewport({ width, height, isMobile: true, hasTouch: true }));
 
   it("a song", async () => {
@@ -170,7 +181,9 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     await page.waitForSelector(".hq-list");
     const { checked, problems } = await look(".hq-list");
     expect(problems).toEqual([]);
-    expect(checked).toEqual(expect.arrayContaining(["Night Shift Owner", "O Old Band Deleted", "Create an HQ", "Join with a code"]));
+    expect(checked).toEqual(expect.arrayContaining(["Close", "Night Shift Owner", "O Old Band Deleted", "Create an HQ", "Join with a code"]));
+    // On a computer it opens under the button it belongs to.
+    expect(await placeOf(".hq-list")).toBe(width < 900 ? SHEET_PLACE : "at 28, 68");
     expect(checked.some((name) => name.startsWith("Members and invite"))).toBe(true);
     expect(await sideways()).toBe(0);
   });
@@ -284,9 +297,26 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       inside: ".action-sheet",
       shows: ["Move events and delete", "Cancel"],
     },
+    {
+      what: "a gig's Stage PDF sheet",
+      path: `/gigs/`,
+      ready: ".gig-primary",
+      opens: async () => {
+        if (width < 900) await press(button("More actions"));
+        await press(button("Save stage PDF"));
+      },
+      inside: ".stage-pdf-sheet",
+      shows: ["Close", "Every song in the setlist", "Save stage PDF"],
+    },
+    // On a computer More isn't a sheet: its buttons are beside the setlist.
+    ...(width < 900
+      ? [{ what: "a gig's More sheet", path: `/gigs/`, ready: ".gig-primary", opens: () => press(button("More actions")), inside: ".gig-actions", shows: ["Edit details", "Save stage PDF", "Delete gig", "Cancel"] }]
+      : []),
+    { what: "a song's Listen sheet", path: `/songs/`, ready: ".tool-row", opens: () => press(button("Listen")), inside: ".listen-sheet", shows: ["Close", "Reference video"] },
     { what: "a new gig with its time wheel open", path: "/", ready: ".next-gig", opens: () => press(button("New gig")).then(() => press(".time-field")), shows: ["Start time: 19:00", "Remove time"] },
   ])("$what", async ({ path = "/calendar", ready, opens, inside = "main", shows }) => {
-    await open(path);
+    // The made-up gig and the song with something to listen to are only there once the app has started.
+    await open({ "/gigs/": `/gigs/${app.gigId}`, "/songs/": `/songs/${app.songIds[1]}` }[path] ?? path);
     await page.waitForSelector(ready);
     await opens?.();
     await page.waitForSelector(inside);
@@ -296,6 +326,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(await sideways()).toBe(0);
     expect(await badButtons(inside)).toEqual([]);
     expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
+    if (/sheet|gig-actions/.test(inside)) expect(await placeOf(inside)).toBe(SHEET_PLACE);
   });
 
   it("the calendar's month, with each bar and its time whole within its day", async () => {
@@ -373,7 +404,34 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(await badButtons(inside)).toEqual([]);
     // A sheet can be moved up and down, but nothing in it reaches past its side.
     expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
+    if (opens) expect(await placeOf(inside)).toBe(SHEET_PLACE);
   });
+});
+
+it.each([
+  { what: "a phone held sideways", width: 667, height: 375 },
+  { what: "a low window on a computer", width: 1280, height: 400 },
+])("a sheet too long for $what moves inside itself, and the page behind it stays", async ({ width, height }) => {
+  await page.setViewport({ width, height });
+  await open("/calendar");
+  await press('.cal-day[aria-current="date"]');
+  await page.waitForSelector(".action-sheet");
+  await settled(page);
+  const before = await page.evaluate(() => scrollY);
+  const last = () =>
+    page.$eval(".action-sheet", (sheet) => {
+      const { bottom } = [...sheet.querySelectorAll("a, button")].pop()!.getBoundingClientRect();
+      return bottom <= sheet.getBoundingClientRect().bottom;
+    });
+  expect(await last()).toBe(false);
+  await page.mouse.move(width / 2, height / 2);
+  // Twice: once at its end, it doesn't pass the rest on to the page.
+  for (let turn = 0; turn < 2; turn++) {
+    await page.mouse.wheel({ deltaY: 2000 });
+    await settled(page);
+  }
+  expect(await last()).toBe(true);
+  expect(await page.evaluate(() => scrollY)).toBe(before);
 });
 
 it("a long HQ name leaves the whole top bar on the narrowest phone", async () => {

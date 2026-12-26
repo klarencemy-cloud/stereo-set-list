@@ -47,8 +47,9 @@ async function madeUpBand() {
       content: ["[Verse 1]", ...lines].join("\n"),
       bpm: 120,
       beatsPerBar: 4,
-      spotifyTrackId: "",
-      referenceVideos: [],
+      // Only the second has something in its Listen sheet.
+      spotifyTrackId: n === 2 ? "4uLU6hMCjMI75M1A2tKUQC" : "",
+      referenceVideos: n === 2 ? [{ videoId: "dQw4w9WgXcQ", start: 0, title: "A Made Up Lesson With A Long Title" }] : [],
     });
     songIds.push(song.id);
   }

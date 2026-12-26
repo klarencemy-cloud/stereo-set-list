@@ -59,6 +59,7 @@ async function open(path: string) {
 
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
+const openToday = () => page.locator('.cal-day[aria-current="date"]').click();
 
 /** The tab bar, Now playing, Stage's controls, the calendar's grid and the song bar each have a piece of the redesign of their own. */
 const LATER = ".bottom-nav, .audio-card, .stage-view, .cal-weeks, .song-bar";
@@ -73,9 +74,17 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedO
   { what: "songs from a playlist for a gig", path: gig, opens: () => press("More actions").then(() => press("Import Playlist")), shows: "Paste track list" },
   { what: "a gig's setlist being edited", path: gig, opens: () => press("Edit setlist"), shows: "Save setlist" },
   { what: "both of a gig's edits", path: gig, opens: () => press("Edit setlist").then(() => press("More actions")).then(() => press("Edit details")), shows: "Save setlist" },
+  { what: "a gig's Stage PDF sheet", path: gig, opens: () => press("More actions").then(() => press("Save stage PDF")), shows: "Close" },
   { what: "a gig's lyrics to print", path: gig, opens: () => press("More actions").then(() => press("Print lyrics")), shows: "Lyrics only" },
   { what: "the calendar's month", path: () => "/calendar", shows: "Next month" },
   { what: "the calendar's list", path: () => "/calendar", opens: () => press("List"), shows: "Show past" },
+  { what: "a day's sheet", path: () => "/calendar", opens: openToday, shows: "Close" },
+  {
+    what: "an event's sheet",
+    path: () => "/calendar",
+    opens: () => openToday().then(() => page.locator('::-p-xpath(//*[@role="dialog"]//button[contains(., "Made Up Rehearsal")])').click()),
+    shows: "Delete",
+  },
   { what: "a new event", path: () => "/calendar/new", shows: "Save event" },
   { what: "a new event's new category", path: () => "/calendar/new", opens: newCategory, shows: "Add category" },
   { what: "an event being edited", path: () => `/calendar/events/${app.eventId}`, shows: "Save event" },
@@ -87,6 +96,7 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedO
   { what: "a song's links in the form", path: () => `${song()}/edit`, opens: () => pressTab("Links"), shows: "Save" },
   { what: "a song", path: song, shows: "Print lyrics" },
   { what: "a song's lyrics to print", path: song, opens: () => press("Print lyrics"), shows: "Lyrics only" },
+  { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, opens: () => press("Listen"), shows: "Close" },
   { what: "a song's metronome", path: song, opens: () => press("Metronome · 120"), shows: "Tap tempo" },
   { what: "a gig's song", path: () => `${song()}?gig=${app.gigId}`, shows: "Autoscroll" },
   { what: "a song on stage", path: song, opens: () => press("Stage"), shows: "Notes" },
@@ -97,6 +107,7 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedO
   { what: "the tuner", path: () => "/tools", shows: "Start tuner" },
   { what: "the metronome", path: () => "/tools", opens: () => pressTab("Metronome"), shows: "Start" },
   { what: "Tools, logged out", path: () => "/tools", loggedOut: true, opens: async () => void (await page.waitForSelector(".tools-sign-up")), shows: "Start tuner" },
+  { what: "Switch HQ", path: () => "/hq", opens: () => press(`${PERSON.hqs[0].name}. Switch HQ`), shows: "Close" },
   { what: "the HQ page", path: () => "/hq", shows: "New invite" },
   { what: "Account", path: () => "/account", shows: "Delete account" },
 ])("every button holds its icon and words on a phone, on $what", async ({ path, opens, loggedOut, shows }) => {
