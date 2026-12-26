@@ -28,8 +28,8 @@ What's new on Stereo Set, newest first.
 - **When logging in or signing up doesn't work, or an email was sent, the page moves to where it says so**, right above the button, if that is out of sight. The other forms with one button do so too: those on Account and Create HQ, the box for an invite code, and sheets such as Rename.
 - **While the site is busy logging you in, the switch between Log in and Sign up fades**, like the other buttons that can't be used then.
 - **The sign beside a note or an error is the same size all over the site**, a little smaller than before.
-- **An invite has the new look too.** The band's cover photo fills the stage's place above the form, or beside it on a computer, whole whatever its shape. A band without a photo has its first letter in the ring. Who invited you and how many are in the band stand beside a sign of people.
-- **The box for an invite code, "This invite has ended", an invite that can't be opened, and the page for when you're in no HQ yet have the stage as well.** On that last one, Create an HQ has a yellow plus, since it is the main thing to do there.
+- **An invite has the new look too.** The band's cover photo takes the stage's place above the form, or beside it on a computer, whole whatever its shape. A band without a photo has its first letter in the ring on the stage, which also shows while a photo loads and if it can't be had. Who invited you and how many are in the band stand beside a sign of people.
+- **The box for an invite code, "This invite has ended", an invite that can't be opened, and the page for when you're in no HQ yet have the stage as well.** On that last one, the plus of Create an HQ stands on yellow, since it is the main thing to do there.
 - **When joining a band doesn't work, the page moves to where it says so**, right above the Join button, if that is out of sight.
 - **Buttons that can't be used now all fade, and by the same amount.** Some did not fade before: the choices on the HQ and Account pages while the site is busy, a recording's Play and Download while it downloads, its name while its song page opens, and the categories without internet.
 
