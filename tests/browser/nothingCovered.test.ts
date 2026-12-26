@@ -358,7 +358,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     { what: "leaving with unsaved changes", path: () => `/songs/${app.songIds[0]}/edit`, ready: ".form-tabs", opens: leaveSongForm, sheet: ".question-sheet", shows: ["You have unsaved changes.", "Keep editing", "Leave without saving"] },
     { what: "deleting a gig", path: () => `/gigs/${app.gigId}`, ready: ".gig-primary", opens: () => pressInMore("Delete gig"), sheet: ".question-sheet", shows: ["This cannot be undone.", "Delete gig", "Cancel"] },
     {
-      what: "throwing away changes in the print editor",
+      what: "throwing away changes to a print",
       path: () => `/gigs/${app.gigId}`,
       ready: ".gig-primary",
       opens: async () => {
@@ -372,7 +372,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       { over: "the print editor", opener: "Print setlist", panel: ".pe-page" },
       { over: "its Stage PDF sheet", opener: "Save stage PDF", panel: ".stage-pdf-sheet" },
     ].map(({ over, opener, panel }) => ({
-      what: `leaving a gig with unsaved changes, over ${over}`,
+      what: `leaving a gig, over ${over}`,
       path: "/",
       ready: ".next-gig",
       opens: async () => {
@@ -399,7 +399,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       shows: ["This also deletes its song page, lyrics and chords.", "Delete", "Cancel"],
     },
     {
-      what: "replacing a tempo a bandmate changed",
+      what: "replacing a bandmate's tempo",
       path: () => `/songs/${app.songIds[0]}`,
       ready: ".tool-row",
       opens: async () => {
