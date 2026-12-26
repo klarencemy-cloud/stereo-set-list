@@ -198,6 +198,7 @@ function HandOverSheet({ hq, sending, onHandOver, onClose }: { hq: HqDetails; se
   const to = others.find((m) => m.id === picked);
   const title = `Hand over ${hq.name}`;
   if (others.length === 0) {
+    // The same question with nobody to choose, so it keeps its Cancel.
     return (
       <ActionSheet title={title} sending={sending} onClose={onClose}>
         <p>Nobody else is in this HQ yet.</p>
@@ -207,7 +208,7 @@ function HandOverSheet({ hq, sending, onHandOver, onClose }: { hq: HqDetails; se
   return (
     <ActionSheet title={title} sending={sending} action={{ label: "Hand over", waits: !to, onSend: () => to && onHandOver(to) }} onClose={onClose}>
       <p>The new owner has the final say on admins and can hand the HQ over. You stay as an admin.</p>
-      <div className="choices" role="radiogroup" aria-label="New owner">
+      <div className="choice-list" role="radiogroup" aria-label="New owner">
         {others.map((member) => (
           <label key={member.id} className="choice">
             <Person member={member} />

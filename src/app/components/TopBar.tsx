@@ -62,7 +62,7 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
   return (
     <BottomSheet title="Switch HQ" className="hq-list" onClose={onClose}>
       <Note kind="bad">{error}</Note>
-      <div className="choices">
+      <div className="choice-list">
         {listed.map((hq) => (
           <button key={hq.id} type="button" className="choice" aria-current={hq.id === open.id ? "true" : undefined} onClick={() => onChoose(hq)}>
             <HqPhoto hq={hq} shape="square" />
@@ -74,7 +74,7 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
           </button>
         ))}
       </div>
-      <div className="choices">
+      <div className="choice-list">
         <ChoiceLink to="/hq/new" icon={<PlusIcon />} title="Create an HQ" onClick={onClose} />
         <ChoiceLink to="/join" icon={<KeyIcon />} title="Join with a code" onClick={onClose} />
         <ChoiceLink to="/hq" icon={<PeopleIcon />} title="Members and invite" line={open.name} onClick={onClose} />

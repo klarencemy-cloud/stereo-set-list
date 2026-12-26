@@ -16,9 +16,9 @@ export function DaySheet({ date, today, items, onEvent, onClose }: {
   onClose: () => void;
 }) {
   return (
-    <BottomSheet title={dayName(date, today)} className="action-sheet" onClose={onClose}>
+    <BottomSheet title={dayName(date, today)} className="calendar-sheet" onClose={onClose}>
       {items.length ? (
-        <ul className="cal-items">
+        <ul className="list">
           {items.map((item) => (
             <CalendarItemRow key={`${item.kind}-${item.id}`} item={item} more={item.kind === "gig" ? "Open gig" : undefined} onEvent={onEvent} />
           ))}
@@ -42,7 +42,7 @@ export function DaySheet({ date, today, items, onEvent, onClose }: {
 export function EventSheet({ event, onDelete, onClose }: { event: EventItem; onDelete: () => void; onClose: () => void }) {
   const online = useOnline();
   return (
-    <BottomSheet title={event.title} className="action-sheet" onClose={onClose}>
+    <BottomSheet title={event.title} className="calendar-sheet" onClose={onClose}>
       <div className="cal-facts">
         <p>
           <Dot colour={event.category.colour} />

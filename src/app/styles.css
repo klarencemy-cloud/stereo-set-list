@@ -403,8 +403,8 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 button.list-row:not(:disabled) { cursor: pointer; }
 .list-row > .icon { flex: none; color: var(--muted); }
 /* The card cuts off what reaches past it. */
-.list :is(a, button).list-row:focus-visible { outline-offset: -3px; }
-@media (hover: hover) { :is(a, button:not(:disabled)).list-row:hover { background: var(--raised); } }
+.list :is(a, button):is(.list-row, .cal-item):focus-visible { outline-offset: -3px; }
+@media (hover: hover) { :is(a, button:not(:disabled)).list-row:hover, .list .cal-item:hover { background: var(--raised); } }
 
 /* One line that says how something went, or something to know (Note). */
 .note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-medium); background: var(--raised); font-weight: 400; }
@@ -544,20 +544,24 @@ button.list-row:not(:disabled) { cursor: pointer; }
   opacity: calc(1 - 0.6 * var(--sheet-away, 0));
 }
 .bottom-sheet > *, .action-sheet form > * { margin-block: 0; }
+/* An empty line that will say how it went takes no room. */
 .bottom-sheet > * + *, .action-sheet form > * + :not(:empty) { margin-top: 12px; }
 .bottom-sheet-title { gap: 8px; }
 .bottom-sheet-title h2 { min-width: 0; margin: 0; }
-.action-sheet .btn { width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.choices { display: grid; gap: 2px; }
-.bottom-sheet .choices + .choices { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.action-sheet .btn, .calendar-sheet .btn { width: 100%; white-space: normal; }
+.sheet-backdrop.solid { background: var(--bg); }
+/* Nothing dark behind it, so it needs an edge. */
+.sheet-backdrop.solid + .bottom-sheet { border: 1px solid var(--border); }
+.choice-list { display: grid; gap: 2px; }
+.bottom-sheet .choice-list + .choice-list { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .bottom-sheet .choice { min-height: 56px; padding: 8px 10px; border-radius: var(--radius-medium); }
 .bottom-sheet .choice b { font-weight: 500; }
 .bottom-sheet .choice small { font-size: var(--size-small); line-height: 1.35; }
 .bottom-sheet .choice[aria-current] { background: var(--raised); }
-@media (hover: hover) { .choices .choice:hover { background: var(--raised); } }
+@media (hover: hover) { .choice-list .choice:hover { background: var(--raised); } }
 /* Whom it is about, in place of a title. */
 .bottom-sheet h2.choice { gap: 14px; padding: 0; cursor: default; }
-.bottom-sheet h2 .choice-icon { width: 56px; height: 56px; font-size: 22px; }
+.bottom-sheet h2 .choice-icon { width: 56px; height: 56px; font-size: 22px; font-weight: 600; }
 .bottom-sheet h2.choice b { font-size: var(--size-heading); font-weight: 600; line-height: 1.2; }
 @media (min-width: 900px) {
   .bottom-sheet { inset: 0; width: 460px; height: fit-content; margin: auto; padding: 22px; border-radius: var(--radius-sheet-wide); }
@@ -600,11 +604,12 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .full-song-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
 .full-song-login { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: 12px; margin-left: auto; }
 .full-song-hint { margin: 8px 0 0; }
-/* Reference videos: the same rounding as the original recording above. */
+/* Reference videos. */
 .reference-videos-bar { justify-content: flex-start; gap: 8px; width: 100%; font-size: inherit; text-align: left; }
 .reference-video-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 /* A long YouTube title is cut short on its chip; the edit form is where to shorten it. */
 .reference-video-chips .chip { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: inline-block; line-height: 42px; }
+/* The same rounding as the original recording above. */
 .reference-videos iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: var(--radius-ctl); margin-top: 8px; }
 /* Straight under the player, like "Open in Spotify" under the original recording. */
 .reference-videos > a { display: inline-block; }
@@ -1199,9 +1204,6 @@ body.stage { padding-bottom: 0; }
 .action.danger { color: var(--error); font-weight: 500; }
 .action:disabled { opacity: 0.5; cursor: not-allowed; }
 .menu-cancel { width: 100%; }
-.sheet-backdrop.solid { background: var(--bg); }
-/* Nothing dark behind it, so it needs an edge. */
-.sheet-backdrop.solid + .bottom-sheet { border: 1px solid var(--border); }
 .stage-pdf-sheet .stage-download { position: static; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0; background: none; border: 0; }
 
 @media (min-width: 900px) {
@@ -1579,7 +1581,7 @@ body.stage .now-playing { display: none; }
 
 /* The new floating parts never go on paper (the browser's own Print of a page). */
 @media print {
-  .song-bar, .now-playing, .listen-sheet, .sheet-backdrop, .bottom-sheet { display: none !important; }
+  .song-bar, .now-playing, .sheet-backdrop, .bottom-sheet { display: none !important; }
 }
 
 /* The calendar and its categories. Whatever has data-colour is coloured by it, with all that is in it. */
@@ -1698,11 +1700,8 @@ body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 .cal-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .cal-ticket { flex: none; display: flex; padding: 2px 4px; border-radius: var(--radius-tiny); background: var(--accent); color: var(--accent-text); }
 /* A day's items share one card there. */
-.action-sheet .cal-items { gap: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card); }
-.action-sheet .cal-items .cal-item { gap: 12px; min-height: 60px; padding: 10px 14px; border: 0; border-radius: 0; }
-.action-sheet .cal-items > * + * { border-top: 1px solid var(--border); }
-.action-sheet .cal-items .cal-item:focus-visible { outline-offset: -3px; }
-.action-sheet .cal-offline { font-size: var(--size-small); }
+.list .cal-item { gap: 12px; min-height: 60px; padding: 10px 14px; border: 0; border-radius: 0; }
+.bottom-sheet .cal-offline { font-size: var(--size-small); }
 .cal-facts { display: grid; gap: 12px; }
 .cal-facts p { display: flex; align-items: flex-start; gap: 12px; margin: 0; }
 .cal-facts p > .icon { flex: none; margin-top: 2px; color: var(--muted); }
@@ -1791,8 +1790,8 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 .category-name b, .category-name small { display: block; }
 .category-name b { font-weight: 500; }
 .category-name small { color: var(--muted); font-size: var(--size-small); }
-.category-looks { margin: 0; font-weight: 500; }
-.choices > .category-looks { margin-bottom: 4px; }
+.category-looks { font-weight: 500; }
+.choice-list > .category-looks { margin: 0 0 4px; }
 .category-preview { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-ctl); background: var(--bg); }
 .category-preview .cal-bar { flex: none; align-content: flex-start; width: 76px; }
 .category-preview .cal-item { flex: 1; min-width: 0; }

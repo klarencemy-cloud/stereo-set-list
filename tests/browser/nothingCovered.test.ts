@@ -2,7 +2,7 @@ import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { findBadButtons } from "./buttons";
-import { button, logIn, newPhone, openChrome, openRehearsal, openToday, settled } from "./chrome";
+import { button, logIn, newPhone, openChrome, openRehearsal, openToday, setMotion, settled } from "./chrome";
 import { findCovered } from "./covered";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, startApp } from "./server";
 
@@ -44,7 +44,9 @@ afterEach(() => {
   return context.close();
 });
 
-const open = (path: string) => page.goto(app.url + path);
+/** A path is a function where it is only known once the app has started. */
+type Path = string | (() => string);
+const open = (path: Path) => page.goto(app.url + (typeof path === "string" ? path : path()));
 const press = (selector: string) => page.locator(selector).click();
 
 async function look(within?: string) {
@@ -63,6 +65,13 @@ const placeOf = (sheet: string) =>
     if (top < 0 || left < 0 || right > innerWidth || bottom > innerHeight + 1) return "past the screen";
     if (near(bottom, innerHeight) && near(width, innerWidth)) return "from the bottom";
     return near(left + right, innerWidth) && near(top + bottom, innerHeight) ? `in the middle, ${width} px wide` : `at ${left}, ${top}`;
+  });
+
+/** The least room between two things under each other in a sheet. */
+const smallestGap = (sheet: string) =>
+  page.$eval(sheet, (el) => {
+    const parts = [...el.querySelectorAll(":scope > :not(form), :scope > form > *")].map((part) => part.getBoundingClientRect()).filter(({ height }) => height > 0);
+    return Math.min(...parts.slice(1).map(({ top }, i) => top - parts[i].bottom));
   });
 
 /** How far the page can be moved sideways, which it never should. */
@@ -246,16 +255,16 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     await press(row);
     await press(button("Delete category"));
   };
-  // `path` is a function where the address is only known once the app has started. `inside`: only that part is looked at.
-  it.each<{ what: string; path?: string | (() => string); ready: string; opens?: () => Promise<void>; inside?: string; sheet?: string; shows: string[] }>([
+  // `inside`: only that part is looked at.
+  it.each<{ what: string; path?: Path; ready: string; opens?: () => Promise<void>; inside?: string; sheet?: string; shows: string[] }>([
     { what: "the calendar's month", ready: ".cal-month", shows: ["Calendar", "New event", "Month", "List", "Today", "Next month", "Edit categories"] },
     { what: "the calendar's list", ready: ".cal-month", opens: () => press(button("List")), shows: ["New event", "Month", "Show past", "Made Up Photos", "Edit categories"] },
-    { what: "a full day of the calendar", ready: ".cal-month", opens: () => openToday(page), sheet: ".action-sheet", shows: ["Made Up Photos", "New event on this day", "Close"] },
+    { what: "a full day of the calendar", ready: ".cal-month", opens: () => openToday(page), sheet: ".calendar-sheet", shows: ["Made Up Photos", "New event on this day", "Close"] },
     {
       what: "an event's details",
       ready: ".cal-month",
       opens: () => openRehearsal(page),
-      sheet: ".action-sheet",
+      sheet: ".calendar-sheet",
       shows: ["Rehearsal", "A Made Up Studio In A Very Long Street 123", "Edit", "Delete", "Close"],
     },
     {
@@ -284,7 +293,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     },
     { what: "Categories", path: "/calendar/categories", ready: ".category-row", shows: ["Calendar", "Add a category"] },
     { what: "changing a category", path: "/calendar/categories", ready: ".category-row", opens: () => press(".category-row"), sheet: ".action-sheet", shows: ["Name", "Save", "Delete category", "Cancel"] },
-    { what: "adding a category", path: "/calendar/categories", ready: ".category-row", opens: () => press(button("Add a category")), sheet: ".action-sheet", shows: ["Name", "Cancel"] },
+    { what: "adding a category", path: "/calendar/categories", ready: ".category-row", opens: () => press(button("Add a category")), sheet: ".action-sheet", shows: ["Name", "Add category", "Cancel"] },
     {
       what: "deleting a category in use",
       path: "/calendar/categories",
@@ -319,7 +328,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, ready: ".tool-row", opens: () => press(button("Listen")), sheet: ".listen-sheet", shows: ["Close", "Reference video"] },
     { what: "a new gig with its time wheel open", path: "/", ready: ".next-gig", opens: () => press(button("New gig")).then(() => press(".time-field")), shows: ["Start time: 19:00", "Remove time"] },
   ])("$what", async ({ path = "/calendar", ready, opens, sheet, inside = sheet ?? "main", shows }) => {
-    await open(typeof path === "string" ? path : path());
+    await open(path);
     await page.waitForSelector(ready);
     await opens?.();
     await page.waitForSelector(inside);
@@ -329,7 +338,10 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(await sideways()).toBe(0);
     expect(await badButtons(inside)).toEqual([]);
     expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
-    if (sheet) expect(await placeOf(sheet)).toBe(SHEET_PLACE);
+    if (sheet) {
+      expect(await placeOf(sheet)).toBe(SHEET_PLACE);
+      expect(await smallestGap(sheet)).toBeGreaterThan(0);
+    }
   });
 
   it("the calendar's month, with each bar and its time whole within its day", async () => {
@@ -422,9 +434,9 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
 const SIDEWAYS = { where: "a small phone held sideways", width: 568, height: 320 };
 const LOW_WINDOW = { where: "a low window on a computer", width: 1280, height: 400 };
 
-it.each<{ what: string; where: string; width: number; height: number; path: string | (() => string); opens: () => Promise<void>; sheet: string }>([
+it.each<{ what: string; where: string; width: number; height: number; path: Path; opens: () => Promise<void>; sheet: string }>([
   ...[SIDEWAYS, LOW_WINDOW].flatMap((screen) => [
-    { what: "a day", ...screen, path: "/calendar", opens: () => openToday(page), sheet: ".action-sheet" },
+    { what: "a day", ...screen, path: "/calendar", opens: () => openToday(page), sheet: ".calendar-sheet" },
     { what: "Listen", ...screen, path: () => `/songs/${app.songIds[1]}`, opens: () => press(button("Listen")), sheet: ".listen-sheet" },
     { what: "Switch HQ", ...screen, path: "/", opens: () => press(SWITCHER), sheet: ".hq-list" },
   ]),
@@ -433,7 +445,7 @@ it.each<{ what: string; where: string; width: number; height: number; path: stri
 ])("$what, too long for $where, moves inside itself, and the page behind it stays", async ({ width, height, path, opens, sheet }) => {
   app.answerMe({ ...PERSON, hqs: [...PERSON.hqs, ...Array.from({ length: 12 }, (_, i) => ({ ...PERSON.hqs[0], id: `hq-${i}`, name: `Made Up Band ${i}` }))] });
   await page.setViewport({ width, height });
-  await open(typeof path === "string" ? path : path());
+  await open(path);
   await opens();
   await page.waitForSelector(sheet);
   await settled(page);
@@ -461,14 +473,14 @@ it.each<{ what: string; where: string; width: number; height: number; path: stri
 describe("opening a sheet", () => {
   /** The calendar on a phone that is set to `motion`, whatever this computer itself is set to. */
   async function openCalendar(motion: "no-preference" | "reduce") {
-    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: motion }]);
+    await setMotion(page, motion);
     await page.setViewport({ width: 375, height: 667 });
     await open("/calendar");
     // Each time the sheet gets fainter than it was, it starts sliding in.
     await page.evaluate(() => {
       let [was, count] = [1, 0];
       const watch = () => {
-        const sheet = document.querySelector(".action-sheet");
+        const sheet = document.querySelector(".bottom-sheet");
         const now = sheet ? Number(getComputedStyle(sheet).opacity) : 1;
         if (now < was) count++;
         document.body.dataset.slides = `${count}`;
@@ -486,7 +498,7 @@ describe("opening a sheet", () => {
     await settled(page);
     expect(await slides()).toBe("1");
     await press(button("Close"));
-    await page.waitForFunction(() => !document.querySelector(".action-sheet"));
+    await page.waitForFunction(() => !document.querySelector(".bottom-sheet"));
     await settled(page);
     await openRehearsal(page);
     await press(button("Delete"));
@@ -498,7 +510,7 @@ describe("opening a sheet", () => {
   it("doesn't slide it on a phone that is set to reduce motion", async () => {
     await openCalendar("reduce");
     await openToday(page);
-    await page.waitForSelector(".action-sheet");
+    await page.waitForSelector(".bottom-sheet");
     await settled(page);
     expect(await slides()).toBe("0");
   });

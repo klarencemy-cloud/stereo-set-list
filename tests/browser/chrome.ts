@@ -32,9 +32,16 @@ export async function newPhone(browser: Browser) {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   // Never what this computer itself is set to.
-  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: inject("look") }]);
+  await setMotion(page, "reduce");
   return { context, page };
 }
+
+/** Whether the phone asks for less movement. Setting one thing resets the others, so its look is set again with it. */
+export const setMotion = (page: Page, motion: "no-preference" | "reduce") =>
+  page.emulateMediaFeatures([
+    { name: "prefers-color-scheme", value: inject("look") },
+    { name: "prefers-reduced-motion", value: motion },
+  ]);
 
 /** Every page opened from now on finds PERSON logged in, with their HQ open. */
 export const logIn = (page: Page) =>
