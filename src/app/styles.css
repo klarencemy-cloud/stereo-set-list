@@ -83,6 +83,10 @@
   --topbar-h: 56px;
   /* How much of the screen the top bar takes while the page scrolls: what else stays in sight stops there. */
   --topbar-stays: var(--topbar-h);
+  --topbar-side: 14px;
+  /* What a page has under the top bar that stays too, and the room it keeps at its end for what floats there. */
+  --under-topbar: 0px;
+  --floats: 0px;
   --tabbar-h: 62px;
   /* The colours of the calendar's categories. */
   --cat-green: #1a7a50;
@@ -128,14 +132,22 @@
 
 /* clip where the browser knows it: with hidden, what should stay in sight as the page scrolls would scroll away with it. */
 html, body { margin: 0; overflow-x: hidden; overflow-x: clip; }
-/* What the keyboard moves to stops under the top bar, not behind it. */
-html { scroll-padding-top: var(--topbar-stays); }
+/* What the keyboard moves to stops clear of the bars and of what floats, with room for the line around it. */
+html {
+  --menu-stays: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+  scroll-padding: calc(var(--topbar-stays) + var(--under-topbar) + 16px) 0 calc(var(--menu-stays) + var(--floats) + 16px);
+}
+:root:has(.cal-tools) { --under-topbar: 66px; }
+:root:has(.cal-list) { --under-topbar: 112px; }
+:root:has(.has-song-bar) { --floats: 110px; }
+:root:has(.has-player) { --floats: 168px; }
+:root:has(.has-player .has-song-bar) { --floats: 242px; }
 
 body {
   background: var(--bg);
   color: var(--text);
   font: var(--size-text)/1.5 var(--font);
-  /* Room for the fixed tab bar, plus the iPhone home bar where the browser reports it. */
+  /* Room for the fixed menu, plus the iPhone home bar where the browser reports it. */
   padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 4px);
 }
 
@@ -143,7 +155,7 @@ b, strong { font-weight: 600; }
 h1 { font-size: var(--size-title); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; margin: 0.5rem 0; }
 h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; margin: 1rem 0 0.5rem; }
 
-/* Stays at the top of every page, except on a phone on its side, which has no room for it. */
+/* Stays at the top of every page, except where the screen is as low as a phone's on its side: there is no room for it. */
 .topbar {
   position: sticky;
   top: 0;
@@ -152,13 +164,14 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
   align-items: center;
   gap: 8px;
   height: var(--topbar-h);
-  padding: 0 14px;
+  padding: 0 var(--topbar-side);
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
 .topbar-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-/* The one thing at the right of the bar: who is logged in, or the way to log in. */
+/* The last thing in the bar: who is logged in, or the way to log in. */
 .topbar-end { gap: 8px; margin-left: auto; }
+.text-button.topbar-end { padding: 0 10px; }
 .topbar-logo { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--brand-blue); color: var(--brand-yellow); }
 .topbar-logo .bolt { filter: drop-shadow(1px 0 0 var(--accent-text)) drop-shadow(-1px 0 0 var(--accent-text)) drop-shadow(0 1px 0 var(--accent-text)) drop-shadow(0 -1px 0 var(--accent-text)); }
 @media (max-height: 500px) {
@@ -198,7 +211,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .icon-link { gap: 8px; }
 
 /* Welcomes someone to the HQ they just joined (JoinedNote). In the page's flow, never floating. */
-.joined-note { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--raised); font-weight: 500; overflow-wrap: anywhere; }
+.joined-note { margin: 0; padding: 12px var(--topbar-side); border-bottom: 1px solid var(--border); background: var(--raised); font-weight: 500; overflow-wrap: anywhere; }
 .joined-note:empty { display: none; }
 @media print { .joined-note { display: none; } }
 
@@ -250,7 +263,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 16px;
+  padding: 8px var(--topbar-side);
   border-bottom: 1px solid var(--border);
   background: var(--raised);
 }
@@ -474,11 +487,10 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .nav-long { display: none; }
 
 @media (min-width: 900px) {
-  :root { --topbar-h: 64px; --size-title: 40px; }
+  :root { --topbar-h: 64px; --topbar-side: 28px; --size-title: 40px; }
+  html { --menu-stays: 0px; }
   body { padding-bottom: 0; }
-  .topbar { padding: 0 28px; }
   .hq-button { --photo: 42px; flex: 0 1 auto; max-width: 340px; font-size: var(--size-subheading); }
-  .access-bar, .joined-note { padding-left: 28px; padding-right: 28px; }
   .bottom-nav {
     position: static;
     flex: none;
@@ -500,7 +512,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
     white-space: nowrap;
   }
   .nav-icon { width: auto; height: auto; }
-  .bottom-nav a:hover { background: var(--raised); }
+  @media (hover: hover) { .bottom-nav a:hover { background: var(--raised); } }
   .bottom-nav a.active { background: var(--accent); color: var(--accent-text); }
   .bottom-nav + .topbar-end { margin-left: 0; }
   .nav-short { display: none; }
@@ -508,7 +520,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 }
 /* Just wide enough for the menu in the top bar. */
 @media (min-width: 900px) and (max-width: 959px) {
-  .topbar { padding: 0 22px; }
+  :root { --topbar-side: 22px; }
   .bottom-nav a { padding: 0 9px; }
 }
 
@@ -584,17 +596,17 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .bottom-sheet .choice b { font-weight: 500; }
 .bottom-sheet .choice small { font-size: var(--size-small); line-height: 1.35; }
 .bottom-sheet .choice[aria-current] { background: var(--raised); }
-/* The switcher's photos are its only circles. */
-.hq-list .choice-icon { width: auto; height: auto; background: none; }
 @media (hover: hover) { .choice-list .choice:hover { background: var(--raised); } }
 /* Whom it is about, in place of a title. */
 .bottom-sheet h2.choice { gap: 14px; padding: 0; cursor: default; }
 .bottom-sheet h2 .choice-icon { width: 56px; height: 56px; font-size: 22px; font-weight: 600; }
 .bottom-sheet h2.choice b { font-size: var(--size-heading); font-weight: 600; line-height: 1.2; }
+/* The switcher's photos are its only circles. */
+.hq-list .choice-icon { width: auto; height: auto; background: none; }
 @media (min-width: 900px) {
   .bottom-sheet { inset: 0; width: 460px; height: fit-content; margin: auto; padding: 22px; border-radius: var(--radius-sheet-wide); }
   /* The switcher opens under the HQ's name. */
-  .bottom-sheet.hq-list { --from-top: calc(var(--topbar-h) + 4px); inset: var(--from-top) auto auto 28px; width: 340px; max-height: calc(100vh - var(--from-top) - 16px); max-height: calc(100dvh - var(--from-top) - 16px); margin: 0; padding: 14px; }
+  .bottom-sheet.hq-list { --from-top: calc(var(--topbar-h) + 4px); inset: var(--from-top) auto auto var(--topbar-side); width: 340px; max-height: calc(100vh - var(--from-top) - 16px); max-height: calc(100dvh - var(--from-top) - 16px); margin: 0; padding: 14px; }
 }
 /*
  * It slides in once, not again when one sheet leads to another. How far away it is belongs to the page, and is only set
@@ -1131,7 +1143,7 @@ body.stage { padding-bottom: 0; }
 /* The time wheel: hours and minutes to roll, like an iPhone's. A row is 40px high in TimePicker.tsx too. */
 .time-field { display: flex; align-items: center; justify-content: space-between; text-align: left; cursor: pointer; }
 .time-field[aria-expanded="true"] { color: var(--accent-ink); font-weight: 600; }
-.time-wheel { padding: 4px 0 12px; border-top: 1px solid var(--border); text-align: center; scroll-margin: 90px; }
+.time-wheel { padding: 4px 0 12px; border-top: 1px solid var(--border); text-align: center; scroll-margin: 12px; }
 .field + .time-wheel { margin-top: -4px; border-top: 0; }
 .time-columns { position: relative; display: flex; justify-content: center; gap: 12px; }
 .time-columns::before { content: ""; position: absolute; inset: 80px 0 auto; height: 40px; border-radius: var(--radius-ctl); background: var(--raised); }
@@ -1335,8 +1347,8 @@ body.stage { padding-bottom: 0; }
 .tool-on { background: var(--key-bg); border-color: var(--accent-ink); color: var(--accent-ink); }
 .tool-btn[aria-expanded="true"], .tool-btn[aria-pressed="true"]:not(.tool-yellow) { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
 
-/* Floating song bar: above the tab bar, opened from a gig. */
-.song-page.has-song-bar { padding-bottom: 110px; }
+/* Floating song bar: above the menu, opened from a gig. */
+.song-page.has-song-bar { padding-bottom: var(--floats); }
 .song-bar {
   position: fixed;
   left: 12px;
@@ -1556,10 +1568,9 @@ body.stage { padding-bottom: 0; }
 .audio-card-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
 .audio-card-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
 /* Room for the card at its tallest: on Android the volume has a line of its own. */
-body.has-player main.page { padding-bottom: 168px; }
+body.has-player main.page { padding-bottom: var(--floats); }
 /* On a song opened from a gig the card sits just above the song bar (64px tall), so neither covers the other. */
 .has-song-bar ~ .now-playing { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px + 74px); }
-body.has-player main.page.has-song-bar { padding-bottom: 242px; }
 body.stage .now-playing { display: none; }
 @media (min-width: 900px) {
   .track-more-btn { display: none; }
@@ -1643,7 +1654,7 @@ button.cal-item { cursor: pointer; }
 
 /* The last lines can be scrolled clear of what .cal-status says, and that lies above Now playing. */
 .calendar-page.page { --from-end: 16px; max-width: 1160px; padding-bottom: calc(var(--from-end) + 80px); }
-body.has-player main.page.calendar-page { --from-end: 168px; padding-bottom: calc(var(--from-end) + 80px); }
+body.has-player main.page.calendar-page { --from-end: var(--floats); padding-bottom: calc(var(--from-end) + 80px); }
 .calendar-page h1:focus { outline: none; }
 .cal-tools { position: sticky; top: var(--topbar-stays); z-index: 3; margin: 4px -16px 0; padding: 6px 16px; background: var(--bg); }
 .cal-switch { margin: 0; }
@@ -1715,10 +1726,13 @@ button.cal-day { cursor: pointer; }
   .cal-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
 }
 @media (max-height: 500px) {
+  :root:has(.cal-tools) { --under-topbar: 0px; }
+  :root:has(.cal-list) { --under-topbar: 46px; }
   .cal-tools { position: static; }
   .cal-months h2 { top: 0; }
 }
-/* The bar about access already stays there. */
+/* The bar about access already stays under the top bar. */
+:root:has(.access-bar) { --under-topbar: 100px; }
 body:has(.access-bar) :is(.cal-tools, .cal-months h2) { position: static; }
 
 .cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0 0; }
@@ -1778,7 +1792,7 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .switch-face::before { transition: none; } }
 .event-category { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; margin-left: auto; padding: 0; border: 0; border-radius: var(--radius-ctl); background: none; color: var(--muted); font: inherit; text-align: right; overflow-wrap: anywhere; cursor: pointer; }
 .event-category .icon { flex: none; }
-.event-menu { position: absolute; right: -6px; top: 6px; z-index: 5; width: min(260px, 100%); max-height: 420px; overflow-y: auto; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-float); scroll-margin: 16px 16px 90px; }
+.event-menu { position: absolute; right: -6px; top: 6px; z-index: 5; width: min(260px, 100%); max-height: 420px; overflow-y: auto; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-float); scroll-margin: 12px; }
 .event-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 10px; border: 0; border-radius: var(--radius-ctl); background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .event-menu button:hover { background: var(--raised); }
 .event-menu button:focus-visible { outline-offset: -3px; }

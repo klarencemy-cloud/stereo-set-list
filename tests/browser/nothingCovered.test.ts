@@ -551,8 +551,9 @@ describe("the frame of the site", () => {
     expect([menu.top >= bar.top, menu.bottom <= bar.bottom]).toEqual([true, true]);
     expect(await menuWords()).toEqual(["Gigs", "Calendar", "Songs", "Original Songs", "Tools"]);
     expect(await sideways()).toBe(0);
-    // Every word of the menu whole, beside an HQ's name that is too long.
-    expect(await page.$$eval('nav[aria-label="Main"] a', (links) => links.filter((link) => link.scrollWidth > link.clientWidth || link.getBoundingClientRect().height > 45).length)).toBe(0);
+    // Each on one line, beside an HQ's name that is too long.
+    expect(await badButtons(".topbar")).toEqual([]);
+    expect(await page.$$eval('nav[aria-label="Main"] a', (links) => links.filter((link) => link.getBoundingClientRect().height > 45).length)).toBe(0);
   });
 
   it.each([375, 1280])("stays in sight at the top as the page moves (%d px)", async (width) => {
@@ -572,24 +573,59 @@ describe("the frame of the site", () => {
     expect((await box(".topbar")).top).toBe(-200);
   });
 
-  it("doesn't cover what the keyboard moves to", async () => {
-    await page.setViewport({ width: 375, height: 600 });
-    await open("/tracks");
-    await page.waitForSelector(button("Play Made Up Recording 8"));
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const hidden = [];
-    await page.focus(button("Play Made Up Recording 8"));
-    for (let press = 0; press < 25; press++) {
-      await page.keyboard.down("Shift");
+  /** What the keyboard moves to with something that stays in sight over it, or over the line around it. */
+  async function hiddenOnTheWay(backwards: boolean) {
+    await page.evaluate((backwards) => {
+      window.scrollTo(0, backwards ? document.documentElement.scrollHeight : 0);
+      const all = [...document.querySelectorAll<HTMLElement>("main :is(a, button)")].filter((el) => el.checkVisibility());
+      all[backwards ? all.length - 1 : 0].focus();
+    }, backwards);
+    const hidden: string[] = [];
+    let seen = 0;
+    for (let press = 0; press < 30; press++) {
+      if (backwards) await page.keyboard.down("Shift");
       await page.keyboard.press("Tab");
-      await page.keyboard.up("Shift");
-      const over = await page.evaluate(() => {
+      if (backwards) await page.keyboard.up("Shift");
+      const found = await page.evaluate(() => {
+        const LINE = 5;
+        const STAYS = ".topbar, .access-bar, .cal-tools, .cal-months h2, .bottom-nav, .song-bar, .now-playing";
         const at = document.activeElement!;
-        return at.closest("main") && at.getBoundingClientRect().top < document.querySelector(".topbar")!.getBoundingClientRect().bottom ? at.getAttribute("aria-label") ?? at.textContent : null;
+        if (!at.closest("main") || at.closest(STAYS)) return null;
+        const { left, right, top, bottom } = at.getBoundingClientRect();
+        const over = [...document.querySelectorAll(STAYS)].filter((bar) => {
+          const box = bar.getBoundingClientRect();
+          return box.left < right && box.right > left && box.top < bottom + LINE && box.bottom > top - LINE;
+        });
+        return over.map((bar) => `"${at.getAttribute("aria-label") ?? at.textContent}" at ${Math.round(top)} is under ${bar.className || bar.tagName}`);
       });
-      if (over !== null) hidden.push(over);
+      if (found) seen++;
+      hidden.push(...(found ?? []));
     }
-    expect(hidden).toEqual([]);
+    expect(seen).toBeGreaterThan(5);
+    return hidden;
+  }
+
+  it.each<{ what: string; path: Path; shows: string; opens?: () => Promise<unknown>; height?: number }>([
+    { what: "Original Songs", path: "/tracks", shows: button("Play Made Up Recording 8") },
+    { what: "Original Songs, playing", path: "/tracks", shows: button("Play Made Up Recording 8"), opens: playRecording, height: 667 },
+    { what: "a gig's song", path: "/", shows: ".next-gig-actions a", opens: openGigSong },
+    { what: "the calendar's list", path: "/calendar", shows: button("List"), opens: () => press(button("List")).then(() => page.waitForSelector(".cal-list")) },
+  ])("doesn't cover what the keyboard moves to ($what)", async ({ path, shows, opens, height = 600 }) => {
+    await page.setViewport({ width: 375, height });
+    await open(path);
+    await page.waitForSelector(shows);
+    await opens?.();
+    await settled(page);
+    expect({ down: await hiddenOnTheWay(false), up: await hiddenOnTheWay(true) }).toEqual({ down: [], up: [] });
+  });
+
+  it.each([900, 1280])("opens the switcher right under the HQ's name (%d px)", async (width) => {
+    await page.setViewport({ width, height: 700 });
+    await open("/songs");
+    await press(SWITCHER);
+    await page.waitForSelector(".hq-list");
+    await settled(page);
+    expect((await box(".hq-list")).left).toBe((await box(".hq-button")).left);
   });
 
   it("has its open switcher over what the calendar just said", async () => {
@@ -667,7 +703,7 @@ describe("the calendar's list", () => {
     expect(months.length).toBeGreaterThan(2);
     await page.$$eval("[data-month]", (all) => window.scrollTo(0, all[1].getBoundingClientRect().top + scrollY - 60));
     await settled(page);
-    expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(56);
+    expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(await barStays());
     const month = await page.$$eval("[data-month] h2", (all) => all[1].getBoundingClientRect().top);
     expect(month).toBeGreaterThanOrEqual(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().bottom));
     await page.$$eval(".cal-switch button", (all) => (all[0] as HTMLElement).click());

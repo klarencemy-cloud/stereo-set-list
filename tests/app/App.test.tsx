@@ -39,7 +39,7 @@ describe("top bar", () => {
   });
 });
 
-describe("tab bar", () => {
+describe("the menu", () => {
   function renderAt(path: string) {
     render(
       <MemoryRouter initialEntries={[path]}>
@@ -62,6 +62,18 @@ describe("tab bar", () => {
     links.forEach((a) => expect(a.querySelector("svg")).toHaveAttribute("aria-hidden", "true"));
     expect(nav.querySelector('a[href="/tools"]')).toHaveAttribute("aria-current", "page");
     expect(nav.querySelector('a[href="/"]')).not.toHaveAttribute("aria-current");
+  });
+
+  it.each([
+    ["/", "Gigs"],
+    ["/gigs/g1", "Gigs"],
+    ["/calendar/new", "Calendar"],
+    ["/songs/s1", "Songs"],
+    ["/hq", undefined],
+  ])("marks at %s: %s", (path, name) => {
+    const marked = [...renderAt(path).querySelectorAll('[aria-current="page"]')];
+    expect(marked.map((link) => link.textContent)).toEqual(name ? [name] : []);
+    expect(marked.every((link) => link.matches(".active"))).toBe(true);
   });
 
   it("labels Original Songs 'Originals' on phones and in full on wide screens", () => {

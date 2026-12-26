@@ -17,7 +17,8 @@ export function findCovered(within = "body"): Checked {
   const TAPPED_LINES = ".stage-writing-notes .stage-row";
   /** Distance between the points looked at, in px: less than the smallest thing worth finding. */
   const STEP = 6;
-  /** Where on the screen to scroll each thing to, from the top (0) to the bottom (1), until it is clear in one place. */
+  /** Where on the screen to scroll each thing to, from the top (0) to the bottom (1), until it is clear in one place.
+   * On a phone on its side, only a little above the middle is clear of both the bars and a floating card. */
   const PLACES = [0.5, 0.3, 0.15, 0.7, 0.4];
 
   const words = (el: Element) => ((el as HTMLElement).innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 60);

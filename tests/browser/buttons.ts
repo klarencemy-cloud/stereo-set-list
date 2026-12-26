@@ -53,13 +53,13 @@ export function findSmall(not: string): string[] {
 
 /**
  * Runs inside the page, like findBadButtons. The names of yellow buttons beside another one: yellow is for the one main
- * action of a screen, or of the question or sheet on top of it. The play buttons of a recording that plays are yellow
- * too, as signs of what is playing, and so is Log in at the top of every page that needs no login: neither counts.
+ * action of a screen, or of the question or sheet on top of it. The play buttons of a recording that plays don't count:
+ * they are yellow as signs of what is playing. Log in, at the top of a page that needs no login, doesn't count either.
  */
 export function findSecondYellow(): string[] {
   const places = new Set<Element | null>();
   return [...document.querySelectorAll(".btn.primary, .round-btn.save, .tool-yellow, .bar-play")]
-    .filter((button) => button.checkVisibility() && !button.closest(".topbar"))
+    .filter((button) => button.checkVisibility() && !button.matches(".topbar-end"))
     .filter((button) => {
       const place = button.closest('[role="dialog"], [role="alertdialog"]');
       const second = places.has(place);

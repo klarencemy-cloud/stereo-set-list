@@ -44,6 +44,6 @@ export function PhotoOrLetter({ photos, name, size, banner = false, className = 
 /** An HQ's photo, or its first letter: the open HQ's when `hq` has no id. `src` is shown in place of its cover. */
 export default function HqPhoto({ hq, shape, src }: { hq: { id?: string; name: string; cover: string }; shape: "round" | "banner"; src?: string }) {
   const stored = hq.cover && (hq.id ? hqCoverUrl(hq.id, hq.cover) : coverUrl(hq.cover));
-  const banner = shape === "banner";
-  return <PhotoOrLetter photos={[src ?? stored]} name={hq.name} size={banner ? 140 : 36} banner={banner} className={banner ? "" : "round"} />;
+  const look = shape === "banner" ? { size: 140, banner: true } : { size: 36, className: "round" };
+  return <PhotoOrLetter photos={[src ?? stored]} name={hq.name} {...look} />;
 }

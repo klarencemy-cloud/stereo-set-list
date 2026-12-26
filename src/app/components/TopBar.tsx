@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ROLE_NAMES, type HqSummary, type Me } from "../../shared/hq";
 import { SITE_NAME } from "../config";
 import { firstLetter } from "../firstLetter";
@@ -28,41 +28,38 @@ function LoggedOutLink() {
   );
 }
 
+/** `under`: where the pages opened from this one are, if not under its own address. */
+function MenuLink({ to, under = to, icon, children }: { to: string; under?: string; icon: ReactNode; children: ReactNode }) {
+  const { pathname } = useLocation();
+  const open = pathname === to || pathname.startsWith(`${under}/`);
+  return (
+    <Link to={to} className={open ? "active" : undefined} aria-current={open ? "page" : undefined}>
+      <span className="nav-icon">{icon}</span>
+      {children}
+    </Link>
+  );
+}
+
 /** One Main menu: fixed to the bottom of a phone, in the top bar on wide screens. */
 function MainMenu() {
   return (
     <nav className="bottom-nav" aria-label="Main">
-      <NavLink to="/" end>
-        <span className="nav-icon">
-          <TicketIcon size={21} />
-        </span>
+      <MenuLink to="/" under="/gigs" icon={<TicketIcon size={21} />}>
         <span>Gigs</span>
-      </NavLink>
-      <NavLink to="/calendar">
-        <span className="nav-icon">
-          <CalendarIcon size={21} />
-        </span>
+      </MenuLink>
+      <MenuLink to="/calendar" icon={<CalendarIcon size={21} />}>
         <span>Calendar</span>
-      </NavLink>
-      <NavLink to="/songs">
-        <span className="nav-icon">
-          <NoteIcon size={21} />
-        </span>
+      </MenuLink>
+      <MenuLink to="/songs" icon={<NoteIcon size={21} />}>
         <span>Songs</span>
-      </NavLink>
-      <NavLink to="/tracks">
-        <span className="nav-icon">
-          <DiscIcon size={21} />
-        </span>
+      </MenuLink>
+      <MenuLink to="/tracks" icon={<DiscIcon size={21} />}>
         <span className="nav-short">Originals</span>
         <span className="nav-long">Original Songs</span>
-      </NavLink>
-      <NavLink to="/tools">
-        <span className="nav-icon">
-          <SlidersIcon size={21} />
-        </span>
+      </MenuLink>
+      <MenuLink to="/tools" icon={<SlidersIcon size={21} />}>
         <span>Tools</span>
-      </NavLink>
+      </MenuLink>
     </nav>
   );
 }

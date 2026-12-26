@@ -158,7 +158,7 @@ it("a row being dragged isn't cut off by its list", async () => {
 it("the menu and the account button keep their room beside a long HQ name, also in a wide font", async () => {
   await open("/songs");
   await page.waitForSelector(button("No chords"));
-  // The widths where the menu has the least room: a narrow phone, and just moved into the top bar.
+  // Where the menu has the least room: a narrow phone, and in the top bar with its tight spacing (900) and its usual one (960).
   expect(await badButtons([360, 900, 960])).toEqual([]);
   expect(await page.evaluate(findSmall, LATER)).toEqual([]);
 });
