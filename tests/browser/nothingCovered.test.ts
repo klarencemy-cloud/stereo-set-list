@@ -2,7 +2,7 @@ import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { findBadButtons } from "./buttons";
-import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+import { button, logIn, newPhone, openChrome, openRehearsal, openToday, settled } from "./chrome";
 import { findCovered } from "./covered";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, startApp } from "./server";
 
@@ -17,7 +17,6 @@ const SCREENS = [
   { screen: "computer", width: 1280, height: 800 },
 ];
 
-const REHEARSAL_ROW = '::-p-xpath(.//button[contains(., "Made Up Rehearsal")])';
 const STATUS = "Added 13 events, up to 19 March.";
 
 let app: Awaited<ReturnType<typeof startApp>>;
@@ -242,33 +241,31 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(small).toBe(0);
   });
 
-  const today = () => press('.cal-day[aria-current="date"]');
-  const rehearsal = () => press(`.action-sheet ${REHEARSAL_ROW}`);
-  it.each<{ what: string; path?: string; ready: string; opens?: () => Promise<void>; inside?: string; shows: string[] }>([
+  const deleteCategory = async (row: string) => {
+    await press(row);
+    await press(button("Delete category"));
+  };
+  // `path` is a function where the address is only known once the app has started. `inside`: only that part is looked at.
+  it.each<{ what: string; path?: string | (() => string); ready: string; opens?: () => Promise<void>; inside?: string; sheet?: string; shows: string[] }>([
     { what: "the calendar's month", ready: ".cal-month", shows: ["Calendar", "New event", "Month", "List", "Today", "Next month", "Edit categories"] },
     { what: "the calendar's list", ready: ".cal-month", opens: () => press(button("List")), shows: ["New event", "Month", "Show past", "Made Up Photos", "Edit categories"] },
-    { what: "a full day of the calendar", ready: ".cal-month", opens: today, inside: ".action-sheet", shows: ["Made Up Photos", "New event on this day", "Close"] },
+    { what: "a full day of the calendar", ready: ".cal-month", opens: () => openToday(page), sheet: ".action-sheet", shows: ["Made Up Photos", "New event on this day", "Close"] },
     {
       what: "an event's details",
       ready: ".cal-month",
-      opens: async () => {
-        await today();
-        await rehearsal();
-        await page.waitForSelector(".cal-facts");
-      },
-      inside: ".action-sheet",
+      opens: () => openRehearsal(page),
+      sheet: ".action-sheet",
       shows: ["Rehearsal", "A Made Up Studio In A Very Long Street 123", "Edit", "Delete", "Close"],
     },
     {
       what: "deleting an event",
       ready: ".cal-month",
       opens: async () => {
-        await today();
-        await rehearsal();
+        await openRehearsal(page);
         await press(button("Delete"));
         await page.waitForSelector("::-p-text(This cannot be undone)");
       },
-      inside: ".action-sheet",
+      sheet: ".action-sheet",
       shows: ["Delete", "Cancel"],
     },
     { what: "a new event", path: "/calendar/new", ready: ".event-main", shows: ["Close without saving", "Save event", "Title", "Date", "Location", "Notes"] },
@@ -285,38 +282,43 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       shows: ["Name of the new category", "Cancel", "Save event"],
     },
     { what: "Categories", path: "/calendar/categories", ready: ".category-row", shows: ["Calendar", "Add a category"] },
-    { what: "changing a category", path: "/calendar/categories", ready: ".category-row", opens: () => press(".category-row"), inside: ".action-sheet", shows: ["Name", "Save", "Delete category", "Cancel"] },
+    { what: "changing a category", path: "/calendar/categories", ready: ".category-row", opens: () => press(".category-row"), sheet: ".action-sheet", shows: ["Name", "Save", "Delete category", "Cancel"] },
+    { what: "adding a category", path: "/calendar/categories", ready: ".category-row", opens: () => press(button("Add a category")), sheet: ".action-sheet", shows: ["Name", "Cancel"] },
     {
       what: "deleting a category in use",
       path: "/calendar/categories",
       ready: ".category-row",
-      opens: async () => {
-        await press(".category-row");
-        await press(button("Delete category"));
-      },
-      inside: ".action-sheet",
+      opens: () => deleteCategory(".category-row"),
+      sheet: ".action-sheet",
       shows: ["Move events and delete", "Cancel"],
     },
     {
+      what: "deleting a category no event uses",
+      path: "/calendar/categories",
+      ready: ".category-row",
+      opens: () => deleteCategory(`::-p-xpath(//main//button[contains(., "${UNBROKEN_NAME.slice(0, 30)}")])`),
+      sheet: ".action-sheet",
+      shows: ["Delete category", "Cancel"],
+    },
+    {
       what: "a gig's Stage PDF sheet",
-      path: `/gigs/`,
+      path: () => `/gigs/${app.gigId}`,
       ready: ".gig-primary",
       opens: async () => {
         if (width < 900) await press(button("More actions"));
         await press(button("Save stage PDF"));
       },
-      inside: ".stage-pdf-sheet",
+      sheet: ".stage-pdf-sheet",
       shows: ["Close", "Every song in the setlist", "Save stage PDF"],
     },
     // On a computer More isn't a sheet: its buttons are beside the setlist.
     ...(width < 900
-      ? [{ what: "a gig's More sheet", path: `/gigs/`, ready: ".gig-primary", opens: () => press(button("More actions")), inside: ".gig-actions", shows: ["Edit details", "Save stage PDF", "Delete gig", "Cancel"] }]
+      ? [{ what: "a gig's More sheet", path: () => `/gigs/${app.gigId}`, ready: ".gig-primary", opens: () => press(button("More actions")), sheet: ".gig-actions", shows: ["Edit details", "Save stage PDF", "Delete gig", "Cancel"] }]
       : []),
-    { what: "a song's Listen sheet", path: `/songs/`, ready: ".tool-row", opens: () => press(button("Listen")), inside: ".listen-sheet", shows: ["Close", "Reference video"] },
+    { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, ready: ".tool-row", opens: () => press(button("Listen")), sheet: ".listen-sheet", shows: ["Close", "Reference video"] },
     { what: "a new gig with its time wheel open", path: "/", ready: ".next-gig", opens: () => press(button("New gig")).then(() => press(".time-field")), shows: ["Start time: 19:00", "Remove time"] },
-  ])("$what", async ({ path = "/calendar", ready, opens, inside = "main", shows }) => {
-    // The made-up gig and the song with something to listen to are only there once the app has started.
-    await open({ "/gigs/": `/gigs/${app.gigId}`, "/songs/": `/songs/${app.songIds[1]}` }[path] ?? path);
+  ])("$what", async ({ path = "/calendar", ready, opens, sheet, inside = sheet ?? "main", shows }) => {
+    await open(typeof path === "string" ? path : path());
     await page.waitForSelector(ready);
     await opens?.();
     await page.waitForSelector(inside);
@@ -326,7 +328,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(await sideways()).toBe(0);
     expect(await badButtons(inside)).toEqual([]);
     expect(await page.$eval(inside, (part) => part.scrollWidth - part.clientWidth)).toBe(0);
-    if (/sheet|gig-actions/.test(inside)) expect(await placeOf(inside)).toBe(SHEET_PLACE);
+    if (sheet) expect(await placeOf(sheet)).toBe(SHEET_PLACE);
   });
 
   it("the calendar's month, with each bar and its time whole within its day", async () => {
@@ -380,6 +382,14 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       shows: [`Remove ${UNBROKEN_NAME.slice(0, 40)}`, "Cancel"],
     },
     { what: "renaming the HQ", hq: OWNER, opens: () => pressRow("Rename HQ"), shows: ["HQ name", "Save", "Cancel"] },
+    { what: "managing an admin", hq: OWNER, opens: () => press(button(`Manage ${UNBROKEN_NAME.slice(0, 40)}`)), shows: ["Take admin away", "Remove from HQ", "Cancel"] },
+    {
+      what: "handing over an HQ with nobody else in it",
+      hq: OWNER,
+      now: { members: [{ id: PERSON.id, name: PERSON.displayName, role: "owner", isYou: true }] },
+      opens: () => pressRow("Hand over"),
+      shows: ["Nobody else is in this HQ yet.", "Cancel"],
+    },
     { what: "handing over the HQ", hq: OWNER, opens: () => pressRow("Hand over"), shows: ["Hand over", "Cancel"] },
     { what: "deleting the HQ", hq: OWNER, opens: () => pressRow("Delete HQ"), shows: ["Delete HQ", "Cancel"] },
     { what: "leaving the HQ", hq: { name: UNBROKEN_NAME }, opens: () => pressRow("Leave this HQ"), shows: ["Leave", "Cancel"] },
@@ -414,24 +424,55 @@ it.each([
 ])("a sheet too long for $what moves inside itself, and the page behind it stays", async ({ width, height }) => {
   await page.setViewport({ width, height });
   await open("/calendar");
-  await press('.cal-day[aria-current="date"]');
+  await openToday(page);
   await page.waitForSelector(".action-sheet");
   await settled(page);
   const before = await page.evaluate(() => scrollY);
-  const last = () =>
+  const lastButtonShows = () =>
     page.$eval(".action-sheet", (sheet) => {
       const { bottom } = [...sheet.querySelectorAll("a, button")].pop()!.getBoundingClientRect();
       return bottom <= sheet.getBoundingClientRect().bottom;
     });
-  expect(await last()).toBe(false);
+  expect(await lastButtonShows()).toBe(false);
   await page.mouse.move(width / 2, height / 2);
   // Twice: once at its end, it doesn't pass the rest on to the page.
   for (let turn = 0; turn < 2; turn++) {
     await page.mouse.wheel({ deltaY: 2000 });
     await settled(page);
   }
-  expect(await last()).toBe(true);
+  expect(await lastButtonShows()).toBe(true);
   expect(await page.evaluate(() => scrollY)).toBe(before);
+});
+
+it("a sheet slides in once, also when it leads to another", async () => {
+  // Whatever this computer itself is set to.
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+  await page.setViewport({ width: 375, height: 667 });
+  await open("/calendar");
+  // Each time the sheet gets fainter than it was, it starts sliding in.
+  await page.evaluate(() => {
+    let [was, slides] = [1, 0];
+    const look = () => {
+      const sheet = document.querySelector(".action-sheet");
+      const now = sheet ? Number(getComputedStyle(sheet).opacity) : 1;
+      if (now < was) document.body.dataset.slides = `${++slides}`;
+      was = now;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const slides = () => page.evaluate(() => document.body.dataset.slides);
+  await openToday(page);
+  await settled(page);
+  expect(await slides()).toBe("1");
+  await press(button("Close"));
+  await page.waitForFunction(() => !document.querySelector(".action-sheet"));
+  await settled(page);
+  await openRehearsal(page);
+  await press(button("Delete"));
+  await page.waitForSelector("::-p-text(This cannot be undone)");
+  await settled(page);
+  expect(await slides()).toBe("2");
 });
 
 it("a long HQ name leaves the whole top bar on the narrowest phone", async () => {

@@ -30,6 +30,7 @@ import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
 import KeyChip from "../components/KeyChip";
 import { useSaveForOffline } from "../components/useSaveForOffline";
+import Sheet from "../components/Sheet";
 import SheetTitle from "../components/SheetTitle";
 import StageDownload from "../components/StageDownload";
 import { songCountText } from "../components/gigSongs";
@@ -82,9 +83,7 @@ export default function GigPage() {
   const [stagePdfOpen, setStagePdfOpen] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
-  const stagePdfRef = useRef<HTMLDivElement>(null);
   usePanelFocus(menuRef, menuOpen, () => setMenuOpen(false));
-  usePanelFocus(stagePdfRef, stagePdfOpen, () => setStagePdfOpen(false));
 
   // The whole setlist, which is what edits start from and what is saved. The page shows only the songs this phone knows;
   // any other is one its songs list hasn't caught up with (the server takes deleted songs out), so it is never dropped.
@@ -573,15 +572,12 @@ export default function GigPage() {
         )}
       </div>
       {stagePdfOpen && ids.length > 0 && (
-        <>
-          {/* Opaque: the PDF's pages are drawn underneath while it is made. */}
-          <div className="sheet-backdrop solid" onClick={() => setStagePdfOpen(false)} />
-          <div ref={stagePdfRef} className="bottom-sheet stage-pdf-sheet" role="dialog" aria-modal="true" aria-label="Stage PDF" tabIndex={-1}>
-            <SheetTitle title="Stage PDF" onClose={() => setStagePdfOpen(false)} />
-            <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
-            <StageDownload hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
-          </div>
-        </>
+        // Solid: the PDF's pages are drawn underneath while it is made.
+        <Sheet title="Stage PDF" className="stage-pdf-sheet" solid onClose={() => setStagePdfOpen(false)}>
+          <SheetTitle title="Stage PDF" onClose={() => setStagePdfOpen(false)} />
+          <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
+          <StageDownload hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
+        </Sheet>
       )}
       {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
       {ids.length > 0 && !printJob && (

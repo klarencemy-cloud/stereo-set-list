@@ -46,6 +46,14 @@ export const logIn = (page: Page) =>
 /** Finds a button by the name a screen reader says. */
 export const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
 
+/** From the calendar's month: today's sheet, and from there the sheet of today's rehearsal. */
+export const openToday = (page: Page) => page.locator('.cal-day[aria-current="date"]').click();
+export async function openRehearsal(page: Page) {
+  await openToday(page);
+  await page.locator('::-p-xpath(//*[@role="dialog"]//button[contains(., "Made Up Rehearsal")])').click();
+  await page.waitForSelector(".cal-facts");
+}
+
 /** Waits until nothing on the page has moved for a few frames: sizes are measured and used after things are drawn. */
 export const settled = (page: Page) =>
   page.evaluate(async () => {

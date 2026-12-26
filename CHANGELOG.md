@@ -7,7 +7,7 @@ What's new on Stereo Set, newest first.
 ### Changed
 
 - **Every sheet has its new shape.** On a phone it slides in from the bottom, on a computer it opens in the middle, and Switch HQ opens under the HQ's name. A long one scrolls inside itself, also on a phone held sideways, and the page behind it stays where it was.
-- **A sheet that only shows something closes with an X at its top**: a day, an event, Listen, Stage PDF and Switch HQ. One that asks something still has Cancel at the bottom.
+- **A sheet that only shows something closes with an X at its top**: a day, an event, Listen, Stage PDF and Switch HQ. The others still have Cancel at the bottom.
 - **What's on a day is one list in one card**, with a line between.
 
 ## Unreleased: A new look, part 2

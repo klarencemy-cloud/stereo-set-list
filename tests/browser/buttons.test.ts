@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow } from "./buttons";
-import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+import { button, logIn, newPhone, openChrome, openRehearsal, openToday, settled } from "./chrome";
 import { PERSON, startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
@@ -59,7 +59,6 @@ async function open(path: string) {
 
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
-const openToday = () => page.locator('.cal-day[aria-current="date"]').click();
 
 /** The tab bar, Now playing, Stage's controls, the calendar's grid and the song bar each have a piece of the redesign of their own. */
 const LATER = ".bottom-nav, .audio-card, .stage-view, .cal-weeks, .song-bar";
@@ -78,13 +77,8 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedO
   { what: "a gig's lyrics to print", path: gig, opens: () => press("More actions").then(() => press("Print lyrics")), shows: "Lyrics only" },
   { what: "the calendar's month", path: () => "/calendar", shows: "Next month" },
   { what: "the calendar's list", path: () => "/calendar", opens: () => press("List"), shows: "Show past" },
-  { what: "a day's sheet", path: () => "/calendar", opens: openToday, shows: "Close" },
-  {
-    what: "an event's sheet",
-    path: () => "/calendar",
-    opens: () => openToday().then(() => page.locator('::-p-xpath(//*[@role="dialog"]//button[contains(., "Made Up Rehearsal")])').click()),
-    shows: "Delete",
-  },
+  { what: "a day's sheet", path: () => "/calendar", opens: () => openToday(page), shows: "Close" },
+  { what: "an event's sheet", path: () => "/calendar", opens: () => openRehearsal(page), shows: "Delete" },
   { what: "a new event", path: () => "/calendar/new", shows: "Save event" },
   { what: "a new event's new category", path: () => "/calendar/new", opens: newCategory, shows: "Add category" },
   { what: "an event being edited", path: () => `/calendar/events/${app.eventId}`, shows: "Save event" },

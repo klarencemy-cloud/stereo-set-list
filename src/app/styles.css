@@ -72,6 +72,7 @@
   --size-tiny: 12px;
   --radius-sheet: 24px;
   /* Half of 44px: round ends on a button of one line, and still a button's shape on one of three. */
+  --radius-sheet-wide: 22px;
   --radius-button: 22px;
   --radius-card: 18px;
   --radius-medium: 14px;
@@ -539,29 +540,37 @@ button.list-row:not(:disabled) { cursor: pointer; }
   background: var(--surface);
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   overflow-wrap: anywhere;
+  translate: 0 calc(var(--sheet-away, 0) * 24px);
+  opacity: calc(1 - 0.6 * var(--sheet-away, 0));
 }
 :is(.bottom-sheet, .gig-actions.open, .listen-sheet.open) > *, .action-sheet form > * { margin-block: 0; }
 :is(.bottom-sheet, .gig-actions.open, .listen-sheet.open) > * + *, .action-sheet form > * + :not(:empty) { margin-top: 12px; }
-.sheet-title { min-height: 44px; }
 .sheet-title h2 { min-width: 0; margin: 0; }
 .action-sheet .btn { width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .choices { display: grid; gap: 2px; }
-.choices + .choices { padding-top: 12px; border-top: 1px solid var(--border); }
+.bottom-sheet .choices + .choices { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .bottom-sheet .choice { min-height: 56px; padding: 8px 10px; border-radius: var(--radius-medium); }
+.bottom-sheet .choice b { font-weight: 500; }
+.bottom-sheet .choice small { font-size: var(--size-small); line-height: 1.35; }
 .bottom-sheet .choice[aria-current] { background: var(--raised); }
-@media (hover: hover) { .choices .choice:hover, .action:not(:disabled):hover { background: var(--raised); } }
+@media (hover: hover) { .choices .choice:hover, .action:not(:disabled):hover, .gig-actions .cover-buttons .btn:not(:disabled):hover { background: var(--raised); } }
 /* Whom it is about, in place of a title. */
-.bottom-sheet h2.choice { padding: 0; cursor: default; }
-.bottom-sheet h2 .choice-icon { width: 56px; height: 56px; font-size: var(--size-heading); }
-.bottom-sheet h2 b { font-size: var(--size-heading); line-height: 1.2; }
+.bottom-sheet h2.choice { gap: 14px; padding: 0; cursor: default; }
+.bottom-sheet h2 .choice-icon { width: 56px; height: 56px; font-size: 22px; }
+.bottom-sheet h2.choice b { font-size: var(--size-heading); font-weight: 600; line-height: 1.2; }
 @media (min-width: 900px) {
-  .bottom-sheet, .listen-sheet.open { inset: 0; width: 460px; height: fit-content; margin: auto; padding: 22px; border-radius: var(--radius-button); }
+  .bottom-sheet, .listen-sheet.open { inset: 0; width: 460px; height: fit-content; margin: auto; padding: 22px; border-radius: var(--radius-sheet-wide); }
   /* The switcher opens under the HQ's name. */
-  .bottom-sheet.hq-list { inset: 68px auto auto 28px; width: 340px; max-height: calc(100vh - 84px); margin: 0; padding: 14px; }
+  .bottom-sheet.hq-list { --from-top: calc(var(--topbar-h) + 4px); inset: var(--from-top) auto auto 28px; width: 340px; max-height: calc(100vh - var(--from-top) - 16px); max-height: calc(100dvh - var(--from-top) - 16px); margin: 0; padding: 14px; }
 }
+/*
+ * It slides in once, not again when one sheet leads to another. How far away it is belongs to the page, and is only set
+ * back a moment after the last sheet closed: between two sheets there is none for an instant.
+ */
+@property --sheet-away { syntax: "<number>"; inherits: true; initial-value: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .bottom-sheet, .gig-actions.open, .listen-sheet.open { animation: sheet-in 0.2s ease-out; }
-  @keyframes sheet-in { from { translate: 0 24px; opacity: 0.4; } }
+  body { transition: --sheet-away 0.2s ease-out; }
+  body:not(:has(.sheet-backdrop)) { --sheet-away: 1; transition: --sheet-away 0s 0.05s; }
 }
 
 :focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
@@ -586,13 +595,11 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .song-info { margin: 8px 0 12px; }
 .source-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-ink); font-weight: 500; }
 .key-note { margin: 0 0 12px; font-weight: 500; }
-.original-recording { margin: 0 0 12px; }
 .original-recording iframe { display: block; border: 0; border-radius: var(--radius-ctl); }
 .full-song-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
 .full-song-login { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: 12px; margin-left: auto; }
 .full-song-hint { margin: 8px 0 0; }
-/* Reference videos: the same card spacing and rounding as the original recording above. */
-.reference-videos { margin: 0 0 12px; }
+/* Reference videos: the same rounding as the original recording above. */
 .reference-videos-bar { justify-content: flex-start; gap: 8px; width: 100%; font-size: inherit; text-align: left; }
 .reference-video-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 /* A long YouTube title is cut short on its chip; the edit form is where to shorten it. */
@@ -1165,8 +1172,8 @@ body.stage { padding-bottom: 0; }
 .gig-actions { display: none; }
 .gig-actions.open { display: block; }
 .action-group { display: flex; flex-direction: column; }
-.action-group h2 { margin: 0; padding: 8px 10px; font-size: var(--size-text); }
-.gig-actions.open .action-group + .action-group { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.action-group h2 { margin: 0; padding: 10px 10px 6px; font-size: var(--size-text); }
+.gig-actions.open .action-group + .action-group { margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--border); }
 .action,
 .gig-actions .cover-buttons .btn {
   display: flex;
@@ -1184,6 +1191,7 @@ body.stage { padding-bottom: 0; }
   justify-content: flex-start;
   cursor: pointer;
 }
+.gig-actions.open > .menu-cancel { margin-top: 6px; }
 .gig-actions .cover-buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
 .action.danger { color: var(--error); font-weight: 500; }
 .action:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -1207,7 +1215,7 @@ body.stage { padding-bottom: 0; }
     max-height: none;
     padding: 0;
     background: none;
-    animation: none;
+    translate: none;
   }
   .action-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 8px 6px; }
   .gig-actions.open .action-group + .action-group { margin-top: 0; padding-top: 8px; }
@@ -1779,8 +1787,8 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 .category-name b, .category-name small { display: block; }
 .category-name b { font-weight: 500; }
 .category-name small { color: var(--muted); font-size: var(--size-small); }
-.category-looks { margin: 0 0 6px; font-weight: 500; }
-.category-preview { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px; border-radius: var(--radius-ctl); background: var(--bg); }
+.category-looks { margin: 0; font-weight: 500; }
+.category-preview { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-ctl); background: var(--bg); }
 .category-preview .cal-bar { flex: none; align-content: flex-start; width: 76px; }
 .category-preview .cal-item { flex: 1; min-width: 0; }
 @media (min-width: 900px) { .categories-page.page, .event-page.page { max-width: 640px; } }

@@ -31,7 +31,7 @@ export function DaySheet({ date, today, items, sending, onEvent, onClose }: {
         )
       }
       onClose={onClose}
-      shows
+      onlyShows
     >
       {items.length ? (
         <ul className="cal-items">
@@ -68,7 +68,7 @@ export function EventSheet({ event, sending, onDelete, onClose }: { event: Event
         </>
       }
       onClose={onClose}
-      shows
+      onlyShows
     >
       <div className="cal-facts">
         <p>

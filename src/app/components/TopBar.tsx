@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ROLE_NAMES, type HqSummary, type Me } from "../../shared/hq";
 import { SITE_NAME } from "../config";
@@ -10,8 +10,8 @@ import { isOpenPage } from "../openPages";
 import ChoiceLink from "./ChoiceLink";
 import HqPhoto from "./HqPhoto";
 import { CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon, TicketIcon } from "./Icons";
+import Sheet from "./Sheet";
 import SheetTitle from "./SheetTitle";
-import { usePanelFocus } from "./usePanelFocus";
 import Note from "./Note";
 
 /** Between logging in and Tools, which needs no login. */
@@ -58,35 +58,30 @@ function MainMenu() {
 }
 
 function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummary; error: string; onChoose: (hq: HqSummary) => void; onClose: () => void }) {
-  const panel = useRef<HTMLDivElement>(null);
-  usePanelFocus(panel, true, onClose);
   // A deleted one is of use only to who can bring it back.
   const listed = me.hqs.filter((hq) => !hq.deleted || hq.deleted.canRestore);
   return (
-    <>
-      <div className="sheet-backdrop" onClick={onClose} />
-      <div className="bottom-sheet hq-list" ref={panel} role="dialog" aria-modal="true" aria-label="Switch HQ" tabIndex={-1}>
-        <SheetTitle title="Switch HQ" onClose={onClose} />
-        <Note kind="bad">{error}</Note>
-        <div className="choices">
-          {listed.map((hq) => (
-            <button key={hq.id} type="button" className="choice" aria-current={hq.id === open.id ? "true" : undefined} onClick={() => onChoose(hq)}>
-              <HqPhoto hq={hq} shape="square" />
-              <span className="choice-text">
-                <b>{hq.name}</b>
-                <small>{hq.deleted ? "Deleted" : ROLE_NAMES[hq.role]}</small>
-              </span>
-              {hq.id === open.id && <CheckIcon />}
-            </button>
-          ))}
-        </div>
-        <div className="choices">
-          <ChoiceLink to="/hq/new" icon={<PlusIcon />} title="Create an HQ" onClick={onClose} />
-          <ChoiceLink to="/join" icon={<KeyIcon />} title="Join with a code" onClick={onClose} />
-          <ChoiceLink to="/hq" icon={<PeopleIcon />} title="Members and invite" line={open.name} onClick={onClose} />
-        </div>
+    <Sheet title="Switch HQ" className="hq-list" onClose={onClose}>
+      <SheetTitle title="Switch HQ" onClose={onClose} />
+      <Note kind="bad">{error}</Note>
+      <div className="choices">
+        {listed.map((hq) => (
+          <button key={hq.id} type="button" className="choice" aria-current={hq.id === open.id ? "true" : undefined} onClick={() => onChoose(hq)}>
+            <HqPhoto hq={hq} shape="square" />
+            <span className="choice-text">
+              <b>{hq.name}</b>
+              <small>{hq.deleted ? "Deleted" : ROLE_NAMES[hq.role]}</small>
+            </span>
+            {hq.id === open.id && <CheckIcon />}
+          </button>
+        ))}
       </div>
-    </>
+      <div className="choices">
+        <ChoiceLink to="/hq/new" icon={<PlusIcon />} title="Create an HQ" onClick={onClose} />
+        <ChoiceLink to="/join" icon={<KeyIcon />} title="Join with a code" onClick={onClose} />
+        <ChoiceLink to="/hq" icon={<PeopleIcon />} title="Members and invite" line={open.name} onClick={onClose} />
+      </div>
+    </Sheet>
   );
 }
 
