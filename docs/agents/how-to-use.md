@@ -2,8 +2,6 @@
 
 A day-to-day guide. Bugs and features run in **separate sessions at the same time**, so fixing bugs never blocks feature work. You only step in to answer planning questions and to merge PRs.
 
-> `/bug` and `docs/agents/workflow.md` are on the `chore/agent-team-workflow` branch, and the fixes for them (including `/bug all` and the Windows setup script) are on `temp/second-branch`. Merge those first, or some commands below won't exist yet.
-
 ---
 
 ## 1. One-time setup
@@ -18,7 +16,7 @@ This links `.claude/skills` to `.agents/skills` so Claude Code can find the skil
 
 **Cloud sessions:** you don't need to do anything. The link is committed.
 
-**Check it works:** open a new session and type `/`. You should see `/bug`, `/grill-with-docs`, `/build-it-boi`, `/triage` and the rest. If they're missing, see [When something goes wrong](#8-when-something-goes-wrong).
+**Check it works:** open a new session and type `/`. You should see `/grill-with-docs`, `/implement`, `/triage` and the rest. If they're missing, see [When something goes wrong](#8-when-something-goes-wrong).
 
 ---
 
@@ -44,29 +42,21 @@ Rules:
 ### Start a fix
 
 ```text
-/bug the metronome drifts after 2 minutes on iPhone
+The metronome drifts after 2 minutes on iPhone. Find out why and fix it.
 ```
-If you describe a symptom, `/bug` first offers to file a GitHub issue. If you say no, the PR says "No issue".
 
 ```text
-/bug #12
+Fix #12
 ```
 Use this for an issue you already have.
-
-```text
-/bug all
-```
-This fixes every open issue labelled `ready-for-agent`, one after another, with one PR each. At the end it lists each issue with its PR link or the reason it was skipped.
 
 ### What it does, in order
 
 1. Reads the issue or your description.
-2. Creates a `fix/<slug>` branch from `main`, before changing anything.
-3. **Proves the bug** with a failing check (a test, a script or a repro). If it can't, it stops and tells you what it tried.
-4. Fixes the bug test-first and keeps a regression test.
-5. Runs `npm test` and `npm run build`, and shows you the output.
-6. Runs code review, at most 2 rounds. Any findings it didn't fix are listed in the PR.
-7. Opens the PR with `Closes #N` and an explanation of the cause.
+2. **Proves the bug** with a failing check (a test, a script or a repro). If it can't, it stops and tells you what it tried.
+3. Fixes the bug and keeps a regression test.
+
+It may commit, push and open a PR without asking, but it never merges. Ask for a `fix/<slug>` branch from `main` at the start, and for `/code-review` before the PR.
 
 ### Your part
 
@@ -88,9 +78,9 @@ First decide whether it's **small** or **big**. If it needs more than one sessio
 It asks you questions one at a time until the change is clear. Answer them. This is the planning step.
 
 ```text
-/build-it-boi
+/implement
 ```
-Then leave it alone. It creates a `feat/<slug>` branch, adds any glossary terms and ADRs the plan still needs, builds the change test-first, runs the checks, then reviews and fixes until a fresh review finds nothing more to fix (at most 4 rounds), opens the PR, and waits for GitHub's checks to pass. It fixes judgement calls too, and rejects a finding only with proof. It never merges. It only stops to ask if a decision is missing, the change turns out to be big, or a check won't pass. If the conversation gets long, Claude Code compacts it and the run carries on from its progress notes. To make that happen near 200k tokens, put `"autoCompactEnabled": true` and `"autoCompactWindow": 200000` in `.claude/settings.json` (not in git, so set it once per computer).
+Builds the change test-first, reviews it and commits it. Start it on a `feat/<slug>` branch. Opening a PR isn't one of its steps: the agent may do it without asking, or you can ask for it. It never merges.
 
 ### Big feature
 
@@ -114,13 +104,13 @@ Splits the spec into small GitHub issues.
 ```
 Builds every ticket in parallel worktrees and opens one draft PR.
 
-Instead of `/implement-spec`, you can do one ticket at a time with `/build-it-boi #N`. Run `/clear` between tickets.
+Instead of `/implement-spec`, you can do one ticket at a time with `/implement #N`. Run `/clear` between tickets.
 
 ### Your part
 
 - Answer the grilling questions honestly. This is where the plan gets made.
 - Review the PR, including any findings it left open, then merge it.
-- Before opening any PR, `npm test` and `npm run build` must pass. This is a CLAUDE.md rule, and `/build-it-boi` does it for you.
+- Before opening any PR, `npm test` and `npm run build` must pass. This is a CLAUDE.md rule.
 
 ---
 
@@ -150,11 +140,11 @@ Just applies the label.
 **To get a new problem into the queue:**
 1. File it. Ask Claude "file a GitHub issue: \<problem\>", or create it on GitHub yourself.
 2. Run `/triage let's look at #N` to label it `ready-for-agent`.
-3. Later, `/bug #N` or `/bug all` picks it up.
+3. Later, ask Claude to fix #N.
 
-**Triage or just `/bug`?**
-- One bug you want fixed now: use `/bug <symptom>` and skip triage.
-- Several problems to hand off at once: file them, triage them, then run `/bug all`.
+**Triage or just fix it?**
+- One bug you want fixed now: describe it and skip triage.
+- Several problems to hand off at once: file them, triage them, then start one session per bug.
 
 Labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `triage-labels.md`.
 
@@ -176,8 +166,8 @@ Labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `won
 ## 7. A typical day
 
 1. **Morning (5 min):** check the issues with `/triage show me anything that needs my attention`, and label what's clear as `ready-for-agent`.
-2. **Start the bug lane:** open a cloud session and run `/bug all`, or one session per bug with `/bug #N`. Then leave it alone.
-3. **Feature work at the desktop:** `/grill-with-docs` your planned feature, then `/build-it-boi` it, or go through `/to-spec` for a big one.
+2. **Start the bug lane:** open one cloud session per bug and ask it to fix #N.
+3. **Feature work at the desktop:** `/grill-with-docs` your planned feature, then `/implement` it, or go through `/to-spec` for a big one.
 4. **When PRs arrive:** review and merge them. Run `/retro` after a batch.
 
 ---
@@ -186,9 +176,9 @@ Labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `won
 
 | Problem | What to do |
 |---|---|
-| `/bug` stops with "couldn't reproduce" (no failing check) | Add exact repro steps to the issue (device, browser, clicks) and run it again. If it can only be checked by hand, label it `ready-for-human`. |
-| `/bug` or other skills don't show up | On Windows, re-run `scripts/setup-skills.ps1`, then start a new session. In the cloud, check that the branch you're on has `.claude/skills` committed. |
+| A bug can't be reproduced (no failing check) | Add exact repro steps to the issue (device, browser, clicks) and run it again. If it can only be checked by hand, label it `ready-for-human`. |
+| Skills don't show up | On Windows, re-run `scripts/setup-skills.ps1`, then start a new session. In the cloud, check that the branch you're on has `.claude/skills` committed. |
 | The PR lists review findings it didn't fix | Decide yourself: fix them in the same PR, or file a follow-up issue. |
 | A review finding looks wrong | Reproduce it first (a throwaway test is fine). Several past findings described bugs that couldn't actually happen (CLAUDE.md rule). |
 | Two sessions edited the same file | Merge one PR first, then tell the other session to merge `main` into its branch. |
-| A feature keeps growing during `/build-it-boi` | Stop and run `/to-spec`, then `/to-tickets`. It was a big change. |
+| A feature keeps growing during `/implement` | Stop and run `/to-spec`, then `/to-tickets`. It was a big change. |
