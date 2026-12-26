@@ -1,19 +1,24 @@
 import type { ReactNode } from "react";
 
-interface Props {
-  /** What the ring says, for a screen reader: it reads this and not what is drawn inside. */
-  label: string;
-  /** From 0 (empty) to 1 (full), for a ring that fills up. */
-  progress?: number;
-  /** Drawn in the middle: a number in <b>, with words under it in <small>, or an icon. */
+type Props = {
+  /** Drawn in the middle: a number in <b>, with words under it in <small>, an icon or a letter. */
   children?: ReactNode;
-}
+} & (
+  | {
+      /** What the ring says, for a screen reader: it reads this and not what is drawn inside. */
+      label: string;
+      /** From 0 (empty) to 1 (full), for a ring that fills up. */
+      progress?: number;
+    }
+  /** In something a screen reader skips, such as Scene, it says nothing. */
+  | { label?: undefined; progress?: undefined }
+);
 
 /** The logo's broken ring, around a number, or filling up. Its size is the --ring of what it is in. */
 export default function Ring({ label, progress, children }: Props) {
   if (progress === undefined) {
     return (
-      <div className="ring" role="img" aria-label={label}>
+      <div className="ring" role={label && "img"} aria-label={label}>
         <svg viewBox="38 38 438 438" aria-hidden="true" focusable="false">
           <path className="ring-line" strokeWidth="32" d="M226 60A200 200 0 0 0 176 440M357 85A200 200 0 0 1 220 456" />
         </svg>

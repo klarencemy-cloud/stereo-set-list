@@ -8,6 +8,12 @@ describe("the ring around a number", () => {
     expect(screen.getByRole("img", { name: "3 days to go" })).toHaveTextContent("3days to go");
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
+
+  it("is nothing of its own without words, for a place a screen reader skips", () => {
+    const { container } = render(<Ring>A</Ring>);
+    expect(container.querySelector(".ring")).toHaveTextContent("A");
+    expect(container.querySelector("[role], [aria-label]")).toBeNull();
+  });
 });
 
 describe("the ring that fills up", () => {
