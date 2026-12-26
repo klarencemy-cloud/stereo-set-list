@@ -238,10 +238,15 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .choice-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); }
 .choice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .choice-text small { display: block; color: var(--muted); font-size: var(--size-note); }
-.choice-cards { display: grid; gap: 12px; margin: 16px 0; }
-.choice-cards .choice { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.choice-cards { display: grid; gap: 12px; }
+.choice-cards .choice { min-height: 80px; padding: 14px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+@media (hover: hover) { .choice-cards .choice:hover { background: var(--raised); } }
+.choice-cards .choice b { font-size: var(--size-large); font-weight: 600; }
 .choice-cards .choice > .icon { color: var(--muted); }
-.icon-link { gap: 8px; }
+.choice-cards .choice-icon { width: 46px; height: 46px; }
+.choice-cards .choice-icon .icon { width: 24px; height: 24px; }
+/* The first is the main thing to do. */
+.choice-cards .choice:first-child .choice-icon { background: var(--brand-yellow); color: var(--accent-text); }
 
 /* The HQ page and Account: cards of rows under small headings. */
 .hq-page, .account-page { overflow-wrap: anywhere; }
@@ -306,13 +311,11 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .box-page p { overflow-wrap: anywhere; }
 .box-intro { margin-bottom: 16px; text-align: center; }
 .box-intro img { border-radius: var(--radius-card); }
-.box-page .invited-by { margin: 12px 0; }
-.invited-by b, .invited-by small { display: block; }
 .box-page .cover-buttons .btn { width: auto; }
 .box-page form + .btn { margin-top: 10px; }
 .box-page form > small { display: block; margin: 12px 0; }
 .photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; font-weight: 400; }
-.field .input[name="code"] { min-height: 60px; font-family: ui-monospace, Consolas, monospace; font-size: 24px; font-weight: 700; letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
+.field .input[name="code"] { min-height: 64px; font: 600 26px/1 Consolas, "DejaVu Sans Mono", Menlo, monospace; letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
 @media (min-width: 900px) {
   .box-page { padding: 44px 0; }
   .box { padding: 12px 24px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
@@ -358,6 +361,27 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
   .scene { order: 1; gap: 32px; }
   .scene p { font-size: 24px; }
 }
+/* Joining: who invited, over what joining gives. */
+.invited-by { display: flex; align-items: center; gap: 12px; }
+.invited-by > .icon { flex: none; width: 28px; height: 28px; color: var(--accent-ink); }
+.invited-by p { min-width: 0; }
+.invited-by b, .invited-by small { display: block; }
+.invite-shapes { display: grid; gap: var(--scene-gap); }
+/* A band's photo over the scene. Until it is there the scene shows, and stays if it can't be. */
+.scene .hq-banner { position: absolute; inset: 0; z-index: 2; background-color: transparent; }
+.scene .hq-banner:has(> .hq-tile) { display: none; }
+/* No HQ yet: the way to Tools. */
+.no-hq .scene-form > .text-button { justify-self: center; gap: 8px; }
+@media (max-width: 899px) {
+  /* Room for a photo, also while loading and for a band without one, so nothing moves. */
+  .scene-page.joining { --scene-h: 212px; }
+  .scene-page.no-hq { --scene-h: 206px; }
+}
+@media (min-width: 900px) {
+  .no-hq .choice-cards .choice { min-height: 104px; padding: 20px; }
+  .no-hq .scene-form > .text-button { justify-self: start; margin-left: -10px; }
+}
+.no-hq h1 { text-wrap: balance; }
 /* Something to do that looks like a link. */
 .text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-small); background: none; color: var(--accent-ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
 @media (hover: hover) { .text-button:not(:disabled):hover { text-decoration: underline; } }

@@ -565,20 +565,22 @@ export function HqSkeleton({ hq }: { hq: HqSummary }) {
 
 export function InviteSkeleton() {
   return (
-    <Skeleton className="box">
+    <Skeleton className="invite-shapes">
       <h1><Words w="80%" /></h1>
-      <Bone w="100%" h={140} className="hq-banner" />
-      <p className="invited-by">
-        <b><Words w="55%" /></b>
-        <small><Words w="30%" /></small>
-      </p>
+      <div className="invited-by">
+        <Bone w={28} h={28} />
+        <p>
+          <b><Words w={130} /></b>
+          <small><Words w={80} /></small>
+        </p>
+      </div>
       <p>
         <Words w="95%" />
         <Words w="70%" />
       </p>
       <div className="actions">
-        <Bone w="100%" h={44} />
-        <Bone w="100%" h={44} />
+        <Bone w="100%" className="btn" />
+        <Bone w="100%" className="btn" />
       </div>
     </Skeleton>
   );

@@ -290,7 +290,7 @@ const PAGES: Case[] = [
       { jump: /^(h2 [23]|\.hq-columns \.card [23]|\.member \d|section:last-child \.choice \d): top/, why: "the same, for what is under it", on: "a phone" },
     ],
   },
-  { what: "an invite", path: `/join/${INVITE_CODE}`, parts: ["h1", ".hq-banner", ".invited-by", ".actions"] },
+  { what: "an invite", path: `/join/${INVITE_CODE}`, parts: [".scene", "h1", ".invited-by", ".actions"] },
 ];
 
 describe.each([

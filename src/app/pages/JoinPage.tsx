@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { INVITE_TIME, tidyInviteCode, type HqSummary, type InviteView } from "../../shared/hq";
 import { ApiError, api, saysLoggedOut } from "../api";
-import BoxPage from "../components/BoxPage";
-import { InvitePhoto } from "../components/HqPhoto";
+import { InvitePhoto, type OpenInvite } from "../components/HqPhoto";
+import { OfflineIcon, PeopleIcon, TicketIcon } from "../components/Icons";
 import { Field, SendForm } from "../components/LoginParts";
+import Scene from "../components/Scene";
+import ScenePage from "../components/ScenePage";
 import { InviteSkeleton } from "../components/Skeleton";
 import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
@@ -13,7 +15,8 @@ import { asUs } from "../components/useSure";
 import { enterHq } from "../enterHq";
 import { CANT_SWITCH, currentHqId } from "../hq";
 import { addHq, checkedMe, memoryMe, useLoss, useMe } from "../me";
-import { explain, failureOf } from "../noSignal";
+import { firstLetter } from "../firstLetter";
+import { explain, failureOf, noConnection } from "../noSignal";
 import WelcomePage, { type LoginState } from "./WelcomePage";
 import Note from "../components/Note";
 
@@ -27,18 +30,25 @@ function EnterCode() {
     navigate(`/join/${code}`);
   }
   return (
-    <BoxPage title="Enter your invite code">
+    <ScenePage title="Enter your invite code" inRing={<TicketIcon />}>
       <p className="muted">Ask anyone in the band for it. Codes last {INVITE_TIME}.</p>
       <SendForm sending={sending} action="Continue" onSend={send}>
         <Field boxes={boxes} name="code" label="Invite code" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
       </SendForm>
-    </BoxPage>
+    </ScenePage>
   );
 }
 
-type Found = { is: "loading" } | { is: "ended" } | { is: "failed"; says: string } | { is: "open"; invite: InviteView };
+type Found = { is: "loading" } | { is: "ended" } | { is: "failed"; says: string; offline: boolean } | { is: "open"; invite: InviteView };
 
 const saysEnded = (e: unknown) => e instanceof ApiError && e.code === "invite-ended";
+
+/** The band's photo where the scene is, or its letter in the ring, also until the photo is there or if it can't be. */
+const bandScene = (invite: OpenInvite) => ({
+  inRing: <span>{firstLetter(invite.hqName)}</span>,
+  over: invite.hasCover && <InvitePhoto invite={invite} shape="full" />,
+  className: "joining",
+});
 
 /** `code` is null when what was in the address can't be one. */
 function Invite({ code }: { code: string | null }) {
@@ -70,7 +80,7 @@ function Invite({ code }: { code: string | null }) {
       // Whether they are in already is for the site to say: this phone's list can be from before.
       if (memoryMe()) await checkedMe();
     } catch (e) {
-      next = saysEnded(e) ? { is: "ended" } : { is: "failed", says: failureOf(e, "see this invite") };
+      next = saysEnded(e) ? { is: "ended" } : { is: "failed", says: failureOf(e, "see this invite"), offline: noConnection(e) };
     }
     if (looking.current === mine) setFound(next);
   }
@@ -124,21 +134,22 @@ function Invite({ code }: { code: string | null }) {
     });
   }
 
-  if (stuck) {
+  const invite = found.is === "open" ? { ...found.invite, code: code! } : null;
+  if (stuck && invite) {
     return (
-      <BoxPage title={`You're in ${stuck.hq.name}`}>
+      <ScenePage title={`You're in ${stuck.hq.name}`} {...bandScene(invite)}>
         <Note kind="bad">{CANT_SWITCH}</Note>
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => open(stuck.hq, stuck.joined)}>
             Open {stuck.hq.name}
           </button>
         </div>
-      </BoxPage>
+      </ScenePage>
     );
   }
   if (found.is === "ended") {
     return (
-      <BoxPage title="This invite has ended">
+      <ScenePage title="This invite has ended" inRing={<TicketIcon />}>
         <p>Invites last {INVITE_TIME}. Ask someone in the band to send you a new one.</p>
         <div className="actions">
           <Link className="btn primary" to="/join">
@@ -148,65 +159,64 @@ function Invite({ code }: { code: string | null }) {
             {person ? "Back" : "Log in or sign up"}
           </Link>
         </div>
-      </BoxPage>
+      </ScenePage>
     );
   }
   if (found.is === "failed") {
     return (
-      <BoxPage title="Can't open this invite">
+      <ScenePage title="Can't open this invite" inRing={found.offline ? <OfflineIcon /> : <TicketIcon />}>
         <Note kind="bad">{found.says}</Note>
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => void look()}>
             Try again
           </button>
         </div>
-      </BoxPage>
+      </ScenePage>
     );
   }
-  if (found.is === "loading" || (already && !sending.busy)) {
+  if (!invite || (already && !sending.busy)) {
     return (
-      <main className="page box-page">
-        <InviteSkeleton />
+      <main className="page scene-page joining">
+        <Scene inRing={<TicketIcon />} />
+        <div className="scene-form">
+          <InviteSkeleton />
+        </div>
       </main>
     );
   }
 
-  const invite = { ...found.invite, code: code! };
   if (!person && form) return <WelcomePage invite={invite} start={form} />;
   return (
-    <BoxPage title={`Join ${invite.hqName}?`}>
-      <InvitePhoto invite={invite} shape="banner" />
-      <p className="invited-by">
-        <b>{invite.invitedBy ? `${invite.invitedBy} invited you` : "You're invited"}</b>
-        <small className="muted">{invite.members === 1 ? "1 member" : `${invite.members} members`}</small>
-      </p>
+    <ScenePage title={`Join ${invite.hqName}?`} {...bandScene(invite)}>
+      <div className="invited-by">
+        <PeopleIcon size={28} />
+        <p>
+          <b>{invite.invitedBy ? `${invite.invitedBy} invited you` : "You're invited"}</b>
+          <small className="muted">{invite.members === 1 ? "1 member" : `${invite.members} members`}</small>
+        </p>
+      </div>
       <p>You'll see the band's gigs, songs and recordings, and can add your own.</p>
-      <Note kind="bad">{sending.error}</Note>
-      <div className="actions">
-        {person ? (
-          <>
-            <button type="button" className="btn primary" disabled={sending.busy} onClick={join}>
-              Join {invite.hqName}
-            </button>
-            <Link className="btn" to="/">
-              Not now
-            </Link>
-          </>
-        ) : (
-          <>
+      {person ? (
+        <div className="actions">
+          <SendForm sending={sending} action={`Join ${invite.hqName}`} onSend={join} />
+          <Link className="btn" to="/">
+            Not now
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="actions">
             <button type="button" className="btn primary" onClick={() => setForm("signup")}>
               Sign up to join
             </button>
             <button type="button" className="btn" onClick={() => setForm("login")}>
               Log in to join
             </button>
-          </>
-        )}
-      </div>
-      {!person && (
-        <Note>Opened this inside Messenger or Facebook? Open it in Chrome or Safari first, or Google login may not work.</Note>
+          </div>
+          <Note>Opened this inside Messenger or Facebook? Open it in Chrome or Safari first, or Google login may not work.</Note>
+        </>
       )}
-    </BoxPage>
+    </ScenePage>
   );
 }
 
