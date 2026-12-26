@@ -22,7 +22,8 @@ export function renderStage(props: Partial<StageViewProps> = {}) {
       onNextSong={null}
       onPrevSong={null}
       onExit={() => cleanup()}
-      toolsOpen={{ current: false }}
+      toolsOpen={false}
+      onToolsOpen={() => {}}
       {...props}
     />,
   );

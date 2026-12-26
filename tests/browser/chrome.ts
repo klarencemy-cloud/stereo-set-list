@@ -53,6 +53,12 @@ export const logIn = (page: Page) =>
 /** Finds a button by the name a screen reader says. */
 export const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
 
+/** On stage: opens Stage tools, where the screen isn't so wide that they are in the bar. */
+export async function openStageTools(page: Page) {
+  await page.waitForSelector(".stage-bar");
+  if (await page.$(".stage-tools-btn")) await page.locator(button("Stage tools")).click();
+}
+
 /** From the calendar's month: today's sheet, and from there the sheet of today's rehearsal. */
 export const openToday = (page: Page) => page.locator('.cal-day[aria-current="date"]').click();
 export async function openRehearsal(page: Page) {

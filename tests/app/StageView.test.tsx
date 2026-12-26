@@ -465,14 +465,15 @@ describe("StageView", () => {
     });
 
     it.each([
-      ["last on a phone", 390],
-      ["after the background, which it stands beside, on a wider screen", 844],
-    ])("has Automatic %s", (_where, width) => {
+      ["last on a phone", 390, 17],
+      ["after the background, which it stands beside, on a wider screen", 844, 3],
+    ])("has Automatic %s", (_where, width, at) => {
       screenIs(width);
       renderStage();
       press("Colours");
       const names = [...document.querySelectorAll(".stage-colours button")].map((b) => b.getAttribute("aria-label") ?? b.textContent);
-      expect(names.indexOf("Automatic")).toBe(width > 390 ? 3 : names.length - 1);
+      expect(names.indexOf("Automatic")).toBe(at);
+      expect(names).toHaveLength(18);
     });
 
     it("on Auto follows the phone going dark while open, and a colour picked by day doesn't follow it", () => {
@@ -691,10 +692,10 @@ describe("StageView", () => {
     });
 
     it("stay open into the next song, but a panel doesn't", () => {
-      const toolsOpen = { current: false };
+      let toolsOpen = false;
       const song = (songId: string) => {
         cleanup();
-        renderStage({ songId, toolsOpen });
+        renderStage({ songId, toolsOpen, onToolsOpen: (open) => (toolsOpen = open) });
       };
       song("s1");
       press("Stage tools");
@@ -809,6 +810,13 @@ describe("StageView", () => {
       open();
       wait(10_000);
       expect(stage()).not.toHaveClass("stage-idle");
+    });
+
+    it("hides them on a wide screen too, when Stage tools were left open on a narrow one", () => {
+      screenIs(1280);
+      renderStage({ toolsOpen: true });
+      wait(3000);
+      expect(stage()).toHaveClass("stage-idle");
     });
 
     it("hides them after 3 seconds again once Stage tools are closed", () => {

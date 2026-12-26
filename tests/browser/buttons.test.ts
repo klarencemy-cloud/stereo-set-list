@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow } from "./buttons";
-import { button, logIn, newPhone, openChrome, openRehearsal, openToday, settled } from "./chrome";
+import { button, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, settled } from "./chrome";
 import { PERSON, startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
@@ -30,7 +30,7 @@ afterEach(() => context.close());
 const setWidth = (width: number) => page.setViewport({ width, height: 667, isMobile: true, hasTouch: true });
 const press = (name: string) => page.locator(button(name)).click();
 const pressTab = (name: string) => page.locator(`::-p-aria([name="${name}"][role="tab"])`).click();
-const openStageTools = () => press("Stage").then(() => press("Stage tools"));
+const openStageWithTools = () => press("Stage").then(() => openStageTools(page));
 
 /** Phones and computers differ in how wide the site's font is. Space between the letters stands in for a wide one. */
 const FONTS = { "this computer's font": "normal", "a wide font": "0.15em" };
@@ -95,9 +95,9 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedO
   { what: "a song's metronome", path: song, opens: () => press("Metronome · 120"), shows: "Tap tempo" },
   { what: "a gig's song", path: () => `${song()}?gig=${app.gigId}`, shows: "Autoscroll" },
   { what: "a song on stage", path: song, opens: () => press("Stage"), shows: "Notes" },
-  { what: "Stage tools", path: song, opens: () => openStageTools(), shows: "Bigger text" },
-  { what: "stage's Colours", path: song, opens: () => openStageTools().then(() => press("Colours")), shows: "Automatic" },
-  { what: "stage's Save panel", path: () => `${song()}?gig=${app.gigId}`, opens: () => openStageTools().then(() => press("Save")), shows: "Save stage PDF" },
+  { what: "Stage tools", path: song, opens: openStageWithTools, shows: "Bigger text" },
+  { what: "stage's Colours", path: song, opens: () => openStageWithTools().then(() => press("Colours")), shows: "Automatic" },
+  { what: "stage's Save panel", path: () => `${song()}?gig=${app.gigId}`, opens: () => openStageWithTools().then(() => press("Save")), shows: "Save stage PDF" },
   { what: "a note on stage", path: song, opens: () => press("Stage").then(() => press("Notes")).then(() => page.locator(".stage-row:nth-child(3)").click()), shows: "Done" },
   { what: "Original Songs", path: () => "/tracks", shows: "Upload recording" },
   { what: "a recording being uploaded", path: () => "/tracks", opens: () => press("Upload recording"), shows: "Upload" },

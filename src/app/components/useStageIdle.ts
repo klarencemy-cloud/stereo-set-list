@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { mediaMatches } from "../media";
 
-/** The block with all of stage's controls. */
-export const STAGE_CONTROLS = ".stage-controls";
+/** The block with all of stage's controls, and how to find it. */
+export const STAGE_CONTROLS_CLASS = "stage-controls";
+export const STAGE_CONTROLS = `.${STAGE_CONTROLS_CLASS}`;
 
 /** The controls and the pointer hide after this long without a mouse move or a tap. */
 const STAGE_IDLE_MS = 3000;
@@ -18,7 +19,7 @@ export function useStageIdle(root: RefObject<HTMLElement>, open: boolean): { idl
   const [idle, setIdle] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabbed = useRef(false);
-  // A finger leaves the button it tapped in :hover, so that counts only while a mouse is used.
+  // A finger or a pen can leave the button it tapped in :hover, so that counts only while a mouse is used.
   const mouse = useRef(mediaMatches("(hover: hover)"));
   const isOpen = useRef(open);
   isOpen.current = open;
@@ -51,10 +52,10 @@ export function useStageIdle(root: RefObject<HTMLElement>, open: boolean): { idl
       if (e.key === "Tab") tabbed.current = true;
     };
     const onPointer = (e: PointerEvent) => {
-      mouse.current = e.pointerType !== "touch";
+      mouse.current = e.pointerType === "mouse";
       if (e.type === "pointerdown") tabbed.current = false;
-      // A touch screen reports a move with every tap: only a mouse moving brings the controls back.
-      else if (mouse.current) wake();
+      // A touch screen reports a move with every tap, so a finger moving doesn't bring the controls back.
+      else if (e.pointerType !== "touch") wake();
     };
     const onControls = (e: FocusEvent) => !!(e.target as Element).closest(STAGE_CONTROLS);
     const onReach = (e: FocusEvent) => {

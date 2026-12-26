@@ -74,7 +74,7 @@ export default function SongPage() {
   const [running, setRunning] = useState(false);
   const speed = useSongSpeed(id);
   const stage = useStageMode();
-  const stageTools = useRef(false);
+  const [stageToolsOpen, setStageToolsOpen] = useState(false);
   const nowPlaying = useNowPlaying();
   // The Listen sheet: closed by hiding it, so a playing preview keeps playing.
   const [listening, setListening] = useState(false);
@@ -146,7 +146,7 @@ export default function SongPage() {
 
   // Stage tools start closed each time stage is opened.
   useEffect(() => {
-    stageTools.current = false;
+    setStageToolsOpen(false);
   }, [stage.on]);
 
   // Autoscroll moves the page, which stage covers: stop it on the way in. A band recording playing in the
@@ -183,7 +183,8 @@ export default function SongPage() {
           onNextSong={goNext}
           onPrevSong={goPrev}
           onExit={stage.toggle}
-          toolsOpen={stageTools}
+          toolsOpen={stageToolsOpen}
+          onToolsOpen={setStageToolsOpen}
           unavailable={{ error: shown.loadError, place }}
         />
       );
@@ -217,7 +218,8 @@ export default function SongPage() {
         onNextSong={goNext}
         onPrevSong={goPrev}
         onExit={stage.toggle}
-        toolsOpen={stageTools}
+        toolsOpen={stageToolsOpen}
+        onToolsOpen={setStageToolsOpen}
       />
     );
   }

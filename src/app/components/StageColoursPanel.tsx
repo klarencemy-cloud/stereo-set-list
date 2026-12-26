@@ -1,4 +1,5 @@
 import { CheckIcon } from "./Icons";
+import StageChoice from "./StageChoice";
 import { STAGE_BACKGROUNDS, STAGE_COLOURS, clearStageColours, pickStageColour } from "./stageSettings";
 import type { ShownBackground, StageBackground, StageColours } from "./stageSettings";
 import { useMedia } from "./useMedia";
@@ -7,6 +8,8 @@ import { useMedia } from "./useMedia";
 export const AUTOMATIC_BESIDE = "(min-width: 480px)";
 
 const BACKGROUND_NAMES: Record<StageBackground, string> = { auto: "Auto", white: "White", black: "Black" };
+const BACKGROUNDS = STAGE_BACKGROUNDS.map((value) => ({ value, text: BACKGROUND_NAMES[value] }));
+const COLOURED = { lyrics: "Lyrics", chords: "Chords" };
 
 /** Stage's Colours panel: the background, and the colours of the lyrics and chords on the one showing (`scheme`). */
 export default function StageColoursPanel(props: { colours: StageColours; scheme: ShownBackground; onChange: (colours: StageColours) => void }) {
@@ -21,18 +24,12 @@ export default function StageColoursPanel(props: { colours: StageColours; scheme
     <div className="stage-panel stage-colours" role="region" aria-label="Colours">
       <div className="stage-background">
         <span>Background</span>
-        <div className="seg" role="group" aria-label="Background">
-          {STAGE_BACKGROUNDS.map((b) => (
-            <button key={b} type="button" aria-pressed={colours.background === b} onClick={() => onChange({ ...colours, background: b })}>
-              {BACKGROUND_NAMES[b]}
-            </button>
-          ))}
-        </div>
+        <StageChoice label="Background" options={BACKGROUNDS} value={colours.background} onChoose={(background) => onChange({ ...colours, background })} />
       </div>
       {beside && automatic}
       {(["lyrics", "chords"] as const).map((which) => (
-        <div key={which} className="stage-swatches" role="group" aria-label={which === "lyrics" ? "Lyrics colour" : "Chords colour"}>
-          <span>{which === "lyrics" ? "Lyrics" : "Chords"}</span>
+        <div key={which} className="stage-swatches" role="group" aria-label={`${COLOURED[which]} colour`}>
+          <span>{COLOURED[which]}</span>
           {STAGE_COLOURS.map((c) => (
             <button
               key={c.value}

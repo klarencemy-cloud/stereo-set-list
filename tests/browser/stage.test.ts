@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import { findBadButtons } from "./buttons";
-import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+import { button, logIn, newPhone, openChrome, openStageTools, settled } from "./chrome";
 import { startApp } from "./server";
 
 // What stage does only in a real browser: how a song is cut into slides goes by measured letters, and what the mouse is
@@ -50,13 +50,13 @@ async function openStage({ width, height, textSize = null, gig = false, kept = {
 }
 
 /** Where the slide showing starts, and the size of its letters. */
-const place = () =>
+const slideStart = () =>
   page.$eval(".stage-slide", (element) => ({ top: Math.round(element.getBoundingClientRect().top), letters: Math.round(parseFloat(getComputedStyle(element).fontSize)) }));
 
 const slide = () => page.$eval(".stage-slide", (element) => ({ ...element.getBoundingClientRect().toJSON(), words: element.textContent }));
 
 /** Turns to the last slide, and gives the number of the last line on each: with the clicker's key. */
-async function lastLines(): Promise<number[]> {
+async function turnToEnd(): Promise<number[]> {
   const ends: number[] = [];
   for (;;) {
     const { count, words } = await page.evaluate(() => ({
@@ -86,12 +86,12 @@ it.each<Opened & { lines: number[]; top: number; letters: number }>([
   { width: 390, height: 844, kept: { notes: [NOTE] }, lines: [14, 24], top: 51, letters: 19 },
 ])("at $width by $height with text size $textSize and $kept, a song is cut into slides after lines $lines", async ({ lines, top, letters, ...stage }) => {
   await openStage(stage);
-  expect({ ...(await place()), lines: await lastLines() }).toEqual({ top, letters, lines });
+  expect({ ...(await slideStart()), lines: await turnToEnd() }).toEqual({ top, letters, lines });
 });
 
 it("with chords only, the slide starts in the same place with letters of the same size as before", async () => {
   await openStage({ width: 390, height: 844, kept: { "mode:song": "chords" } });
-  expect({ ...(await place()), count: await page.$eval(".stage-count", (count) => count.textContent) }).toEqual({ top: 51, letters: 24, count: "1 / 1" });
+  expect({ ...(await slideStart()), count: await page.$eval(".stage-count", (count) => count.textContent) }).toEqual({ top: 51, letters: 24, count: "1 / 1" });
 });
 
 it.each([
@@ -110,6 +110,7 @@ it.each([
 
 it.each([
   { width: 300, height: 700 },
+  { width: 568, height: 320 },
   { width: 390, height: 844 },
   { width: 1280, height: 800 },
 ])("at $width by $height, opening a note doesn't move the lines under the finger", async (size) => {
@@ -145,13 +146,13 @@ it.each([
 });
 
 async function openColours() {
-  if (await page.$(".stage-tools-btn")) await press(button("Stage tools"));
+  await openStageTools(page);
   await press(button("Colours"));
   await page.waitForSelector(".stage-colours");
   await settled(page);
 }
 
-it.each([390, 480, 600, 679, 680, 760, 820, 1040])("in a window %i px wide, every colour is at least 44 by 44 px to press", async (width) => {
+it.each([300, 320, 332, 379, 390, 480, 600, 679, 680, 760, 820, 1040])("in a window %i px wide, every colour is at least 44 by 44 px to press", async (width) => {
   await openStage({ width, height: 700 });
   await openColours();
   const sizes = await page.$$eval(".stage-swatch", (all) => all.map((one) => one.getBoundingClientRect()).map(({ width, height }) => Math.min(width, height)));
@@ -177,6 +178,22 @@ it.each([
   expect(await page.$eval(".stage-bar", (bar) => bar.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
 });
 
+// The controls' own edge is no part of the panel, and once that has closed, the finger comes up over the slide.
+it.each([3, 387])("on a phone, a tap at %i px across, beside the open Colours, closes them and doesn't turn the slide", async (x) => {
+  await openStage({ width: 390, height: 844 });
+  if (x === 3) await turnToEnd();
+  const count = () => page.$eval(".stage-count", (element) => element.textContent);
+  const before = await count();
+  await openColours();
+  const { top } = await page.$eval(".stage-colours", (panel) => panel.getBoundingClientRect().toJSON());
+  await page.touchscreen.tap(x, top + 20);
+  await page.waitForFunction(() => !document.querySelector(".stage-colours"));
+  await settled(page);
+  expect(await count()).toBe(before);
+  await page.touchscreen.tap(x, 300);
+  await page.waitForFunction((was) => document.querySelector(".stage-count")!.textContent !== was, {}, before);
+});
+
 const hidden = () => page.$eval(".stage-view", (stage) => stage.classList.contains("stage-idle"));
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -186,7 +203,7 @@ it.runIf(inject("look") === "light")("the controls stay while the mouse is on a 
   await page.hover(button("Notes"));
   await wait(3400);
   expect(await hidden()).toBe(false);
-  await lastLines(); // to the last slide, so the next press goes to the next song
+  await turnToEnd(); // to the last slide, so the next press goes to the next song
   await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => document.querySelector(".stage-title")?.textContent?.includes("Title 2"));
   await wait(3400);
@@ -194,6 +211,14 @@ it.runIf(inject("look") === "light")("the controls stay while the mouse is on a 
   await page.mouse.move(640, 300);
   await page.waitForSelector(".stage-idle", { timeout: 5000 });
   expect(await page.$eval(".stage-controls", (controls) => getComputedStyle(controls).pointerEvents)).toBe("none");
+});
+
+it.runIf(inject("look") === "light")("a pen resting on a button doesn't keep the controls up", async () => {
+  await openStage({ width: 1280, height: 800 });
+  const { x, y } = (await (await page.waitForSelector(button("Notes")))!.clickablePoint())!;
+  const chrome = await page.createCDPSession();
+  await chrome.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, pointerType: "pen" });
+  await page.waitForSelector(".stage-idle", { timeout: 5000 });
 });
 
 it("on a wide screen, a click beside the open panel reaches the slide, not the controls around it", async () => {

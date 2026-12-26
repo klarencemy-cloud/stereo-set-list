@@ -2,7 +2,7 @@ import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { findBadButtons } from "./buttons";
-import { button, logIn, newPhone, openChrome, openRehearsal, openToday, setMotion, settled } from "./chrome";
+import { button, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, setMotion, settled } from "./chrome";
 import { findCovered } from "./covered";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, startApp } from "./server";
 
@@ -168,22 +168,19 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
   it("stage's tools and panels", async () => {
     await open(`/songs/${app.songIds[0]}?gig=${app.gigId}`);
     await press(button("Stage"));
-    const stageTools = async () => {
-      if (await page.$(".stage-tools-btn")) await press(button("Stage tools"));
-    };
     const shown = async (...names: string[]) => {
       const { checked, problems } = await look(".stage-controls");
       expect(problems).toEqual([]);
       expect(checked).toEqual(expect.arrayContaining(names));
       expect(await badButtons(".stage-controls")).toEqual([]);
     };
-    await stageTools();
+    await openStageTools(page);
     await shown("2 columns", "Bigger text", "Colours", "Save", "Notes", "Exit stage");
     await press(button("Colours"));
     await page.waitForSelector(".stage-colours");
     await shown("Automatic", "Yellow");
     await press(button("Colours"));
-    await stageTools();
+    await openStageTools(page);
     await press(button("Save"));
     await page.waitForSelector(".stage-save");
     await shown("Save stage PDF");

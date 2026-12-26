@@ -53,8 +53,9 @@ export interface StageViewProps {
   onNextSong: (() => void) | null;
   onPrevSong: (() => void) | null;
   onExit: () => void;
-  /** Whether Stage tools are open: kept outside, as every song has a stage of its own and they stay open into the next. */
-  toolsOpen: React.MutableRefObject<boolean>;
+  /** Whether Stage tools start open. Kept outside, as every song has a stage of its own and they stay open into the next. */
+  toolsOpen: boolean;
+  onToolsOpen: (open: boolean) => void;
   /**
    * Set when the song isn't there to show: stage shows why on a screen of its own (then the breaks after it), and the
    * clicker, swipes and taps carry on to the next song or back, so a gig never stalls on one song.
@@ -110,7 +111,7 @@ function useControlsRoom(root: React.RefObject<HTMLElement>, on: boolean): numbe
 
 /** Stage: the song full screen as slides, to read from while playing live. */
 export default function StageView(props: StageViewProps) {
-  const { songId, title, gigId, content, breaks, onNextSong, onPrevSong, onExit, toolsOpen, unavailable = null } = props;
+  const { songId, title, gigId, content, breaks, onNextSong, onPrevSong, onExit, toolsOpen, onToolsOpen, unavailable = null } = props;
   const missing = unavailable !== null;
   const online = useOnline();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -126,13 +127,13 @@ export default function StageView(props: StageViewProps) {
   const picks = colours[scheme];
   const [columns, setColumns] = useStageColumns(songId);
   const [mode, setMode] = useSongStageMode(songId, gigId);
-  const [open, setOpen] = useState<StageOpen | null>(toolsOpen.current ? "tools" : null);
+  const [open, setOpen] = useState<StageOpen | null>(toolsOpen ? "tools" : null);
   useEffect(() => {
-    toolsOpen.current = open === "tools";
+    onToolsOpen(open === "tools");
   }, [open]);
   const toolsInBar = useMedia(TOOLS_IN_BAR);
   /** What is open over the bar: not Stage tools that are in it. */
-  const shown = open === "tools" && toolsInBar ? null : open;
+  const openOverBar = open === "tools" && toolsInBar ? null : open;
   /** Once opened, the Save panel is only hidden, never removed, so a PDF being made carries on behind another panel. */
   const [saveOpened, setSaveOpened] = useState(false);
   const [notes, setNotes] = useStageNotes(songId);
@@ -186,7 +187,7 @@ export default function StageView(props: StageViewProps) {
     showing.current = first ? { part: first.part, sourceIndex: first.sourceIndex } : null;
   }, [views, index]);
 
-  const { idle, wake, letGo } = useStageIdle(rootRef, shown !== null);
+  const { idle, wake, letGo } = useStageIdle(rootRef, openOverBar !== null);
 
   // Made afresh each render, so the clicker, swipes and taps always see the slide showing now.
   const nav = {
@@ -204,6 +205,8 @@ export default function StageView(props: StageViewProps) {
   useStageNav(rootRef, { ...nav, exit: onExit });
 
   function onTap(e: ReactMouseEvent) {
+    const closedPanel = performance.now() - closedPanelAt.current < TAP_MS;
+    closedPanelAt.current = -Infinity;
     // A tap on the controls keeps them up. Hidden mid-use, they would let the next tap through to turn the slide.
     if ((e.target as HTMLElement).closest(STAGE_CONTROLS)) {
       wake();
@@ -213,7 +216,7 @@ export default function StageView(props: StageViewProps) {
       tapForNote(e.target as HTMLElement);
       return;
     }
-    if (performance.now() - swallowedAt.current < TAP_MS) return;
+    if (closedPanel) return;
     const turn = tapTurn(e.clientX);
     if (turn) nav[turn]();
     else wake();
@@ -254,7 +257,7 @@ export default function StageView(props: StageViewProps) {
     setOpen(null);
   }
   /** Opens Stage tools, a panel or Notes in the place of what was open; null closes it. */
-  function openOnly(next: StageOpen | null) {
+  function setOpenPanel(next: StageOpen | null) {
     if (writingNotes) closeNote();
     if (next === "save") setSaveOpened(true);
     setOpen(next);
@@ -282,16 +285,16 @@ export default function StageView(props: StageViewProps) {
   const bigger = STAGE_TEXT_SIZES.find((px) => px > fontSize * 1.02) ?? null;
   const smaller = [...STAGE_TEXT_SIZES].reverse().find((px) => px < fontSize / 1.02) ?? null;
 
-  // A press outside the Colours panel closes it, and that press does nothing else: it doesn't turn the slide. The
-  // panel's own button is part of the panel, so it still toggles it.
-  const swallowedAt = useRef(-Infinity);
+  // A press outside the Colours panel closes it, and its click doesn't turn the slide: also not a press on the controls'
+  // edge, whose click comes on the slide once the panel is gone. The panel's own button is part of the panel, so it
+  // still toggles it.
+  const closedPanelAt = useRef(-Infinity);
   useEffect(() => {
     if (open !== "colours") return;
     function onDown(e: PointerEvent) {
       const t = e.target as Element | null;
       if (t?.closest?.(".stage-panel, [data-panel-toggle]")) return;
-      // Only a press on the slide is swallowed; the controls still do what they do.
-      if (!t?.closest?.(STAGE_CONTROLS)) swallowedAt.current = performance.now();
+      closedPanelAt.current = performance.now();
       setOpen(null);
     }
     document.addEventListener("pointerdown", onDown, true);
@@ -315,8 +318,8 @@ export default function StageView(props: StageViewProps) {
         <StageControls
           at={index + 1}
           of={views.length}
-          open={shown}
-          onOpen={openOnly}
+          open={openOverBar}
+          onOpen={setOpenPanel}
           canWriteNotes={slide !== null || writingNotes}
           onExit={onExit}
           toolsInBar={toolsInBar}

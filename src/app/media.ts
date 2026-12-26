@@ -1,3 +1,4 @@
+/** A CSS media query to ask or follow; null where there is no screen to ask about. */
 export function mediaQuery(query: string): MediaQueryList | null {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
 }

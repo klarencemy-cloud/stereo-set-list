@@ -5,6 +5,7 @@ import { loadGig, loadSetlist } from "../songCache";
 import { downloadStagePdf } from "../stagePdfBrowser";
 import type { StagePdfJob, StagePdfProgress } from "../stagePdf";
 import Note, { Said } from "./Note";
+import OfflineReport from "./OfflineReport";
 import { useSaveForOffline } from "./useSaveForOffline";
 
 /** A list of titles as a sentence says it: "A", "A and B", "A, B and C". */
@@ -98,14 +99,12 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
   return (
     <div className="stage-panel stage-save" role="region" aria-label="Save" hidden={hidden}>
       <Said>{pdf.kind === "done" && pdf.text}</Said>
-      <Said kind={saved?.kind === "plain" ? "plain" : "good"}>{saved?.kind !== "bad" && saved?.text}</Said>
+      <OfflineReport report={saved} />
+      <div role="status">{pdf.kind === "working" && <p>{pdf.progress ? progressText(pdf.progress) : "Getting ready…"}</p>}</div>
       {pdf.kind === "working" ? (
-        <>
-          <p role="status">{pdf.progress ? progressText(pdf.progress) : "Getting ready…"}</p>
-          <button type="button" className="btn" onClick={cancel}>
-            Cancel
-          </button>
-        </>
+        <button type="button" className="btn" onClick={cancel}>
+          Cancel
+        </button>
       ) : pdf.kind === "confirm" ? (
         <>
           <p>{`${titleList(pdf.titles)} ${pdf.titles.length === 1 ? "has" : "have"} no lyrics or chords yet. Make the PDF anyway?`}</p>
@@ -119,7 +118,6 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
       ) : (
         <>
           <Note kind="bad">{pdf.kind === "failed" && pdf.text}</Note>
-          <Note kind="bad">{saved?.kind === "bad" && saved.text}</Note>
           {gigId && offline.available && (
             <button type="button" className="btn" disabled={offline.saving} onClick={offline.save}>
               {offline.saving ? "Saving…" : "Save for offline"}

@@ -150,7 +150,7 @@ describe("colours", () => {
     });
   });
 
-  it("are written once, as variables: only paper and the Stage slides, the same in light and dark, have their own", () => {
+  it("are written once, as variables: only paper and Stage, the same in light and dark, have their own", () => {
     const paperOrSlide = /^(:root|\.pe-(page|active-page)|\.print-|\.stage-view|html[.:].*print-|body.*print-)/;
     const own = allRules
       .filter((r) => !r.selectors.every((s) => paperOrSlide.test(s)))
