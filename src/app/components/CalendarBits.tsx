@@ -4,8 +4,8 @@ import { CATEGORY_COLOURS, type Category, type CategoryColour } from "../../shar
 import { itemFacts, type ItemLooks } from "../calendarItems";
 import type { CalendarState } from "../calendarPlace";
 import { formatLongDate } from "../formatDate";
-import { CheckIcon, DotIcon, OfflineIcon, TicketIcon } from "./Icons";
-import Note from "./Note";
+import { CheckIcon, DotIcon, TicketIcon } from "./Icons";
+import { CHANGES_NEED_INTERNET } from "./OfflineNote";
 import { useOnline } from "./useOnline";
 
 const wordOf = (colour: CategoryColour) => colour[0].toUpperCase() + colour.slice(1);
@@ -14,8 +14,6 @@ const wordOf = (colour: CategoryColour) => colour[0].toUpperCase() + colour.slic
 export const colourAs = (colour: CategoryColour | "gig") => ({ "data-colour": colour });
 
 export const coloursOf = (item: ItemLooks) => colourAs(item.kind === "gig" ? "gig" : item.category.colour);
-
-const CHANGES_NEED_INTERNET = "Changes need internet.";
 
 /** "Friday 25 December (today)" */
 export const dayName = (date: string, today: string) => `${formatLongDate(date)}${date === today ? " (today)" : ""}`;
@@ -91,14 +89,3 @@ export function ChangeLink({ to, state, primary, children }: { to: string; state
 
 /** Shown while the phone has no internet, in a sheet of the calendar that changes something. */
 export const NeedsInternet = () => (useOnline() ? null : <p className="cal-offline muted">{CHANGES_NEED_INTERNET}</p>);
-
-/** Shown while the phone has no internet, on the pages of the calendar. */
-export function OfflineNote() {
-  return (
-    <Note icon={<OfflineIcon />}>
-      <b>No internet</b>
-      <br />
-      This is what this phone last loaded. {CHANGES_NEED_INTERNET}
-    </Note>
-  );
-}

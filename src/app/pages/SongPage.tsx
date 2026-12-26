@@ -49,6 +49,7 @@ import { fillMissingFields, hasListen, shownSheet } from "../../shared/song";
 import { KeyBox } from "../components/KeyChip";
 import { webLinkFrom } from "../../shared/webLink";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
 
@@ -207,6 +208,7 @@ export default function SongPage() {
     return (
       <main className={pageClass(hasBar && !shown.loadError)}>
         <div className="page-bar">{backLink}</div>
+        {!shown.loadError && <OfflineNote />}
         {shown.loadError ? (
           <Note kind="bad">{shown.loadError}</Note>
         ) : (
@@ -270,6 +272,7 @@ export default function SongPage() {
           <PencilIcon size={20} />
         </Link>
       </div>
+      <OfflineNote />
       <h1 className="song-title">{song.title}</h1>
       {song.artist && (
         <p className="song-by">

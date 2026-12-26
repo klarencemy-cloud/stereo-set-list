@@ -8,6 +8,7 @@ import { SongsSkeleton } from "../components/Skeleton";
 import { matchesSearch } from "../../shared/songSearch";
 import type { SongSummary } from "../../shared/types";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 const FILTERS = [
   { key: "all", label: "All", keep: () => true },
@@ -39,6 +40,7 @@ export default function SongsPage() {
           Add song
         </Link>
       </div>
+      {!error && <OfflineNote />}
       <label className="search-box">
         <SearchIcon size={18} />
         <input

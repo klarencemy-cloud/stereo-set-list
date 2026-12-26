@@ -23,6 +23,7 @@ import { formatSoon, nextMidnight } from "../formatDate";
 import { currentHqId } from "../hq";
 import { hqChanged, hqEnded, useOpenHq } from "../me";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 type Member = HqDetails["members"][number];
 type Invite = NonNullable<HqDetails["invite"]>;
@@ -464,6 +465,7 @@ export default function HqPage() {
           </div>
         )}
       </div>
+      <OfflineNote />
       {outcome("photo")}
       <div className="hq-columns">
         <section>

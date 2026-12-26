@@ -7,16 +7,16 @@ import { calendarPlace, type CalendarState } from "../calendarPlace";
 import { monthInSight, placeOf, stickPoint } from "../calendarScroll";
 import { formatMonth, todayISO } from "../formatDate";
 import { changeList, useList, withoutRow } from "../listCache";
-import { ChangeLink, Dot, OfflineNote } from "../components/CalendarBits";
+import { ChangeLink, Dot } from "../components/CalendarBits";
 import CalendarList from "../components/CalendarList";
 import CalendarMonth from "../components/CalendarMonth";
 import { DaySheet, DeleteEventSheet, EventSheet } from "../components/CalendarSheets";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PlusIcon, TicketIcon } from "../components/Icons";
 import { CalendarSkeleton } from "../components/Skeleton";
-import { useOnline } from "../components/useOnline";
 import { usePageSend } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
 import Note from "../components/Note";
+import OfflineNote from "../components/OfflineNote";
 
 /** The first day of the month the calendar opens at: that of a date asked for, or the one it was left at. */
 const monthOf = (show: string | undefined, today: string) => (show ? monthStart(show) : calendarPlace.month || monthStart(today));
@@ -26,7 +26,6 @@ type Sheet = { asks: "day"; date: string } | { asks: "event" | "delete"; id: str
 export default function CalendarPage() {
   usePageTitle("Calendar");
   const navigate = useNavigate();
-  const online = useOnline();
   const location = useLocation();
   // What the page that led here asked for, once.
   const [asked] = useState(() => location.state as CalendarState | null);
@@ -84,7 +83,7 @@ export default function CalendarPage() {
         </ChangeLink>
       </div>
       <Status said={status} />
-      {!online && <OfflineNote />}
+      {!error && <OfflineNote />}
       <Note kind="bad">{error}</Note>
       {!items && !error && <CalendarSkeleton month={monthOf(asked?.show, today)} />}
       {items && categories && (
