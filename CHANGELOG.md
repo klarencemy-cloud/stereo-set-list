@@ -2,6 +2,14 @@
 
 What's new on Stereo Set, newest first.
 
+## Unreleased: A new look, part 4
+
+### Changed
+
+- **The site asks its questions in a sheet of its own**, not in the browser's grey box: before leaving with unsaved changes, before throwing away changes to a setlist or a print, before deleting a gig, a song or an original song, and before replacing a photo or tempo a bandmate changed meanwhile. Escape or pressing beside it means no.
+- **A double tap can't answer yes by accident**: the second tap comes too soon to count.
+- **Only closing or reloading the tab still shows the browser's own question.** A site can't draw that one itself.
+
 ## Unreleased: A new look, part 3
 
 ### Changed
