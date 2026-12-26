@@ -55,6 +55,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   clearSongCache();
   clearLists();
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
 
 describe("SongFormPage", () => {
@@ -620,7 +621,7 @@ describe("SongFormPage reference videos", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(mocked.lookupVideo).not.toHaveBeenCalled();
     expect(titles()).toEqual(["Live"]);
-    expect(screen.getByText(SAVE_HINT)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAccessibleDescription(SAVE_HINT);
     paste("");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     expect(screen.queryByText(SAVE_HINT)).not.toBeInTheDocument();
@@ -854,6 +855,15 @@ describe("SongFormPage says what stops Save", () => {
     expect(save()).not.toHaveAccessibleDescription();
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  " } });
     expect(screen.getByText(NEEDS_TITLE)).toBeInTheDocument();
+  });
+
+  it("shows why saving failed, at the top of the form, wherever Save was pressed", async () => {
+    mocked.createSong.mockRejectedValue(new ApiError(500, "The server is down."));
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New one" } });
+    fireEvent.click(save());
+    expect(await screen.findByText("The server is down.")).toBeInTheDocument();
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
   it.each([

@@ -120,6 +120,7 @@ const PHOTO_PARTS = [".hq-photo-buttons", ".hq-photo-buttons .btn", ".hq-photo-b
 
 const LEGEND: Known = { jump: /^\.cal-legend 1: height/, why: "how many categories there are isn't known", on: "a phone" };
 const KEY: Known = { jump: /^\.(song-info|tool-row) > \* \d+: (left|width)/, why: "its key and tempo, which are in some of these, aren't known" };
+const NO_X: Known = { jump: /^h1 1: left 60 -> 16$/, why: "the X before it goes once the form is there, which has Cancel at the bottom", on: "a phone" };
 const howMany = (part: string, what: string): Known => ({ jump: new RegExp(`^${part.replaceAll(".", "\\.")}: \\d+ shapes, then`), why: `how many ${what} there are isn't known` });
 
 /** As many to come as there are shapes for. */
@@ -259,14 +260,14 @@ const PAGES: Case[] = [
     parts: CALENDAR_PARTS,
     known: [LEGEND, { jump: /^\.cal-\S+ \d+: top/, why: "whether anything is planned isn't known, and a note says so when nothing is" }],
   },
-  { what: "Edit event", path: () => `/calendar/events/${app.eventId}`, parts: ["h1", ".event-card", ".event-row", ".section-label"] },
-  { what: "Edit event, for one that lasts all day, opened from the calendar,", path: () => `/calendar/events/${app.eventId}`, from: FROM_CALENDAR, answers: { events: allDay }, parts: ["h1", ".event-card", ".event-row", ".section-label"] },
+  { what: "Edit event", path: () => `/calendar/events/${app.eventId}`, parts: ["h1", ".event-card", ".event-row", ".section-label"], known: [NO_X] },
+  { what: "Edit event, for one that lasts all day, opened from the calendar,", path: () => `/calendar/events/${app.eventId}`, from: FROM_CALENDAR, answers: { events: allDay }, parts: ["h1", ".event-card", ".event-row", ".section-label"], known: [NO_X] },
   {
     what: "Edit event, for one that lasts all day,",
     path: () => `/calendar/events/${app.eventId}`,
     answers: { events: allDay },
     parts: ["h1", ".event-card", ".event-row", ".section-label"],
-    known: [howMany(".event-row", "times"), { jump: /^\.(event-card|section-label) \d: (top|height)/, why: "whether it lasts all day isn't known" }],
+    known: [NO_X, howMany(".event-row", "times"), { jump: /^\.(event-card|section-label) \d: (top|height)/, why: "whether it lasts all day isn't known" }],
   },
   { what: "Categories", path: "/calendar/categories", parts: ["h1", ".category-row", ".category-name"], known: [howMany(".category-row", "categories"), howMany(".category-name", "categories")] },
   { what: "the HQ, as a member", path: "/hq", parts: [...HQ_PARTS, ...INVITE_PARTS] },

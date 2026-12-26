@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { categoryNameProblem, categoryOf, isDate, MAX_MORE_WEEKS, type CalendarEvent, type Category } from "../../shared/calendar";
 import { LIMITS } from "../../shared/types";
@@ -13,10 +13,12 @@ import { colourAs, freeColour } from "../components/CalendarBits";
 import CategoryFields from "../components/CategoryFields";
 import CategoryMenu from "../components/CategoryMenu";
 import FieldError from "../components/FieldError";
-import { CheckIcon, CloseIcon, ListIcon, PinIcon } from "../components/Icons";
+import { CloseIcon, ListIcon, PinIcon } from "../components/Icons";
+import SaveBar from "../components/SaveBar";
 import SaveNotice from "../components/SaveNotice";
 import { EventFormSkeleton } from "../components/Skeleton";
 import { TimePicker } from "../components/TimePicker";
+import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend } from "../components/useSend";
@@ -62,10 +64,10 @@ function EventFormFor({ id }: {
   const [newProblem, setNewProblem] = useState("");
 
   const here = useHere();
-  const heading = useRef<HTMLHeadingElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLElement>(null);
   const categoryButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
 
   function show(event: CalendarEvent) {
     const boxes = formOf(event);
@@ -102,23 +104,21 @@ function EventFormFor({ id }: {
     navigate(...toCalendar(state));
   }
 
-  // The form's page stays the way out while nothing of it can show.
-  const bar = (save: ReactNode) => (
-    <div className="event-bar">
-      <button type="button" className="round-btn" aria-label="Close without saving" onClick={() => goBack({})}>
-        <CloseIcon />
-      </button>
-      <h1 ref={heading} tabIndex={-1}>{title}</h1>
-      {save}
-    </div>
-  );
+  const heading = <h1 ref={headingRef} tabIndex={-1}>{title}</h1>;
   const missing = loadError || (categories ? "" : categoriesError);
-  if (!form || !categories || missing) {
+  const hasForm = !!form && !!categories && !missing;
+  useFocusOnceGone(!hasForm, headingRef);
+  if (!hasForm) {
     // As the calendar last had it: too old to change, but enough to know its shape.
     const known = peekList("events")?.find((e) => e.id === id);
     return (
       <main className="page event-page">
-        {bar(null)}
+        <div className="save-head">
+          <button type="button" className="icon-btn" aria-label="Close without saving" onClick={() => goBack({})}>
+            <CloseIcon />
+          </button>
+          {heading}
+        </div>
         <OfflineNote loaded={false} />
         {!missing && <EventFormSkeleton allDay={!!known && formOf(known).allDay} />}
         {missing && (
@@ -219,7 +219,7 @@ function EventFormFor({ id }: {
     sending.refuse("");
     setTitleMissing(false);
     setWheel(null);
-    heading.current?.focus({ preventScroll: true });
+    headingRef.current?.focus({ preventScroll: true });
   }
 
   function changeNewName(name: string | null) {
@@ -234,11 +234,12 @@ function EventFormFor({ id }: {
 
   return (
     <main className="page event-page" ref={page}>
-      {bar(
-        <button type="button" className="round-btn save" aria-label="Save event" disabled={sending.busy} onClick={() => save(form)}>
-          <CheckIcon />
-        </button>,
-      )}
+      <SaveBar
+        heading={heading}
+        cancel={{ onPress: () => goBack({}), label: "Cancel without saving" }}
+        save={{ onPress: () => save(form), disabled: sending.busy, text: "Save event" }}
+        big
+      />
       <OfflineNote loaded={false} />
       <SaveNotice
         error={conflict?.message ?? sending.error}

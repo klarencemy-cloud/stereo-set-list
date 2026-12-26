@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { button, openRehearsal, openToday, setMotion, settled } from "./chrome";
-import { app, badButtons, barStays, LAST_RECORDING, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
+import { app, badButtons, barStays, hiddenFromKeyboard, LAST_RECORDING, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { PERSON, UNBROKEN_NAME } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
@@ -174,38 +174,6 @@ describe("the frame of the site", () => {
     expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe("4px");
   });
 
-  /** What the keyboard moves to with something that stays in sight over it, or over the line around it. */
-  async function hiddenOnTheWay(backwards: boolean) {
-    await page.evaluate((backwards) => {
-      window.scrollTo(0, backwards ? document.documentElement.scrollHeight : 0);
-      const all = [...document.querySelectorAll<HTMLElement>("main :is(a, button)")].filter((el) => el.checkVisibility());
-      all[backwards ? all.length - 1 : 0].focus();
-    }, backwards);
-    const hidden: string[] = [];
-    let seen = 0;
-    for (let press = 0; press < 30; press++) {
-      if (backwards) await page.keyboard.down("Shift");
-      await page.keyboard.press("Tab");
-      if (backwards) await page.keyboard.up("Shift");
-      const found = await page.evaluate(() => {
-        const LINE = 5;
-        const at = document.activeElement!;
-        const stays = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && el.checkVisibility());
-        if (!at.closest("main") || stays.some((bar) => bar.contains(at))) return null;
-        const { left, right, top, bottom } = at.getBoundingClientRect();
-        const over = stays.filter((bar) => {
-          const its = bar.getBoundingClientRect();
-          return its.left < right && its.right > left && its.top < bottom + LINE && its.bottom > top - LINE;
-        });
-        return over.map((bar) => `"${at.getAttribute("aria-label") ?? at.textContent}" at ${Math.round(top)} is under ${bar.className || bar.tagName}`);
-      });
-      if (found) seen++;
-      hidden.push(...(found ?? []));
-    }
-    expect(seen).toBeGreaterThan(5);
-    return hidden;
-  }
-
   it.each<{ what: string; path: Path; shows: string; lost?: true; opens?: () => Promise<unknown>; width?: number; height?: number }>([
     { what: "Original Songs", path: "/tracks", shows: LAST_RECORDING },
     { what: "Original Songs, playing", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, height: 667 },
@@ -230,7 +198,7 @@ describe("the frame of the site", () => {
     await page.waitForSelector(shows);
     await opens?.();
     await settled(page);
-    expect({ down: await hiddenOnTheWay(false), up: await hiddenOnTheWay(true) }).toEqual({ down: [], up: [] });
+    expect(await hiddenFromKeyboard()).toEqual([]);
   });
 
   it.each([900, 1280])("opens the switcher right under the HQ's name (%d px)", async (width) => {

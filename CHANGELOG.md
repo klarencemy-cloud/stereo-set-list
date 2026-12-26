@@ -15,6 +15,10 @@ What's new on Stereo Set, newest first.
 - **Switch HQ shows each band's cover photo as a circle.**
 - **The bar that says you're logged out, no longer in the HQ, or that the HQ was deleted is blue, with a sign beside its words.** The one that welcomes you after joining is green, with the band cover photo and a tick.
 - **While a page loads, its grey shapes stand where its parts will be**, so much less jumps when it arrives. What the site can't know yet, such as how many gigs or members there are, can still move things a little. The HQ page and an invite have them now too. They fade softly, and stay still on a phone set to less motion.
+- **Cancel and Save are always in sight while you change a song, an event or a setlist.** On a phone they stand at the bottom, above the menu. On a computer they stay at the top, beside the heading. When a song has no title yet, or a YouTube link was typed but not added, it says beside Save what to do first. A wrong tempo or link is still explained at its own box.
+- **On a phone held sideways the menu is gone while those buttons show**, since there is little room. It is back once you save or cancel.
+- **When saving or deleting a song fails, the page goes to the top**, where it says why, as an event's page did already.
+- **The event form's X is now a button that says Cancel, and its tick one that says "Save event".**
 - **Every page where you can change something says so when your phone has no internet**: "Changes need internet." Before, only the calendar and its categories did, and elsewhere you found out when saving failed. The note goes away by itself once the internet is back. It never shows on stage.
 
 ### Fixed
@@ -23,6 +27,7 @@ What's new on Stereo Set, newest first.
 - **Questions come in a sheet of the site itself**, not in the browser's grey box: before leaving with unsaved changes, before throwing away changes to a setlist, before deleting a gig or a song, and before replacing a gig's cover photo or a song's tempo that a bandmate changed meanwhile. The print editor's own question looks the same now. Escape or pressing beside it means no.
 - **Leaving asks in two more cases**: with a changed sheet open in the print editor, and while a gig's setlist or details are still being saved. If that save, or a song's or an event's, works while it asks, you go on to the link you pressed.
 - **A gig's, song's or recording's Delete can't be pressed again while it is being deleted**: it says "Deleting..." until then. On a phone, a gig's or recording's is in its More menu, which has closed by then.
+- **The page no longer jumps to another place when it asks about leaving**, so "Keep editing" leaves you where you were. It happened the first time, on a page opened by its address or loaded again.
 - **A double tap can't answer one of these questions by accident**: the second tap comes too soon to count.
 - **Only closing or reloading the tab still shows the browser's own question.** A site can't draw that one itself.
 

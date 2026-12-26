@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
-import { button, openRehearsal, openStageTools, openToday } from "./chrome";
-import { app, badButtons, bandmateSaved, barStays, changeFloorSheet, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
+import { button, openRehearsal, openStageTools, openToday, settled } from "./chrome";
+import { app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
 import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME } from "./server";
 
 /** Every page and sheet on one screen size. Each size has a file of its own (nothingCovered.*.test.ts), so they run at the same time. */
@@ -238,7 +238,6 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         sheet: ".action-sheet",
         shows: ["Delete", "Cancel"],
       },
-      { what: "a new event", path: "/calendar/new", ready: ".event-main", shows: ["Close without saving", "Save event", "Title", "Date", "Location", "Notes"] },
       { what: "an event with its time wheel open", path: "/calendar/new", ready: ".event-main", opens: () => press('[aria-label^="Ends: "]'), shows: ["Starts: 19:00", "No end", "Location"] },
       { what: "an event's open category menu", path: "/calendar/new", ready: ".event-main", opens: () => press(".event-category"), inside: ".event-menu", shows: ["Rehearsal", "Recording", "Add a category"] },
       {
@@ -357,6 +356,95 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         expect(await placeOf(sheet)).toBe(SHEET_PLACE);
         expect(await smallestGap(sheet)).toBeGreaterThan(0);
       }
+    });
+
+    const editGig = () => open(`/gigs/${app.gigId}`).then(editSetlist);
+    /** On a phone the song form shows one tab at a time. */
+    const pressTab = async (tab: string) => {
+      if (phone) await press(`#song-tab-${tab}`);
+    };
+    const typeInLinks = async () => {
+      await pressTab("links");
+      await page.locator('::-p-aria([name="YouTube link"])').fill("made up words");
+    };
+    it.each<{ what: string; opens: () => Promise<unknown>; lost?: true; shows: string[] }>([
+      { what: "a new song", opens: () => open("/songs/new"), shows: ["Add song", "To save, give the song a title.", "Cancel", "Save"] },
+      { what: "a new song, with all that stops its saving", opens: () => open("/songs/new").then(typeInLinks), shows: ["Not saved yet", "YouTube link", "Save"] },
+      { what: "a song being edited, at its chords", opens: () => open(`/songs/${app.songIds[0]}/edit`).then(() => pressTab("chords")), shows: ["Edit song", "Cancel", "Save", "Chords"] },
+      { what: "a song form, access lost", opens: () => open("/songs/new"), lost: true, shows: ["Continue", "To save, give the song a title.", "Save"] },
+      { what: "a new event", opens: () => open("/calendar/new"), shows: ["New event", "Cancel without saving", "Save event", "Title", "Date", "Location", "Notes"] },
+      { what: "a setlist being edited", opens: editGig, shows: ["Edit setlist", "Cancel setlist changes", "Save setlist", "Add songs"] },
+      {
+        what: "a setlist being edited, while a recording plays",
+        opens: async () => {
+          await playRecording();
+          await press('nav a[href="/"]');
+          await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
+          await editSetlist();
+        },
+        shows: ["Save setlist", "Mute"],
+      },
+      { what: "a gig's details and setlist both being edited", opens: () => editGig().then(() => pressInMore("Edit details")), shows: ["Save setlist", "Cancel setlist changes"] },
+      {
+        what: "a setlist that couldn't be saved",
+        opens: async () => {
+          await editGig();
+          await bandmateSaved("/gigs/", { name: "Another Made Up Show" });
+          await press('main [aria-label^="Remove "]');
+          await press(button("Save setlist"));
+          await page.waitForSelector(".save-bar .note");
+        },
+        shows: ["Someone else changed this.", "Reload", "Save setlist"],
+      },
+    ])("$what, with its Save bar in sight and over nothing the keyboard moves to", async ({ opens, lost, shows }) => {
+      if (lost) app.answerMe({ ...PERSON, hqs: [] });
+      await opens();
+      await page.waitForSelector(lost ? ".access-bar" : ".save-bar");
+      const { checked, problems } = await look();
+      expect(problems).toEqual([]);
+      for (const name of shows) expect(checked.join("\n")).toContain(name);
+      expect(await sideways()).toBe(0);
+      expect(await badButtons("main")).toEqual([]);
+      expect(await hiddenFromKeyboard()).toEqual([]);
+
+      const bars = await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().toJSON() as DOMRect | undefined;
+        const menu = document.querySelector(".bottom-nav")?.checkVisibility() ? box(".bottom-nav") : undefined;
+        return { buttons: box(".save-buttons")!, bar: box(".save-bar")!, menuTop: menu?.top, end: innerHeight };
+      });
+      expect(bars.buttons.top).toBeGreaterThanOrEqual(0);
+      expect(bars.buttons.bottom).toBeLessThanOrEqual(bars.end);
+      if (phone) {
+        // Right over the menu, which a phone on its side has no room for.
+        expect(bars.menuTop === undefined).toBe(height < 500);
+        expect(Math.abs(bars.bar.bottom - (bars.menuTop ?? bars.end))).toBeLessThanOrEqual(1);
+      }
+    });
+
+    it("the end of long chords being typed", async () => {
+      await open(`/songs/${app.songIds[0]}/edit`);
+      await pressTab("chords");
+      await page.focus("textarea.sheet-input");
+      await page.keyboard.down("Control");
+      await page.keyboard.press("End");
+      await page.keyboard.up("Control");
+      // The first letter makes the bar taller: it then says that something isn't saved yet.
+      for (const letter of "xy") {
+        await page.keyboard.type(letter);
+        await settled(page);
+      }
+      const { end, clearUpTo, scrolled } = await page.evaluate(() => {
+        const box = document.querySelector("textarea.sheet-input")!;
+        const bar = document.querySelector(".save-bar")!;
+        return {
+          end: box.getBoundingClientRect().bottom,
+          clearUpTo: getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : innerHeight,
+          scrolled: box.scrollTop,
+        };
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      expect(end).toBeLessThanOrEqual(clearUpTo);
     });
 
     it("the calendar's month, with each bar and its time whole within its day", async () => {
