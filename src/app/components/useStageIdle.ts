@@ -10,6 +10,12 @@ export const STAGE_CONTROLS = `.${STAGE_CONTROLS_CLASS}`;
 const STAGE_IDLE_MS = 3000;
 
 /**
+ * Whether the pointer last used is a mouse; null before any. Kept outside the stage, since each song has its own: a
+ * tablet with a mouse says its main pointer is a finger, so asking it again in the next song would give the wrong answer.
+ */
+let usesMouse: boolean | null = null;
+
+/**
  * Whether stage's controls (and the pointer) are hidden: `STAGE_IDLE_MS` after the last `wake`, mouse move or
  * focus on one of them, but not while `open` (Stage tools, a panel or Notes), while the mouse is on one of their
  * buttons, or while the Tab key has reached one.
@@ -19,14 +25,14 @@ export function useStageIdle(root: RefObject<HTMLElement>, open: boolean): { idl
   const [idle, setIdle] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabbed = useRef(false);
-  // A finger or a pen can leave the button it tapped in :hover, so that counts only while a mouse is used.
-  const mouse = useRef(mediaMatches("(hover: hover)"));
   const isOpen = useRef(open);
   isOpen.current = open;
 
   function inUse(): boolean {
     const button = (state: string) => !!root.current?.querySelector(`${STAGE_CONTROLS} button:${state}`);
-    return isOpen.current || (mouse.current && button("hover")) || (tabbed.current && button("focus"));
+    // A finger or a pen can leave the button it tapped in :hover, so that counts only while a mouse is used.
+    const mouse = usesMouse ?? mediaMatches("(hover: hover)");
+    return isOpen.current || (mouse && button("hover")) || (tabbed.current && button("focus"));
   }
   function startTimer() {
     if (timer.current) clearTimeout(timer.current);
@@ -52,7 +58,7 @@ export function useStageIdle(root: RefObject<HTMLElement>, open: boolean): { idl
       if (e.key === "Tab") tabbed.current = true;
     };
     const onPointer = (e: PointerEvent) => {
-      mouse.current = e.pointerType === "mouse";
+      usesMouse = e.pointerType === "mouse";
       if (e.type === "pointerdown") tabbed.current = false;
       // A touch screen reports a move with every tap, so a finger moving doesn't bring the controls back.
       else if (e.pointerType !== "touch") wake();

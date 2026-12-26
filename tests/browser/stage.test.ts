@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it, onTestFinished } from "vitest";
 import { findBadButtons } from "./buttons";
 import { button, logIn, newPhone, openChrome, openStageTools, settled } from "./chrome";
 import { startApp } from "./server";
@@ -71,16 +71,18 @@ async function turnToEnd(): Promise<number[]> {
   }
 }
 
-const NOTE = { id: "n1", part: "Verse 1", sourceIndex: 1, line: "Made up words for line number 1", text: "A made up note, long enough to be carried onto a line of its own" };
+const NOTE = { id: "n1", part: "Verse 1", sourceIndex: 1, line: "Made up words for line number 1", text: "A made up note, carried onto a line" };
 
-// Written down from stage as it was before its controls became one block.
+// Written down from stage as it was before its controls became one block. Only cases that come out
+// the same on computers with wider letters, such as GitHub's.
 it.each<Opened & { lines: number[]; top: number; letters: number }>([
   { width: 390, height: 844, lines: [15, 24], top: 51, letters: 19 },
   { width: 390, height: 844, textSize: 24, lines: [5, 11, 17, 23, 24], top: 51, letters: 24 },
   { width: 844, height: 390, lines: [6, 12, 18, 24], top: 50, letters: 19 },
   { width: 1280, height: 800, lines: [14, 24], top: 74, letters: 19 },
   { width: 1280, height: 800, textSize: 42, lines: [5, 10, 15, 20, 24], top: 74, letters: 42 },
-  { width: 390, height: 844, kept: { "mode:song": "lyrics" }, lines: [24], top: 51, letters: 20 },
+  { width: 844, height: 390, kept: { "mode:song": "lyrics" }, lines: [13, 24], top: 50, letters: 18 },
+  { width: 1280, height: 800, kept: { "mode:song": "lyrics" }, lines: [24], top: 74, letters: 22 },
   { width: 1280, height: 800, kept: { columns: { "Verse 1": 2 } }, lines: [24], top: 74, letters: 19 },
   { width: 844, height: 390, kept: { columns: { "Verse 1": 2 } }, lines: [13, 24], top: 50, letters: 18 },
   { width: 390, height: 844, kept: { notes: [NOTE] }, lines: [14, 24], top: 51, letters: 19 },
@@ -233,6 +235,11 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 // Once is enough: these waits are long, and the look makes no difference to them.
 it.runIf(inject("look") === "light")("the controls stay while the mouse is on a button, also into the next song, and hide once it is off", async () => {
+  const tablet = await openChrome({ mainlyTouch: true });
+  onTestFinished(() => tablet.close());
+  await context.close();
+  ({ context, page } = await newPhone(tablet));
+  await logIn(page);
   await openStage({ width: 1280, height: 800, gig: true });
   await page.hover(button("Notes"));
   await wait(3400);
