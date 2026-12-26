@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow } from "./buttons";
 import { button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, settled } from "./chrome";
 import type { Me } from "../../src/shared/hq";
-import { PERSON, startApp } from "./server";
+import { INVITE_CODE, PERSON, startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
 // service worker stays on here, unlike in nothingCovered: without one the gig page has no Save for offline.
@@ -127,6 +127,8 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me
   { what: "Tools, logged out", path: () => "/tools", me: null, opens: async () => void (await page.waitForSelector(".tools-sign-up")), shows: "Start tuner" },
   { what: "Log in", path: () => "/", me: null, shows: "Forgot password?" },
   { what: "Sign up", path: () => "/?login=signup", me: null, shows: "Sign up" },
+  { what: "Log in, from an invite", path: () => `/join/${INVITE_CODE}`, me: null, opens: () => press("Log in to join"), shows: "Forgot password?" },
+  { what: "Sign up, from an invite", path: () => `/join/${INVITE_CODE}`, me: null, opens: () => press("Sign up to join"), shows: "Sign up" },
   { what: "Check your email", path: () => "/?login=signup", me: null, opens: signUp, shows: "Send it again" },
   { what: "Forgot your password?", path: () => "/forgot", me: null, shows: "Send the link" },
   { what: "an email link's page to finish signing up", path: () => "/confirm?token_hash=x", me: null, shows: "Finish signing up" },

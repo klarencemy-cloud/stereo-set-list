@@ -148,6 +148,9 @@ export async function startApp() {
         ? ((person = null), new Response(null, { status: 204 }))
         : req.method === "POST" && url.pathname === "/api/auth/logout"
         ? ((person = null), new Response(null, { status: 204 }))
+        // Nobody has a password here.
+        : req.method === "POST" && url.pathname === "/api/auth/login"
+        ? Response.json({ message: "That email and password don't match. Try again.", code: "wrong" }, { status: 400 })
         // Signing up, and asking for a link: no email goes anywhere.
         : req.method === "POST" && url.pathname.startsWith("/api/auth/")
         ? new Response(null, { status: 204 })

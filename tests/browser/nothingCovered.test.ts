@@ -240,6 +240,78 @@ describe("the scene of a page about logging in", () => {
     await settled(page);
   };
 
+  /**
+   * How many heads, as big as on a phone, are in sight left and right of the form. Counted in one line of the picture, at
+   * the height of the back row's heads: what is another colour once the crowd is hidden, and as wide as a head.
+   */
+  const headsBeside = async (width: number) => {
+    const { top, left, right } = await page.evaluate(() => {
+      const form = document.querySelector(".scene-form")!.getBoundingClientRect();
+      return { top: Math.round(document.querySelector(".scene-crowd")!.getBoundingClientRect().top), left: form.left, right: form.right };
+    });
+    const line = () => page.screenshot({ encoding: "base64", clip: { x: 0, y: top + 40, width, height: 1 } });
+    const withCrowd = await line();
+    await page.addStyleTag({ content: ".scene-crowd { visibility: hidden; }" });
+    const people = await page.evaluate(async (...pictures: string[]) => {
+      const [a, b] = await Promise.all(
+        pictures.map(async (picture) => {
+          const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+          const canvas = new OffscreenCanvas(image.width, 1).getContext("2d")!;
+          canvas.drawImage(image, 0, 0);
+          return canvas.getImageData(0, 0, image.width, 1).data;
+        }),
+      );
+      const parts: { from: number; to: number }[] = [];
+      for (let x = 0; x * 4 < a.length; x++) {
+        if ([0, 1, 2].every((i) => Math.abs(a[x * 4 + i] - b[x * 4 + i]) < 10)) continue;
+        if (parts.at(-1)?.to === x) parts.at(-1)!.to++;
+        else parts.push({ from: x, to: x + 1 });
+      }
+      return parts;
+    }, withCrowd, await line());
+    const heads = people.filter(({ from, to }) => to - from >= 8 && to - from <= 20);
+    return { left: heads.filter((h) => h.to <= left).length, right: heads.filter((h) => h.from >= right).length };
+  };
+
+  it.each<{ what: string; path: Path }>([
+    { what: "Log in", path: "/" },
+    { what: "Forgot your password?", path: "/forgot" },
+  ])("has a crowd along its whole width, on $what", async ({ path }) => {
+    for (const [width, height] of [[700, 900], [760, 360], [844, 390], [899, 700]]) {
+      await openLoggedOut(path, width, height);
+      const { left, right } = await headsBeside(width);
+      // A head stands every 25 px or so.
+      const enough = Math.floor((width - 460) / 2 / 25) - 2;
+      expect(left, `left of the form, ${width} px`).toBeGreaterThanOrEqual(enough);
+      expect(right, `right of the form, ${width} px`).toBeGreaterThanOrEqual(enough);
+    }
+  });
+
+  it("shows why logging in failed, and the button to try again, on a small phone", async () => {
+    await openLoggedOut("/", 360, 640);
+    await page.locator('input[type="email"]').fill("somebody@example.com");
+    await page.locator('input[type="password"]').fill("made up password");
+    const inSight = () =>
+      page.evaluate(() => {
+        const screen = { top: document.querySelector(".topbar")!.getBoundingClientRect().bottom, bottom: innerHeight };
+        return [...document.querySelectorAll('.scene-form :is([role="alert"], [type="submit"])')].map((part) => {
+          const { top, bottom, height } = part.getBoundingClientRect();
+          return height > 0 && top >= screen.top && bottom <= screen.bottom;
+        });
+      });
+    // The second time, the same words come back.
+    for (const time of ["first", "second"]) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const answered = page.waitForResponse((answer) => answer.url().endsWith("/api/auth/login"));
+      // Not with a press by Puppeteer, which may scroll first.
+      await page.$eval('.scene-form [type="submit"]', (submit) => (submit as HTMLElement).click());
+      await answered;
+      await page.waitForSelector('.scene-form [type="submit"]:not(:disabled)');
+      await settled(page);
+      expect(await inSight(), `the ${time} time`).toEqual([true, true]);
+    }
+  });
+
   it.each<{ what: string; path: Path }>([
     { what: "Log in", path: "/" },
     { what: "Forgot your password?", path: "/forgot" },
