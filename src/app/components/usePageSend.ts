@@ -48,8 +48,10 @@ export function usePageSend<Part extends string, Sheet>({ waiting = false, still
   const busy = underway || waiting;
   const [asked, setAsked] = useState<Open | null>(null);
   const open = asked && stillAsks(asked.sheet) ? asked : null;
-  const [failures, setFailures] = useState<{ from: Open | null; part: Part; error: string; failed?: string }[]>([]);
-  const [said, setSaid] = useState<{ part: Part; text: string } | null>(null);
+  const [failures, setFailures] = useState<{ from: Open | null; part: Part; error: string; failed?: string; nth: number }[]>([]);
+  const [said, setSaid] = useState<{ part: Part; text: string; nth: number } | null>(null);
+  /** How often something was said so far. */
+  const times = useRef(0);
 
   // For what comes back after an await: by then the sheet can be closed, or another one open.
   const showing = useRef(open);
@@ -83,9 +85,10 @@ export function usePageSend<Part extends string, Sheet>({ waiting = false, still
       startAfresh();
       const how = await howItWent({ ...what, explain: (e) => explain?.(e, stillOpen()) });
       if (how === "leaving") return how;
-      if (how.error) setFailures((all) => [...all, { from: open, part, error: how.error, failed }]);
+      const nth = ++times.current;
+      if (how.error) setFailures((all) => [...all, { from: open, part, error: how.error, failed, nth }]);
       if (!how.worked) return;
-      setSaid({ part, text: how.said });
+      setSaid({ part, text: how.said, nth });
       // The same change can have failed before, after its sheet was closed.
       setFailures((all) => all.filter((f) => f.failed !== failed || !sameSheet(f.from, open)));
       if (!stillOpen()) return;
@@ -96,7 +99,8 @@ export function usePageSend<Part extends string, Sheet>({ waiting = false, still
   /** Says what is wrong in `part`, or in the open sheet, without sending anything. */
   function refuse(part: Part, problem: string) {
     startAfresh();
-    if (problem) setFailures((all) => [...all, { from: open, part, error: problem }]);
+    const nth = ++times.current;
+    if (problem) setFailures((all) => [...all, { from: open, part, error: problem, nth }]);
   }
   /** Opens a sheet that belongs to `part`. */
   function ask(part: Part, sheet: Sheet) {
@@ -111,19 +115,23 @@ export function usePageSend<Part extends string, Sheet>({ waiting = false, still
   /** Sending as one part of the page sees it. */
   function at(part: Part): PageSending {
     const last = failures.filter((f) => f.part === part && (!f.from || f.from !== open)).at(-1);
+    const done = said?.part === part && said.text ? said : null;
     return {
       busy,
       error: last ? (last.from && last.failed ? `${last.failed} ${last.error}` : last.error) : "",
-      said: said?.part === part ? said.text : "",
+      said: done?.text ?? "",
+      times: Math.max(last?.nth ?? 0, done?.nth ?? 0),
       refuse: (problem) => refuse(part, problem),
       send: (what) => send(part, what),
     };
   }
+  const inSheet = open && failures.filter((f) => f.from === open).at(-1);
   /** Sending as the open sheet sees it. */
   const sending: PageSending = {
     busy,
-    error: (open && failures.filter((f) => f.from === open).at(-1)?.error) || "",
+    error: inSheet?.error ?? "",
     said: "",
+    times: inSheet?.nth ?? 0,
     refuse: (problem) => {
       if (open) refuse(open.part, problem);
     },

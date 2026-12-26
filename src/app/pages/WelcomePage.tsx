@@ -5,11 +5,12 @@ import { LIMITS } from "../../shared/types";
 import { ApiError, api, googleLoginUrl } from "../api";
 import { finishLogin } from "../finishLogin";
 import { needConnection } from "../noSignal";
-import BoxPage from "../components/BoxPage";
-import { GoogleIcon, PeopleIcon } from "../components/Icons";
+import { InvitePhoto, type OpenInvite } from "../components/HqPhoto";
+import { BoltIcon, GoogleIcon } from "../components/Icons";
 import Note from "../components/Note";
 import { CheckEmail, EmailField, Field, ForgotPassword, NewPasswordField, SendForm, TextButton } from "../components/LoginParts";
 import PrivacyLink from "../components/PrivacyLink";
+import ScenePage from "../components/ScenePage";
 import { useBoxes } from "../components/useBoxes";
 import { useNewViewFocus } from "../components/useNewViewFocus";
 import { useSend } from "../components/useSend";
@@ -35,8 +36,8 @@ function afterLogin(): string {
   return here.href;
 }
 
-/** Log in, sign up, and what goes with them. `invite` is the one that was opened, if any. */
-export default function WelcomePage({ invite, start }: { invite?: { code: string; hqName: string }; start?: "login" | "signup" }) {
+/** Log in, sign up, and what goes with them. */
+export default function WelcomePage({ invite, start }: { invite?: OpenInvite; start?: "login" | "signup" }) {
   const { pathname, search, hash, state } = useLocation();
   const navigate = useNavigate();
   const passed = state as LoginState;
@@ -102,9 +103,14 @@ export default function WelcomePage({ invite, start }: { invite?: { code: string
 
   const signingUp = view === "signup";
   return (
-    <BoxPage title={signingUp ? "Sign up" : "Log in"} intro="Your band's gigs, songs and recordings in one place.">
+    <ScenePage
+      title={signingUp ? "Sign up" : "Log in"}
+      intro="Your band's gigs, songs and recordings in one place."
+      inRing={<BoltIcon />}
+      last={<PrivacyLink />}
+    >
       {invite && (
-        <Note icon={<PeopleIcon />}>
+        <Note icon={<InvitePhoto invite={invite} shape="round" />}>
           You're joining <strong>{invite.hqName}</strong>. Log in or sign up and you're in.
         </Note>
       )}
@@ -149,7 +155,6 @@ export default function WelcomePage({ invite, start }: { invite?: { code: string
           </>
         )}
       </SendForm>
-      <PrivacyLink />
-    </BoxPage>
+    </ScenePage>
   );
 }

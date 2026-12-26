@@ -17,6 +17,8 @@ export interface Sending {
   busy: boolean;
   error: string;
   said: string;
+  /** Goes up each time something is said, so that the same words again can be told from the first time. */
+  times: number;
   /** Says what is wrong without sending anything. */
   refuse: (problem: string) => void;
   send: (what: ToSend) => Promise<void>;
@@ -53,13 +55,8 @@ export function useOneAtATime() {
 /** Sending a form to the site, one at a time, and what to say about it. */
 export function useSend(firstError = ""): Sending {
   const { busy, run } = useOneAtATime();
-  const [error, setError] = useState(firstError);
-  const [said, setSaid] = useState("");
-
-  function say(nextError: string, nextSaid = "") {
-    setError(nextError);
-    setSaid(nextSaid);
-  }
+  const [outcome, setOutcome] = useState({ error: firstError, said: "", times: 0 });
+  const say = (error: string, said = "") => setOutcome((before) => ({ error, said, times: before.times + 1 }));
 
   const send = (what: ToSend) =>
     run(async () => {
@@ -69,5 +66,5 @@ export function useSend(firstError = ""): Sending {
       say(how.error, how.said);
     });
 
-  return { busy, error, said, refuse: (problem) => say(problem), send };
+  return { busy, ...outcome, refuse: (problem) => say(problem), send };
 }

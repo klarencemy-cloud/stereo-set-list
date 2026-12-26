@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LIMITS } from "../../src/shared/types";
 import { ALEX, NO_SIGNAL, SERVER_FAILED, box, expectScreen, fillSilently, keptPerson, loginSite, press, send, sendButton, settle, title, type } from "./loginSite";
@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 const WRONG = "That email and password don't match. Try again.";
-const INVITE = { code: "K7QM-42XP", hqName: "Stereobloc HQ" };
+const INVITE = { code: "K7QM-42XP", hqName: "Stereobloc HQ", hasCover: false };
 const openInvited = (start?: "login" | "signup") =>
   site.open("/join/K7QM-42XP", async () => {
     const { default: WelcomePage } = await import("../../src/app/pages/WelcomePage");
@@ -39,6 +39,54 @@ describe("logging in", () => {
     expect(box("Email")).toHaveValue("alex@example.com");
     expect(box("Password")).toHaveValue("secret-words");
     expect(sendButton()).toBeEnabled();
+  });
+
+  describe("brings the message and its button into sight", () => {
+    let scrolled: unknown[];
+    beforeEach(() => {
+      scrolled = [];
+      Element.prototype.scrollIntoView = function (how) {
+        scrolled.push([this, how]);
+      };
+    });
+    afterEach(() => void Reflect.deleteProperty(Element.prototype, "scrollIntoView"));
+    const once = () => [sendButton(), { block: "nearest" }];
+
+    it("each time, also when the same comes twice", async () => {
+      site.answers["/api/auth/login"] = [400, { message: WRONG, code: "wrong" }];
+      await site.open("/");
+      typeLogin();
+      expect(scrolled).toEqual([]);
+      await send();
+      expect(scrolled).toEqual([once()]);
+      await send();
+      expect(scrolled).toEqual([once(), once()]);
+    });
+
+    it("also when the same is refused twice, with nothing sent", async () => {
+      await site.open("/?login=signup");
+      typeSignup("short");
+      await send();
+      await send();
+      expect(site.sent).toEqual([]);
+      expect(scrolled).toEqual([once(), once()]);
+    });
+
+    it("also for an error the page opens with", async () => {
+      await site.open("/?login=google-failed");
+      expect(scrolled[0]).toEqual(once());
+    });
+  });
+
+  it("reads what the site is for and then the title, and no drawing", async () => {
+    await site.open("/");
+    const main = screen.getByRole("main");
+    const line = within(main).getByText("Your band's gigs, songs and recordings in one place.");
+    expect(line.closest("[aria-hidden]")).toBeNull();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(line.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(main.querySelectorAll(".scene :is(svg, .ring-in):not([aria-hidden] *, [aria-hidden])")).toHaveLength(0);
+    expect(within(main).queryByRole("img")).toBeNull();
   });
 
   it.each([

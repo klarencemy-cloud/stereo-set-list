@@ -2,7 +2,8 @@ import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow } from "./buttons";
 import { button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, settled } from "./chrome";
-import { PERSON, startApp } from "./server";
+import type { Me } from "../../src/shared/hq";
+import { INVITE_CODE, PERSON, startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
 // service worker stays on here, unlike in nothingCovered: without one the gig page has no Save for offline.
@@ -66,14 +67,23 @@ async function editSetlistWhilePlaying() {
   await page.waitForSelector(".now-playing.one-line");
 }
 
+/** Signs up on the page that is open, up to where it says an email was sent. */
+async function signUp() {
+  await page.locator('input[autocomplete="nickname"]').fill("Somebody");
+  await page.locator('input[type="email"]').fill("somebody@example.com");
+  await page.locator('input[type="password"]').fill("made up password");
+  await page.locator('button[type="submit"]').click();
+}
+
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
 
 /** The calendar's grid and the song bar each have a piece of the redesign of their own. */
 const LATER = ".cal-weeks, .song-bar";
 
-// `shows`: a button that is there once the page is, so nothing passes on a page that is still empty.
-it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedOut?: boolean; shows: string }>([
+// `shows`: a button that is there once the page is, so nothing passes on a page that is still empty. `me`: who is logged
+// in, null for nobody.
+it.each<{ what: string; path: () => string; opens?: () => Promise<void>; me?: Me | null; shows: string }>([
   { what: "Gigs", path: () => "/", shows: "Show past gigs" },
   { what: "a new gig", path: () => "/", opens: () => press("New gig"), shows: "Create gig" },
   { what: "a gig", path: gig, shows: "Save for offline" },
@@ -114,13 +124,24 @@ it.each<{ what: string; path: () => string; opens?: () => Promise<void>; loggedO
   { what: "a recording playing in one line, over a setlist being edited", path: () => "/tracks", opens: editSetlistWhilePlaying, shows: "Save setlist" },
   { what: "the tuner", path: () => "/tools", shows: "Start tuner" },
   { what: "the metronome", path: () => "/tools", opens: () => pressTab("Metronome"), shows: "Start" },
-  { what: "Tools, logged out", path: () => "/tools", loggedOut: true, opens: async () => void (await page.waitForSelector(".tools-sign-up")), shows: "Start tuner" },
+  { what: "Tools, logged out", path: () => "/tools", me: null, opens: async () => void (await page.waitForSelector(".tools-sign-up")), shows: "Start tuner" },
+  { what: "Log in", path: () => "/", me: null, shows: "Forgot password?" },
+  { what: "Sign up", path: () => "/?login=signup", me: null, shows: "Sign up" },
+  { what: "Log in, from an invite", path: () => `/join/${INVITE_CODE}`, me: null, opens: () => press("Log in to join"), shows: "Forgot password?" },
+  { what: "Sign up, from an invite", path: () => `/join/${INVITE_CODE}`, me: null, opens: () => press("Sign up to join"), shows: "Sign up" },
+  { what: "Check your email", path: () => "/?login=signup", me: null, opens: signUp, shows: "Send it again" },
+  { what: "Forgot your password?", path: () => "/forgot", me: null, shows: "Send the link" },
+  { what: "an email link's page to finish signing up", path: () => "/confirm?token_hash=x", me: null, shows: "Finish signing up" },
+  { what: "an email link's page for a new password", path: () => "/new-password?token_hash=x", me: null, shows: "Save and log in" },
+  { what: "an email link that has ended", path: () => "/confirm", me: null, shows: "Send the link" },
+  { what: "the page that asks for a name", path: () => "/", me: { ...PERSON, displayName: "", suggestedName: "Nobody" }, shows: "Continue" },
   { what: "Switch HQ", path: () => "/hq", opens: () => press(`${PERSON.hqs[0].name}. Switch HQ`), shows: "Close" },
   { what: "the HQ page", path: () => "/hq", shows: "New invite" },
   { what: "Account", path: () => "/account", shows: "Delete account" },
-])("every button holds its icon and words on a phone, on $what", async ({ path, opens, loggedOut, shows }) => {
-  app.answerMe(loggedOut ? null : PERSON);
-  if (loggedOut) await page.evaluateOnNewDocument(() => localStorage.clear());
+])("every button holds its icon and words on a phone, on $what", async ({ path, opens, me = PERSON, shows }) => {
+  app.answerMe(me);
+  // Nothing kept on this phone about who was logged in before.
+  if (me !== PERSON) await page.evaluateOnNewDocument(() => localStorage.clear());
   await open(path());
   await opens?.();
   await page.waitForSelector(button(shows));

@@ -1,10 +1,12 @@
 import { LIMITS } from "../../shared/types";
 import type { Me } from "../../shared/hq";
 import { api } from "../api";
+import { firstLetter } from "../firstLetter";
 import { LOGGED_OUT, loginIsOurs, nameChanged } from "../me";
-import BoxPage from "../components/BoxPage";
+import { BoltIcon } from "../components/Icons";
 import { Field, SendForm, TextButton } from "../components/LoginParts";
 import { LOG_OUT_HERE } from "../components/logOutHere";
+import ScenePage from "../components/ScenePage";
 import { useBoxes } from "../components/useBoxes";
 import { useSend } from "../components/useSend";
 import OfflineNote from "../components/OfflineNote";
@@ -29,7 +31,11 @@ export default function NamePage({ me }: { me: Me }) {
   }
 
   return (
-    <BoxPage title="What should your band call you?">
+    <ScenePage
+      title="What should your band call you?"
+      inRing={firstLetter(boxes.typed.displayName) || <BoltIcon />}
+      last={<TextButton disabled={sending.busy} onClick={() => void sending.send(LOG_OUT_HERE)}>Log out</TextButton>}
+    >
       <OfflineNote loaded={false} />
       <SendForm sending={sending} action="Continue" onSend={save}>
         <Field
@@ -45,7 +51,6 @@ export default function NamePage({ me }: { me: Me }) {
           maxLength={LIMITS.displayName}
         />
       </SendForm>
-      <TextButton disabled={sending.busy} onClick={() => void sending.send(LOG_OUT_HERE)}>Log out</TextButton>
-    </BoxPage>
+    </ScenePage>
   );
 }

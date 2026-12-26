@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { coverUrl, hqCoverUrl } from "../cover";
+import type { InviteView } from "../../shared/hq";
+import { coverUrl, hqCoverUrl, invitePhotoUrl } from "../cover";
 import { firstLetter } from "../firstLetter";
 
 /** Under the buttons that change an HQ's photo. */
@@ -49,4 +50,12 @@ export default function HqPhoto({ hq, shape, src }: { hq: { id?: string; name: s
   const stored = hq.cover && (hq.id ? hqCoverUrl(hq.id, hq.cover) : coverUrl(hq.cover));
   const look = shape === "banner" ? { size: 140, banner: true } : { size: 36, className: "round" };
   return <PhotoOrLetter photos={[src ?? stored]} name={hq.name} {...look} />;
+}
+
+/** An invite that someone opened, by its code. */
+export type OpenInvite = Pick<InviteView, "hqName" | "hasCover"> & { code: string };
+
+/** The photo of the band that sent an invite, or its first letter. */
+export function InvitePhoto({ invite, shape }: { invite: OpenInvite; shape: "round" | "banner" }) {
+  return <HqPhoto hq={{ name: invite.hqName, cover: "" }} shape={shape} src={invite.hasCover ? invitePhotoUrl(invite.code) : ""} />;
 }
