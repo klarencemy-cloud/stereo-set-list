@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 
 vi.mock("../../src/app/api", async () => {
   const actual = await vi.importActual<typeof import("../../src/app/api")>("../../src/app/api");
@@ -9,7 +9,7 @@ vi.mock("../../src/app/api", async () => {
 import { api, ApiError } from "../../src/app/api";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import TracksPage from "../../src/app/pages/TracksPage";
-import { clearLists } from "../../src/app/listCache";
+import { changeList, clearLists } from "../../src/app/listCache";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 
 beforeEach(() => clearLists());
@@ -420,6 +420,13 @@ describe("TracksPage Now playing card", () => {
     mocked.listTracks.mockResolvedValue([]);
     fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Upload recording" })).toHaveClass("primary"));
+  });
+
+  it("makes Upload recording the main button again once a bandmate deleted the recording being renamed", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
+    act(() => changeList("tracks", () => []));
+    expect(screen.getByRole("button", { name: "Upload recording" })).toHaveClass("primary");
   });
 
   it("a song that can't be streamed says why in the card", async () => {

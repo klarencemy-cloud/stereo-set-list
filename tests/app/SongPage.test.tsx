@@ -306,6 +306,12 @@ describe("SongPage", () => {
       expect(screen.queryByRole("note")).not.toBeInTheDocument();
     });
 
+    it("shows ? for the next song's key while it isn't known", async () => {
+      mocked.listSongs.mockResolvedValue([summary("s1"), { ...summary("sC"), bandKey: "", originalKey: "" }]);
+      renderPage("/songs/s1?gig=g1");
+      expect(await screen.findByRole("link", { name: /Next song · \?/ })).toBeInTheDocument();
+    });
+
     it("opens the next song at once", async () => {
       renderPage("/songs/s1?gig=g1");
       const next = await screen.findByRole("link", { name: /Next song/ });

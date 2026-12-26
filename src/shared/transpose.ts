@@ -92,6 +92,9 @@ export function transposeChord(chord: string, semitones: number, useFlats: boole
   return open + shiftNote(root, semitones, useFlats) + suffix + newBass + close;
 }
 
+/** A key as it is shown: "?" while it isn't known. */
+export const keyText = (key: string): string => key || "?";
+
 /**
  * How this phone writes a song's band key. In its original key, with no spelling chosen, the song shows that key as
  * written; otherwise the key takes the spelling (sharps when none is chosen). A key that can't be read is unchanged.

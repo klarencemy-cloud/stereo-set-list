@@ -105,7 +105,6 @@ export default function TracksPage() {
     await attempt("delete a song", async () => {
       await api.deleteTrack(t.id);
       if (player.now?.trackId === t.id) player.stop();
-      if (renamingId === t.id) setRenamingId("");
       changeList("tracks", (rows) => withoutRow(rows, t.id));
       await reload();
     });
@@ -120,6 +119,8 @@ export default function TracksPage() {
     </>
   );
 
+  // A bandmate can delete the recording being renamed.
+  const renaming = !!tracks?.some((t) => t.id === renamingId);
   const uploadOpen = showUpload || uploading || uploadError !== "";
 
   return (
@@ -128,7 +129,7 @@ export default function TracksPage() {
         <h1>Original Songs</h1>
         <button
           type="button"
-          className={uploadOpen || renamingId ? "btn" : "btn primary"}
+          className={uploadOpen || renaming ? "btn" : "btn primary"}
           aria-expanded={uploadOpen}
           aria-controls="upload-form"
           disabled={uploading}

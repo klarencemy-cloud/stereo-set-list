@@ -10,7 +10,7 @@ What's new on Stereo Set, newest first.
 - **One yellow button a screen**, for the main thing to do there. Only Tools has two on a computer, where the tuner and the metronome are side by side. The play buttons of a recording that is playing are yellow too.
 - **A song whose key isn't known shows `?`** in every list, in Songs too.
 - **The recording that's playing says "Now playing"** in its row on Original Songs.
-- **Cancel invite is no longer red.** Red is kept for what can't be undone.
+- **Cancel invite is a plain button now**, not a red one.
 
 ## Unreleased: A new look, part 1
 

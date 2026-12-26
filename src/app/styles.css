@@ -194,7 +194,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .hq-page .card, .account-page .card { padding: 4px 14px; }
 .hq-page .section-label, .account-page .section-label { margin: 20px 0 8px; }
 .hq-page .card > .choice + .choice, .account-page .card > .choice-text + .choice { border-top: 1px solid var(--border); }
-.hq-page .error, .account-page .error { margin: 10px 0; }
 .choice.danger, .danger > .text-button { color: var(--error); }
 .choice.danger .choice-text b { font-weight: 500; }
 .member { cursor: default; }

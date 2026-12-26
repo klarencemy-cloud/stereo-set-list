@@ -4,7 +4,7 @@ import { api } from "../api";
 import { loadSong, peekSong, rememberSong } from "../songCache";
 import { peekList } from "../listCache";
 import type { Song, SongInput } from "../../shared/types";
-import { spellKey, transposeKey, usesFlats } from "../../shared/transpose";
+import { keyText, spellKey, transposeKey, usesFlats } from "../../shared/transpose";
 import { shownBandKey, useSpelling } from "../components/useSpelling";
 import ChordSheet from "../components/ChordSheet";
 import TrackPlayer from "../components/TrackPlayer";
@@ -44,6 +44,7 @@ import type { PrintJob } from "../components/PrintEditor";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
 import { fillMissingFields, shownSheet } from "../../shared/song";
+import { KeyBox } from "../components/KeyChip";
 import { webLinkFrom } from "../../shared/webLink";
 import Note from "../components/Note";
 
@@ -198,7 +199,7 @@ export default function SongPage() {
 
   const { content, keyUnknown } = shownSheet(song, spelling);
   const bandKey = spellKey(song.bandKey, song.originalKey, spelling);
-  const shownKey = bandKey || "?";
+  const shownKey = keyText(bandKey);
   const showsFlats = usesFlats(spelling);
   const source = webLinkFrom(song.sourceUrl ?? "");
   // An older copy may lack these: that reads as not filled in, so no tempo and no players.
@@ -228,7 +229,7 @@ export default function SongPage() {
   lastHadBar.current = hasBar;
   // The next song's key, from the songs list its title came from: this phone's copy of the song itself may be older.
   const nextSong = peekList("songs")?.find((s) => s.id === next?.id);
-  const nextKey = nextSong ? shownBandKey(nextSong) : "";
+  const nextKey = nextSong ? keyText(shownBandKey(nextSong)) : "";
 
   const autoscroll = (
     <button type="button" className={hasBar ? "bar-play" : "tool-btn tool-yellow"} aria-label="Autoscroll" aria-pressed={running} onClick={() => setRunning((r) => !r)}>
@@ -259,7 +260,7 @@ export default function SongPage() {
         </p>
       )}
       <p className="song-info">
-        <span className={bandKey ? "key-chip" : "key-chip unknown"}>Key: <strong>{shownKey}</strong></span>
+        <KeyBox bandKey={bandKey}>Key: <strong>{shownKey}</strong></KeyBox>
         <span className="info-chip">{song.capo > 0 ? `Capo: ${song.capo}` : "No capo"}</span>
         {source && <ExternalLink href={source}>Source</ExternalLink>}
       </p>
