@@ -221,6 +221,48 @@ describe("the frame of the site", () => {
   });
 });
 
+describe("the scene of a page about logging in", () => {
+  /** Where the scene and what is beside or under it are, in whole pixels. `under`: how far down the top bar goes. */
+  const places = () =>
+    page.evaluate(() => {
+      const place = (selector: string) => {
+        const { left, right, top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
+        return { left: Math.round(left), right: Math.round(right), top: Math.round(top), bottom: Math.round(bottom) };
+      };
+      return { scene: place(".scene"), form: place(".scene-form"), under: place(".topbar").bottom };
+    });
+  const openLoggedOut = async (path: Path, width: number, height: number) => {
+    app.answerMe(null);
+    await page.evaluateOnNewDocument(() => localStorage.clear());
+    await page.setViewport({ width, height });
+    await open(path);
+    await page.waitForSelector(".scene");
+    await settled(page);
+  };
+
+  it.each<{ what: string; path: Path }>([
+    { what: "Log in", path: "/" },
+    { what: "Forgot your password?", path: "/forgot" },
+  ])("is above the form up to 899 px wide, and beside it down to the bottom from 900 px, on $what", async ({ path }) => {
+    for (const [width, height] of [[360, 640], [760, 360], [844, 390], [899, 700]]) {
+      await openLoggedOut(path, width, height);
+      const { scene, form, under } = await places();
+      expect(scene, `${width} px`).toMatchObject({ left: 0, right: width, top: under });
+      // The form's round top lies a little over the scene.
+      expect(form.top, `${width} px`).toBeGreaterThan(scene.top + (scene.bottom - scene.top) / 2);
+      expect(form.bottom, `${width} px`).toBeGreaterThan(scene.bottom);
+      expect(await sideways(), `${width} px`).toBe(0);
+    }
+    for (const [width, height] of [[900, 700], [1280, 800]]) {
+      await openLoggedOut(path, width, height);
+      const { scene, form, under } = await places();
+      expect(scene, `${width} px`).toEqual({ left: width / 2, right: width, top: under, bottom: height });
+      expect(form.right, `${width} px`).toBeLessThanOrEqual(scene.left);
+      expect(await sideways(), `${width} px`).toBe(0);
+    }
+  });
+});
+
 it("Now playing changes its shape while its recording plays on, with the keyboard still on Pause", async () => {
   const setWidth = (width: number) => page.setViewport({ width, height: 800, isMobile: true, hasTouch: true });
   const player = () =>
