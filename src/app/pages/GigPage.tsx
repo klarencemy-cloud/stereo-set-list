@@ -30,8 +30,7 @@ import { toSongSummary } from "../../shared/song";
 import type { Gig, GigInput, SetlistItem, Song, SongSummary } from "../../shared/types";
 import KeyChip from "../components/KeyChip";
 import { useSaveForOffline } from "../components/useSaveForOffline";
-import Sheet from "../components/Sheet";
-import SheetTitle from "../components/SheetTitle";
+import BottomSheet from "../components/BottomSheet";
 import StageDownload from "../components/StageDownload";
 import { songCountText } from "../components/gigSongs";
 import { songPath, stageEntry } from "../components/songInGig";
@@ -506,7 +505,7 @@ export default function GigPage() {
         id="gig-actions"
         ref={menuRef}
         tabIndex={-1}
-        className={menuOpen ? "gig-actions open" : "gig-actions"}
+        className={menuOpen ? "gig-actions open bottom-sheet" : "gig-actions"}
         role="group"
         aria-label="More actions"
         onClick={closeMenuAfter}
@@ -573,11 +572,10 @@ export default function GigPage() {
       </div>
       {stagePdfOpen && ids.length > 0 && (
         // Solid: the PDF's pages are drawn underneath while it is made.
-        <Sheet title="Stage PDF" className="stage-pdf-sheet" solid onClose={() => setStagePdfOpen(false)}>
-          <SheetTitle title="Stage PDF" onClose={() => setStagePdfOpen(false)} />
+        <BottomSheet title="Stage PDF" className="stage-pdf-sheet" solid onClose={() => setStagePdfOpen(false)}>
           <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
           <StageDownload hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
-        </Sheet>
+        </BottomSheet>
       )}
       {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
       {ids.length > 0 && !printJob && (

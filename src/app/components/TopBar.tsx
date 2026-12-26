@@ -7,11 +7,10 @@ import { CANT_SWITCH, goToHq } from "../hq";
 import { chooseHq, takeChosenHq } from "../hqChoice";
 import { useMe, useOpenHq } from "../me";
 import { isOpenPage } from "../openPages";
+import BottomSheet from "./BottomSheet";
 import ChoiceLink from "./ChoiceLink";
 import HqPhoto from "./HqPhoto";
 import { CalendarIcon, CheckIcon, ChevronDownIcon, DiscIcon, KeyIcon, NoteIcon, PeopleIcon, PlusIcon, SlidersIcon, TicketIcon } from "./Icons";
-import Sheet from "./Sheet";
-import SheetTitle from "./SheetTitle";
 import Note from "./Note";
 
 /** Between logging in and Tools, which needs no login. */
@@ -61,8 +60,7 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
   // A deleted one is of use only to who can bring it back.
   const listed = me.hqs.filter((hq) => !hq.deleted || hq.deleted.canRestore);
   return (
-    <Sheet title="Switch HQ" className="hq-list" onClose={onClose}>
-      <SheetTitle title="Switch HQ" onClose={onClose} />
+    <BottomSheet title="Switch HQ" className="hq-list" onClose={onClose}>
       <Note kind="bad">{error}</Note>
       <div className="choices">
         {listed.map((hq) => (
@@ -81,7 +79,7 @@ function HqList({ me, open, error, onChoose, onClose }: { me: Me; open: HqSummar
         <ChoiceLink to="/join" icon={<KeyIcon />} title="Join with a code" onClick={onClose} />
         <ChoiceLink to="/hq" icon={<PeopleIcon />} title="Members and invite" line={open.name} onClick={onClose} />
       </div>
-    </Sheet>
+    </BottomSheet>
   );
 }
 

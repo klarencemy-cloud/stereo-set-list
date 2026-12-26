@@ -1,38 +1,22 @@
 import { timeWords, type CalendarItem, type EventItem } from "../calendarItems";
 import { formatFullDate } from "../formatDate";
 import ActionSheet from "./ActionSheet";
+import BottomSheet from "./BottomSheet";
 import { ChangeLink, dayName, Dot, NeedsInternet } from "./CalendarBits";
 import CalendarItemRow from "./CalendarItemRow";
 import { CalendarIcon, ClockIcon, ListIcon, PencilIcon, PinIcon, PlusIcon, TrashIcon } from "./Icons";
 import { useOnline } from "./useOnline";
 import type { Sending } from "./useSend";
 
-export function DaySheet({ date, today, items, sending, onEvent, onClose }: {
+export function DaySheet({ date, today, items, onEvent, onClose }: {
   date: string;
   today: string;
   items: CalendarItem[];
-  sending: Sending;
   onEvent: (id: string) => void;
   onClose: () => void;
 }) {
   return (
-    <ActionSheet
-      title={dayName(date, today)}
-      sending={sending}
-      more={
-        date >= today && (
-          <>
-            <NeedsInternet />
-            <ChangeLink to="/calendar/new" state={{ show: date }}>
-              <PlusIcon size={18} />
-              New event on this day
-            </ChangeLink>
-          </>
-        )
-      }
-      onClose={onClose}
-      onlyShows
-    >
+    <BottomSheet title={dayName(date, today)} className="action-sheet" onClose={onClose}>
       {items.length ? (
         <ul className="cal-items">
           {items.map((item) => (
@@ -42,34 +26,23 @@ export function DaySheet({ date, today, items, sending, onEvent, onClose }: {
       ) : (
         <p className="muted">Nothing on this day.</p>
       )}
-    </ActionSheet>
+      {date >= today && (
+        <>
+          <NeedsInternet />
+          <ChangeLink to="/calendar/new" state={{ show: date }}>
+            <PlusIcon size={18} />
+            New event on this day
+          </ChangeLink>
+        </>
+      )}
+    </BottomSheet>
   );
 }
 
-export function EventSheet({ event, sending, onDelete, onClose }: { event: EventItem; sending: Sending; onDelete: () => void; onClose: () => void }) {
+export function EventSheet({ event, onDelete, onClose }: { event: EventItem; onDelete: () => void; onClose: () => void }) {
   const online = useOnline();
   return (
-    <ActionSheet
-      title={event.title}
-      sending={sending}
-      more={
-        <>
-          <NeedsInternet />
-          <div className="cal-buttons">
-            <ChangeLink to={`/calendar/events/${event.id}`}>
-              <PencilIcon size={18} />
-              Edit
-            </ChangeLink>
-            <button type="button" className="btn danger" disabled={!online} onClick={onDelete}>
-              <TrashIcon size={18} />
-              Delete
-            </button>
-          </div>
-        </>
-      }
-      onClose={onClose}
-      onlyShows
-    >
+    <BottomSheet title={event.title} className="action-sheet" onClose={onClose}>
       <div className="cal-facts">
         <p>
           <Dot colour={event.category.colour} />
@@ -96,7 +69,18 @@ export function EventSheet({ event, sending, onDelete, onClose }: { event: Event
           </p>
         )}
       </div>
-    </ActionSheet>
+      <NeedsInternet />
+      <div className="cal-buttons">
+        <ChangeLink to={`/calendar/events/${event.id}`}>
+          <PencilIcon size={18} />
+          Edit
+        </ChangeLink>
+        <button type="button" className="btn danger" disabled={!online} onClick={onDelete}>
+          <TrashIcon size={18} />
+          Delete
+        </button>
+      </div>
+    </BottomSheet>
   );
 }
 

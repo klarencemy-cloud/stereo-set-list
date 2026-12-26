@@ -83,7 +83,8 @@ async function playRecording() {
 }
 
 describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ width, height }) => {
-  const SHEET_PLACE = width < 900 ? "from the bottom" : "in the middle, 460 px wide";
+  const phone = width < 900;
+  const SHEET_PLACE = phone ? "from the bottom" : "in the middle, 460 px wide";
   beforeEach(() => page.setViewport({ width, height, isMobile: true, hasTouch: true }));
 
   it("a song", async () => {
@@ -182,7 +183,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
     expect(problems).toEqual([]);
     expect(checked).toEqual(expect.arrayContaining(["Close", "Night Shift Owner", "O Old Band Deleted", "Create an HQ", "Join with a code"]));
     // On a computer it opens under the button it belongs to.
-    expect(await placeOf(".hq-list")).toBe(width < 900 ? SHEET_PLACE : "at 28, 68");
+    expect(await placeOf(".hq-list")).toBe(phone ? SHEET_PLACE : "at 28, 68");
     expect(checked.some((name) => name.startsWith("Members and invite"))).toBe(true);
     expect(await sideways()).toBe(0);
   });
@@ -305,14 +306,14 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       path: () => `/gigs/${app.gigId}`,
       ready: ".gig-primary",
       opens: async () => {
-        if (width < 900) await press(button("More actions"));
+        if (phone) await press(button("More actions"));
         await press(button("Save stage PDF"));
       },
       sheet: ".stage-pdf-sheet",
       shows: ["Close", "Every song in the setlist", "Save stage PDF"],
     },
     // On a computer More isn't a sheet: its buttons are beside the setlist.
-    ...(width < 900
+    ...(phone
       ? [{ what: "a gig's More sheet", path: () => `/gigs/${app.gigId}`, ready: ".gig-primary", opens: () => press(button("More actions")), sheet: ".gig-actions", shows: ["Edit details", "Save stage PDF", "Delete gig", "Cancel"] }]
       : []),
     { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, ready: ".tool-row", opens: () => press(button("Listen")), sheet: ".listen-sheet", shows: ["Close", "Reference video"] },
@@ -418,23 +419,36 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
   });
 });
 
-it.each([
-  { what: "a phone held sideways", width: 667, height: 375 },
-  { what: "a low window on a computer", width: 1280, height: 400 },
-])("a sheet too long for $what moves inside itself, and the page behind it stays", async ({ width, height }) => {
+const SIDEWAYS = { where: "a small phone held sideways", width: 568, height: 320 };
+const LOW_WINDOW = { where: "a low window on a computer", width: 1280, height: 400 };
+
+it.each<{ what: string; where: string; width: number; height: number; path: string | (() => string); opens: () => Promise<void>; sheet: string }>([
+  ...[SIDEWAYS, LOW_WINDOW].flatMap((screen) => [
+    { what: "a day", ...screen, path: "/calendar", opens: () => openToday(page), sheet: ".action-sheet" },
+    { what: "Listen", ...screen, path: () => `/songs/${app.songIds[1]}`, opens: () => press(button("Listen")), sheet: ".listen-sheet" },
+    { what: "Switch HQ", ...screen, path: "/", opens: () => press(SWITCHER), sheet: ".hq-list" },
+  ]),
+  // On a computer More isn't a sheet.
+  { what: "More", ...SIDEWAYS, path: () => `/gigs/${app.gigId}`, opens: () => press(button("More actions")), sheet: ".gig-actions" },
+])("$what, too long for $where, moves inside itself, and the page behind it stays", async ({ width, height, path, opens, sheet }) => {
+  app.answerMe({ ...PERSON, hqs: [...PERSON.hqs, ...Array.from({ length: 12 }, (_, i) => ({ ...PERSON.hqs[0], id: `hq-${i}`, name: `Made Up Band ${i}` }))] });
   await page.setViewport({ width, height });
-  await open("/calendar");
-  await openToday(page);
-  await page.waitForSelector(".action-sheet");
+  await open(typeof path === "string" ? path : path());
+  await opens();
+  await page.waitForSelector(sheet);
   await settled(page);
   const before = await page.evaluate(() => scrollY);
   const lastButtonShows = () =>
-    page.$eval(".action-sheet", (sheet) => {
-      const { bottom } = [...sheet.querySelectorAll("a, button")].pop()!.getBoundingClientRect();
-      return bottom <= sheet.getBoundingClientRect().bottom;
+    page.$eval(sheet, (el) => {
+      const { bottom } = [...el.querySelectorAll("a, button")].pop()!.getBoundingClientRect();
+      return bottom <= el.getBoundingClientRect().bottom;
     });
   expect(await lastButtonShows()).toBe(false);
-  await page.mouse.move(width / 2, height / 2);
+  const middle = await page.$eval(sheet, (el) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  });
+  await page.mouse.move(middle.x, middle.y);
   // Twice: once at its end, it doesn't pass the rest on to the page.
   for (let turn = 0; turn < 2; turn++) {
     await page.mouse.wheel({ deltaY: 2000 });
@@ -444,35 +458,50 @@ it.each([
   expect(await page.evaluate(() => scrollY)).toBe(before);
 });
 
-it("a sheet slides in once, also when it leads to another", async () => {
-  // Whatever this computer itself is set to.
-  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
-  await page.setViewport({ width: 375, height: 667 });
-  await open("/calendar");
-  // Each time the sheet gets fainter than it was, it starts sliding in.
-  await page.evaluate(() => {
-    let [was, slides] = [1, 0];
-    const look = () => {
-      const sheet = document.querySelector(".action-sheet");
-      const now = sheet ? Number(getComputedStyle(sheet).opacity) : 1;
-      if (now < was) document.body.dataset.slides = `${++slides}`;
-      was = now;
-      requestAnimationFrame(look);
-    };
-    look();
-  });
+describe("opening a sheet", () => {
+  /** The calendar on a phone that is set to `motion`, whatever this computer itself is set to. */
+  async function openCalendar(motion: "no-preference" | "reduce") {
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: motion }]);
+    await page.setViewport({ width: 375, height: 667 });
+    await open("/calendar");
+    // Each time the sheet gets fainter than it was, it starts sliding in.
+    await page.evaluate(() => {
+      let [was, count] = [1, 0];
+      const watch = () => {
+        const sheet = document.querySelector(".action-sheet");
+        const now = sheet ? Number(getComputedStyle(sheet).opacity) : 1;
+        if (now < was) count++;
+        document.body.dataset.slides = `${count}`;
+        was = now;
+        requestAnimationFrame(watch);
+      };
+      watch();
+    });
+  }
   const slides = () => page.evaluate(() => document.body.dataset.slides);
-  await openToday(page);
-  await settled(page);
-  expect(await slides()).toBe("1");
-  await press(button("Close"));
-  await page.waitForFunction(() => !document.querySelector(".action-sheet"));
-  await settled(page);
-  await openRehearsal(page);
-  await press(button("Delete"));
-  await page.waitForSelector("::-p-text(This cannot be undone)");
-  await settled(page);
-  expect(await slides()).toBe("2");
+
+  it("slides it in once, also when it leads to another", async () => {
+    await openCalendar("no-preference");
+    await openToday(page);
+    await settled(page);
+    expect(await slides()).toBe("1");
+    await press(button("Close"));
+    await page.waitForFunction(() => !document.querySelector(".action-sheet"));
+    await settled(page);
+    await openRehearsal(page);
+    await press(button("Delete"));
+    await page.waitForSelector("::-p-text(This cannot be undone)");
+    await settled(page);
+    expect(await slides()).toBe("2");
+  });
+
+  it("doesn't slide it on a phone that is set to reduce motion", async () => {
+    await openCalendar("reduce");
+    await openToday(page);
+    await page.waitForSelector(".action-sheet");
+    await settled(page);
+    expect(await slides()).toBe("0");
+  });
 });
 
 it("a long HQ name leaves the whole top bar on the narrowest phone", async () => {

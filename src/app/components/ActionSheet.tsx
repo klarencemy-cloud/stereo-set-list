@@ -1,42 +1,29 @@
 import type { ReactNode } from "react";
+import BottomSheet from "./BottomSheet";
 import { SendForm } from "./LoginParts";
-import Sheet from "./Sheet";
-import SheetTitle from "./SheetTitle";
 import type { Sending } from "./useSend";
 import Note from "./Note";
 
-interface Asks {
-  onlyShows?: false;
+interface Props {
+  title: string;
   /** In place of the title, where it needs more than words. It must show the title too. */
   heading?: ReactNode;
+  sending: Sending;
   /** The button that does it; without one there is only `more` and Cancel. */
   action?: { label: string; danger?: boolean; quiet?: boolean; waits?: boolean; onSend: (form: HTMLFormElement) => void };
-}
-
-interface OnlyShows {
-  /** There is nothing to cancel, so an X at the top closes it. */
-  onlyShows: true;
-  heading?: never;
-  action?: never;
-}
-
-type Props = (Asks | OnlyShows) & {
-  title: string;
-  sending: Sending;
-  /** Other buttons, below the action's. */
+  /** Other buttons, below that one. */
   more?: ReactNode;
   onClose: () => void;
   children?: ReactNode;
-};
+}
 
 /**
  * Asks before something is done, or for what it needs. It can be closed while that is on its way: the page then says how
- * it went.
+ * it went. A sheet that only shows something, with nothing to cancel, is a `BottomSheet`.
  */
-export default function ActionSheet({ title, heading, sending, action, more, onClose, onlyShows, children }: Props) {
+export default function ActionSheet({ title, heading, sending, action, more, onClose, children }: Props) {
   return (
-    <Sheet title={title} className="action-sheet" onClose={onClose}>
-      {onlyShows ? <SheetTitle title={title} onClose={onClose} /> : (heading ?? <h2>{title}</h2>)}
+    <BottomSheet title={title} heading={heading ?? <h2>{title}</h2>} className="action-sheet" onClose={onClose}>
       {action ? (
         <SendForm sending={sending} action={action.label} danger={action.danger} quiet={action.quiet} waits={action.waits} onSend={action.onSend}>
           {children}
@@ -48,11 +35,9 @@ export default function ActionSheet({ title, heading, sending, action, more, onC
         </>
       )}
       {more}
-      {!onlyShows && (
-        <button type="button" className="btn" onClick={onClose}>
-          Cancel
-        </button>
-      )}
-    </Sheet>
+      <button type="button" className="btn" onClick={onClose}>
+        Cancel
+      </button>
+    </BottomSheet>
   );
 }

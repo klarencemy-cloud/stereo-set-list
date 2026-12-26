@@ -40,7 +40,7 @@ import { useShowChords } from "../components/useShowChords";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
 import PrintEditor from "../components/PrintEditor";
 import type { PrintJob } from "../components/PrintEditor";
-import SheetTitle from "../components/SheetTitle";
+import BottomSheetTitle from "../components/BottomSheetTitle";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
 import { fillMissingFields, shownSheet } from "../../shared/song";
@@ -358,11 +358,11 @@ export default function SongPage() {
             id="listen-sheet"
             ref={listenRef}
             tabIndex={-1}
-            className={listening ? "listen-sheet open" : "listen-sheet"}
+            className={listening ? "listen-sheet open bottom-sheet" : "listen-sheet"}
             role="region"
             aria-label="Listen"
           >
-            <SheetTitle title="Listen" onClose={() => setListening(false)} />
+            <BottomSheetTitle title="Listen" onClose={() => setListening(false)} />
             {spotifyTrackId && <OriginalRecording key={spotifyTrackId} spotifyTrackId={spotifyTrackId} />}
             {/* Keyed by song, so the next song in a gig starts closed on its own first video. */}
             {referenceVideos.length > 0 && <ReferenceVideos key={song.id} videos={referenceVideos} />}
