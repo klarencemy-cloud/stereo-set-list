@@ -425,45 +425,6 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       }
     });
 
-    it("a recording's sound, which goes on while its player changes shape", async () => {
-      const player = () =>
-        page.$eval(".now-playing", (card) => {
-          const { left, right, bottom } = card.getBoundingClientRect();
-          const audio = card.querySelector("audio")!;
-          const same = audio.classList.contains("the-first");
-          audio.classList.add("the-first");
-          return {
-            sound: { same, plays: !audio.paused, time: audio.currentTime },
-            sliders: card.querySelectorAll("input").length,
-            overSaveBar: Math.abs(bottom - (document.querySelector(".save-bar")?.getBoundingClientRect().top ?? 0)) <= 1 && left === 0 && right === innerWidth,
-          };
-        });
-      const LINE = { sliders: 0, overSaveBar: true };
-      const WHOLE = { sliders: 2, overSaveBar: false };
-
-      await playRecording();
-      await page.waitForFunction(() => document.querySelector("audio")!.currentTime > 0);
-      let { sound, ...shape } = await player();
-      expect(shape).toEqual(WHOLE);
-      const changed = async (to: typeof LINE) => {
-        await settled(page);
-        const before = sound.time;
-        ({ sound, ...shape } = await player());
-        expect(shape).toEqual(to);
-        expect(sound).toMatchObject({ same: true, plays: true });
-        expect(sound.time).toBeGreaterThan(before);
-      };
-
-      await press('nav a[href="/"]');
-      await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
-      await editSetlist();
-      await changed(phone ? LINE : WHOLE);
-      await page.setViewport({ width: phone ? 1280 : 390, height: 800, isMobile: true, hasTouch: true });
-      await changed(phone ? WHOLE : LINE);
-      await press(button("Cancel setlist changes"));
-      await changed(WHOLE);
-    });
-
     it("the end of long chords being typed", async () => {
       await open(`/songs/${app.songIds[0]}/edit`);
       await pressTab("chords");

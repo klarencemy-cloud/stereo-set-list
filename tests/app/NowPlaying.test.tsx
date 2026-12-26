@@ -73,6 +73,22 @@ describe("Now playing while something is being edited", () => {
     expect(within(player()).getByRole("button", { name: "Unmute" })).toBeInTheDocument();
   });
 
+  it.each(["Resume", "Stop and close player"])("keeps the keyboard on %s when its shape changes", (name) => {
+    const button = () => within(player()).getByRole("button", { name });
+    button().focus();
+    press("Edit");
+    expect(button()).toHaveFocus();
+    press("Cancel");
+    expect(button()).toHaveFocus();
+  });
+
+  it("leaves the keyboard where it is on the page when its shape changes", () => {
+    const elsewhere = screen.getByRole("button", { name: "Play it" });
+    elsewhere.focus();
+    press("Edit");
+    expect(elsewhere).toHaveFocus();
+  });
+
   it("starts as one line when it is there already", () => {
     press("Edit");
     press("Play it");

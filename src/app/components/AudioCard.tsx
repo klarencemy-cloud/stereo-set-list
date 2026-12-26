@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type Ref } from "react";
 import { CloseIcon, MutedIcon, PauseIcon, PlayIcon, VolumeIcon } from "./Icons";
 import { useSetting } from "./deviceSetting";
 import Note from "./Note";
@@ -51,14 +51,18 @@ export default function AudioCard({
   url: string;
   /** The region's name for screen readers. */
   label: string;
-  /** Shown above the controls; left out where the page already names the song. */
-  title?: ReactNode;
-  /** Only play/pause, the title, the time and the X, in that order for the Tab key too. */
-  oneLine?: boolean;
   className?: string;
   cardRef?: Ref<HTMLElement>;
   onClose: () => void;
-}) {
+} & (
+  | {
+      /** Shown above the controls; left out where the page already names the song. */
+      title: ReactElement;
+      /** Only play/pause, the title, the time and the X, in that order for the Tab key too. */
+      oneLine?: boolean;
+    }
+  | { title?: undefined; oneLine?: undefined }
+)) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -85,6 +89,13 @@ export default function AudioCard({
     resumeAt.current = 0;
   }, [url]);
 
+  // A change of shape makes a new button of play/pause: it takes the keyboard over from the old one, still there now.
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const toggleHadFocus = toggleRef.current === document.activeElement;
+  useLayoutEffect(() => {
+    if (toggleHadFocus) toggleRef.current?.focus();
+  }, [oneLine]);
+
   const toggle = () => {
     const a = audio.current;
     if (!a) return;
@@ -102,7 +113,7 @@ export default function AudioCard({
   };
 
   const toggleButton = (
-    <button type="button" className="audio-card-toggle" onClick={toggle} aria-label={playing ? "Pause" : "Resume"}>
+    <button ref={toggleRef} type="button" className="audio-card-toggle" onClick={toggle} aria-label={playing ? "Pause" : "Resume"}>
       {playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
     </button>
   );
