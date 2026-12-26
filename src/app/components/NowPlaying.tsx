@@ -1,8 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Track } from "../../shared/types";
 import { trackAudioUrl } from "../upload";
 import AudioCard from "./AudioCard";
+import { useMedia } from "./useMedia";
+import { useRoomFor } from "./useRoomFor";
 
 /** The band recording that is playing, and where its song page is (none for a track not linked yet). */
 export type NowPlayingTrack = { trackId: string; title: string; songId: string | null };
@@ -25,6 +27,18 @@ export function useNowPlaying(): NowPlayingApi {
   return value;
 }
 
+/** Tells Now playing whether a Save bar shows. Without a player above it there is nothing to tell. */
+const SaveBarContext = createContext<(shows: boolean) => void>(() => {});
+
+/** For SaveBar: on a phone, Now playing is one line on top of it. */
+export function useSaveBarShows() {
+  const tell = useContext(SaveBarContext);
+  useLayoutEffect(() => {
+    tell(true);
+    return () => tell(false);
+  }, [tell]);
+}
+
 /**
  * Band recordings started on Original Songs play here, in one card that floats over every page: it lives above the routes, so changing
  * tab doesn't stop the song. One song at a time; the X stops it. Without an HQ open (`hqOpen`) there is no card: it plays
@@ -34,6 +48,7 @@ export function NowPlayingProvider({ hqOpen, children }: { hqOpen: boolean; chil
   const [now, setNow] = useState<NowPlayingTrack | null>(null);
   // Counts presses of Play: each one gets a fresh player, so playing the same song again starts it over.
   const [plays, setPlays] = useState(0);
+  const [saveBar, setSaveBar] = useState(false);
 
   // Room under every page, so the card never covers the last row.
   const showing = now !== null && hqOpen;
@@ -59,17 +74,29 @@ export function NowPlayingProvider({ hqOpen, children }: { hqOpen: boolean; chil
 
   return (
     <NowPlayingContext.Provider value={api}>
-      {children}
-      {showing && <NowPlayingCard key={plays} now={now} onClose={api.stop} />}
+      <SaveBarContext.Provider value={setSaveBar}>{children}</SaveBarContext.Provider>
+      {showing && <NowPlayingCard key={plays} now={now} saveBar={saveBar} onClose={api.stop} />}
     </NowPlayingContext.Provider>
   );
 }
 
-function NowPlayingCard({ now, onClose }: { now: NowPlayingTrack; onClose: () => void }) {
+function NowPlayingCard({ now, saveBar, onClose }: { now: NowPlayingTrack; saveBar: boolean; onClose: () => void }) {
+  const phone = useMedia("(max-width: 899px)");
+  const card = useRoomFor<HTMLElement>("--player-h");
   const title = now.songId ? (
-    <Link className="audio-card-title plain-link" to={`/songs/${now.songId}`}>{now.title}</Link>
+    <Link className="audio-card-title" to={`/songs/${now.songId}`}>{now.title}</Link>
   ) : (
     <strong className="audio-card-title">{now.title}</strong>
   );
-  return <AudioCard className="now-playing" label="Now playing" title={title} url={trackAudioUrl(now.trackId)} onClose={onClose} />;
+  return (
+    <AudioCard
+      cardRef={card}
+      className="now-playing"
+      label="Now playing"
+      title={title}
+      oneLine={phone && saveBar}
+      url={trackAudioUrl(now.trackId)}
+      onClose={onClose}
+    />
+  );
 }

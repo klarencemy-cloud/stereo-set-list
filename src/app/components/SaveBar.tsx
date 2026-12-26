@@ -1,5 +1,7 @@
-import { Fragment, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Fragment, useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useSaveBarShows } from "./NowPlaying";
+import { useRoomFor } from "./useRoomFor";
 
 interface Props {
   /** What is being changed. Beside the bar on a wide screen, at the top of the form on a phone. */
@@ -15,28 +17,11 @@ interface Props {
   children?: ReactNode;
 }
 
-/** Keeps a variable of the whole page at an element's height, which its words decide: styles.css makes room with it. */
-function useRoomFor(name: string) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const root = document.documentElement.style;
-    const measure = () => root.setProperty(name, `${Math.ceil(ref.current!.getBoundingClientRect().height)}px`);
-    if (typeof ResizeObserver === "undefined") return;
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(ref.current!);
-    return () => {
-      ro.disconnect();
-      root.removeProperty(name);
-    };
-  }, [name]);
-  return ref;
-}
-
 /** Cancel and Save of a form, always in sight: over the menu on a phone, under the top bar on a wide screen. */
 export default function SaveBar({ heading, cancel, save, big, unsaved, stops = [], children }: Props) {
-  const head = useRoomFor("--save-head-h");
-  const bar = useRoomFor("--save-bar-h");
+  const head = useRoomFor<HTMLDivElement>("--save-head-h");
+  const bar = useRoomFor<HTMLDivElement>("--save-bar-h");
+  useSaveBarShows();
   const id = useId();
   const reasons = [...(unsaved ? [<b key="unsaved">Not saved yet</b>] : []), ...stops.map((stop, i) => <span key={stop} id={`${id}${i}`}>{stop}</span>)];
   const btn = big ? "btn big" : "btn";

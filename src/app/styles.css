@@ -36,6 +36,7 @@
      (thinner around the small bolt in the top bar). */
   --on-blue: rgba(255, 255, 255, 0.55);
   --on-blue-hover: rgba(255, 255, 255, 0.85);
+  --blue-line: color-mix(in srgb, var(--accent-text) 28%, var(--brand-blue));
   --edge: drop-shadow(1.5px 0 0 #1c1c1e) drop-shadow(-1.5px 0 0 #1c1c1e) drop-shadow(0 1.5px 0 #1c1c1e) drop-shadow(0 -1.5px 0 #1c1c1e);
   /* Links, focus, keys, and lines that mark what is open or playing: a deeper shade of the brand blue. */
   --accent-ink: #0f6a82;
@@ -98,8 +99,9 @@
   --song-bar-h: 74px;
   --cal-tools-h: 66px;
   --cal-month-h: 46px;
-  /* Now playing at its tallest, with the gap over it: on a phone the volume has a line of its own on Android. */
-  --player-h: 168px;
+  /* Now playing, which measures itself: a phone's volume and why it couldn't play take lines of their own. Under it a gap. */
+  --player-h: 160px;
+  --player-gap: 12px;
   /* Cancel and Save on a phone, and with the form's heading on a wide screen. SaveBar measures both: their words can
      take more lines. */
   --save-bar-h: 65px;
@@ -150,12 +152,13 @@
 html, body { margin: 0; overflow-x: hidden; overflow-x: clip; }
 /* What the keyboard moves to stops clear of the bars and of what floats, with room for the line around it. */
 html {
-  scroll-padding: calc(var(--topbar-stays) + var(--under-topbar-h) + 16px) 0 calc(var(--menu-stays) + var(--floats-h) + 16px);
+  scroll-padding: calc(var(--topbar-stays) + var(--under-topbar-h) + 20px) 0 calc(var(--menu-stays) + var(--floats-h) + 16px);
 }
 /* The song bar on its own: 64px, the 12px under it, and a line of the sheet's room over it. */
 :root:has(.has-song-bar) { --floats-h: 110px; }
-:root:has(.has-player) { --floats-h: var(--player-h); }
-:root:has(.has-player .has-song-bar) { --floats-h: calc(var(--player-h) + var(--song-bar-h)); }
+/* With 12px over it. */
+:root:has(.has-player) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px); }
+:root:has(.has-player .has-song-bar) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px + var(--song-bar-h)); }
 :root:has(.access-bar) { --access-bar-h: 128px; }
 @media (min-width: 600px) { :root:has(.access-bar) { --access-bar-h: 90px; } }
 @media (max-width: 899px) {
@@ -163,11 +166,10 @@ html {
   :root:has(.has-player .save-bar) { --floats-h: calc(var(--player-h) + var(--save-bar-h)); }
 }
 @media (min-width: 900px) {
+  :root { --player-gap: 20px; }
   :root:has(.access-bar) { --access-bar-h: 68px; }
   :root:has(.save-bar) { --under-topbar-h: calc(var(--access-bar-h) + var(--save-head-h)); }
 }
-/* From here on it is one line. */
-@media (min-width: 600px) { :root { --player-h: 126px; } }
 :root:not(:has(.bottom-nav)) { --menu-h: 0px; }
 
 body {
@@ -398,9 +400,13 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 /* What lies on the band's blue, which is the same in light and dark. */
 .deep { color-scheme: light; background: var(--brand-blue); color: var(--accent-text); }
 .deep .btn:not(.primary) { background: var(--on-blue); border-color: transparent; color: inherit; }
-.deep .btn.primary { border-width: 1.5px; border-color: var(--accent-text); }
+.deep .btn.primary, .deep .audio-card-toggle { border-width: 1.5px; border-color: var(--accent-text); }
+.deep .icon-btn { color: inherit; }
 .deep :focus-visible { outline-color: var(--accent-text); }
-@media (hover: hover) { .deep .btn:not(.primary, :disabled):hover { background: var(--on-blue-hover); } }
+@media (hover: hover) {
+  .deep .btn:not(.primary, :disabled):hover { background: var(--on-blue-hover); }
+  .deep .icon-btn:not(:disabled):hover { background: var(--on-blue); }
+}
 
 /* A choice between a few things, one of them chosen. */
 .seg { display: flex; gap: 4px; margin: 8px 0; padding: 4px; border-radius: var(--radius-sheet); background: var(--raised); }
@@ -470,7 +476,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .deep .ring > svg { filter: var(--edge); }
 .deep .ring-line { stroke: var(--brand-yellow); }
 /* Not see-through: the edge would show through it. */
-.deep .ring-track { stroke: color-mix(in srgb, var(--accent-text) 28%, var(--brand-blue)); }
+.deep .ring-track { stroke: var(--blue-line); }
 @media (prefers-reduced-motion: no-preference) { .ring-fill { transition: stroke-dasharray 0.3s; } }
 
 /* Main menu. Phones: fixed to the bottom (it sits inside the top bar in the page, but fixed positioning takes it out of
@@ -1614,71 +1620,41 @@ body.stage { padding-bottom: 0; }
   gap: 8px;
   padding-top: 4px;
 }
-/* Audio card: the one look for playing a band recording, inline on its song page or floating as Now playing. */
-.audio-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 10px 10px 14px;
-  border-radius: var(--radius-card);
-  background: var(--raised);
-  border: 1px solid var(--border);
-}
-.track-player .audio-card { margin-top: 10px; }
-/* Now playing: the card floating over every page while a band recording plays (the X stops it). */
-.now-playing {
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: calc(var(--menu-stays) + 12px);
-  z-index: 15;
-  box-shadow: var(--shadow-float);
-}
-.audio-card-head { display: flex; align-items: center; gap: 4px; }
-.audio-card-title { flex: 1; min-width: 0; font-size: var(--size-note); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.audio-card-close {
-  flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer;
-}
-.audio-card-close:hover { color: var(--text); background: var(--border); }
-.audio-card-row { display: flex; align-items: center; gap: 10px; }
-.audio-card-volume { flex: none; display: flex; align-items: center; gap: 4px; }
-.audio-card-mute {
-  flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer;
-}
-.audio-card-mute:hover { background: var(--border); }
-.audio-card-seek.audio-card-level { flex: none; width: 88px; }
-/* Phones: the seek bar keeps the width it needs; the volume moves to its own line under it. */
-@media (max-width: 599px) {
-  .audio-card-row { flex-wrap: wrap; row-gap: 2px; }
-  .audio-card-seek { flex-basis: 0; }
-  .audio-card-volume { order: 1; flex: 1 1 100%; padding-left: 46px; }
-  .audio-card-seek.audio-card-level { flex: 1; width: auto; }
-  .audio-card-volume.mute-only { order: 0; flex: none; padding-left: 0; }
-}
-.audio-card-toggle {
-  flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 40px; height: 40px; border: 1px solid; border-radius: 50%; cursor: pointer;
-}
-.audio-card-time { flex: none; font-size: var(--size-tiny); color: var(--muted); font-variant-numeric: tabular-nums; }
-.audio-card-seek {
-  /* As tall as the buttons beside it, so a finger can grab it; only the 4px line in its middle is drawn. */
-  flex: 1; min-width: 0; height: 40px; margin: 0; appearance: none; cursor: pointer;
-  background: linear-gradient(to right, var(--accent-ink) var(--filled), var(--border) var(--filled)) center / 100% 4px no-repeat;
-}
-.audio-card-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
-.audio-card-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
-body.has-player main.page { padding-bottom: var(--floats-h); }
-/* On a song opened from a gig the card sits just above the song bar (64px tall), so neither covers the other. */
-.has-song-bar ~ .now-playing { bottom: calc(var(--menu-stays) + 12px + var(--song-bar-h)); }
-body.stage .now-playing { display: none; }
 @media (min-width: 900px) {
   .track-more-btn { display: none; }
   .track-menu, .track-menu.open { display: flex; flex-basis: auto; padding: 0; gap: 8px; }
-  .now-playing { left: 50%; right: auto; width: min(640px, 92vw); transform: translateX(-50%); bottom: 16px; }
-  .has-song-bar ~ .now-playing { bottom: calc(16px + var(--song-bar-h)); }
 }
+/* Audio card: the one look for playing a band recording, inline on its song page or floating as Now playing. */
+.audio-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: var(--radius-card); }
+.track-player .audio-card { margin-top: 10px; }
+.audio-card-head, .audio-card-row, .audio-card-volume { display: flex; align-items: center; gap: 8px; }
+.audio-card-title { flex: 1; min-width: 0; overflow: hidden; color: inherit; font-weight: 600; line-height: 44px; text-overflow: ellipsis; text-underline-offset: 3px; white-space: nowrap; }
+.audio-card-time { flex: none; font-size: var(--size-note); font-variant-numeric: tabular-nums; }
+.audio-card-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0 solid; border-radius: 50%; cursor: pointer; }
+.audio-card-volume { flex: none; }
+.audio-card-seek { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent-text); cursor: pointer; }
+.audio-card-seek.audio-card-level { flex: none; width: 84px; }
+/* On a phone the volume, where a page can set it, is a line of its own. */
+@media (max-width: 560px) {
+  .audio-card-row { flex-wrap: wrap; row-gap: 2px; }
+  .audio-card-seek { flex-basis: 0; }
+  .audio-card-volume:not(.mute-only) { order: 1; flex: 1 1 100%; }
+  .audio-card-seek.audio-card-level { flex: 1; width: auto; }
+}
+.audio-card .note { gap: 10px; margin: 2px 0 0; padding: 10px 0 4px; border-top: 1px solid var(--blue-line); border-radius: 0; background: none; color: inherit; font-size: var(--size-control); font-weight: 500; line-height: 1.35; }
+
+/* Now playing: the card floating over every page while a band recording plays (the X stops it). It is over the song bar
+   on a song opened from a gig, and on a phone one line right on top of the Save bar. */
+.now-playing { position: fixed; z-index: 15; left: 12px; right: 12px; bottom: calc(var(--menu-stays) + var(--player-gap)); box-shadow: var(--shadow-float); }
+@media (min-width: 900px) { .now-playing { left: 50%; right: auto; width: 640px; transform: translateX(-50%); } }
+.has-song-bar ~ .now-playing { bottom: calc(var(--menu-stays) + var(--player-gap) + var(--song-bar-h)); }
+.now-playing.one-line { left: 0; right: 0; bottom: calc(var(--menu-stays) + var(--save-bar-h)); padding: 4px 4px 4px 12px; border-radius: 0; box-shadow: 0 -1px 0 var(--border); }
+/* A smaller circle, still 44px to press. */
+.one-line .audio-card-toggle { position: relative; z-index: 0; border: 0; background: none; }
+.one-line .audio-card-toggle::before { content: ""; position: absolute; z-index: -1; inset: 4px; border: 1.5px solid; border-radius: 50%; background: var(--accent); }
+.one-line .note { margin: 0 8px 0 0; }
+.has-player main.page { padding-bottom: var(--floats-h); }
+body.stage .now-playing { display: none; }
 @media (max-width: 899px) { .tracks-page h1 { font-size: 24px; } }
 /* The button goes under the heading only where it doesn't fit beside it, even with the heading on two lines. */
 .tracks-page > .row { flex-wrap: wrap; }
@@ -1699,7 +1675,6 @@ body.stage .now-playing { display: none; }
   .save-bar { position: fixed; z-index: 12; left: 0; right: 0; bottom: var(--menu-stays); display: grid; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--bg); }
   .save-why { text-align: center; }
   main.page:has(.save-bar) { padding-bottom: calc(var(--floats-h) + 16px); }
-  :has(.save-bar) ~ .now-playing { bottom: calc(var(--menu-stays) + 12px + var(--save-bar-h)); }
 }
 /* Held sideways there is no room for the menu too: Cancel is the way to it. */
 @media (max-width: 899px) and (max-height: 500px) and (orientation: landscape) {
