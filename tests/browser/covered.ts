@@ -88,6 +88,12 @@ export function findCovered(within = "body"): Checked {
     for (const r of boxesOf(el)) {
       for (let y = r.top + 2; y < r.bottom - 1; y += STEP) {
         for (let x = r.left + 2; x < r.right - 1; x += STEP) {
+          // Most points have nothing over them, and asking for only the topmost thing is much quicker.
+          const top = document.elementFromPoint(x, y);
+          if (top && el.contains(top)) {
+            seen = true;
+            continue;
+          }
           const stack = document.elementsFromPoint(x, y);
           const at = stack.findIndex((e) => el.contains(e));
           if (at < 0) continue;
@@ -102,10 +108,16 @@ export function findCovered(within = "body"): Checked {
 
   /** The same, but null as soon as there is a place to scroll to where nothing does. */
   const alwaysOver = (el: Element, counts: (above: Element) => boolean) => {
+    // The same few things are above at most points, and scrolling doesn't change what they draw.
+    const known = new Map<Element, boolean>();
+    const countsOnce = (above: Element) => {
+      if (!known.has(above)) known.set(above, counts(above));
+      return known.get(above)!;
+    };
     let by: Element | "unseen" | null = null;
     for (const place of PLACES) {
       scrollTo(el, place);
-      const now = over(el, counts);
+      const now = over(el, countsOnce);
       if (!now) return null;
       by ??= now;
     }
