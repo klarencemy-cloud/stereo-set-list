@@ -95,10 +95,13 @@ describe("Skeleton", () => {
     expect(skeleton()).toHaveTextContent("shapes");
   });
 
-  it("is hidden from screen readers: its shapes mean nothing read aloud", async () => {
+  it("is hidden from screen readers, which hear that the page is loading instead", async () => {
     render(<Skeleton><i>shapes</i></Skeleton>);
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
     await wait(SKELETON_DELAY_MS);
     expect(skeleton()).toHaveAttribute("aria-hidden", "true");
+    expect(status).toHaveTextContent(/^Loading\.\.\.$/);
   });
 });
 
@@ -109,10 +112,11 @@ describe.each(PAGES)("the $name page while it loads", ({ path, call, answer, sho
     await wait(SKELETON_DELAY_MS);
     expect(skeleton()).toBeInTheDocument();
     expect(skeleton()).toHaveTextContent(/^$/);
-    expect(screen.queryByText(/^Loading/)).toBeNull();
+    expect(screen.getByText("Loading...")).toHaveAttribute("role", "status");
     await server.answer(answer);
     expect(shows()).toBeInTheDocument();
     expect(skeleton()).toBeNull();
+    expect(screen.queryByText("Loading...")).toBeNull();
   });
 
   it("shows why it couldn't load in place of the skeleton", async () => {

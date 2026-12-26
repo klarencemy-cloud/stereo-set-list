@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { welcomeTo } from "../joined";
 import { useOpenHq } from "../me";
+import HqPhoto from "./HqPhoto";
+import { CheckIcon } from "./Icons";
 
 /** Welcomes someone to the HQ they just joined, until they move to another page. */
 export default function JoinedNote() {
@@ -16,6 +18,12 @@ export default function JoinedNote() {
     if (pathname !== openedAt.current) setMoved(true);
   }, [pathname]);
   useEffect(() => setWords(name === null ? "" : `You're in. Welcome to ${name}.`), [name]);
-  if (moved || welcomeTo === null) return null;
-  return <p className="joined-note" role="status">{words}</p>;
+  if (moved || !hq || name === null) return null;
+  return (
+    <div className="joined-note">
+      <HqPhoto hq={hq} shape="round" />
+      <p role="status">{words}</p>
+      <CheckIcon />
+    </div>
+  );
 }

@@ -129,7 +129,7 @@ export default function GigPage() {
     return (
       <main className="page gig-page">
         <div className="page-bar">{backLink}</div>
-        {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <GigSkeleton />}
+        {shown.loadError ? <Note kind="bad">{shown.loadError}</Note> : <GigSkeleton known={peekGig(id)} offline={offline.available} />}
         {question.sheet}
       </main>
     );

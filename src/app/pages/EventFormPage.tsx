@@ -7,7 +7,7 @@ import { isNextDay } from "../calendarItems";
 import type { CalendarState } from "../calendarPlace";
 import { changesOf, endProblem, firstEnd, formOf, inputOf, lastDate, newForm, withStart, type EventForm } from "../eventForm";
 import { formatDateNear, formatDayMonth, formatShortDate, todayISO } from "../formatDate";
-import { changeList, loadFresh, useList, withRow, withRowIfThere } from "../listCache";
+import { changeList, loadFresh, peekList, useList, withRow, withRowIfThere } from "../listCache";
 import { failureOf } from "../noSignal";
 import { colourAs, freeColour } from "../components/CalendarBits";
 import CategoryFields from "../components/CategoryFields";
@@ -113,10 +113,12 @@ function EventFormFor({ id }: {
   );
   const missing = loadError || (categories ? "" : categoriesError);
   if (!form || !categories || missing) {
+    // As the calendar last had it: too old to change, but enough to know its shape.
+    const known = peekList("events")?.find((e) => e.id === id);
     return (
       <main className="page event-page">
         {bar(null)}
-        {!missing && <EventFormSkeleton />}
+        {!missing && <EventFormSkeleton allDay={!!known && formOf(known).allDay} />}
         {missing && (
           <Note
             kind="bad"

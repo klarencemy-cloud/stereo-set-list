@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow } from "./buttons";
-import { button, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, settled } from "./chrome";
+import { button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, settled } from "./chrome";
 import { PERSON, startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
@@ -124,9 +124,7 @@ it.each([
   { what: "Gigs", path: () => "/", row: ".next-gig-actions" },
   { what: "a gig", path: gig, row: ".gig-primary" },
 ])("the buttons of $what are side by side while it loads too, so they don't jump", async ({ path, row }) => {
-  // The band's data never comes.
-  await page.setRequestInterception(true);
-  page.on("request", (request) => void (request.url().includes("/api/hq/") || request.continue()));
+  await holdAnswers(page);
   await open(path());
   await page.waitForSelector(row);
   const tops = await page.$$eval(`${row} > *`, (all) => all.map((one) => one.getBoundingClientRect().top));

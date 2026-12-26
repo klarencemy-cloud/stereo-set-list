@@ -17,6 +17,9 @@ export function GigCover({ src, size, wide = false }: { src: string; size: numbe
   return <PhotoOrLetter photos={[src, band]} name={hq?.name ?? ""} size={size} banner={wide} className={wide ? "gig-cover wide" : "gig-cover"} />;
 }
 
+/** The words on the buttons there are, for a photo that is there or not. */
+export const photoButtons = (hasPhoto: boolean) => (hasPhoto ? ["Change photo", "Remove photo"] : ["Add photo"]);
+
 interface ButtonsProps {
   /** Whether there is a photo to change or remove (otherwise it offers only Add photo). */
   hasPhoto: boolean;
@@ -53,15 +56,16 @@ export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onRea
   }
 
   const disabled = busy || reading;
+  const [pickWords, removeWords] = photoButtons(hasPhoto);
   return (
     <div className="cover-buttons">
       <label className={disabled ? "btn file-btn disabled" : "btn file-btn"}>
-        {hasPhoto ? "Change photo" : "Add photo"}
+        {pickWords}
         <input className="sr-only" type="file" accept="image/*" disabled={disabled} onChange={picked} />
       </label>
       {hasPhoto && (
         <button type="button" className="btn" disabled={disabled} onClick={onRemove}>
-          Remove photo
+          {removeWords}
         </button>
       )}
     </div>

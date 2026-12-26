@@ -18,6 +18,9 @@ import { usePageSend } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
 import Note from "../components/Note";
 
+/** The first day of the month the calendar opens at: that of a date asked for, or the one it was left at. */
+const monthOf = (show: string | undefined, today: string) => (show ? monthStart(show) : calendarPlace.month || monthStart(today));
+
 type Sheet = { asks: "day"; date: string } | { asks: "event" | "delete"; id: string };
 
 export default function CalendarPage() {
@@ -83,7 +86,7 @@ export default function CalendarPage() {
       <Status said={status} />
       {!online && <OfflineNote />}
       <Note kind="bad">{error}</Note>
-      {!items && !error && <CalendarSkeleton />}
+      {!items && !error && <CalendarSkeleton month={monthOf(asked?.show, today)} />}
       {items && categories && (
         <>
           {items.length === 0 && (
@@ -144,7 +147,7 @@ function Views({ days, today, show, onDay, onEvent }: {
 }) {
   const thisMonth = monthStart(today);
   const [view, setView] = useState(calendarPlace.view);
-  const [month, setMonth] = useState(show ? monthStart(show) : calendarPlace.month || thisMonth);
+  const [month, setMonth] = useState(monthOf(show, today));
   const [showPast, setShowPast] = useState(calendarPlace.showPast || (!!show && show < today));
   const before = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);

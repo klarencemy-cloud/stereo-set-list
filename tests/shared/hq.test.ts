@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { can, canRemove, tidyInviteCode } from "../../src/shared/hq";
+import { can, canRemove, hqChoices, tidyInviteCode } from "../../src/shared/hq";
 
 describe("role rules", () => {
   it.each(["rename", "changeCover", "delete", "restore", "makeAdmin"] as const)("%s is for the owner and admins", (a) => {
@@ -8,6 +8,12 @@ describe("role rules", () => {
 
   it.each(["takeAdmin", "handOver"] as const)("%s is for the owner only", (a) => {
     expect([can("owner", a), can("admin", a), can("member", a)]).toEqual([true, false, false]);
+  });
+
+  it("each role gets its own choices for the HQ, and only the owner can't leave", () => {
+    expect(hqChoices("owner")).toEqual(["rename", "handOver", "delete"]);
+    expect(hqChoices("admin")).toEqual(["rename", "leave", "delete"]);
+    expect(hqChoices("member")).toEqual(["leave"]);
   });
 
   it("an admin removes members, only the owner removes an admin, nobody removes the owner", () => {

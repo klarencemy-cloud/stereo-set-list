@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { INVITE_TIME, RESTORE_TIME, ROLE_NAMES, can, canRemove, type HqAction, type HqDetails, type Role } from "../../shared/hq";
+import { INVITE_TIME, RESTORE_TIME, ROLE_NAMES, can, canRemove, hqChoices, type HqChoice, type HqDetails, type Role } from "../../shared/hq";
 import { LIMITS } from "../../shared/types";
 import { ApiError, api } from "../api";
 import ActionSheet from "../components/ActionSheet";
 import { ChoiceButton } from "../components/ChoiceLink";
 import { CoverButtons } from "../components/GigCover";
-import HqPhoto from "../components/HqPhoto";
+import HqPhoto, { PHOTO_HINT } from "../components/HqPhoto";
 import { CopyIcon } from "../components/Icons";
 import { Field, TextButton } from "../components/LoginParts";
 import Outcome from "../components/Outcome";
+import { HqSkeleton } from "../components/Skeleton";
 import { useBoxes } from "../components/useBoxes";
 import { useOnline } from "../components/useOnline";
 import { usePageTitle } from "../components/usePageTitle";
@@ -27,7 +28,7 @@ type Member = HqDetails["members"][number];
 type Invite = NonNullable<HqDetails["invite"]>;
 /** The part of the page an action belongs to: how it went is said there. */
 type Part = "photo" | "invite" | "members" | "hq";
-type Sheet = { asks: "invite" | "rename" | "handOver" | "leave" | "delete" } | { asks: "manage" | "remove"; id: string };
+type Sheet = { asks: "invite" | HqChoice } | { asks: "manage" | "remove"; id: string };
 
 interface Change {
   part: Part;
@@ -56,12 +57,11 @@ function stillAsks(sheet: Sheet, { role, members, invite }: HqDetails): boolean 
   switch (sheet.asks) {
     case "invite":
       return !!workingInvite(invite, Date.now());
-    case "leave":
-      return role !== "owner";
     case "rename":
     case "handOver":
+    case "leave":
     case "delete":
-      return can(role, sheet.asks);
+      return hqChoices(role).includes(sheet.asks);
     default: {
       const member = members.find((m) => m.id === sheet.id);
       return !!member && (sheet.asks === "remove" ? choicesFor(role, member).remove : canManage(role, member));
@@ -357,21 +357,28 @@ export default function HqPage() {
 
   if (!hq) {
     return (
-      <main className="page">
-        <h1>{known?.name ?? "HQ"}</h1>
-        {reading.error ? (
-          <Note kind="bad" action={<button type="button" className="btn" onClick={load}>Try again</button>}>
-            {reading.error}
-          </Note>
+      <main className="page hq-page">
+        {known && !reading.error ? (
+          <HqSkeleton hq={known} />
         ) : (
-          <p className="muted">Loading...</p>
+          <>
+            <h1>{known?.name ?? "HQ"}</h1>
+            <Note kind="bad" action={<button type="button" className="btn" onClick={load}>Try again</button>}>
+              {reading.error}
+            </Note>
+          </>
         )}
       </main>
     );
   }
 
-  const allowed = (action: HqAction) => can(hq.role, action);
   const member = sheet && "id" in sheet ? hq.members.find((m) => m.id === sheet.id) : undefined;
+  const choices: Record<HqChoice, { title: string; line: string; danger?: boolean }> = {
+    rename: { title: "Rename HQ", line: hq.name },
+    handOver: { title: "Hand over", line: "Make another member the owner" },
+    leave: { title: "Leave this HQ", line: "What you added stays with the band", danger: true },
+    delete: { title: "Delete HQ", line: `You can bring it back for ${RESTORE_TIME}`, danger: true },
+  };
   const outcome = (where: Part) => <Outcome sending={page.at(where)} />;
 
   const newInvite = () => {
@@ -443,7 +450,7 @@ export default function HqPage() {
           <h1 ref={heading} tabIndex={-1}>{hq.name}</h1>
           <p className="muted">{hq.members.length === 1 ? "1 member" : `${hq.members.length} members`}</p>
         </div>
-        {allowed("changeCover") && (
+        {can(hq.role, "changeCover") && (
           <div className="hq-photo-buttons">
             <CoverButtons
               hasPhoto={!!hq.cover}
@@ -453,7 +460,7 @@ export default function HqPage() {
               onReading={setReading}
               onError={(problem) => page.refuse("photo", problem)}
             />
-            <small className="muted">Any shape works. The whole photo shows.</small>
+            <small className="muted">{PHOTO_HINT}</small>
           </div>
         )}
       </div>
@@ -492,10 +499,9 @@ export default function HqPage() {
           <section>
             <h2 className="section-label">This HQ</h2>
             <div className="card">
-              {allowed("rename") && <ChoiceButton title="Rename HQ" disabled={sending.busy} line={hq.name} onClick={() => ask("hq", { asks: "rename" })} />}
-              {allowed("handOver") && <ChoiceButton title="Hand over" disabled={sending.busy} line="Make another member the owner" onClick={() => ask("hq", { asks: "handOver" })} />}
-              {hq.role !== "owner" && <ChoiceButton danger title="Leave this HQ" disabled={sending.busy} line="What you added stays with the band" onClick={() => ask("hq", { asks: "leave" })} />}
-              {allowed("delete") && <ChoiceButton danger title="Delete HQ" disabled={sending.busy} line={`You can bring it back for ${RESTORE_TIME}`} onClick={() => ask("hq", { asks: "delete" })} />}
+              {hqChoices(hq.role).map((asks) => (
+                <ChoiceButton key={asks} {...choices[asks]} disabled={sending.busy} onClick={() => ask("hq", { asks })} />
+              ))}
               {outcome("hq")}
             </div>
           </section>

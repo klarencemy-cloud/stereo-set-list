@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { button, openRehearsal, openStageTools, openToday } from "./chrome";
 import { app, badButtons, bandmateSaved, barStays, changeFloorSheet, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
-import { INVITE_CODE, PERSON, UNBROKEN_NAME } from "./server";
+import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME } from "./server";
 
 /** Every page and sheet on one screen size. Each size has a file of its own (nothingCovered.*.test.ts), so they run at the same time. */
 export const nothingLiesOver = ({ screen, width, height }: { screen: string; width: number; height: number }) =>
@@ -58,6 +58,9 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         return document.querySelector(".access-bar")!.getBoundingClientRect().top;
       });
       expect(top).toBe(await barStays());
+      // What the keyboard moves to keeps clear of the whole bar.
+      const [height, room] = await page.$eval(".access-bar", (bar) => [bar.getBoundingClientRect().height, parseFloat(getComputedStyle(bar).getPropertyValue("--under-topbar-h"))]);
+      expect(room).toBeGreaterThanOrEqual(height);
 
       // Not on stage: there it waits until stage closes.
       const shown = () => page.$eval(".access-bar", (bar) => getComputedStyle(bar).display !== "none");
@@ -67,6 +70,16 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await page.keyboard.press("Escape");
       await page.waitForSelector("body:not(.stage)");
       expect(await shown()).toBe(true);
+    });
+
+    it("Gigs, with the welcome after joining", async () => {
+      await page.evaluateOnNewDocument((id) => sessionStorage.setItem("stereo-set:welcome", id), HQ_ID);
+      await open("/");
+      await page.waitForSelector(".next-gig");
+      const { checked, problems } = await look();
+      expect(problems).toEqual([]);
+      expect(checked).toContain(`You're in. Welcome to ${PERSON.hqs[0].name}.`.slice(0, 60));
+      expect(await sideways()).toBe(0);
     });
 
     it("stage's lines, with Notes on", async () => {
