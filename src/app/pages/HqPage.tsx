@@ -88,7 +88,7 @@ function useNowUntil(ends: string | undefined): number {
   return now;
 }
 
-function InviteCard({ invite, now, sending, onSend, onNew, onCancel, children }: {
+function InviteBlock({ invite, now, sending, onSend, onNew, onCancel, children }: {
   invite: Invite | null;
   now: number;
   sending: Sending;
@@ -102,13 +102,13 @@ function InviteCard({ invite, now, sending, onSend, onNew, onCancel, children }:
 
   if (!invite) {
     return (
-      <div className="card">
+      <>
         <p>An invite is a link and a code that work for {INVITE_TIME}.</p>
-        <button type="button" className="btn primary" disabled={sending.busy} onClick={onNew}>
+        <button type="button" className="btn primary big" disabled={sending.busy} onClick={onNew}>
           Create an invite
         </button>
         {children}
-      </div>
+      </>
     );
   }
 
@@ -134,15 +134,15 @@ function InviteCard({ invite, now, sending, onSend, onNew, onCancel, children }:
     });
   };
   return (
-    <div className="card">
+    <>
       <p>Send the link or the code. Anyone who has it can join until {formatSoon(invite.expiresAt, now)}.</p>
-      <p className="invite-link" ref={link}>{address}</p>
-      <p className="invite-code" ref={code}>{invite.code}</p>
-      <div className="actions">
+      <div className="invite-copy">
+        <p className="invite-link" ref={link}>{address}</p>
         <button type="button" className="btn primary" disabled={sending.busy} onClick={() => copy("link")}>
           <CopyIcon size={18} />
           Copy link
         </button>
+        <p className="invite-code" ref={code}>{invite.code}</p>
         <button type="button" className="btn" disabled={sending.busy} onClick={() => copy("code")}>
           Copy code
         </button>
@@ -152,7 +152,7 @@ function InviteCard({ invite, now, sending, onSend, onNew, onCancel, children }:
         <TextButton disabled={sending.busy} onClick={onNew}>New invite</TextButton>
         <TextButton disabled={sending.busy} onClick={onCancel}>Cancel invite</TextButton>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -447,45 +447,47 @@ export default function HqPage() {
   return (
     <main className="page hq-page">
       <OfflineNote />
-      <HqPhoto hq={hq} shape="banner" src={photo?.url} />
-      <div className="hq-head">
-        <div>
-          <h1 ref={heading} tabIndex={-1}>{hq.name}</h1>
-          <p className="muted">{hq.members.length === 1 ? "1 member" : `${hq.members.length} members`}</p>
-        </div>
-        {can(hq.role, "changeCover") && (
-          <div className="hq-photo-buttons">
-            <CoverButtons
-              hasPhoto={!!hq.cover}
-              busy={sending.busy}
-              onPicked={(blob) => void setCover(blob)}
-              onRemove={() => void setCover(null)}
-              onReading={setReading}
-              onError={(problem) => page.refuse("photo", problem)}
-            />
-            <small className="muted">{PHOTO_HINT}</small>
-          </div>
-        )}
-      </div>
-      {outcome("photo")}
       <div className="hq-columns">
-        <section>
-          <h2 className="section-label">Invite the band</h2>
-          <InviteCard
-            invite={invite}
-            now={now}
-            sending={sending}
-            onSend={(what) => send("invite", what)}
-            onNew={() => (invite ? ask("invite", { asks: "invite" }) : newInvite())}
-            onCancel={cancelInvite}
-          >
-            {outcome("invite")}
-          </InviteCard>
-        </section>
+        <div>
+          <HqPhoto hq={hq} shape="banner" src={photo?.url} />
+          <div className="hq-head">
+            <div>
+              <h1 ref={heading} tabIndex={-1}>{hq.name}</h1>
+              <p className="muted">{hq.members.length === 1 ? "1 member" : `${hq.members.length} members`}</p>
+            </div>
+            {can(hq.role, "changeCover") && (
+              <div className="hq-photo-buttons">
+                <CoverButtons
+                  hasPhoto={!!hq.cover}
+                  busy={sending.busy}
+                  onPicked={(blob) => void setCover(blob)}
+                  onRemove={() => void setCover(null)}
+                  onReading={setReading}
+                  onError={(problem) => page.refuse("photo", problem)}
+                />
+                <small className="muted">{PHOTO_HINT}</small>
+              </div>
+            )}
+          </div>
+          {outcome("photo")}
+          <section className="invite deep">
+            <h2>Invite the band</h2>
+            <InviteBlock
+              invite={invite}
+              now={now}
+              sending={sending}
+              onSend={(what) => send("invite", what)}
+              onNew={() => (invite ? ask("invite", { asks: "invite" }) : newInvite())}
+              onCancel={cancelInvite}
+            >
+              {outcome("invite")}
+            </InviteBlock>
+          </section>
+        </div>
         <div>
           <section>
-            <h2 className="section-label">Members</h2>
-            <div className="card">
+            <h2>Members</h2>
+            <div className="list">
               {hq.members.map((m) => (
                 <div key={m.id} className="choice member">
                   <Person member={m} />
@@ -496,17 +498,17 @@ export default function HqPage() {
                   )}
                 </div>
               ))}
-              {outcome("members")}
             </div>
+            {outcome("members")}
           </section>
           <section>
-            <h2 className="section-label">This HQ</h2>
-            <div className="card">
+            <h2>This HQ</h2>
+            <div className="list">
               {hqChoices(hq.role).map((asks) => (
                 <ChoiceButton key={asks} {...choices[asks]} disabled={sending.busy} onClick={() => ask("hq", { asks })} />
               ))}
-              {outcome("hq")}
             </div>
+            {outcome("hq")}
           </section>
         </div>
       </div>

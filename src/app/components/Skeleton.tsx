@@ -487,79 +487,78 @@ export function SongFormSkeleton() {
 /** An HQ's own page: its photo and name are known, and what this person's role shows there. */
 export function HqSkeleton({ hq }: { hq: HqSummary }) {
   return (
-    <>
-      <HqPhoto hq={hq} shape="banner" />
-      <div className="hq-head">
-        <div>
-          <h1>{hq.name}</h1>
-          <Shapes>
-            <p><Words w={90} /></p>
-          </Shapes>
+    <div className="hq-columns">
+      <div>
+        <HqPhoto hq={hq} shape="banner" />
+        <div className="hq-head">
+          <div>
+            <h1>{hq.name}</h1>
+            <Shapes>
+              <p><Words w={90} /></p>
+            </Shapes>
+          </div>
+          {can(hq.role, "changeCover") && (
+            <Shapes className="hq-photo-buttons">
+              <div className="cover-buttons">
+                {photoButtons(!!hq.cover).map((words) => (
+                  <Bone key={words} className="btn" like={words} />
+                ))}
+              </div>
+              <small><Bone className="words" like={PHOTO_HINT} /></small>
+            </Shapes>
+          )}
         </div>
-        {can(hq.role, "changeCover") && (
-          <Shapes className="hq-photo-buttons">
-            <div className="cover-buttons">
-              {photoButtons(!!hq.cover).map((words) => (
-                <Bone key={words} className="btn" like={words} />
-              ))}
-            </div>
-            <small><Bone className="words" like={PHOTO_HINT} /></small>
-          </Shapes>
-        )}
-      </div>
-      <Skeleton className="hq-columns">
-        <section>
-          <h2 className="section-label"><Words w={130} /></h2>
-          <div className="card">
-            <p>
-              <Words w="95%" />
-              <Words w="60%" />
-            </p>
+        <Skeleton className="invite deep">
+          <h2><Words w={150} /></h2>
+          {/* On one line where the words would be. */}
+          <p>
+            <Words w={320} /> <Words w={240} />
+          </p>
+          <div className="invite-copy">
             <p className="invite-link"><Words w="90%" /></p>
-            <p className="invite-code"><Words w={170} /></p>
-            <div className="actions">
-              <Bone w="calc(50% - 6px)" h={44} />
-              <Bone w="calc(50% - 6px)" h={44} />
-            </div>
-            <div className="invite-other">
-              <Bone w={86} h={44} />
-              <Bone w={100} h={44} />
-            </div>
+            <Bone className="btn" />
+            <p className="invite-code"><span><Words w={190} /></span></p>
+            <Bone className="btn" />
+          </div>
+          <div className="invite-other">
+            <Bone w={86} h={44} />
+            <Bone w={100} h={44} />
+          </div>
+        </Skeleton>
+      </div>
+      <Shapes>
+        <section>
+          <h2><Words w={84} /></h2>
+          <div className="list">
+            {TITLES.slice(0, 5).map((w, i) => (
+              <div key={w} className="choice member">
+                <Bone w={46} h={46} className="choice-icon" />
+                <span className="choice-text">
+                  <b><Words w={w} /></b>
+                  <small><Words w={56} /></small>
+                </span>
+                {/* The owner comes first, and most of the others are members. */}
+                {can(hq.role, "makeAdmin") && i > 0 && <Bone className="btn" like="Manage" />}
+              </div>
+            ))}
           </div>
         </section>
-        <div>
-          <section>
-            <h2 className="section-label"><Words w={84} /></h2>
-            <div className="card">
-              {TITLES.slice(0, 5).map((w, i) => (
-                <div key={w} className="choice member">
-                  <Bone w={36} h={36} className="choice-icon" />
-                  <span className="choice-text">
-                    <b><Words w={w} /></b>
-                    <small><Words w={56} /></small>
-                  </span>
-                  {/* The owner comes first, and most of the others are members. */}
-                  {can(hq.role, "makeAdmin") && i > 0 && <Bone className="btn" like="Manage" />}
-                </div>
-              ))}
-            </div>
-          </section>
-          <section>
-            <h2 className="section-label"><Words w={76} /></h2>
-            <div className="card">
-              {hqChoices(hq.role).map((choice, i) => (
-                <div key={choice} className="choice">
-                  <span className="choice-text">
-                    <b className="block"><Words w={TITLES[i]} /></b>
-                    <small><Words w="70%" /></small>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      </Skeleton>
-    </>
+        <section>
+          <h2><Words w={76} /></h2>
+          <div className="list">
+            {hqChoices(hq.role).map((choice, i) => (
+              <div key={choice} className="choice">
+                <span className="choice-text">
+                  <b className="block"><Words w={TITLES[i]} /></b>
+                  <small>{choice === "rename" ? <span className="bone known-words">{hq.name}</span> : <Words w="70%" />}</small>
+                </span>
+                <Chevron />
+              </div>
+            ))}
+          </div>
+        </section>
+      </Shapes>
+    </div>
   );
 }
 

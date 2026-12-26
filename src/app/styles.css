@@ -45,14 +45,18 @@
   --accent-ink: #0f6a82;
   --key-bg: #def3f9;
   --chord-bg: #e9e9e9;
-  --error: #b00020;
+  --light-error: #b00020;
+  --error: var(--light-error);
   --error-hover: #8f001a;
   --error-text: #ffffff;
   /* In tune. */
-  --good: #137a35;
+  --light-good: #137a35;
+  --good: var(--light-good);
   /* Behind a note about what went wrong or well. */
-  --note-bad: #fdecee;
-  --note-good: #e6f4ea;
+  --light-note-bad: #fdecee;
+  --light-note-good: #e6f4ea;
+  --note-bad: var(--light-note-bad);
+  --note-good: var(--light-note-good);
   /* The chosen side of a switch, which is in --raised. */
   --chosen: #ffffff;
   --shadow-chosen: 0 1px 3px rgba(0, 0, 0, 0.2);
@@ -64,7 +68,7 @@
   --backdrop: rgba(6, 18, 24, 0.55);
   --shadow-float: 0 12px 30px rgba(0, 0, 0, 0.35);
   --font: Rubik, "Segoe UI", sans-serif;
-  /* An invite's code, where it is shown and where it is typed. */
+  /* An invite's code, where it is typed. */
   --font-code: ui-monospace, Consolas, monospace;
   /* The device's own letters, for what Stage's PDF shows too: its pictures are made without the site's font. */
   --device-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -230,9 +234,11 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .hq-banner::before { content: ""; position: absolute; inset: -30px; z-index: -1; background: inherit; background-size: cover; filter: blur(18px) brightness(.7); }
 .hq-banner::after { content: ""; position: absolute; inset: 0; background: inherit; background-size: contain; background-repeat: no-repeat; background-color: transparent; }
 .hq-banner { display: flex; align-items: center; justify-content: center; background-color: var(--raised); background-position: center; background-size: cover; }
-.hq-banner > img, .hq-banner:has(> .hq-tile)::before { display: none; }
-.hq-banner > .hq-tile { z-index: 1; border-radius: var(--radius-medium); }
-.box-page .hq-banner { margin: 12px 0; border-radius: var(--radius-card); }
+.hq-banner > img, .hq-banner:has(> .hq-tile)::before, .hq-banner:has(> .hq-tile)::after { display: none; }
+/* A photo that is still on its way would be drawn beside the letter, piece by piece. */
+.hq-banner:has(> .hq-tile) { background-size: 0; }
+.hq-banner > .hq-tile { border-radius: var(--letter-corners, var(--radius-medium)); }
+.box-page .hq-banner { height: 140px; margin: 12px 0; border-radius: var(--radius-card); }
 
 /* A row that leads somewhere, or picks an HQ (ChoiceLink, the switcher). */
 .choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
@@ -250,27 +256,13 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 /* The first is the main thing to do. */
 .choice-cards .choice:first-child .choice-icon { background: var(--brand-yellow); color: var(--accent-text); }
 
-/* The HQ page and Account: cards of rows under small headings. */
 .hq-page, .account-page { overflow-wrap: anywhere; }
 .hq-page h1, .account-page h1 { margin: 0; }
-.hq-page h1:focus { outline: none; }
-.hq-page .card, .account-page .card { padding: 4px 14px; }
-.hq-page .section-label, .account-page .section-label { margin: 20px 0 8px; }
-.hq-page .card > .choice + .choice, .account-page .card > .choice-text + .choice { border-top: 1px solid var(--border); }
+/* Account: cards of rows under small headings. */
+.account-page .card { padding: 4px 14px; }
+.account-page .section-label { margin: 20px 0 8px; }
+.account-page .card > .choice-text + .choice { border-top: 1px solid var(--border); }
 .choice.danger, .danger > .text-button { color: var(--error); }
-.choice.danger .choice-text b { font-weight: 500; }
-.member { cursor: default; }
-.member .btn { flex: none; }
-.hq-page .hq-banner { margin: 8px 0 14px; border-radius: var(--radius-card); }
-.hq-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
-.hq-head > div { min-width: 0; }
-.hq-head p { margin: 2px 0 0; }
-.hq-photo-buttons small { display: block; margin-top: 6px; }
-.invite-link { padding: 12px; border-radius: var(--radius-ctl); background: var(--raised); font-size: var(--size-small); user-select: all; }
-.invite-code { margin: 14px 0; font: 700 28px/1.2 var(--font-code); letter-spacing: 0.06em; text-align: center; user-select: all; }
-.invite-other { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 6px; }
-.hq-columns .card > .btn { width: 100%; margin-bottom: 10px; }
-.hq-columns .actions .btn { flex: 1 1 130px; }
 .account-page > .card { margin-top: 16px; padding-block: 2px 14px; }
 .account-page > .text-button { margin-top: 16px; }
 .account-page > .danger { display: block; }
@@ -299,11 +291,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 }
 .account-email { padding: 12px 0; }
 .account-email b, .account-email span { display: block; }
-@media (min-width: 900px) {
-  .page.hq-page { max-width: 960px; }
-  .hq-columns { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0 24px; }
-  .hq-columns > * { min-width: 0; }
-}
 
 /* The bars over a page, each with room of its own above it: access was lost while it is open (AccessBar), which stays in
    sight as the page scrolls, and someone just joined (JoinedNote), which doesn't. */
@@ -495,7 +482,15 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 }
 
 /* What lies on the band's blue, which is the same in light and dark. */
-.deep { color-scheme: light; background: var(--brand-blue); color: var(--accent-text); }
+.deep {
+  --error: var(--light-error);
+  --good: var(--light-good);
+  --note-bad: var(--light-note-bad);
+  --note-good: var(--light-note-good);
+  color-scheme: light;
+  background: var(--brand-blue);
+  color: var(--accent-text);
+}
 .deep .btn:not(.primary) { background: var(--on-blue); border-color: transparent; color: inherit; }
 .deep .btn.primary, .deep .audio-card-toggle { border-width: 1.5px; border-color: var(--accent-text); }
 .deep .icon-btn { color: inherit; }
@@ -551,8 +546,14 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 button.list-row:not(:disabled) { cursor: pointer; }
 .list-row > .icon { flex: none; color: var(--muted); }
 /* The card cuts off what reaches past it. */
-.list :is(a, button).list-row:focus-visible { outline-offset: -3px; }
-@media (hover: hover) { :is(a, button:not(:disabled)).list-row:hover { background: var(--raised); } }
+.list :is(a, button):is(.list-row, .choice):focus-visible { outline-offset: -3px; }
+@media (hover: hover) { :is(a, button:not(:disabled)):is(.list-row, .list > .choice):hover { background: var(--raised); } }
+/* A choice as a row of a list. */
+.list > .choice { padding: 10px 14px; }
+.list > .choice > .icon { color: var(--muted); }
+.list > .choice b { font-weight: 500; }
+.list > .choice small { font-size: var(--size-small); }
+.list > .choice.danger small { color: inherit; }
 
 /* One line that says how something went, or something to know (Note). */
 .note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-medium); background: var(--raised); font-weight: 400; }
@@ -561,6 +562,56 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .note.bad { background: var(--note-bad); color: var(--error); }
 .note.bad .btn { color: var(--text); }
 .note.good { background: var(--note-good); color: var(--good); }
+
+/* An HQ's own page: the photo, the name and the invite, then who is in it and what can be done with it. Beside each other
+   on a computer. */
+main.hq-page { padding-top: 16px; }
+.hq-page h1:focus { outline: none; }
+.hq-page .hq-banner { --letter: 92px; --letter-corners: 50%; height: 184px; border-radius: var(--radius-card); }
+.hq-head { display: grid; gap: 10px; margin-top: 12px; }
+.hq-head > div { min-width: 0; }
+.hq-head p { margin: 2px 0 0; }
+.hq-photo-buttons small { display: block; margin-top: 4px; font-size: var(--size-small); }
+.hq-columns h2 { margin: 24px 0 10px; }
+.hq-columns .list { margin: 0; }
+.member { cursor: default; }
+.member .btn { flex: none; min-width: 88px; }
+.member .choice-icon { width: 46px; height: 46px; font-weight: 600; }
+.invite { --apart: 12px; margin-top: 20px; padding: 16px; border-radius: var(--radius-card); }
+.invite h2 { margin: 0; }
+.invite > p, .invite > .btn, .invite .note { margin: var(--apart) 0 0; }
+.invite > .btn { width: 100%; }
+/* The two buttons are beside each other under both, or each beside what it copies. They stay in the order they are read in. */
+.invite-copy { display: grid; grid-template: "link link" "code code" "copy-link copy-code" / 1fr 1fr; gap: 10px; margin-top: var(--apart); }
+.invite-copy p { min-width: 0; margin: 0; user-select: all; }
+.invite-copy .btn { min-width: 0; padding-inline: 12px; }
+.invite-link { grid-area: link; }
+.invite-link + .btn { grid-area: copy-link; }
+.invite-code { grid-area: code; }
+.invite-code + .btn { grid-area: copy-code; }
+.invite-link { padding: 11px 12px; border-radius: var(--radius-ctl); background: var(--on-blue); font-size: var(--size-small); line-height: 1.4; }
+.invite-code { font-size: 34px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.2; text-align: center; }
+.invite-other { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 28px; margin: var(--apart) 0 -8px; padding-top: 4px; border-top: 1px solid var(--on-blue); }
+.invite-other .text-button { padding: 0 4px; color: inherit; text-decoration: underline var(--blue-line); text-underline-offset: 4px; }
+@media (hover: hover) { .invite-other .text-button:not(:disabled):hover { text-decoration-color: currentColor; } }
+@media (min-width: 900px) {
+  main.hq-page { max-width: 1240px; padding: 24px 28px 56px; }
+  .hq-columns { display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 36px; }
+  .hq-columns > * { min-width: 0; }
+  .hq-columns > :last-child > :first-child h2 { margin-top: 0; }
+  .hq-page .hq-banner { --letter: 132px; height: 300px; }
+  .hq-head { display: flex; flex-wrap: wrap; align-items: start; gap: 12px 20px; margin-top: 16px; }
+  .hq-head > :first-child { flex: 1 1 260px; }
+  .hq-head h1 { font-size: 36px; }
+  .invite { --apart: 14px; padding: 22px 24px; }
+  .invite > .btn { width: auto; padding-inline: 32px; }
+  .invite-copy { grid-template: "link copy-link" "code copy-code" / 1fr 148px; gap: 10px 12px; }
+  .invite-copy p { display: flex; align-items: center; min-height: 56px; padding: 12px 16px; border-radius: var(--radius-medium); background: var(--on-blue); }
+  .invite-copy .btn { height: auto; border-radius: 28px; }
+  .invite-link { font-size: var(--size-control); }
+  .invite-code { font-size: 30px; }
+  .invite-other { justify-content: flex-start; }
+}
 @media (min-width: 900px) { .note > .icon { align-self: center; margin-top: 0; } }
 
 /* The logo's broken ring (Ring). What it is in says how big: --ring. */
@@ -2037,12 +2088,16 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 /* :where() lets a real element's class (gig-cover, track-play) keep its own corners. */
 :where(.skeleton .bone) { border-radius: var(--radius-small); }
 .skeleton .words { display: inline-block; height: .9em; vertical-align: -.1em; }
+/* Words that are known, and can take more than one line. */
+.skeleton .known-words { display: inline; color: transparent; white-space: normal; }
 /* As wide as the icon in it, which is drawn narrower. */
 .bone-icon { flex: none; display: flex; justify-content: center; width: 20px; }
 .skeleton .form-tabs { justify-items: center; align-items: center; box-sizing: content-box; }
 .skeleton .tool-row { overflow: hidden; }
-/* These two have the shapes' own grey. */
-.skeleton :is(.song-bar, .invite-link) .bone { background: var(--border); }
+/* These have the shapes' own grey, or the brand blue. */
+.skeleton .song-bar .bone { background: var(--border); }
+.skeleton.deep .bone { background: var(--on-blue); }
+.skeleton.deep .words { background: var(--blue-line); }
 .skeleton .tool-scroll::after { content: none; }
 /* As the fieldset it stands in for does, it keeps the room under its last box to itself. */
 .skeleton .reference-videos-editor { display: flow-root; }

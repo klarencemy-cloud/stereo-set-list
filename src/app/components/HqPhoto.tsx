@@ -15,8 +15,8 @@ type Props = {
 } & (
   /** `size`: pixels of the sides. A --photo set in the stylesheet wins over it. */
   | { banner?: false; size: number }
-  /** As wide as its place, showing the whole photo over its own blurred copy. `size`: pixels of its height, or none
-   *  where the stylesheet sizes it. */
+  /** As wide as its place, showing the whole photo over its own blurred copy, and the letter until it is there. `size`:
+   *  pixels of its height, or none where the stylesheet sizes it. */
   | { banner: true; size?: number }
 );
 
@@ -26,18 +26,30 @@ export function PhotoOrLetter(props: Props) {
   const [failed, setFailed] = useState<string[]>([]);
   const [loaded, setLoaded] = useState("");
   const photo = photos.find((src) => src && !failed.includes(src));
+  const isLoaded = !!photo && loaded === photo;
   const letter = (side: string) => (
     <span className="hq-tile" style={{ width: side, height: side, fontSize: `calc(${side} * 0.44)` }} aria-hidden="true">
       {firstLetter(name)}
     </span>
   );
   // In a banner it isn't drawn: a CSS background doesn't tell when it can't load, and an image does.
-  const image = photo && <img key={photo} src={photo} alt="" onLoad={() => setLoaded(photo)} onError={() => setFailed((before) => [...before, photo])} />;
+  const image = photo && (
+    <img
+      key={photo}
+      // One the browser still has is there at once: without this the letter would flash before it.
+      ref={(img) => { if (img?.complete && img.naturalWidth) setLoaded(photo); }}
+      src={photo}
+      alt=""
+      onLoad={() => setLoaded(photo)}
+      onError={() => setFailed((before) => [...before, photo])}
+    />
+  );
   if (props.banner) {
     const background = photo ? { backgroundImage: `url("${photo}")` } : undefined;
     return (
-      <span className={`hq-banner ${className}`} style={{ height: props.size, ...background }} data-loaded={(photo && loaded === photo) || undefined}>
-        {image || letter("64px")}
+      <span className={`hq-banner ${className}`} style={{ height: props.size, ...background }} data-loaded={isLoaded || undefined}>
+        {image}
+        {!isLoaded && letter("var(--letter, 64px)")}
       </span>
     );
   }
@@ -52,7 +64,7 @@ export function PhotoOrLetter(props: Props) {
 /** An HQ's photo, or its first letter: the open HQ's when `hq` has no id. `src` is shown in place of its cover. */
 export default function HqPhoto({ hq, shape, src }: { hq: { id?: string; name: string; cover: string }; shape: "round" | "banner"; src?: string }) {
   const stored = hq.cover && (hq.id ? hqCoverUrl(hq.id, hq.cover) : coverUrl(hq.cover));
-  const look = shape === "banner" ? ({ size: 140, banner: true } as const) : { size: 36, className: "round" };
+  const look = shape === "banner" ? ({ banner: true } as const) : { size: 36, className: "round" };
   return <PhotoOrLetter photos={[src ?? stored]} name={hq.name} {...look} />;
 }
 

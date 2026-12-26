@@ -114,8 +114,8 @@ const SONG_PARTS = [".back-link", "h1", ".song-info", ".song-info > *", ".tool-r
 const WORDS = ".sheet-line:nth-child(-n + 7)";
 const BAR_PARTS = [".song-bar", ".song-bar > *", ".bar-middle > *"];
 const CALENDAR_PARTS = ["h1", ".cal-switch", ".cal-nav", ".cal-weeks", ".cal-day", ".cal-legend"];
-const HQ_PARTS = ["h1", ".hq-banner", ".hq-head", "h2", ".hq-columns .card", ".member", "section:last-child .choice"];
-const INVITE_PARTS = [".invite-link", ".invite-code", ".hq-columns .actions > *", ".invite-other"];
+const HQ_PARTS = ["h1", ".hq-banner", ".hq-head", "h2", ".invite", ".hq-columns .list", ".member", "section:last-child .choice"];
+const INVITE_PARTS = [".invite-copy > *", ".invite-other"];
 const PHOTO_PARTS = [".hq-photo-buttons", ".hq-photo-buttons .btn", ".hq-photo-buttons small", ".member .btn"];
 
 const LEGEND: Known = { jump: /^\.cal-legend 1: height/, why: "how many categories there are isn't known", on: "a phone" };
@@ -278,7 +278,7 @@ const PAGES: Case[] = [
     role: "owner",
     hq: { cover: "wide" },
     parts: [...HQ_PARTS, ...INVITE_PARTS, ...PHOTO_PARTS],
-    known: [howMany(".member", "members"), howMany(".member .btn", "members"), { jump: /^(h2 3|\.hq-columns \.card 3|section:last-child \.choice \d): top|^\.hq-columns \.card 2: height/, why: "how many members there are isn't known" }],
+    known: [howMany(".member", "members"), howMany(".member .btn", "members"), { jump: /^(h2 3|\.hq-columns \.list 2|section:last-child \.choice \d): top|^\.hq-columns \.list 1: height/, why: "how many members there are isn't known" }],
   },
   {
     what: "an HQ without an invite",
@@ -286,8 +286,8 @@ const PAGES: Case[] = [
     hq: { invite: null },
     parts: HQ_PARTS,
     known: [
-      { jump: /^\.hq-columns \.card 1: height/, why: "whether an invite still works isn't known" },
-      { jump: /^(h2 [23]|\.hq-columns \.card [23]|\.member \d|section:last-child \.choice \d): top/, why: "the same, for what is under it", on: "a phone" },
+      { jump: /^\.invite 1: height/, why: "whether an invite still works isn't known" },
+      { jump: /^(h2 [23]|\.hq-columns \.list [12]|\.member \d|section:last-child \.choice \d): top/, why: "the same, for what is under it", on: "a phone" },
     ],
   },
   { what: "an invite", path: `/join/${INVITE_CODE}`, parts: [".scene", "h1", ".invited-by", ".actions"] },

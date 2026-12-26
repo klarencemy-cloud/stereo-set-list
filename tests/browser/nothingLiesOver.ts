@@ -518,7 +518,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       app.answerHq(now);
       await page.evaluateOnNewDocument((kept) => localStorage.setItem("stereo-set:me", kept), JSON.stringify(me));
       await open(path);
-      await page.waitForSelector("main .card");
+      await page.waitForSelector("main :is(.card, .member)");
       const inside = opens ? ".action-sheet" : "main";
       await opens?.();
       await page.waitForSelector(inside);
