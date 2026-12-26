@@ -35,7 +35,8 @@ import { clearLists, refreshList } from "../../src/app/listCache";
 import { clearSongCache, rememberGig } from "../../src/app/songCache";
 import { memoryMe, setPerson } from "../../src/app/me";
 import type { Gig } from "../../src/shared/types";
-import { answer, asked, escape, pressBeside } from "./question";
+import { later } from "./later";
+import { answer, asked, waysToSayNo } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const shrink = shrinkPhoto as unknown as ReturnType<typeof vi.fn>;
@@ -415,14 +416,14 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
       rememberGig(gig as Gig);
       const now = Date.now();
       vi.spyOn(Date, "now").mockReturnValue(now + CACHE_TTL_MS + 1);
-      let arrive = () => {};
-      mocked.getGig.mockReturnValue(new Promise((resolve) => (arrive = () => resolve(theirGig))));
+      const { promise, answer: arrive } = later();
+      mocked.getGig.mockReturnValue(promise);
       await refreshList("songs");
       mocked.uploadCover.mockRejectedValueOnce(noSignal());
       await openGig();
       pickPhoto("Add photo");
       await screen.findByRole("button", { name: "Try again" });
-      await act(async () => arrive());
+      await arrive(theirGig);
     },
   };
   afterEach(() => void vi.restoreAllMocks());
@@ -433,7 +434,7 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
     mocked.updateGig.mockClear();
     mocked.uploadCover.mockClear();
 
-    for (const no of [() => answer("Cancel"), escape, pressBeside]) {
+    for (const no of waysToSayNo("Cancel")) {
       tryAgain();
       expect(asked()).toBe("The cover photo has changed since you chose yours. Replace it?Replace photoCancel");
       await no();

@@ -246,6 +246,13 @@ function ManageSheet({ member, role, sending, onRole, onRemove, onClose }: {
     <ActionSheet
       title={member.name}
       heading={<h2 className="choice"><Person member={member} /></h2>}
+      text={
+        makeAdmin
+          ? "Admins can rename and delete the HQ, change its cover photo, remove members and add other admins."
+          : takeAdmin
+            ? `If you take admin away, ${member.name} stays in the HQ as a member.`
+            : undefined
+      }
       sending={sending}
       action={action}
       more={
@@ -256,10 +263,7 @@ function ManageSheet({ member, role, sending, onRole, onRemove, onClose }: {
         )
       }
       onClose={onClose}
-    >
-      {makeAdmin && <p>Admins can rename and delete the HQ, change its cover photo, remove members and add other admins.</p>}
-      {takeAdmin && <p>If you take admin away, {member.name} stays in the HQ as a member.</p>}
-    </ActionSheet>
+    />
   );
 }
 

@@ -5,7 +5,7 @@ import SongMetronome from "../../src/app/components/SongMetronome";
 import { useQuestion } from "../../src/app/components/useQuestion";
 import { METRONOME_KEY } from "../../src/app/components/Metronome";
 import type { Song } from "../../src/shared/types";
-import { answer, asked, escape, pressBeside } from "./question";
+import { answer, asked, waysToSayNo } from "./question";
 
 const song: Song = {
   id: "s1", title: "Song", artist: "Band", sourceUrl: null, originalKey: "C", bandKey: "C", capo: 0, content: "",
@@ -169,7 +169,7 @@ describe("SongMetronome", () => {
       if (first) fireEvent.click(screen.getByRole("button", { name: "Faster" }));
       rerender(panel({ ...song, ...theirs, updatedAt: "y" }));
       if (!first) fireEvent.click(screen.getByRole("button", { name: "Start" }));
-      for (const no of [() => answer("Cancel"), escape, pressBeside]) {
+      for (const no of waysToSayNo("Cancel")) {
         fireEvent.click(save()!);
         expect(asked()).toBe("The song's tempo has changed since you chose yours. Replace it?Replace tempoCancel");
         await no();

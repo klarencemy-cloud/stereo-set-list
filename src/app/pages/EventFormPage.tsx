@@ -135,7 +135,6 @@ function EventFormFor({ id }: {
             {missing}
           </Note>
         )}
-        {question.sheet}
       </main>
     );
   }

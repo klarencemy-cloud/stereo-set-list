@@ -66,6 +66,7 @@ function DeleteAccountSheet({ owned, sending, onDelete, onClose }: { owned: Owne
   return (
     <ActionSheet
       title="Delete your account?"
+      text="You leave every HQ. What you added stays with each band."
       sending={sending}
       action={owned.length ? undefined : { label: "Delete account", danger: true, onSend: onDelete }}
       more={owned.map((hq, i) => (
@@ -81,7 +82,6 @@ function DeleteAccountSheet({ owned, sending, onDelete, onClose }: { owned: Owne
       ))}
       onClose={onClose}
     >
-      <p>You leave every HQ. What you added stays with each band.</p>
       {owned.length > 0 && (
         <Note>
           You own{" "}

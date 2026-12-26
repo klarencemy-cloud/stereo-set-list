@@ -4,10 +4,13 @@ import { usePanelFocus } from "./usePanelFocus";
 
 interface Props {
   title: string;
-  /** For a sheet that asks something: drawn in place of the title and its X. It must show the title too, and the sheet needs a button that means no. */
+  /**
+   * For a sheet that asks something: drawn in place of the title and its X. It must show the title too, and the sheet
+   * needs a button that means no. Such a sheet doesn't take a press at once (`DOUBLE_TAP`).
+   */
   heading?: ReactNode;
   /** Under the heading, and read out with it as the sheet opens. */
-  text?: ReactNode;
+  text?: string;
   /** Which sheet it is, for its look. */
   className: string;
   /** Hides the page behind it, instead of only darkening it. */
@@ -17,7 +20,7 @@ interface Props {
 }
 
 /** The second tap of a double tap comes within this many milliseconds. */
-const DOUBLE_TAP = 400;
+export const DOUBLE_TAP = 400;
 
 /** A sheet over the page: from the bottom on a phone, in the middle on a computer. Pressing beside it or Escape closes it too. */
 export default function BottomSheet({ title, heading, text, className, solid = false, onClose, children }: Props) {

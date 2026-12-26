@@ -16,6 +16,7 @@ import { askToDelete } from "../questions";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { KEYS } from "../../shared/transpose";
 import ChordSheet from "../components/ChordSheet";
+import DeleteButton from "../components/DeleteButton";
 import ConflictNotice from "../components/ConflictNotice";
 import FieldError from "../components/FieldError";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
@@ -353,9 +354,7 @@ function SongFormFor({ id }: {
           )}
           {editing && (
             <p className="danger-zone">
-              <button type="button" className="btn danger" disabled={sending.busy} onClick={askToDeleteSong}>
-                {deleting ? "Deleting..." : "Delete song"}
-              </button>
+              <DeleteButton className="btn danger" label="Delete song" deleting={deleting} off={sending.busy} onAsk={askToDeleteSong} />
             </p>
           )}
         </section>

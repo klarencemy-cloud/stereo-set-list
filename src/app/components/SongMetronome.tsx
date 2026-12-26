@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { songTempo } from "../../shared/song";
 import type { Song } from "../../shared/types";
-import { askToReplace } from "../questions";
+import { replaceAfterAsking } from "../questions";
 import { useMetronome } from "../metronome/useMetronome";
 import { DEFAULT_TEMPO, MetronomeControls, mergeTempo, type Tempo } from "./Metronome";
 import type { Ask } from "./useQuestion";
@@ -51,8 +51,8 @@ function SongMetronomePanel({ song, ask, onSaveTempo, saving, onRunning }: Props
     setChosen(true);
   }
 
-  function askToSave() {
-    askToReplace(ask, { what: "The song's tempo", yes: "Replace tempo", madeOver: over, onShow: songT, onYes: () => void save() });
+  function saveTempo() {
+    replaceAfterAsking(ask, { what: "The song's tempo", yes: "Replace tempo", madeOver: over, onShow: songT, onReplace: () => void save() });
   }
 
   async function save() {
@@ -67,7 +67,7 @@ function SongMetronomePanel({ song, ask, onSaveTempo, saving, onRunning }: Props
       <MetronomeControls tempo={tempo} onChange={change} metro={metro} quiet />
       {differs && (
         <p className="actions">
-          <button type="button" className="btn" disabled={saving} onClick={askToSave}>
+          <button type="button" className="btn" disabled={saving} onClick={saveTempo}>
             Save as song tempo
           </button>
         </p>

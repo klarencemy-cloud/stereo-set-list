@@ -38,7 +38,7 @@ function slowly(request: string, answer: Answer): () => Promise<void> {
 function HalfFilledForm() {
   const question = useQuestion();
   useUnsavedChanges(true, question.ask);
-  return <p>a half-filled form</p>;
+  return <><p>a half-filled form</p>{question.sheet}</>;
 }
 
 function open(at: string) {

@@ -15,7 +15,7 @@ import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 beforeEach(() => clearLists());
 import { downloadFileName } from "../../src/app/upload";
 import { later } from "./later";
-import { answer, asked, escape, pressBeside } from "./question";
+import { answer, asked, waysToSayNo } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const track = { id: "t1", title: "Demo Song", size: 3, parts: 1, uploadedParts: 1, createdAt: "x" };
@@ -214,7 +214,7 @@ describe("TracksPage song links", () => {
     mocked.listTracks.mockResolvedValue([{ ...track, songId: "s1" }]);
     renderPage();
     await screen.findByRole("button", { name: "Delete Demo Song" });
-    for (const no of [() => answer("Cancel"), escape, pressBeside]) {
+    for (const no of waysToSayNo("Cancel")) {
       fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
       expect(asked()).toBe('Delete "Demo Song"?This also deletes its song page, lyrics and chords.DeleteCancel');
       await no();
@@ -251,9 +251,25 @@ describe("TracksPage after a change", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
     await answer("Delete");
-    expect(screen.getByRole("button", { name: "Delete Demo Song" })).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Deleting Demo Song" });
+    expect(button).toHaveTextContent("Deleting...");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(button);
+    expect(asked()).toBeNull();
     await fail(new ApiError(500, "The server is down."));
-    expect(screen.getByRole("button", { name: "Delete Demo Song" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
+    expect(asked()).not.toBeNull();
+  });
+
+  it("goes back to a recording's More button, which opened the menu that Delete closed", async () => {
+    renderPage();
+    const more = await screen.findByRole("button", { name: "More for Demo Song" });
+    fireEvent.click(more);
+    const remove = screen.getByRole("button", { name: "Delete Demo Song" });
+    remove.focus();
+    fireEvent.click(remove);
+    await answer("Cancel");
+    expect(more).toHaveFocus();
   });
 
   it("takes a deleted recording away, also when the list can't be asked for again", async () => {

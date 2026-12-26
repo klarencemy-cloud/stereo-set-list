@@ -39,8 +39,8 @@ import { useQuestion } from "../components/useQuestion";
 import { useSwipe } from "../components/useSwipe";
 import { useShowChords } from "../components/useShowChords";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
-import PrintEditor from "../components/PrintEditor";
-import type { PrintJob } from "../components/PrintEditor";
+import { usePrintEditor } from "../components/usePrintEditor";
+import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import BottomSheetTitle from "../components/BottomSheetTitle";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
@@ -87,7 +87,8 @@ export default function SongPage() {
   const chords = useShowChords();
   const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
-  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
+  const printing = usePrintEditor(id, question.ask);
+  useUnsavedChanges(printing.changed, question.ask);
   const [showMetronome, setShowMetronome] = useState(false);
   // For the pill's live dot: the open panel is playing.
   const [metroPlaying, setMetroPlaying] = useState(false);
@@ -98,7 +99,6 @@ export default function SongPage() {
     setRunning(false);
     setListening(false);
     setChoosingPrint(false);
-    setPrintJob(null);
     setShowMetronome(false);
     setMetroPlaying(false);
   }, [id]);
@@ -335,7 +335,7 @@ export default function SongPage() {
             const loaded = await printer.load(async () => [current], withChords);
             if (!loaded) return;
             setChoosingPrint(false);
-            setPrintJob({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded });
+            printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded });
           }}
         />
       )}
@@ -421,7 +421,7 @@ export default function SongPage() {
           )}
         </nav>
       )}
-      {printJob && <PrintEditor job={printJob} onClose={() => setPrintJob(null)} />}
+      {printing.editor}
       {question.sheet}
     </main>
   );

@@ -9,7 +9,7 @@ interface Props {
   /** In place of the title, where it needs more than words. It must show the title too. */
   heading?: ReactNode;
   /** Under the title, and read out with it as the sheet opens. */
-  text?: ReactNode;
+  text?: string;
   sending: Sending;
   /** The button that does it; without one there is only `more` and Cancel. */
   action?: { label: string; danger?: boolean; quiet?: boolean; waits?: boolean; onSend: (form: HTMLFormElement) => void };

@@ -9,12 +9,15 @@ export interface Question {
   yes: string;
 }
 
-/** The button that keeps everything comes first where something typed would be lost. */
+/**
+ * `losesEdits`: "Keep editing" comes first, instead of "Cancel" last. Leaving is often a slip, so there staying is the main
+ * button. Throwing away was chosen with a button that says so: its two answers weigh the same, and stand side by side.
+ */
 const KINDS = {
-  leave: { no: "Keep editing", noLook: "btn primary", yesLook: "btn danger", noFirst: true, sideBySide: false },
-  throwAway: { no: "Keep editing", noLook: "btn", yesLook: "btn danger full", noFirst: true, sideBySide: true },
-  delete: { no: "Cancel", noLook: "btn", yesLook: "btn danger full", noFirst: false, sideBySide: false },
-  replace: { no: "Cancel", noLook: "btn", yesLook: "btn primary", noFirst: false, sideBySide: false },
+  leave: { losesEdits: true, noLook: "btn primary", yesLook: "btn danger", sideBySide: false },
+  throwAway: { losesEdits: true, noLook: "btn", yesLook: "btn danger full", sideBySide: true },
+  delete: { losesEdits: false, noLook: "btn", yesLook: "btn danger full", sideBySide: false },
+  replace: { losesEdits: false, noLook: "btn", yesLook: "btn primary", sideBySide: false },
 };
 
 /**
@@ -23,17 +26,17 @@ const KINDS = {
  */
 export default function QuestionSheet({ question, onYes, onNo }: { question: Question; onYes: () => void; onNo: () => void }) {
   const { title, text, yes } = question;
-  const { no, noLook, yesLook, noFirst, sideBySide } = KINDS[question.kind];
+  const { losesEdits, noLook, yesLook, sideBySide } = KINDS[question.kind];
 
   const buttons = [
     <button key="yes" type="button" className={yesLook} onClick={onYes}>
       {yes}
     </button>,
-    <button key="no" type="button" className={noLook} onClick={onNo}>
-      {no}
+    <button key="no" type="button" className={noLook} onClick={onNo} data-first-focus>
+      {losesEdits ? "Keep editing" : "Cancel"}
     </button>,
   ];
-  if (noFirst) buttons.reverse();
+  if (losesEdits) buttons.reverse();
 
   return (
     <BottomSheet title={title} heading={<h2>{title}</h2>} text={text} className="action-sheet question-sheet" onClose={onNo}>

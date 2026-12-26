@@ -7,7 +7,8 @@ import type { SheetPart } from "../../shared/sheet";
 import { applyStyle, selectAll, sizeAt, useKeptSelection } from "./richText";
 import type { Align, TextStyle } from "./richText";
 import { usePanelFocus } from "./usePanelFocus";
-import { useQuestion } from "./useQuestion";
+import type { Ask } from "./useQuestion";
+import { askToThrowAway } from "../questions";
 
 /** What the print editor opens with: a gig's floor sheet, or lyric sheets for one song or a whole setlist. */
 export type PrintJob =
@@ -58,9 +59,14 @@ const keepSelection = {
  * The print editor: the sheet as white A4 pages, with tools to change its words and look before printing or
  * saving a PDF. Nothing changed here is saved to the song or gig.
  */
-export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: () => void }) {
-  const [changed, setChanged] = useState(false);
-  const question = useQuestion();
+export default function PrintEditor({ job, ask, changed, onChanged, onClose }: {
+  job: PrintJob;
+  /** Asks on the page under it. */
+  ask: Ask;
+  changed: boolean;
+  onChanged: (changed: boolean) => void;
+  onClose: () => void;
+}) {
   const [pdfNote, setPdfNote] = useState(false);
   const pageTitle = useRef<string | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -93,13 +99,7 @@ export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: 
 
   function close() {
     if (!changed) return onClose();
-    question.ask({
-      kind: "throwAway",
-      title: "Throw away your changes?",
-      text: "Nothing here is saved.",
-      yes: "Throw away",
-      onYes: onClose,
-    });
+    askToThrowAway(ask, { what: "your changes", text: "Nothing here is saved.", onYes: onClose });
   }
 
   return createPortal(
@@ -122,11 +122,10 @@ export default function PrintEditor({ job, onClose }: { job: PrintJob; onClose: 
         </p>
       )}
       {job.kind === "floor" ? (
-        <FloorSheet titles={job.titles} onChanged={setChanged} />
+        <FloorSheet titles={job.titles} onChanged={onChanged} />
       ) : (
-        <LyricSheets songs={job.songs} withChords={job.withChords} onChanged={setChanged} />
+        <LyricSheets songs={job.songs} withChords={job.withChords} onChanged={onChanged} />
       )}
-      {question.sheet}
     </div>,
     document.body,
   );

@@ -39,7 +39,7 @@ import GigPage from "../../src/app/pages/GigPage";
 import { clearLists, loadList, peekList } from "../../src/app/listCache";
 import { loadGigAndSongs, clearSongCache } from "../../src/app/songCache";
 import { later } from "./later";
-import { answer, asked, escape, pressBeside } from "./question";
+import { answer, asked, pressEscape, waysToSayNo } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -374,14 +374,14 @@ describe("GigPage print setlist", () => {
     floorSheet().firstElementChild!.textContent = "OPENER";
     fireEvent.input(floorSheet());
     const close = () => fireEvent.click(within(editor()).getByRole("button", { name: "Close" }));
-    for (const no of [() => answer("Keep editing"), escape, pressBeside]) {
+    for (const no of waysToSayNo("Keep editing")) {
       close();
       expect(asked()).toBe("Throw away your changes?Nothing here is saved.Keep editingThrow away");
       await no();
       expect(asked()).toBeNull();
       expect(floorLines()).toEqual(["OPENER", "BETA"]);
     }
-    await escape();
+    await pressEscape();
     await answer("Throw away");
     expect(screen.queryByRole("dialog", { name: "Print editor" })).not.toBeInTheDocument();
     expect(mocked.updateGig).not.toHaveBeenCalled();
@@ -745,7 +745,7 @@ describe("GigPage", () => {
     expect(asked()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove Alpha" }));
-    for (const no of [() => answer("Keep editing"), escape, pressBeside]) {
+    for (const no of waysToSayNo("Keep editing")) {
       cancel();
       expect(asked()).toBe("Throw away your changes to the setlist?Keep editingThrow away");
       await no();
@@ -784,7 +784,7 @@ describe("GigPage", () => {
   it("does not delete the gig when the answer is no", async () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
-    for (const no of [() => answer("Cancel"), escape, pressBeside]) {
+    for (const no of waysToSayNo("Cancel")) {
       fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
       await no();
       expect(asked()).toBeNull();
@@ -815,26 +815,58 @@ describe("GigPage", () => {
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
     await answer("Delete gig");
-    expect(screen.getByRole("button", { name: "Deleting..." })).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Deleting..." });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(button);
+    expect(asked()).toBeNull();
     await fail(new ApiError(500, "The server is down."));
-    expect(screen.getByRole("button", { name: "Delete gig" })).toBeEnabled();
     expect(screen.getByText("The server is down.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    expect(asked()).not.toBeNull();
+  });
+
+  it("keeps the focus on Delete gig after yes", async () => {
+    mocked.deleteGig.mockReturnValue(later<void>().promise);
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    screen.getByRole("button", { name: "Delete gig" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    expect(screen.getByRole("button", { name: "Deleting..." })).toHaveFocus();
+  });
+
+  it("still can't on coming back from another gig, deleted meanwhile", async () => {
+    mocked.getGig.mockImplementation(async (id: string) => ({ ...gig, id, name: id === "g1" ? "Winter Show" : "Spring Show" }));
+    mocked.deleteGig.mockImplementation(() => later<void>().promise);
+    const router = createMemoryRouter([{ path: "/gigs/:id", element: <GigPage /> }], { initialEntries: ["/gigs/g1"] });
+    render(<RouterProvider router={router} />);
+    const deleteIt = async (name: string) => {
+      await screen.findByRole("heading", { name });
+      fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+      await answer("Delete gig");
+    };
+    await deleteIt("Winter Show");
+    await act(() => router.navigate("/gigs/g2"));
+    await deleteIt("Spring Show");
+    await act(() => router.navigate(-1));
+    await screen.findByRole("heading", { name: "Winter Show" });
+    expect(screen.getByRole("button", { name: "Deleting..." })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("does nothing on the second tap of a double tap on Delete gig", async () => {
     mocked.deleteGig.mockResolvedValue(undefined);
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
-    const opened = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
     fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
     const yes = within(screen.getByRole("dialog")).getByRole("button", { name: "Delete gig" });
-    opened.mockReturnValue(1200);
+    now.mockReturnValue(1200);
     fireEvent.click(yes, { detail: 2 });
     expect(mocked.deleteGig).not.toHaveBeenCalled();
     expect(asked()).not.toBeNull();
-    opened.mockReturnValue(2000);
+    now.mockReturnValue(2000);
     await act(async () => void fireEvent.click(yes, { detail: 1 }));
-    opened.mockRestore();
+    now.mockRestore();
     expect(mocked.deleteGig).toHaveBeenCalledTimes(1);
   });
 
@@ -1772,6 +1804,64 @@ describe("GigPage leaving with unsaved changes", () => {
     expect(await screen.findByText("home")).toBeInTheDocument();
   });
 
+  it("asks while a save is on its way: it may still fail", async () => {
+    const { promise, fail } = later<never>();
+    mocked.updateGig.mockReturnValue(promise);
+    await editSetlist();
+    saveSetlist();
+    await leave();
+    expect(asked()).toContain("Leave without saving?");
+    await fail(new ApiError(500, "The server is down."));
+    await answer("Keep editing");
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
+    expect(rowOf("Drag Beta")).toBeInTheDocument();
+  });
+
+  it("goes on by itself once that save went through", async () => {
+    const { promise, answer: saved } = later<object>();
+    mocked.updateGig.mockReturnValue(promise);
+    await editSetlist();
+    saveSetlist();
+    await leave();
+    await saved({ ...gig, setlist: sl("s2"), songIds: ["s2"], updatedAt: "v2" });
+    expect(screen.getByText("home")).toBeInTheDocument();
+    expect(asked()).toBeNull();
+  });
+
+  async function changePrint() {
+    fireEvent.click(screen.getByRole("button", { name: "Print setlist" }));
+    fireEvent.input(await screen.findByRole("textbox", { name: "Floor sheet" }));
+  }
+
+  it("asks when a sheet to print was changed, one thing at a time", async () => {
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
+    await changePrint();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Print editor" })).getByRole("button", { name: "Close" }));
+    expect(asked()).toContain("Throw away your changes?");
+    await leave();
+    expect(screen.getAllByRole("dialog", { name: /\?$/ })).toHaveLength(1);
+    expect(asked()).toContain("Leave without saving?");
+    await answer("Keep editing");
+    expect(asked()).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Print editor" })).toBeInTheDocument();
+  });
+
+  it("closes the print editor on going to another gig", async () => {
+    mocked.getGig.mockImplementation(async (id: string) => ({ ...gig, id, name: id === "g1" ? "Winter Show" : "Spring Show" }));
+    const router = createMemoryRouter([{ path: "/gigs/:id", element: <GigPage /> }], { initialEntries: ["/gigs/g1"] });
+    render(<RouterProvider router={router} />);
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    await changePrint();
+    await act(() => router.navigate("/gigs/g2"));
+    await answer("Leave without saving");
+    await screen.findByRole("heading", { name: "Spring Show" });
+    expect(screen.queryByRole("dialog", { name: "Print editor" })).toBeNull();
+    expect(asked()).toBeNull();
+  });
+
   it("asks one thing at a time when Back is pressed while the page asks", async () => {
     await editSetlist();
     fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
@@ -1807,8 +1897,8 @@ describe("GigPage menus and the keyboard", () => {
   it("moves from the More menu to the question about deleting, and back to the menu's button", async () => {
     const more = await open("Delete gig");
     expect(document.getElementById("gig-actions")).not.toHaveClass("bottom-sheet");
-    expect(screen.getByRole("dialog", { name: 'Delete "Winter Show"?' })).toHaveFocus();
-    await escape();
+    expect(within(screen.getByRole("dialog", { name: 'Delete "Winter Show"?' })).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await pressEscape();
     expect(more).toHaveFocus();
   });
 
@@ -1826,7 +1916,7 @@ describe("GigPage menus and the keyboard", () => {
     expect(editor).toHaveFocus();
     fireEvent.input(within(editor).getByRole("textbox", { name: "Floor sheet" }));
     fireEvent.click(within(editor).getByRole("button", { name: "Close" }));
-    expect(screen.getByRole("dialog", { name: "Throw away your changes?" })).toHaveFocus();
+    expect(within(screen.getByRole("dialog", { name: "Throw away your changes?" })).getByRole("button", { name: "Keep editing" })).toHaveFocus();
     await answer("Keep editing");
     expect(editor).toHaveFocus();
   });

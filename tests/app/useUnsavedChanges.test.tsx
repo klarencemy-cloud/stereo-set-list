@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link, RouterProvider, createMemoryRouter } from "react-router-dom";
 import { useQuestion } from "../../src/app/components/useQuestion";
 import { useUnsavedChanges } from "../../src/app/components/useUnsavedChanges";
-import { answer, asked, escape, pressBeside } from "./question";
+import { answer, asked, pressBeside, pressEscape } from "./question";
 
 function Probe({ when }: { when: boolean }) {
   const [unsaved, setUnsaved] = useState(when);
@@ -46,18 +46,18 @@ describe("useUnsavedChanges", () => {
     screen.getByText("away").focus();
     await act(async () => void fireEvent.click(screen.getByText("away")));
     const sheet = screen.getByRole("dialog", { name: "Leave without saving?" });
-    expect(sheet).toHaveFocus();
     expect(sheet).toHaveAccessibleDescription("You have unsaved changes.");
     const [first, second] = sheet.querySelectorAll("button");
     expect(first).toHaveTextContent("Keep editing");
     expect(first).toHaveClass("primary");
+    expect(first).toHaveFocus();
     expect(second).toHaveTextContent("Leave without saving");
     expect(second).toHaveClass("danger");
   });
 
   it.each([
     ["Keep editing", () => answer("Keep editing")],
-    ["Escape", escape],
+    ["Escape", pressEscape],
     ["a press beside it", pressBeside],
   ])("stays, with the focus back where it was, on %s", async (_how, no) => {
     const router = setup(true);
@@ -93,6 +93,16 @@ describe("useUnsavedChanges", () => {
     await act(() => router.navigate("/other"));
     await act(async () => void fireEvent.click(screen.getByText("saved")));
     expect(screen.getByText("other page")).toBeInTheDocument();
+    expect(asked()).toBeNull();
+  });
+
+  it("takes its question back then, also where the page stays", async () => {
+    const router = setup(true);
+    await act(() => router.navigate("/form?x=1"));
+    expect(asked()).not.toBeNull();
+    await act(async () => void fireEvent.click(screen.getByText("saved")));
+    expect(router.state.location.search).toBe("?x=1");
+    expect(asked()).toBeNull();
   });
 
   it("allowNavigation lets the next navigation through without asking", async () => {

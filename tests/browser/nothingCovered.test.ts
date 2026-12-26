@@ -2,7 +2,7 @@ import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { findBadButtons } from "./buttons";
-import { button, logIn, newPhone, openChrome, openRehearsal, openToday, setMotion, settled, sheetListens } from "./chrome";
+import { button, logIn, newPhone, openChrome, openRehearsal, openToday, setMotion, settled, waitUntilSheetListens } from "./chrome";
 import { findCovered } from "./covered";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, startApp } from "./server";
 
@@ -274,7 +274,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
 
   const deleteCategory = async (row: string) => {
     await press(row);
-    await sheetListens(page);
+    await waitUntilSheetListens(page);
     await press(button("Delete category"));
   };
   /** On a phone, what a gig can do is in its More menu. */
@@ -476,7 +476,7 @@ describe.each(SCREENS)("on a $screen ($width x $height), nothing lies over", ({ 
       hq: OWNER,
       opens: async () => {
         await press(button(`Manage ${UNBROKEN_NAME.slice(0, 40)}`));
-        await sheetListens(page);
+        await waitUntilSheetListens(page);
         await press(button("Remove from HQ"));
       },
       shows: [`Remove ${UNBROKEN_NAME.slice(0, 40)}`, "Cancel"],

@@ -5,7 +5,7 @@ import type { Ask } from "./useQuestion";
 /**
  * Warns before leaving a page that has unsaved changes: with a question of the page (`useQuestion`) for in-app navigation,
  * and with the browser's own prompt (`beforeunload`) for reload or close. Must be used inside a data router.
- * Call the returned `allowNavigation()` just before navigating away on purpose (after a successful save or delete). The allowance
+ * Call the function it returns just before navigating away on purpose (after a successful save or delete). The allowance
  * covers only the next navigation; after that, the warning is back on.
  */
 export function useUnsavedChanges(when: boolean, ask: Ask): () => void {
@@ -22,7 +22,7 @@ export function useUnsavedChanges(when: boolean, ask: Ask): () => void {
     if (blocker.state !== "blocked") return;
     // A save can finish while the question is open: nothing is left to ask about.
     if (!when) return blocker.proceed();
-    ask({
+    return ask({
       kind: "leave",
       title: "Leave without saving?",
       text: "You have unsaved changes.",

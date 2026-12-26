@@ -18,7 +18,7 @@ import SongFormPage from "../../src/app/pages/SongFormPage";
 import { clearSongCache } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { later } from "./later";
-import { answer, asked, escape, pressBeside } from "./question";
+import { answer, asked, waysToSayNo } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -180,12 +180,26 @@ describe("SongFormPage", () => {
     mocked.getSong.mockResolvedValue(stored);
     renderEdit();
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
-    for (const no of [() => answer("Cancel"), escape, pressBeside]) {
+    for (const no of waysToSayNo("Cancel")) {
       fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
       await no();
       expect(asked()).toBeNull();
     }
     expect(mocked.deleteSong).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focus on Delete song after yes, and can't delete twice", async () => {
+    mocked.getSong.mockResolvedValue(stored);
+    mocked.deleteSong.mockReturnValue(later<void>().promise);
+    renderEdit();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
+    screen.getByRole("button", { name: "Delete song" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Delete song" }));
+    await answer("Delete song");
+    const button = screen.getByRole("button", { name: "Deleting..." });
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(asked()).toBeNull();
   });
 
   it("shows an error when the delete fails", async () => {

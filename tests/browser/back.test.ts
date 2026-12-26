@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { newPhone, openChrome, sheetListens } from "./chrome";
+import { newPhone, openChrome, waitUntilSheetListens } from "./chrome";
 import { HQ_ID, INVITED_HQ, INVITE_CODE, PERSON, startApp } from "./server";
 
 // Browsers keep a page that was left in memory, and Back shows it again just as it was. The app's own page loads leave
@@ -144,7 +144,7 @@ it.each([
   await phoneOf({ ...IN_BOTH, hqs: [{ ...mine, role }, INVITED_HQ] });
   await open("/hq");
   await press(`::-p-xpath(//main//button[contains(., "${row}")])`);
-  await sheetListens(page);
+  await waitUntilSheetListens(page);
   if (role === "owner") await page.locator(".action-sheet input").fill(mine.name);
   await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${action}"])`);
   await shows(lands);
@@ -164,7 +164,7 @@ it.each([
   await phoneOf(PERSON);
   await open("/account");
   await press(`::-p-xpath(//main//button[contains(., "${opens}")])`);
-  await sheetListens(page);
+  await waitUntilSheetListens(page);
   await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${opens}"])`);
   await shows("Continue with Google");
   await goBack();

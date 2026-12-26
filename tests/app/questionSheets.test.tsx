@@ -54,6 +54,19 @@ describe.each(Object.entries(SHEETS))("%s", (_what, sheet) => {
   });
 });
 
+it("a question starts on the button that keeps everything", () => {
+  render(SHEETS["a question"]);
+  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+});
+
+it("Escape held down doesn't answer the question its first press opened", () => {
+  render(SHEETS["a question"]);
+  fireEvent.keyDown(document.activeElement!, { key: "Escape", repeat: true });
+  expect(no).not.toHaveBeenCalled();
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  expect(no).toHaveBeenCalledTimes(1);
+});
+
 it("a sheet that asks nothing closes at once on a press beside it", () => {
   render(<BottomSheet title="Listen" className="listen-sheet" onClose={no}>words</BottomSheet>);
   tap(beside());
