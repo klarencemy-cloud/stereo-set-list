@@ -1,5 +1,15 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import Note from "./Note";
+import { WarnIcon } from "./Icons";
+import { SceneLayout } from "./ScenePage";
+import { usePageTitle } from "./usePageTitle";
+
+const FAILED = "Something went wrong";
+
+/** The tab's name, while the message stands where the page was. */
+function FailedTitle() {
+  usePageTitle(FAILED);
+  return null;
+}
 
 interface Props {
   children: ReactNode;
@@ -35,12 +45,17 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main className="page">
-        <Note kind="bad">Something went wrong</Note>
-        <button type="button" className="btn primary" onClick={this.reload}>
-          Reload
-        </button>
-      </main>
+      <SceneLayout inRing={<WarnIcon />}>
+        <FailedTitle />
+        <div role="alert">
+          <h1>{FAILED}</h1>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={this.reload}>
+            Reload
+          </button>
+        </div>
+      </SceneLayout>
     );
   }
 }

@@ -25,6 +25,8 @@ import EmailLinkPage from "./pages/EmailLinkPage";
 import NamePage from "./pages/NamePage";
 import NoHqPage from "./pages/NoHqPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import ScenePage from "./components/ScenePage";
+import { OfflineIcon } from "./components/Icons";
 import CreateHqPage from "./pages/CreateHqPage";
 import JoinPage from "./pages/JoinPage";
 import HqPage from "./pages/HqPage";
@@ -40,12 +42,14 @@ function CantReachSite({ onRetry }: { onRetry: () => Promise<void> }) {
     setTrying(false);
   }
   return (
-    <main className="page">
-      <p>Can't reach the site. Check your signal and try again.</p>
-      <button type="button" className="btn" disabled={trying} onClick={() => void retry()}>
-        Try again
-      </button>
-    </main>
+    <ScenePage title="Can't reach the site" inRing={<OfflineIcon />}>
+      <p>Check your signal and try again.</p>
+      <div className="actions">
+        <button type="button" className="btn primary" disabled={trying} onClick={() => void retry()}>
+          Try again
+        </button>
+      </div>
+    </ScenePage>
   );
 }
 

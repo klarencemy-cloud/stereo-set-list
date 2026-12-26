@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { button, openRehearsal, openToday, setMotion, settled } from "./chrome";
+import { button, logIn, openRehearsal, openToday, setMotion, settled } from "./chrome";
 import { app, badButtons, barStays, editSetlist, hiddenFromKeyboard, LAST_RECORDING, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
-import { INVITE_CODE, PERSON, UNBROKEN_NAME } from "./server";
+import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
 // opens the built app in the Chrome on this computer. It has happened three times: the next song's title over the Speed
@@ -299,21 +299,27 @@ describe("the scene of a page about logging in or joining", () => {
       });
     });
 
-  it("shows why logging in failed, and the button to try again, on a small phone", async () => {
-    await openLoggedOut("/", 360, 640);
-    await page.locator('input[type="email"]').fill("somebody@example.com");
-    await page.locator('input[type="password"]').fill("made up password");
-    // The second time, the same words come back.
+  /** Sends the form that is open twice, as the same words come back the second time, and checks each time that they and
+   *  the button are in sight. `answer`: what else to wait for, asked for before the press. */
+  async function failsInSight(answer?: () => Promise<unknown>) {
     for (const time of ["first", "second"]) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      const answered = page.waitForResponse((answer) => answer.url().endsWith("/api/auth/login"));
+      const answered = answer?.();
       // Not with a press by Puppeteer, which may scroll first.
       await page.$eval('.scene-form [type="submit"]', (submit) => (submit as HTMLElement).click());
       await answered;
+      await page.waitForSelector('.scene-form [role="alert"]');
       await page.waitForSelector('.scene-form [type="submit"]:not(:disabled)');
       await settled(page);
       expect(await inSight(), `the ${time} time`).toEqual([true, true]);
     }
+  }
+
+  it("shows why logging in failed, and the button to try again, on a small phone", async () => {
+    await openLoggedOut("/", 360, 640);
+    await page.locator('input[type="email"]').fill("somebody@example.com");
+    await page.locator('input[type="password"]').fill("made up password");
+    await failsInSight(() => page.waitForResponse((answer) => answer.url().endsWith("/api/auth/login")));
   });
 
   it("shows why joining failed, and the button to try again, on a small phone", async () => {
@@ -321,15 +327,17 @@ describe("the scene of a page about logging in or joining", () => {
     await open(`/join/${INVITE_CODE}`);
     await page.waitForSelector(".invited-by b");
     await page.setOfflineMode(true);
-    // The second time, the same words come back.
-    for (const time of ["first", "second"]) {
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await page.$eval('.scene-form [type="submit"]', (submit) => (submit as HTMLElement).click());
-      await page.waitForSelector('.scene-form [role="alert"]');
-      await page.waitForSelector('.scene-form [type="submit"]:not(:disabled)');
-      await settled(page);
-      expect(await inSight(), `the ${time} time`).toEqual([true, true]);
-    }
+    await failsInSight();
+  });
+
+  it("shows why a deleted HQ wasn't brought back, and the button to try again, on a small phone", async () => {
+    app.answerMe(deletedPerson(true));
+    await logIn(page, deletedPerson(true));
+    await page.setViewport({ width: 360, height: 640 });
+    await open("/");
+    await page.waitForSelector('.scene-form [type="submit"]');
+    await page.setOfflineMode(true);
+    await failsInSight();
   });
 
   it.each([

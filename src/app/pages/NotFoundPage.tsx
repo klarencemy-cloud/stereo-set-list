@@ -1,20 +1,18 @@
 import { Link } from "react-router-dom";
 import { ChevronLeftIcon } from "../components/Icons";
-import { usePageTitle } from "../components/usePageTitle";
+import ScenePage from "../components/ScenePage";
 
 /** An address with no page of its own. */
 export default function NotFoundPage() {
-  usePageTitle("Not found");
   return (
-    <main className="page">
-      <div className="page-bar">
-        <Link className="back-link" to="/">
+    <ScenePage title="Not found" inRing={<span>?</span>}>
+      <p className="muted">This page doesn't exist. The address may be wrong.</p>
+      <div className="actions">
+        <Link className="btn primary" to="/">
           <ChevronLeftIcon />
           All gigs
         </Link>
       </div>
-      <h1>Not found</h1>
-      <p className="muted">This page doesn't exist. The address may be wrong.</p>
-    </main>
+    </ScenePage>
   );
 }
