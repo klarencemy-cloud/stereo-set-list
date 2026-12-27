@@ -43,9 +43,9 @@ What's new on Stereo Set, newest first.
 - **Privacy has the new look**: each part under its own line, with its heading beside it on a computer. The words are the same.
 - **Create an HQ has the new look.** The band cover photo has a box of its own. On a computer the photo stands on the left of a card and the rest on the right. When a photo can't be read, or your HQ is ready but its photo couldn't be added, the page moves to where it says so, if that is out of sight. Without a connection, Try the photo again now says that it needs one.
 - **Account has the new look.** At the top your name's first letter stands in a blue circle. Your name's box has a heading of its own, Display name, with Save beside the box. On a computer the blocks stand two beside each other. How saving your name went is now said under the box, not over Save. The words are the same, and everything works as before.
-- **The tuner shows the note big, in the logo's ring.** The needle turns round the ring, and an arrow stands beside "Tune up" or "Tune down". Hold the note in tune and the gap at the top fills; once it is in tune the ring closes and the blue round it turns green, with a tick and "In tune". It listens and decides as before.
-- **The metronome shows the tempo in a ring with one part for each beat of the bar.** The first is thicker, and yellow when it sounds. The metronome on a song's page has the same ring and buttons.
-- **On Tools without a login, the bolt stands beside Sign up.**
+- **The tuner has the logo's ring round the note, on blue.** The needle turns round the ring, and an arrow stands beside "Tune up" or "Tune down". While you hold a note in tune the gap at the top fills, and once it is in tune the ring closes and the blue turns green. It listens and decides as before.
+- **The metronome has a ring round the tempo, with one part for each beat of the bar**, where there were dots. The metronome on a song's page has the same ring and buttons.
+- **On Tools without a login, the box with Sign up has the bolt.**
 
 ### Fixed
 
