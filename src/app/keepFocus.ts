@@ -1,12 +1,22 @@
-import { mediaMatches } from "./media";
+import { touchScreen } from "./media";
 
 /** What had the focus when it was switched off. */
 let had: HTMLElement | null = null;
 
+/** What the person did last. */
+let last: Event | null = null;
+
 const isOff = (el: Element) => el.matches(":disabled");
+const isKey = (e: Event | null): e is KeyboardEvent => e?.type === "keydown";
+
+/** Whether that was to press or pick something. A click can come from the keyboard or a screen reader too. */
+const pressed = () => (isKey(last) ? last.key === "Enter" : last?.type === "click" || last?.type === "change");
+
+/** Whether that was a key the page did something else with, such as one that turns stage's slides. */
+const keyDidElse = () => isKey(last) && last.defaultPrevented && last.key !== "Enter";
 
 /** On a touch screen, giving the focus to one of these can open the keyboard over the page. */
-const opensKeyboard = (el: Element) => el.matches("input:not([type=file], [type=checkbox], [type=radio]), textarea") && mediaMatches("(pointer: coarse)");
+const opensKeyboard = (el: Element) => el.matches("input:not([type=file], [type=checkbox], [type=radio]), textarea") && touchScreen();
 
 /** Gives `el` the focus: when it is switched off, once it is on again. */
 export function giveFocus(el: HTMLElement | null): void {
@@ -14,29 +24,36 @@ export function giveFocus(el: HTMLElement | null): void {
   if (el && isOff(el)) had = el;
 }
 
-/** What has the focus, or gets it back now. */
-export function focused(): HTMLElement | null {
+/** Gives the focus back to what lost it, if that is on again. */
+export function giveFocusBack(): void {
   const at = document.activeElement as HTMLElement | null;
-  if (at && isOff(at)) had = at;
-  else if (had && !isOff(had)) {
+  if (at && isOff(at)) {
+    // Otherwise it is off for another reason than that the site is busy: stage's columns, on a break.
+    if (pressed()) had = at;
+  } else if (had && !isOff(had)) {
     const back = had;
     had = null;
-    if (at === document.body && !opensKeyboard(back)) back.focus({ preventScroll: true });
+    if (at === document.body && !keyDidElse() && !opensKeyboard(back)) back.focus({ preventScroll: true });
   }
-  return document.activeElement as HTMLElement | null;
 }
 
 /** Moves the focus to `next` if what had it went away: the focus is nowhere then. */
 export function focusIfLost(next: HTMLElement | null): void {
-  if (focused() === document.body) giveFocus(next);
+  giveFocusBack();
+  if (document.activeElement === document.body) giveFocus(next);
 }
 
 /**
  * Chrome takes the focus from a button that is switched off, as most are while the site is busy, and doesn't give it back.
- * From now on this does, on every page, unless something else has the focus by then.
+ * From now on this does, on every page, unless something else has the focus by then or the person did something else.
  */
 export function keepFocus(): void {
-  // Called before the screen is drawn: Chrome takes the focus away only when it draws.
-  new MutationObserver(focused).observe(document, { subtree: true, attributeFilter: ["disabled"] });
+  for (const what of ["keydown", "pointerdown", "click", "change"]) document.addEventListener(what, (e) => (last = e), true);
+  document.addEventListener("pointerdown", (e) => {
+    // Another press on the same button is only impatient.
+    if (!had?.contains(e.target as Node)) had = null;
+  }, true);
   document.addEventListener("focusin", () => (had = null));
+  // Called before the screen is drawn: Chrome takes the focus away only when it draws.
+  new MutationObserver(giveFocusBack).observe(document, { subtree: true, attributeFilter: ["disabled"] });
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
-import { focused, giveFocus } from "../keepFocus";
+import { giveFocus, giveFocusBack } from "../keepFocus";
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), iframe, [contenteditable="true"]';
 
@@ -20,7 +20,8 @@ export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEs
   useEffect(() => {
     if (!open) return;
     const el = panel.current;
-    const opener = focused();
+    giveFocusBack();
+    const opener = document.activeElement as HTMLElement | null;
     (el?.querySelector<HTMLElement>("[data-first-focus]") ?? el)?.focus({ preventScroll: true });
     const me = {};
     openPanels.push(me);

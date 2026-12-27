@@ -1,6 +1,6 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useRef } from "react";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { usePanelFocus } from "../../src/app/components/usePanelFocus";
 import { focusIfLost, keepFocus } from "../../src/app/keepFocus";
 import { fakeMedia } from "./media";
@@ -40,10 +40,14 @@ async function draw(show: (page: JSX.Element) => void, page: JSX.Element) {
   place.replaceWith(at);
 }
 
-/** The page with the focus on `what`, switched off. */
-async function switchedOff(what: () => HTMLElement) {
+/** Turns stage's slide in the page's place: a key that does something of its own. */
+const turnSlide = (e: KeyboardEvent) => e.key === "PageDown" && e.preventDefault();
+
+/** The page with the focus on `what`, switched off by what the person `did` with it. */
+async function switchedOff(what: () => HTMLElement, did: (el: HTMLElement) => void = fireEvent.click) {
   const { rerender } = render(<Page />);
   what().focus();
+  did(what());
   await draw(rerender, <Page off />);
   expect(document.body).toHaveFocus();
   return rerender;
@@ -62,6 +66,35 @@ it("leaves the focus where it went meanwhile", async () => {
   screen.getByRole("button", { name: "Something else" }).focus();
   await draw(rerender, <Page />);
   expect(screen.getByRole("button", { name: "Something else" })).toHaveFocus();
+});
+
+it.each([
+  { did: "clicked an empty place", does: () => fireEvent.pointerDown(document.body) },
+  { did: "turned stage's slide", does: () => fireEvent.keyDown(document.body, { key: "PageDown" }) },
+])("doesn't give it back once the person $did meanwhile", async ({ does }) => {
+  window.addEventListener("keydown", turnSlide);
+  onTestFinished(() => window.removeEventListener("keydown", turnSlide));
+  const rerender = await switchedOff(save);
+  does();
+  await draw(rerender, <Page />);
+  expect(document.body).toHaveFocus();
+});
+
+it.each([
+  { did: "pressed Enter again, or still", does: () => fireEvent.keyDown(document.body, { key: "Enter" }) },
+  { did: "pressed the same button again", does: () => fireEvent.pointerDown(save()) },
+  { did: "quietened the screen reader", does: () => fireEvent.keyDown(document.body, { key: "Control" }) },
+])("gives it back when the person only $did meanwhile", async ({ does }) => {
+  const rerender = await switchedOff(save);
+  does();
+  await draw(rerender, <Page />);
+  expect(save()).toHaveFocus();
+});
+
+it("doesn't give it back to what went off by itself, not by being pressed", async () => {
+  const rerender = await switchedOff(save, (el) => fireEvent.keyDown(el, { key: "PageDown" }));
+  await draw(rerender, <Page />);
+  expect(document.body).toHaveFocus();
 });
 
 it("gives it back only once", async () => {
