@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve } from "node:path";
+import { json } from "node:stream/consumers";
 import { makeCategoriesHandler, makeEventsHandler } from "../../netlify/functions/calendar";
 import { makeGigsHandler } from "../../netlify/functions/gigs";
 import { memoryKV } from "../../netlify/functions/lib/kv";
@@ -83,8 +84,11 @@ export const PERSON: Me = {
   hqs: [{ id: HQ_ID, name: "Made Up Band With A Very Long Name Indeed HQ", cover: "", role: "member" }],
 };
 
+/** That person with this about their HQ. */
+export const personWithHq = (hq: Partial<HqSummary>): Me => ({ ...PERSON, hqs: [{ ...PERSON.hqs[0], ...hq }] });
+
 /** That person once their HQ is deleted. */
-export const deletedPerson = (canRestore: boolean): Me => ({ ...PERSON, hqs: [{ ...PERSON.hqs[0], deleted: { until: "2099-01-23T12:00:00.000Z", canRestore } }] });
+export const deletedPerson = (canRestore: boolean) => personWithHq({ deleted: { until: "2099-01-23T12:00:00.000Z", canRestore } });
 
 /** An invite to another band, whose HQ's name is as long. */
 export const INVITE_CODE = "K7QM-42XP";
@@ -133,6 +137,14 @@ export async function startApp() {
     if (person) person = { ...person, hqs: [...person.hqs.filter((h) => h.id !== hq.id), hq] };
     return Response.json({ ...hq, members: [], invite: null });
   };
+  /** What the HQ page gets for one of the person's HQs. */
+  const shown = (hq: HqSummary, me: Me): HqDetails => ({ ...details(hq, me), ...hqChange });
+  /** A new name or photo for an HQ, or another role for someone in it. */
+  const changeHq = (hq: HqSummary, me: Me, sent: Partial<HqDetails>, memberId?: string) => {
+    const members = shown(hq, me).members.map((m) => (m.id === memberId ? { ...m, ...sent } : m));
+    hqChange = { ...hqChange, ...(memberId ? { members } : sent) };
+    return Response.json(shown(hq, me));
+  };
   /** What a change to one of the person's HQs leaves of it, or null once they are out of it. */
   const change = (id: string, to: (hq: HqSummary) => HqSummary | null) => {
     if (person) person = { ...person, hqs: person.hqs.flatMap((h) => (h.id === id ? to(h) ?? [] : h)) };
@@ -140,7 +152,7 @@ export async function startApp() {
   };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://127.0.0.1");
-    const [, root, hq, id, resource] = url.pathname.split("/");
+    const [, root, hq, id, resource, partId] = url.pathname.split("/");
     if (root === "api") {
       const theirs = hq === "hq" ? person?.hqs.find((h) => h.id === id) : undefined;
       const [coverId] = url.pathname.split("/covers/").slice(1);
@@ -162,7 +174,9 @@ export async function startApp() {
         : req.method === "POST" && url.pathname === "/api/hq"
         ? letIn({ id: `new${++created}`, name: "Made Up New HQ", cover: "", role: "owner" })
         : req.method === "GET" && theirs && person && !resource
-        ? Response.json({ ...details(theirs, person), ...hqChange })
+        ? Response.json(shown(theirs, person))
+        : req.method === "PUT" && theirs && person && (!resource || resource === "members")
+        ? changeHq(theirs, person, (await json(req)) as Partial<HqDetails>, partId)
         : req.method === "DELETE" && theirs && !resource
         ? change(id, (h) => ({ ...h, deleted: { until: "2099-01-01T00:00:00.000Z", canRestore: true } }))
         : req.method === "POST" && theirs && resource === "leave"

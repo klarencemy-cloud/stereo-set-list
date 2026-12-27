@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { CheckIcon, InfoIcon, WarnIcon } from "./Icons";
 
 interface Props {
@@ -7,6 +7,7 @@ interface Props {
   /** Instead of the kind's own sign. */
   icon?: ReactNode;
   id?: string;
+  box?: Ref<HTMLDivElement>;
   /** Nothing is shown while this is empty. */
   children: ReactNode;
   /** A button that belongs to the note, beside its words. */
@@ -19,10 +20,10 @@ const SIGNS = { bad: <WarnIcon />, good: <CheckIcon />, plain: <InfoIcon /> };
  * A line in a box of its own colour. What went wrong is read out as it comes. The other kinds aren't: one that comes
  * later goes inside a role="status" that was already there, as in Said.
  */
-export default function Note({ kind = "plain", icon = SIGNS[kind], id, children, action }: Props) {
+export default function Note({ kind = "plain", icon = SIGNS[kind], id, box, children, action }: Props) {
   if (!children) return null;
   return (
-    <div id={id} className={kind === "plain" ? "note" : `note ${kind}`} role={kind === "bad" ? "alert" : undefined}>
+    <div ref={box} id={id} className={kind === "plain" ? "note" : `note ${kind}`} role={kind === "bad" ? "alert" : undefined}>
       {icon}
       <div className="note-text">{children}</div>
       {action}
@@ -31,10 +32,10 @@ export default function Note({ kind = "plain", icon = SIGNS[kind], id, children,
 }
 
 /** Says how something went that didn't fail. Always there, so what comes into it is read out. */
-export function Said({ kind = "good", children }: { kind?: "good" | "plain"; children: ReactNode }) {
+export function Said({ kind = "good", box, children }: Pick<Props, "box" | "children"> & { kind?: "good" | "plain" }) {
   return (
     <div role="status">
-      <Note kind={kind}>{children}</Note>
+      <Note kind={kind} box={box}>{children}</Note>
     </div>
   );
 }

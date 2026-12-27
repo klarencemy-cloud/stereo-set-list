@@ -77,6 +77,31 @@ export async function holdAnswers(page: Page, { only = /./, from = (): boolean =
 /** Finds a button, or a link, by the name a screen reader says. */
 export const button = (name: string, role: "button" | "link" = "button") => `::-p-aria([name="${name}"][role="${role}"])`;
 
+/** A row of the page that opens a sheet, by a part of its words. */
+export const row = (words: string) => `::-p-xpath(//main//button[contains(., "${words}")])`;
+
+/** Every page opened from now on finds copying refused, as a browser can. */
+export const blockCopying = (page: Page) =>
+  page.evaluateOnNewDocument(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
+
+/**
+ * On every page opened from now on, copying, reading a picked photo and sending a change take a tenth of a second, as
+ * they can for people. On a fast computer they are done before the screen is drawn again, and only then does Chrome take
+ * the focus from a button that is switched off.
+ */
+export const takeTime = (page: Page) =>
+  page.evaluateOnNewDocument(() => {
+    const wait = () => new Promise((done) => setTimeout(done, 100));
+    const { fetch, createImageBitmap } = window;
+    const writeText = navigator.clipboard.writeText.bind(navigator.clipboard);
+    navigator.clipboard.writeText = (text) => wait().then(() => writeText(text));
+    window.createImageBitmap = (...from: unknown[]) => wait().then(() => Reflect.apply(createImageBitmap, window, from));
+    window.fetch = async (what, how) => {
+      if ((how?.method ?? "GET") !== "GET") await wait();
+      return fetch(what, how);
+    };
+  });
+
 /** On stage: opens Stage tools, where the screen isn't so wide that they are in the bar. */
 export async function openStageTools(page: Page) {
   await page.waitForSelector(".stage-bar");

@@ -81,6 +81,10 @@ export async function sayOnCalendar() {
   await page.waitForSelector(`::-p-text(${STATUS})`);
 }
 
+/** Add photo or Change photo: the box to pick a file in lies unseen behind its words. */
+export const PHOTO_BUTTON = '.cover-buttons input[type="file"]';
+export const hasFocus = (selector: string) => page.$eval(selector, (el) => el === document.activeElement);
+
 /** How far the page can be moved sideways, which it never should. */
 export const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 export const [{ name: LONG_NAME }] = PERSON.hqs;

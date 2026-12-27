@@ -199,7 +199,7 @@ function NextGigCard({ gig, today, primary }: { gig: Gig; today: string; primary
   return (
     <article className="card next-gig">
       <Link className="next-gig-main" to={`/gigs/${gig.id}`}>
-        <GigCover src={gigCoverSrc(gig)} size={140} wide />
+        <GigCover key={gig.id} src={gigCoverSrc(gig)} size={140} wide />
         <span className="next-gig-text">
           <span className="badge">{whenLabel(gig.date, today)}</span>
           <h3>{gig.name}</h3>

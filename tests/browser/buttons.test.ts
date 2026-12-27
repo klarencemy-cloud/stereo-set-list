@@ -1,9 +1,9 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, settled } from "./chrome";
-import type { Me } from "../../src/shared/hq";
-import { INVITE_CODE, PERSON, deletedPerson, startApp } from "./server";
+import { blockCopying, button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, row, settled } from "./chrome";
+import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
+import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
 // A button's words can't wrap, so where there is no room for them its icon was squashed, or they ran past its edge. The
 // service worker stays on here, unlike in nothingCovered: without one the gig page has no Save for offline.
@@ -102,6 +102,21 @@ const answers = (address: string, body?: string) =>
       !String(path).endsWith(address) ? real(path, init) : body === null ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(body));
   }, address, body ?? null);
 
+/** Logged in on this phone with this about their HQ. */
+const inHqAs = (hq: Partial<HqSummary>) => {
+  const me = personWithHq(hq);
+  return { path: () => "/hq", me, before: () => logIn(page, me) };
+};
+const OWNER = inHqAs({ role: "owner" });
+const ADMIN = inHqAs({ role: "admin", cover: "wide" });
+
+const pressRow = (title: string) => page.locator(row(title)).click();
+
+async function copyBlocked() {
+  await press("Copy code");
+  await page.waitForSelector(".invite .note.bad");
+}
+
 async function failToBringBack() {
   await press("Bring it back");
   await page.waitForSelector('.scene-form [role="alert"]');
@@ -109,8 +124,8 @@ async function failToBringBack() {
 
 // `shows`: a button (or a link, by `role`) that is there once the page is, so nothing passes on a page that is still
 // empty. `me`: who is logged in, null for nobody. `before`: what is set up before the page is opened, on the phone or
-// in how its requests are answered.
-it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; opens?: () => Promise<void>; me?: Me | null; shows: string; role?: "link" }>([
+// in how its requests are answered. `hq`: what the HQ page shows of the HQ instead.
+it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; opens?: () => Promise<void>; me?: Me | null; hq?: Partial<HqDetails>; shows: string; role?: "link" }>([
   { what: "Gigs", path: () => "/", shows: "Show past gigs" },
   { what: "a new gig", path: () => "/", opens: () => press("New gig"), shows: "Create gig" },
   { what: "a gig", path: gig, shows: "Save for offline" },
@@ -170,6 +185,18 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "the page that asks for a name", path: () => "/", me: { ...PERSON, displayName: "", suggestedName: "Nobody" }, shows: "Continue" },
   { what: "Switch HQ", path: () => "/hq", opens: () => press(`${PERSON.hqs[0].name}. Switch HQ`), shows: "Close" },
   { what: "the HQ page", path: () => "/hq", shows: "New invite" },
+  { what: "the HQ page, for its owner", ...OWNER, shows: "Manage Jo" },
+  { what: "the HQ page, for an admin, with a photo", ...ADMIN, shows: "Remove photo" },
+  { what: "the HQ page without an invite", path: () => "/hq", hq: { invite: null }, shows: "Create an invite" },
+  { what: "the HQ page, where copying is blocked", path: () => "/hq", before: () => blockCopying(page), opens: copyBlocked, shows: "Copy code" },
+  { what: "the HQ page that couldn't load", path: () => "/hq", before: () => answers(`/hq/${HQ_ID}`), shows: "Try again" },
+  { what: "making a new invite", ...OWNER, opens: () => press("New invite"), shows: "Make a new invite" },
+  { what: "managing a member", ...OWNER, opens: () => press("Manage Jo"), shows: "Remove from HQ" },
+  { what: "removing a member", ...OWNER, opens: () => press("Manage Jo").then(() => press("Remove from HQ")), shows: "Remove Jo" },
+  { what: "renaming the HQ", ...OWNER, opens: () => pressRow("Rename HQ"), shows: "Save" },
+  { what: "handing over the HQ", ...OWNER, opens: () => pressRow("Hand over"), shows: "Hand over" },
+  { what: "leaving the HQ", path: () => "/hq", opens: () => pressRow("Leave this HQ"), shows: "Leave" },
+  { what: "deleting the HQ", ...OWNER, opens: () => pressRow("Delete HQ"), shows: "Delete HQ" },
   { what: "Account", path: () => "/account", shows: "Delete account" },
   { what: "an HQ they are no longer in", path: () => "/", me: TAKEN_OUT, before: () => logIn(page, TAKEN_OUT), shows: "Go to another HQ" },
   { what: "an HQ they are no longer in, with no other", path: () => "/", me: { ...PERSON, hqs: [] }, before: () => logIn(page, { ...PERSON, hqs: [] }), shows: "Join with a code", role: "link" },
@@ -180,8 +207,9 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "Can't reach the site", path: () => "/", me: null, before: () => answers("/api/me"), shows: "Try again" },
   { what: "a page that went wrong", path: () => "/songs", before: () => answers("/songs", "[null]"), shows: "Reload" },
   { what: "Privacy", path: () => "/privacy", me: null, shows: "Log in", role: "link" },
-])("every button holds its icon and words on a phone, on $what", async ({ path, before, opens, me = PERSON, shows, role = "button" as const }) => {
+])("every button holds its icon and words on a phone, on $what", async ({ path, before, opens, me = PERSON, hq = {}, shows, role = "button" as const }) => {
   app.answerMe(me);
+  app.answerHq(hq);
   // Nothing kept on this phone about who was logged in before.
   if (me !== PERSON) await page.evaluateOnNewDocument(() => localStorage.clear());
   await before?.();

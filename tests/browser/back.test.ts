@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { newPhone, openChrome } from "./chrome";
+import { newPhone, openChrome, row } from "./chrome";
 import { HQ_ID, INVITED_HQ, INVITE_CODE, PERSON, startApp } from "./server";
 
 // Browsers keep a page that was left in memory, and Back shows it again just as it was. The app's own page loads leave
@@ -137,13 +137,13 @@ it("after switching HQ: the page before is the new HQ's too", async () => {
 });
 
 it.each([
-  { what: "leaving an HQ", role: "member", row: "Leave this HQ", action: "Leave", lands: INVITED_HQ.name },
-  { what: "deleting an HQ", role: "owner", row: "Delete HQ", action: "Delete HQ", lands: "Bring it back" },
-] as const)("after $what: Back shows no frozen page, and nothing of that HQ", async ({ role, row, action, lands }) => {
+  { what: "leaving an HQ", role: "member", opens: "Leave this HQ", action: "Leave", lands: INVITED_HQ.name },
+  { what: "deleting an HQ", role: "owner", opens: "Delete HQ", action: "Delete HQ", lands: "Bring it back" },
+] as const)("after $what: Back shows no frozen page, and nothing of that HQ", async ({ role, opens, action, lands }) => {
   const [mine] = PERSON.hqs;
   await phoneOf({ ...IN_BOTH, hqs: [{ ...mine, role }, INVITED_HQ] });
   await open("/hq");
-  await press(`::-p-xpath(//main//button[contains(., "${row}")])`);
+  await press(row(opens));
   await page.waitForSelector(".action-sheet");
   if (role === "owner") await page.locator(".action-sheet input").fill(mine.name);
   await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${action}"])`);
@@ -163,7 +163,7 @@ it.each([
 ])("after $what: Back never shows the account again", async ({ opens }) => {
   await phoneOf(PERSON);
   await open("/account");
-  await press(`::-p-xpath(//main//button[contains(., "${opens}")])`);
+  await press(row(opens));
   await page.waitForSelector(".action-sheet");
   await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${opens}"])`);
   await shows("Continue with Google");

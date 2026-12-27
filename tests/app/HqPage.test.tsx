@@ -45,6 +45,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   copyWith(undefined);
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
 const meAs = (role: Role, others: Me["hqs"] = []): Me => ({ ...ALEX, hqs: [{ ...ALEX.hqs[0], role }, ...others] });
@@ -179,6 +180,21 @@ describe("the invite", () => {
     await act(async () => void (await new Promise((done) => setTimeout(done, 1300))));
     expect(screen.queryByText(CODE)).toBeNull();
     expect(has("Create an invite")).toBe(true);
+  });
+
+  it("moves to how it went when it is said, not when the invite runs out later", async () => {
+    await openHq(hqAs("member", { invite: { code: CODE, expiresAt: new Date(Date.now() + 1200).toISOString() } }));
+    const moved: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function () {
+      moved.push(this.textContent);
+    };
+    copyWith(async () => {});
+    await press("Copy link");
+    expect(moved).toEqual(["Link copied"]);
+    await act(async () => void (await new Promise((done) => setTimeout(done, 1300))));
+    expect(has("Create an invite")).toBe(true);
+    expect(said()).toBe("Link copied");
+    expect(moved).toHaveLength(1);
   });
 
   it("asking for a new invite ends when the invite does", async () => {
@@ -407,6 +423,30 @@ describe("the band cover photo", () => {
     await press("Remove photo");
     expect(site.sent[2].body).toEqual({ cover: "" });
     expect(document.querySelector("main .hq-banner img")).toBeNull();
+  });
+
+  it("keeps the picked photo in sight until the saved one is there, or can't be had", async () => {
+    const banner = () => document.querySelector<HTMLElement>("main .hq-banner")!;
+    const arrive = () => fireEvent.load(banner().querySelector("img")!);
+    const revoked: string[] = [];
+    URL.revokeObjectURL = (url) => void revoked.push(url);
+    await openHq(hqAs("admin"));
+    site.answers["/api/hq/h1/covers"] = [201, { id: "c1" }];
+    const { waits, answer } = later();
+    site.answers["PUT /api/hq/h1"] = waits;
+    await pick();
+    arrive();
+    await answer(200, hqAs("admin", { cover: "c1" }));
+    expect(said()).toBe("Photo saved");
+    expect(banner().style.backgroundImage).toContain("blob:1");
+    expect(revoked).toEqual([]);
+    arrive();
+    expect(banner().style.backgroundImage).toContain("/api/hq/h1/covers/c1");
+
+    site.answers["PUT /api/hq/h1"] = [200, hqAs("admin", { cover: "c2" })];
+    await pick("Change photo");
+    fireEvent.error(banner().querySelector("img")!);
+    expect(banner().textContent).toBe("S");
   });
 
   it("a photo that can't be sent leaves the old one, and says so", async () => {

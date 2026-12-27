@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { COULD_NOT_READ_PHOTO } from "../../shared/types";
 import { coverUrl, hqCoverUrl, shrinkPhoto } from "../cover";
 import { useOpenHq } from "../me";
 import { PhotoOrLetter } from "./HqPhoto";
+import { focusIfLost, useFocusKept } from "./useFocusOnceGone";
 
 export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gig.cover) : "");
 
 /**
  * A gig cover photo as a square of `size` px, cropped to fit, or a banner that tall (`wide`). With no photo, or one that
- * can't load (offline and not saved on this phone), it shows the band's own, then its HQ's first letter.
+ * can't load (offline and not saved on this phone), it shows the band's own, then its HQ's first letter. A banner shows
+ * the letter while its first photo loads too.
  */
 export function GigCover({ src, size, wide = false }: { src: string; size: number; wide?: boolean }) {
   const hq = useOpenHq();
@@ -56,15 +58,30 @@ export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onRea
   }
 
   const disabled = busy || reading;
+  useFocusKept(disabled);
+  // Remove photo goes away with the photo, sometimes before the other button can be used.
+  const photoButton = useRef<HTMLInputElement>(null);
+  const removed = useRef(false);
+  useEffect(() => {
+    if (!removed.current || disabled) return;
+    removed.current = false;
+    focusIfLost(photoButton.current);
+  }, [hasPhoto, disabled]);
+
+  function remove() {
+    removed.current = true;
+    onRemove();
+  }
+
   const [pickWords, removeWords] = photoButtons(hasPhoto);
   return (
     <div className="cover-buttons">
       <label className={disabled ? "btn file-btn disabled" : "btn file-btn"}>
         {pickWords}
-        <input className="sr-only" type="file" accept="image/*" disabled={disabled} onChange={picked} />
+        <input ref={photoButton} className="sr-only" type="file" accept="image/*" disabled={disabled} onChange={picked} />
       </label>
       {hasPhoto && (
-        <button type="button" className="btn" disabled={disabled} onClick={onRemove}>
+        <button type="button" className="btn" disabled={disabled} onClick={remove}>
           {removeWords}
         </button>
       )}

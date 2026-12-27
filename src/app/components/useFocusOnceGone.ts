@@ -1,8 +1,21 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 /** Moves the focus to `next` if what had it went away: the focus is nowhere then. */
 export function focusIfLost(next: HTMLElement | null) {
   if (document.activeElement === document.body) next?.focus({ preventScroll: true });
+}
+
+/**
+ * Gives the focus back to what had it when `off` began, once that ends: Chrome takes it from a button that is switched
+ * off. Only if the focus is nowhere then, and what had it is still there and can be used.
+ */
+export function useFocusKept(off: boolean): void {
+  const had = useRef<Element | null>(null);
+  // Before the screen is drawn: Chrome takes the focus away only when it draws.
+  useLayoutEffect(() => {
+    if (!off) focusIfLost(had.current as HTMLElement | null);
+    had.current = off ? document.activeElement : null;
+  }, [off]);
 }
 
 /**

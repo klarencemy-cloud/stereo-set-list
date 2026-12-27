@@ -118,6 +118,13 @@ describe("colours", () => {
       expect(contrast(shown(color), shown(background))).toBeGreaterThanOrEqual(4.5);
     });
 
+    it.each([".note.bad", ".note.good"])("%s on the band's blue is the one of a light page, which can be read (4.5:1)", (selector) => {
+      const { background, color } = styleOf(selector);
+      const onBlue = [background, color].map((value) => valueOf(value, { ...vars, ...styleOf(".deep") }));
+      expect(onBlue).toEqual([background, color].map((value) => valueOf(value, styleOf(":root"))));
+      expect(contrast(onBlue[0], onBlue[1])).toBeGreaterThanOrEqual(4.5);
+    });
+
     it("a button in a note about what went wrong isn't in the note's red", () => {
       expect(contrast(shown(styleOf(".note.bad .btn").color), of("--surface"))).toBeGreaterThanOrEqual(4.5);
       expect(shown(styleOf(".note.bad .btn").color)).not.toBe(of("--error"));
@@ -168,5 +175,16 @@ describe("colours", () => {
 
   it("aren't faded further: Start of set and End of set", () => {
     expect(styleOf(".bar-end").opacity).toBeUndefined();
+  });
+});
+
+describe("corners", () => {
+  it("are written once, as variables", () => {
+    // The chosen side of a switch in Stage's controls is 3px inside the switch: its corners are that much less round.
+    const itsOwn = [".stage-controls .seg > button"];
+    const written = allRules
+      .filter((r) => !r.selectors.every((s) => s === ":root" || itsOwn.includes(s)))
+      .filter((r) => Object.entries(r.declarations).some(([name, value]) => /(radius|corners)$/.test(name) && /\d(px|r?em)\b/.test(value)));
+    expect(written.map((r) => r.selectors.join(", "))).toEqual([]);
   });
 });

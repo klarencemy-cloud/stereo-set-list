@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
-import { button, openRehearsal, openStageTools, openToday, settled } from "./chrome";
+import { button, openRehearsal, openStageTools, openToday, row, settled } from "./chrome";
 import { app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, editWhilePlaying, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
-import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME } from "./server";
+import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME, personWithHq } from "./server";
 
 /** Every page and sheet on one screen size. Each size has a file of its own (nothingCovered.*.test.ts), so they run at the same time. */
 export const nothingLiesOver = ({ screen, width, height }: { screen: string; width: number; height: number }) =>
@@ -265,7 +265,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         what: "deleting a category no event uses",
         path: "/calendar/categories",
         ready: ".category-row",
-        opens: () => deleteCategory(`::-p-xpath(//main//button[contains(., "${UNBROKEN_NAME.slice(0, 30)}")])`),
+        opens: () => deleteCategory(row(UNBROKEN_NAME.slice(0, 30))),
         sheet: ".action-sheet",
         shows: ["Delete category", "Cancel"],
       },
@@ -478,7 +478,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
 
     const OWNER = { name: UNBROKEN_NAME, role: "owner" } as const;
     const ADMIN = { role: "admin", cover: "square" } as const;
-    const pressRow = (title: string) => press(`::-p-xpath(//main//button[contains(., "${title}")])`);
+    const pressRow = (title: string) => press(row(title));
     const JO = "Manage Jo";
     it.each<{ what: string; path?: string; hq?: Partial<HqSummary>; now?: Partial<HqDetails>; opens?: () => Promise<void>; shows: string[] }>([
       { what: "the HQ page, for its owner", hq: OWNER, shows: [JO, "Copy link", "Copy code", "New invite", "Cancel invite", "Add photo", INVITE_CODE] },
@@ -513,12 +513,12 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       { what: "deleting an account", path: "/account", opens: () => press(button("Delete account")), shows: ["Delete account", "Cancel"] },
       { what: "deleting the account of an owner", path: "/account", hq: OWNER, opens: () => press(button("Delete account")), shows: [`Go to ${UNBROKEN_NAME}`.slice(0, 60), "Cancel"] },
     ])("$what", async ({ path = "/hq", hq = {}, now = {}, opens, shows }) => {
-      const me: Me = { ...PERSON, email: `${UNBROKEN_NAME}@example.com`, hqs: [{ ...PERSON.hqs[0], ...hq }] };
+      const me = { ...personWithHq(hq), email: `${UNBROKEN_NAME}@example.com` };
       app.answerMe(me);
       app.answerHq(now);
       await page.evaluateOnNewDocument((kept) => localStorage.setItem("stereo-set:me", kept), JSON.stringify(me));
       await open(path);
-      await page.waitForSelector("main .card");
+      await page.waitForSelector("main :is(.card, .member)");
       const inside = opens ? ".action-sheet" : "main";
       await opens?.();
       await page.waitForSelector(inside);
