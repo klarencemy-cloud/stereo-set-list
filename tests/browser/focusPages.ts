@@ -151,6 +151,7 @@ export const OTHER_PAGES: PageCase[] = [
   // Its sheets send for it: focus.test.ts has one.
   { what: "Categories", path: "/calendar/categories", off: [] },
   { what: "Tools", path: "/tools", off: ["Start tuner"] },
+  { what: "Tools' metronome", path: "/tools", opens: () => press(button("Metronome", "tab")), off: [] },
   { what: "the HQ page", path: "/hq", before: () => asOwner().then(() => noSignalFor("PUT", /./)), off: ["Remove photo", "Copy link", "Copy code", "Cancel invite"] },
   { what: "Create an HQ", path: "/hq/new", before: () => noSignalFor("POST", /./), opens: () => fill(`${FORM} .input`, "Made Up HQ"), within: FORM, off: ["Create HQ"] },
   { what: "Create an HQ, once it is ready without its photo", path: "/hq/new", opens: readyWithoutPhoto, within: ".actions", off: ["Try the photo again", "Open Made Up New HQ"] },

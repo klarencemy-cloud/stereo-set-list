@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { blockCopying, button, createHqWithoutItsPhoto, holdAnswers, logIn, loseSignal, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, row, settled } from "./chrome";
+import { blockCopying, button, createHqWithoutItsPhoto, failToStartTuner, hearTone, holdAnswers, logIn, loseSignal, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, refuseMicrophone, row, settled, startTuner } from "./chrome";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
@@ -121,6 +121,12 @@ const inHqAs = (hq: Partial<HqSummary>) => {
 const OWNER = inHqAs({ role: "owner" });
 const ADMIN = inHqAs({ role: "admin", cover: "wide" });
 
+/** The tuner is at its lowest reference, and hears a note. */
+async function lowReference() {
+  await page.evaluateOnNewDocument(() => localStorage.setItem("stereo-set:tuner-a4", "415"));
+  await hearTone(page, 175);
+}
+
 const pressRow = (title: string) => page.locator(row(title)).click();
 
 async function copyBlocked() {
@@ -176,7 +182,11 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "a recording playing", path: () => "/tracks", opens: () => press("Play Made Up Recording 1"), shows: "Mute" },
   { what: "a recording playing in one line, over a setlist being edited", path: () => "/tracks", opens: editSetlistWhilePlaying, shows: "Save setlist" },
   { what: "the tuner", path: () => "/tools", shows: "Start tuner" },
+  { what: "the tuner, hearing a note, at its lowest reference", path: () => "/tools", before: lowReference, opens: () => startTuner(page), shows: "Reset to 440" },
+  { what: "the tuner, where the microphone is blocked", path: () => "/tools", before: () => refuseMicrophone(page, "NotAllowedError"), opens: () => failToStartTuner(page), shows: "Start tuner" },
   { what: "the metronome", path: () => "/tools", opens: () => pressTab("Metronome"), shows: "Start" },
+  { what: "the metronome playing", path: () => "/tools", opens: () => pressTab("Metronome").then(() => press("Start")), shows: "Stop" },
+  { what: "Tools, for someone without an HQ", path: () => "/tools", me: { ...PERSON, hqs: [] }, before: () => logIn(page, { ...PERSON, hqs: [] }), shows: "Start tuner" },
   { what: "Tools, logged out", path: () => "/tools", me: null, opens: async () => void (await page.waitForSelector(".tools-sign-up")), shows: "Start tuner" },
   { what: "Log in", path: () => "/", me: null, shows: "Forgot password?" },
   { what: "Sign up", path: () => "/?login=signup", me: null, shows: "Sign up" },

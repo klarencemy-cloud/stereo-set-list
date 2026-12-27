@@ -128,6 +128,36 @@ export const takeTime = (page: Page) =>
     };
   });
 
+/** On every page opened from now on, the microphone hears a steady tone of `hz`. */
+export const hearTone = (page: Page, hz: number) =>
+  page.evaluateOnNewDocument((hz) => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const room = new AudioContext();
+      const tone = room.createOscillator();
+      const microphone = room.createMediaStreamDestination();
+      tone.frequency.value = hz;
+      tone.connect(microphone);
+      tone.start();
+      return microphone.stream;
+    };
+  }, hz);
+
+/** On every page opened from now on, asking for the microphone ends in the error a browser calls `name`. */
+export const refuseMicrophone = (page: Page, name: string) =>
+  page.evaluateOnNewDocument((name) => void (navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("", name))), name);
+
+/** On Tools: starts the tuner, up to where it shows what it hears. */
+export async function startTuner(page: Page) {
+  await page.locator(button("Start tuner")).click();
+  await page.waitForSelector(".tuner-cents");
+}
+
+/** The same, up to where it says why it can't. */
+export async function failToStartTuner(page: Page) {
+  await page.locator(button("Start tuner")).click();
+  await page.waitForSelector('.tuner [role="alert"]');
+}
+
 /** On stage: opens Stage tools, where the screen isn't so wide that they are in the bar. */
 export async function openStageTools(page: Page) {
   await page.waitForSelector(".stage-bar");
@@ -142,10 +172,13 @@ export async function openRehearsal(page: Page) {
   await page.waitForSelector(".cal-facts");
 }
 
-/** Waits until nothing on the page has moved for a few frames: sizes are measured and used after things are drawn. */
+/**
+ * Waits until nothing on the page has moved for a few frames: sizes are measured and used after things are drawn. All but
+ * the tuner's dial, where the needle follows every reading.
+ */
 export const settled = (page: Page) =>
   page.evaluate(async () => {
-    const places = () => JSON.stringify([...document.querySelectorAll("body *")].map((e) => Object.values(e.getBoundingClientRect().toJSON())));
+    const places = () => JSON.stringify([...document.querySelectorAll("body *:not(.tuner-dial svg, .tuner-dial svg *)")].map((e) => Object.values(e.getBoundingClientRect().toJSON())));
     let last = "";
     for (let still = 0, frames = 0; still < 10; frames++) {
       if (frames > 300) throw new Error("the page keeps moving");

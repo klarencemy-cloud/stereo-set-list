@@ -55,6 +55,14 @@ describe("the broken ring", () => {
   });
 });
 
+describe("Tools", () => {
+  it("moves nothing on a device set to reduce motion", () => {
+    const moving = allRules.filter((r) => r.selectors.some((s) => /\.(tool|tuner|beat|metro)\b/.test(s)) && Object.keys(r.declarations).some((name) => /^(animation|transition)/.test(name)));
+    expect(moving.length).toBeGreaterThan(0);
+    expect(new Set(moving.map((r) => r.media))).toEqual(new Set(["(prefers-reduced-motion: no-preference)"]));
+  });
+});
+
 describe("room under a page while a band recording plays", () => {
   it("is a variable, which what the keyboard moves to keeps clear of too", () => {
     for (const page of [".has-player main.page", ".song-page.has-song-bar"]) expect(styleOf(page)["padding-bottom"]).toBe("var(--floats-h)");
@@ -123,6 +131,18 @@ describe("colours", () => {
       const onBlue = [background, color].map((value) => valueOf(value, { ...vars, ...styleOf(".deep") }));
       expect(onBlue).toEqual([background, color].map((value) => valueOf(value, styleOf(":root"))));
       expect(contrast(onBlue[0], onBlue[1])).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("the tuner can be read (4.5:1) when it is green too", () => {
+      const { background } = styleOf(".in-tune .tool-show");
+      expect(contrast(of("--accent-text"), shown(background))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each([".beat", ".beat.first"])("a %s that sounds can be told from one that doesn't (3:1)", (selector) => {
+      const [, name, part] = styleOf(selector).stroke.match(/^color-mix\(in srgb, var\((--[\w-]+)\) (\d+)%, transparent\)$/)!;
+      const [over, under] = [of(name), of("--brand-blue")].map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+      const silent = `#${over.map((v, i) => Math.round(under[i] + ((v - under[i]) * Number(part)) / 100).toString(16).padStart(2, "0")).join("")}`;
+      expect(contrast(shown(styleOf(`${selector}.lit`).stroke), silent)).toBeGreaterThanOrEqual(3);
     });
 
     it("a button in a note about what went wrong isn't in the note's red", () => {
