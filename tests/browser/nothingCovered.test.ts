@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { blockCopying, button, logIn, openRehearsal, openToday, setMotion, settled } from "./chrome";
-import { app, badButtons, barStays, editSetlist, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
+import { blockCopying, button, logIn, openRehearsal, openToday, setMotion, settled, takeTime } from "./chrome";
+import { app, badButtons, barStays, editSetlist, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, PHOTO_BUTTON, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
@@ -507,11 +507,13 @@ describe("the HQ page", () => {
 
   it.each([390, 1280])("selects all of the link or the code when copying is blocked (%i px)", async (width) => {
     await blockCopying(page);
+    await takeTime(page);
     await openHq(width);
     for (const [what, text] of [["link", `${app.url}/join/${INVITE_CODE}`], ["code", INVITE_CODE]]) {
       await press(button(`Copy ${what}`));
       await page.waitForSelector(`::-p-text(The ${what} is selected)`);
       expect(await page.evaluate(() => getSelection()!.toString())).toBe(text);
+      expect(await hasFocus(button(`Copy ${what}`))).toBe(true);
     }
   });
 
@@ -525,8 +527,8 @@ describe("the HQ page", () => {
     });
   const MANY = Array.from({ length: 25 }, (_, n) => ({ id: `b${n}`, name: `Bandmate ${n}`, role: "member" as const, isYou: false }));
   it.each([
-    // Near the top of the page, so only out of sight on a low screen. Its button goes with the photo, and the focus with it.
-    { what: "a photo", height: 480, pressed: "Remove photo", says: "Photo removed", focus: null },
+    // Near the top of the page, so only out of sight on a low screen. Its button goes with the photo.
+    { what: "a photo", height: 480, pressed: "Remove photo", says: "Photo removed", focus: PHOTO_BUTTON },
     { what: "copying", pressed: "Copy link", says: "Link copied" },
     { what: "the first of many members", pressed: "Manage Bandmate 0", opens: () => press(button("Make admin")), says: "Bandmate 0 is now an admin" },
     {
@@ -537,9 +539,10 @@ describe("the HQ page", () => {
         await press(button("Save"));
       },
       says: "Saved",
-      focus: "Rename HQ New Name HQ",
+      focus: button("Rename HQ New Name HQ"),
     },
-  ])("moves to where it says how it went, clear of the bars, without taking the focus there ($what)", async ({ height = 844, pressed, opens, says, focus = pressed }) => {
+  ])("moves to where it says how it went, clear of the bars, without taking the focus there ($what)", async ({ height = 844, pressed, opens, says, focus = button(pressed) }) => {
+    await takeTime(page);
     app.answerHq({ members: MANY });
     await openHq(390, height);
     await scrollLowest(pressed);
@@ -549,7 +552,7 @@ describe("the HQ page", () => {
     await page.waitForSelector(`main ::-p-text(${says})`);
     await settled(page);
     expect(await noteIsClear()).toBe(true);
-    if (focus) expect(await page.$eval(button(focus), (el) => el === document.activeElement)).toBe(true);
+    expect(await hasFocus(focus)).toBe(true);
   });
 
   it("moves to where it says so again when the same comes twice, and stays put when that is in sight", async () => {
