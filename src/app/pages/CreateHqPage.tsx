@@ -14,7 +14,7 @@ import { usePageTitle } from "../components/usePageTitle";
 import { usePickedPhoto } from "../components/usePickedPhoto";
 import { useSend } from "../components/useSend";
 import { asUs, lookAtMe, useSure } from "../components/useSure";
-import { Told, explain } from "../noSignal";
+import { Told, explain, noConnection } from "../noSignal";
 import { enterHq } from "../enterHq";
 import { CANT_SWITCH } from "../hq";
 import { addHq, memoryMe } from "../me";
@@ -81,7 +81,9 @@ export default function CreateHqPage() {
       return withPhoto;
     } catch (e) {
       setMade(hq);
-      throw e instanceof Told ? e : new Told("Your HQ was created, but its photo couldn't be added.");
+      // The first try has to say that the HQ is there. A later one, which couldn't reach the site, gets the usual words.
+      if (e instanceof Told || (made && noConnection(e))) throw e;
+      throw new Told("Your HQ was created, but its photo couldn't be added.");
     }
   }
 
@@ -144,7 +146,7 @@ export default function CreateHqPage() {
         <p className="muted">Usually your band's name. You can change it later.</p>
         <OfflineNote loaded={false} />
         <SendForm sending={sending} action={cantTell ? "Check again" : "Create HQ"} waits={reading} onSend={send}>
-          <Field boxes={boxes} name="hqName" label="HQ name" maxLength={LIMITS.hqName} autoComplete="off" aria-invalid={sending.error === NO_NAME || undefined} />
+          <Field boxes={boxes} name="hqName" label="HQ name" maxLength={LIMITS.hqName} autoComplete="off" aria-invalid={(sending.error === NO_NAME && !boxes.typed.hqName?.trim()) || undefined} />
           <div className="field hq-new-photo" role="group" aria-labelledby="hq-photo-label">
             <span id="hq-photo-label">Band cover photo (optional)</span>
             {/* The buttons keep their place among these, so that picking a photo doesn't draw them anew. */}
