@@ -1298,12 +1298,12 @@ body.stage { padding-bottom: 0; }
 /* What is in the ring grows with it: --u is a hundredth of its width, or about that where a browser can't tell. */
 .tool-dial { --u: 2.8px; container-type: inline-size; position: relative; font-weight: 600; line-height: 1; text-align: center; }
 @supports (width: 1cqw) { .tool-dial { --u: 1cqw; } }
-.tool-dial > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tool-dial > svg, .tuner-side, .tuner-side > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .btn.step { flex: none; width: 44px; padding: 0; font-size: var(--size-heading); }
 .metro-beats > span, .tuner-ref-name > span { font-size: var(--size-control); font-weight: 500; }
 
 .tuner-dial { width: min(100%, 312px); aspect-ratio: 400 / 346; }
-.tuner-live { position: absolute; top: 12px; right: 14px; display: flex; align-items: center; gap: 7px; font-size: var(--size-small); font-weight: 500; }
+.tuner-live { position: absolute; z-index: 1; top: 12px; right: 14px; display: flex; align-items: center; gap: 7px; font-size: var(--size-small); font-weight: 500; }
 .tuner-live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 .tuner-marks { stroke: color-mix(in srgb, var(--accent-text) 50%, transparent); stroke-width: 3; }
 .tuner-marks .mid { stroke: var(--accent-text); stroke-width: 5; }
@@ -1311,9 +1311,9 @@ body.stage { padding-bottom: 0; }
 .tuner-zone { stroke: var(--accent-text); stroke-width: 6; opacity: 0.75; }
 .near .tuner-zone { opacity: 1; }
 /* From the needle to the gap, and what fills the gap over the second the note must be held. */
-.tuner-off, .tuner-held { stroke: var(--accent-text); stroke-width: 26; }
-/* TunerDial.tsx writes --turned as the needle glides. */
-.tuner-off, .tuner-needle { transform: rotate(var(--turned)); transform-origin: 200px 200px; }
+.tuner-side path, .tuner-held { stroke: var(--accent-text); stroke-width: 26; }
+/* TunerDial.tsx writes --turned as the needle glides. It turns round the middle of the ring, not of the box. */
+.tuner-turned { transform: rotate(var(--turned)); transform-origin: 50% calc(100% * 200 / 346); }
 .tuner-needle path { stroke: var(--brand-yellow); stroke-width: 13; stroke-linecap: round; }
 .near .tuner-needle path { stroke: var(--knob); }
 .tuner-needle .edge.edge { stroke: var(--accent-text); stroke-width: 22; }

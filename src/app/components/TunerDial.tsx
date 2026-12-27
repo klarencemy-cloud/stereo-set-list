@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { reducedMotion } from "../media";
 import type { LockState } from "../tuner/lock";
 import type { noteFromFrequency } from "../tuner/pitch";
@@ -20,16 +20,22 @@ const MARKS = [-50, -40, -30, -20, -10, 10, 20, 30, 40, 50];
 
 const ring = (from: number, to: number) => arc(RADIUS, from * CENT, to * CENT);
 const mark = (cents: number, outer: number, inner: number) => `M${pointOn(outer, cents * CENT)}L${pointOn(inner, cents * CENT)}`;
-/** One side of the ring, without the gap: what lies between the needle and the gap shows only here. */
-const side = (from: number, to: number) => `M200 200L${arc(200, from * CENT, to * CENT).slice(1)}Z`;
+/** One side of the ring, without the gap, to cut a layer to: a corner at each of these cents, well outside the ring. */
+const side = (...corners: number[]) =>
+  `polygon(${["200 200", ...corners.map((cents) => pointOn(300, cents * CENT))]
+    .map((point) => point.split(" ").map(Number))
+    .map(([x, y]) => `${x / 4}% ${y / 3.46}%`)
+    .join(", ")})`;
+const LOW = side(-SIDE, -40, -30, -20, -10, -GAP);
+const HIGH = side(GAP, 10, 20, 30, 40, SIDE);
 
 /**
- * Glides the needle to `target` (cents, or null for no needle) by writing how far it is turned each animation frame, so
- * the page doesn't re-render 60 times a second. Jumps straight there when motion is reduced, when the browser has no
+ * Glides the needle to `target` (cents, or null for no needle) by writing on the dial how far it is turned each animation
+ * frame, so the page doesn't re-render 60 times a second. Jumps straight there when motion is reduced, when the browser has no
  * requestAnimationFrame, or when the needle first appears.
  */
 function useNeedle(target: number | null) {
-  const ref = useRef<SVGSVGElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const anim = useRef({ pos: null as number | null, target: 0, frame: 0, last: 0 });
 
   useLayoutEffect(() => {
@@ -75,6 +81,11 @@ function useNeedle(target: number | null) {
   return ref;
 }
 
+/** The dial is drawn in layers, all of the same size, because turning a part of a drawing lays the page out again. */
+const Layer = ({ className, children }: { className?: string; children: ReactNode }) => (
+  <svg className={className} viewBox="0 0 400 346" fill="none" aria-hidden="true" focusable="false">{children}</svg>
+);
+
 interface Props {
   note: ReturnType<typeof noteFromFrequency> | null;
   /** Whole cents to show, and to say which way to turn by. */
@@ -85,39 +96,37 @@ interface Props {
 
 /** The note in the logo's ring, with how far off it is and which way to turn. */
 export default function TunerDial({ note, cents, lock, listening }: Props) {
-  const needle = useNeedle(note ? Math.max(-SIDE, Math.min(SIDE, note.exactCents)) : null);
+  const dial = useNeedle(note ? Math.max(-SIDE, Math.min(SIDE, note.exactCents)) : null);
   const { phase } = lock;
   const turn = note === null || phase === "locked" || phase === "holding" ? null : cents > 0 ? "down" : "up";
   /** The end of the dial this turn is for stands out, the other one steps back; in tune both do. */
   const end = (of: "up" | "down") => (turn === of ? "on" : turn || phase === "locked" ? "dim" : undefined);
   return (
-    <div className="tool-dial tuner-dial">
-      <svg ref={needle} viewBox="0 0 400 346" fill="none" aria-hidden="true" focusable="false">
-        <clipPath id="tuner-low"><path d={side(-SIDE, -GAP)} /></clipPath>
-        <clipPath id="tuner-high"><path d={side(GAP, SIDE)} /></clipPath>
+    <div ref={dial} className="tool-dial tuner-dial">
+      <Layer>
         <g className="tuner-marks">
           {MARKS.map((at) => <path key={at} d={mark(at, 142, 133)} />)}
           <path className="mid" d={mark(0, 144, 126)} />
         </g>
         <path className="tuner-track" d={ring(-SIDE, -GAP) + ring(GAP, SIDE)} />
         <path className="tuner-zone" d={arc(RADIUS + 10, -GAP * CENT + 3, GAP * CENT - 3)} />
-        {note && phase !== "locked" && (
-          <>
-            <g clipPath="url(#tuner-low)"><path className="tuner-off" d={ring(0, SIDE - GAP)} /></g>
-            <g clipPath="url(#tuner-high)"><path className="tuner-off" d={ring(GAP - SIDE, 0)} /></g>
-          </>
-        )}
         {phase === "holding" && <path className="tuner-held" pathLength={100} strokeDasharray={`${lock.progress * 100} 200`} d={ring(-GAP, GAP)} />}
         {phase === "locked" && <path className="tuner-closed" d={ring(-SIDE, SIDE)} />}
-        {note && phase !== "locked" && (
-          <g className="tuner-needle">
+      </Layer>
+      {note && phase !== "locked" && (
+        <>
+          <div className="tuner-side" style={{ clipPath: LOW }}><Layer className="tuner-turned"><path d={ring(0, SIDE - GAP)} /></Layer></div>
+          <div className="tuner-side" style={{ clipPath: HIGH }}><Layer className="tuner-turned"><path d={ring(GAP - SIDE, 0)} /></Layer></div>
+          <Layer className="tuner-turned tuner-needle">
             <path className="edge" d="M200 66V2" />
             <path d="M200 62V10" />
-          </g>
-        )}
+          </Layer>
+        </>
+      )}
+      <Layer>
         <text className={end("up")} x={42} y={318}>♭ −{SIDE}</text>
         <text className={end("down")} x={358} y={318}>+{SIDE} ♯</text>
-      </svg>
+      </Layer>
       {note ? (
         <div className="tuner-reading">
           <div className="tuner-note">

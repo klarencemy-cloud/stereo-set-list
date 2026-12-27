@@ -317,7 +317,7 @@ describe("Tuner", () => {
   });
 
   it("turns the needle to the cents heard, at once when motion is reduced", async () => {
-    const turned = () => parseFloat(document.querySelector<SVGElement>(".tuner-dial svg")!.style.getPropertyValue("--turned"));
+    const turned = () => parseFloat(document.querySelector<HTMLElement>(".tuner-dial")!.style.getPropertyValue("--turned"));
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} }));
     onTestFinished(() => void vi.unstubAllGlobals());
     renderTools();
