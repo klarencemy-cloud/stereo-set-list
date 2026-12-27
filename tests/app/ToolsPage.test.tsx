@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -12,6 +12,7 @@ import ToolsPage from "../../src/app/pages/ToolsPage";
 import { AppRoutes } from "../../src/app/App";
 import { analysisSize } from "../../src/app/tuner/pitch";
 import { FakeAudioContext, fakeAudio } from "./fakeAudio";
+import { fakeMedia } from "./media";
 
 function sine(freq: number, sr = 48000): Float32Array {
   const n = analysisSize(sr);
@@ -149,7 +150,6 @@ describe("Tuner", () => {
     expect(advice()).toHaveTextContent("Play a note");
   });
 
-  /** How much of the ring's gap is filled, from 0 to 100, while the note is held. */
   it("is not in tune any more once it stops, even in the same millisecond as the last reading", async () => {
     renderTools();
     const play = await startListening();
@@ -160,6 +160,7 @@ describe("Tuner", () => {
     expect(document.querySelector(".tuner.in-tune, .tuner-closed")).toBeNull();
   });
 
+  /** How much of the ring's gap is filled, from 0 to 100, while the note is held. */
   const filled = () => parseFloat(document.querySelector(".tuner-held")!.getAttribute("stroke-dasharray")!);
 
   it("holds 0 for a second before saying In tune", async () => {
@@ -328,8 +329,7 @@ describe("Tuner", () => {
 
   it("turns the needle to the cents heard, at once when motion is reduced", async () => {
     const turned = () => parseFloat(document.querySelector<HTMLElement>(".tuner-dial")!.style.getPropertyValue("--turned"));
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} }));
-    onTestFinished(() => void vi.unstubAllGlobals());
+    fakeMedia((query) => ({ matches: query.includes("reduced-motion") }));
     renderTools();
     const play = await startListening();
     await play(sine(110 * Math.pow(2, -20 / 1200)), 1000);

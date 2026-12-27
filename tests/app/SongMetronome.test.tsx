@@ -4,6 +4,7 @@ import BeatDisplay from "../../src/app/components/BeatDisplay";
 import SongMetronome from "../../src/app/components/SongMetronome";
 import { useQuestion } from "../../src/app/components/useQuestion";
 import { METRONOME_KEY } from "../../src/app/components/Metronome";
+import { BEATS_PER_BAR } from "../../src/app/metronome/schedule";
 import type { Song } from "../../src/shared/types";
 import { FakeAudioContext, fakeAudio } from "./fakeAudio";
 import { answer, asked, waysToSayNo } from "./question";
@@ -192,7 +193,8 @@ describe("BeatDisplay above 180 BPM", () => {
 });
 
 it("draws a beat for each of the bar's 2 to 7, the first one its own way", () => {
-  for (const beatsPerBar of [2, 7]) {
+  expect([BEATS_PER_BAR[0], BEATS_PER_BAR[BEATS_PER_BAR.length - 1]]).toEqual([2, 7]);
+  for (const beatsPerBar of BEATS_PER_BAR) {
     const { container, unmount } = render(<BeatDisplay bpm={120} beatsPerBar={beatsPerBar} beat={null} />);
     const beats = [...container.querySelectorAll(".beat")];
     expect(beats).toHaveLength(beatsPerBar);
