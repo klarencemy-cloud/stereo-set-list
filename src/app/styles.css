@@ -51,7 +51,7 @@
   --error-text: #ffffff;
   --light-good: #137a35;
   --good: var(--light-good);
-  /* Behind a note in tune, the same in light and dark. */
+  /* Behind a note in tune, in light and dark. In dark it is also the green of what went well. */
   --in-tune: #4cd07a;
   /* Behind a note about what went wrong or well. */
   --light-note-bad: #fdecee;
@@ -61,7 +61,7 @@
   /* The chosen side of a switch, which is in --raised. */
   --chosen: #ffffff;
   --shadow-chosen: 0 1px 3px rgba(0, 0, 0, 0.2);
-  /* On a switch, and the tuner's needle close to the note. */
+  /* On a switch, the tuner's needle close to the note, and the flash in the metronome's ring. */
   --knob: #ffffff;
   /* Behind the pages in the print editor. */
   --desk: #d9d9d2;
@@ -1290,18 +1290,17 @@ body.stage { padding-bottom: 0; }
 
 /* Tools: each is a card whose blue part shows, in a ring, the note that is heard or the beat. */
 .tool { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 12px; }
-.tool > * { flex-shrink: 0; margin: 0; }
-/* On a phone its tab says it already: there it is for screen readers. */
-.tool > h2 { position: absolute; z-index: 1; top: 26px; left: 28px; opacity: 0; color: var(--accent-text); }
+.tool > * { margin: 0; }
 .tool-note { font-size: var(--size-small); }
 .tool-show { position: relative; display: grid; place-items: center; padding: 16px 12px 14px; border-radius: var(--radius-card); overflow: hidden; }
 /* What is in the ring grows with it: --u is a hundredth of its width, or about that where a browser can't tell. */
 .tool-dial { --u: 2.8px; container-type: inline-size; position: relative; font-weight: 600; line-height: 1; text-align: center; }
 @supports (width: 1cqw) { .tool-dial { --u: 1cqw; } }
-.tool-dial > svg, .tuner-side, .tuner-side > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tool-dial > svg, .tuner-side, .tuner-side > svg { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 1; overflow: visible; }
 .btn.step { flex: none; width: 44px; padding: 0; font-size: var(--size-heading); }
 .metro-beats > span, .tuner-ref-name > span { font-size: var(--size-control); font-weight: 500; }
 
+/* Lower than its square layers: nothing is drawn under the ring's open end. */
 .tuner-dial { width: min(100%, 312px); aspect-ratio: 400 / 346; }
 .tuner-live { position: absolute; z-index: 1; top: 12px; right: 14px; display: flex; align-items: center; gap: 7px; font-size: var(--size-small); font-weight: 500; }
 .tuner-live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
@@ -1312,11 +1311,11 @@ body.stage { padding-bottom: 0; }
 .near .tuner-zone { opacity: 1; }
 /* From the needle to the gap, and what fills the gap over the second the note must be held. */
 .tuner-side path, .tuner-held { stroke: var(--accent-text); stroke-width: 26; }
-/* TunerDial.tsx writes --turned as the needle glides. It turns round the middle of the ring, not of the box. */
-.tuner-turned { transform: rotate(var(--turned)); transform-origin: 50% calc(100% * 200 / 346); }
-.tuner-needle path { stroke: var(--brand-yellow); stroke-width: 13; stroke-linecap: round; }
-.near .tuner-needle path { stroke: var(--knob); }
-.tuner-needle .edge.edge { stroke: var(--accent-text); stroke-width: 22; }
+/* TunerDial.tsx writes --turned as the needle glides. */
+.tuner-turned { transform: rotate(var(--turned)); }
+.tuner-needle { stroke: var(--brand-yellow); stroke-width: 13; stroke-linecap: round; }
+.near .tuner-needle { stroke: var(--knob); }
+.tuner-needle .edge { stroke: var(--accent-text); stroke-width: 22; }
 .tuner-dial text { fill: currentColor; font-size: var(--size-heading); font-weight: 500; text-anchor: middle; }
 .tuner-dial text.on { font-weight: 700; }
 .tuner-dial text.dim { opacity: 0.75; }
@@ -1378,7 +1377,8 @@ body.stage { padding-bottom: 0; }
 
 @media (min-width: 900px) {
   .tool { gap: 14px; padding: 16px; }
-  .tool > h2 { top: 30px; left: 32px; opacity: 1; }
+  /* On a phone its tab says it already, and it is .sr-only. */
+  .tool > h2 { z-index: 1; top: 30px; left: 32px; width: auto; height: auto; margin: 0; clip: auto; color: var(--accent-text); }
   .tool-show { flex: 1; padding: 22px 16px 16px; }
   .tuner-dial { width: min(100%, 400px); }
   .beat-ring { width: min(100%, 270px); }

@@ -3,11 +3,11 @@ import { LOCK_OFF, nextLock } from "../tuner/lock";
 import type { LockState } from "../tuner/lock";
 import { DEFAULT_A4, MAX_A4, MIN_A4, clampA4, noteFromFrequency } from "../tuner/pitch";
 import { useTuner } from "../tuner/useTuner";
+import { useWakeLock } from "./useWakeLock";
 import Note from "./Note";
 import StepButton from "./StepButton";
 import TunerDial from "./TunerDial";
 import { useFocusOnceGone } from "./useFocusOnceGone";
-import { useWakeLock } from "./useWakeLock";
 
 export const A4_KEY = "stereo-set:tuner-a4";
 
@@ -86,7 +86,7 @@ export default function Tuner() {
 
   return (
     <section className={`card tool tuner${lock.phase === "locked" ? " in-tune" : lock.phase !== "off" ? " near" : ""}`} aria-labelledby="tuner-heading">
-      <h2 id="tuner-heading">Tuner</h2>
+      <h2 id="tuner-heading" className="sr-only">Tuner</h2>
       <div className="deep tool-show">
         {tuner.listening && <span className="tuner-live" role="status">Listening</span>}
         <p id="tuner-said" className="sr-only" aria-live="polite">{said}</p>

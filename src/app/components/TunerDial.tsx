@@ -6,7 +6,7 @@ import { approach } from "../tuner/smooth";
 import { arc, pointOn } from "./arc";
 import { ArrowDownIcon, ArrowUpIcon, BoltIcon, CheckIcon } from "./Icons";
 
-/** Each way of the note, in cents: a reading is never further from the nearest note. */
+/** Each way of the note, in cents: no reading is further from the nearest note. */
 const SIDE = 50;
 /** One cent, in degrees. */
 const CENT = 2.4;
@@ -20,11 +20,11 @@ const MARKS = [-50, -40, -30, -20, -10, 10, 20, 30, 40, 50];
 
 const ring = (from: number, to: number) => arc(RADIUS, from * CENT, to * CENT);
 const mark = (cents: number, outer: number, inner: number) => `M${pointOn(outer, cents * CENT)}L${pointOn(inner, cents * CENT)}`;
-/** One side of the ring, without the gap, to cut a layer to: a corner at each of these cents, well outside the ring. */
+/** One side of the ring, without the gap, to cut a layer (400 square, as arc.ts draws) to: a corner at each of these cents, well outside the ring. */
 const side = (...corners: number[]) =>
   `polygon(${["200 200", ...corners.map((cents) => pointOn(300, cents * CENT))]
     .map((point) => point.split(" ").map(Number))
-    .map(([x, y]) => `${x / 4}% ${y / 3.46}%`)
+    .map(([x, y]) => `${x / 4}% ${y / 4}%`)
     .join(", ")})`;
 const LOW = side(-SIDE, -40, -30, -20, -10, -GAP);
 const HIGH = side(GAP, 10, 20, 30, 40, SIDE);
@@ -83,7 +83,7 @@ function useNeedle(target: number | null) {
 
 /** The dial is drawn in layers, all of the same size, because turning a part of a drawing lays the page out again. */
 const Layer = ({ className, children }: { className?: string; children: ReactNode }) => (
-  <svg className={className} viewBox="0 0 400 346" fill="none" aria-hidden="true" focusable="false">{children}</svg>
+  <svg className={className} viewBox="0 0 400 400" fill="none" aria-hidden="true" focusable="false">{children}</svg>
 );
 
 interface Props {

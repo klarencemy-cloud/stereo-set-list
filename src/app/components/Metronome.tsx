@@ -1,10 +1,10 @@
 import { useId, useRef, useState } from "react";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM, bpmFromTaps, clampBpm } from "../metronome/schedule";
 import { useMetronome } from "../metronome/useMetronome";
+import { useWakeLock } from "./useWakeLock";
 import BeatDisplay from "./BeatDisplay";
 import Note from "./Note";
 import StepButton from "./StepButton";
-import { useWakeLock } from "./useWakeLock";
 
 export const METRONOME_KEY = "stereo-set:metronome";
 /**
@@ -125,7 +125,7 @@ export default function Metronome() {
 
   return (
     <section className="card tool" aria-labelledby="metronome-heading">
-      <h2 id="metronome-heading">Metronome</h2>
+      <h2 id="metronome-heading" className="sr-only">Metronome</h2>
       <MetronomeControls tempo={settings} onChange={update} metro={metro} />
     </section>
   );

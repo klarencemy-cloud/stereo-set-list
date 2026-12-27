@@ -47,7 +47,8 @@ describe.each([
     await page.waitForSelector(".beat.lit");
     const { checked, problems } = await look();
     expect(problems).toEqual([]);
-    expect(checked).toEqual(expect.arrayContaining(["120", "BPM", "Slower", "Tempo", "Faster", "Stop"]));
+    // The names are on the tabs, and in the headings where there are no tabs.
+    expect(checked).toEqual(expect.arrayContaining(["Tuner", "Metronome", "120", "BPM", "Slower", "Tempo", "Faster", "Stop"]));
     expect(checked.includes("Stop tuner")).toBe(side);
     expect(await page.$$eval(".tool-panel", (all) => new Set(all.filter((one) => one.checkVisibility()).map((one) => one.getBoundingClientRect().top)).size)).toBe(1);
     if (!side) await press(button("Tuner", "tab"));

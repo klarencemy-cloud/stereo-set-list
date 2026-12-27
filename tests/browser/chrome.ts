@@ -174,11 +174,11 @@ export async function openRehearsal(page: Page) {
 
 /**
  * Waits until nothing on the page has moved for a few frames: sizes are measured and used after things are drawn. All but
- * the tuner's dial, where the needle follows every reading.
+ * the parts of the tuner's dial that turn with the needle, which follows every reading.
  */
 export const settled = (page: Page) =>
   page.evaluate(async () => {
-    const places = () => JSON.stringify([...document.querySelectorAll("body *:not(.tuner-dial svg, .tuner-dial svg *)")].map((e) => Object.values(e.getBoundingClientRect().toJSON())));
+    const places = () => JSON.stringify([...document.querySelectorAll("body *:not(.tuner-turned, .tuner-turned *)")].map((e) => Object.values(e.getBoundingClientRect().toJSON())));
     let last = "";
     for (let still = 0, frames = 0; still < 10; frames++) {
       if (frames > 300) throw new Error("the page keeps moving");

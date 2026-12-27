@@ -1,4 +1,4 @@
-/** Of a ring, as the tuner's dial and the metronome's beats draw it: around 200, 200. Degrees go clockwise from the top. */
+/** Of a ring, as the tuner's dial and the metronome's beats draw it: around the middle of a square of 400. Degrees go clockwise from the top. */
 export function pointOn(radius: number, degrees: number): string {
   const angle = (degrees * Math.PI) / 180;
   return `${(200 + radius * Math.sin(angle)).toFixed(1)} ${(200 - radius * Math.cos(angle)).toFixed(1)}`;
