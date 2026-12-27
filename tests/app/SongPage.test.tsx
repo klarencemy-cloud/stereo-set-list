@@ -16,6 +16,7 @@ import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, loadSong, peekSong, rememberSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
+import { fakeAudio } from "./fakeAudio";
 import { fakeMedia } from "./media";
 import { fakeResizeObserver, key, longVerse, press, pressed, serveGig, serveInstead, servedSong, slide, slideAreaIs } from "./stageHelpers";
 import { answer, asked } from "./question";
@@ -802,23 +803,7 @@ describe("SongPage metronome pill", () => {
   });
 
   it("shows a live dot while it plays on this phone", async () => {
-    /** Just enough of an AudioContext for the metronome to start. */
-    class QuietAudioContext {
-      currentTime = 0;
-      sampleRate = 48000;
-      destination = {};
-      resume = async () => {};
-      suspend = async () => {};
-      close = async () => {};
-      createBuffer(_c: number, length: number) {
-        const data = new Float32Array(length);
-        return { length, getChannelData: () => data };
-      }
-      createBufferSource() {
-        return { connect: (n: unknown) => n, start: () => {}, stop: () => {} };
-      }
-    }
-    (window as unknown as { AudioContext: unknown }).AudioContext = QuietAudioContext;
+    fakeAudio();
     renderPage();
     await screen.findByText("[Intro]");
     fireEvent.click(pill());
@@ -828,7 +813,6 @@ describe("SongPage metronome pill", () => {
     expect(pill()).toHaveAccessibleName("Metronome (playing)");
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(pill().querySelector(".live-dot")).toBeNull());
-    delete (window as unknown as { AudioContext?: unknown }).AudioContext;
   });
 
   it("opens and closes the metronome panel", async () => {

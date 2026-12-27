@@ -4,55 +4,15 @@ import BeatDisplay from "../../src/app/components/BeatDisplay";
 import SongMetronome from "../../src/app/components/SongMetronome";
 import { useQuestion } from "../../src/app/components/useQuestion";
 import { METRONOME_KEY } from "../../src/app/components/Metronome";
+import { BEATS_PER_BAR } from "../../src/app/metronome/schedule";
 import type { Song } from "../../src/shared/types";
+import { FakeAudioContext, fakeAudio } from "./fakeAudio";
 import { answer, asked, waysToSayNo } from "./question";
 
 const song: Song = {
   id: "s1", title: "Song", artist: "Band", sourceUrl: null, originalKey: "C", bandKey: "C", capo: 0, content: "",
   bpm: 96, beatsPerBar: 3, updatedAt: "x",
 };
-
-/** A looped bar the fake context was asked to play. */
-interface FakeLoop {
-  loop: boolean;
-  loopEnd: number;
-  when?: number;
-  stoppedAt?: number;
-}
-
-/** A stand-in AudioContext that records the looped bars booked. */
-class FakeAudioContext {
-  static instances: FakeAudioContext[] = [];
-  currentTime = 0;
-  sampleRate = 48000;
-  destination = {};
-  loops: FakeLoop[] = [];
-  constructor() {
-    FakeAudioContext.instances.push(this);
-  }
-  resume = vi.fn(async () => {});
-  suspend = vi.fn(async () => {});
-  close = vi.fn(async () => {});
-  createBuffer(_channels: number, length: number) {
-    const data = new Float32Array(length);
-    return { length, getChannelData: () => data };
-  }
-  createBufferSource() {
-    const node: FakeLoop & Record<string, unknown> = {
-      loop: false,
-      loopEnd: 0,
-      connect: (n: unknown) => n,
-      start: (when: number) => {
-        node.when = when;
-        this.loops.push(node);
-      },
-      stop: (at: number) => {
-        node.stoppedAt = at;
-      },
-    };
-    return node;
-  }
-}
 
 const onSaveTempo = vi.fn(async (_t: { bpm: number; beatsPerBar: number }) => true);
 const bpm = () => document.querySelector(".metro-bpm")!.textContent;
@@ -76,8 +36,7 @@ function renderPanel(s: Song = song, extra: { saving?: boolean; onRunning?: (r: 
 beforeEach(() => {
   localStorage.clear();
   onSaveTempo.mockClear();
-  FakeAudioContext.instances = [];
-  (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
+  fakeAudio();
 });
 
 afterEach(() => {
@@ -222,13 +181,25 @@ describe("SongMetronome", () => {
 });
 
 describe("BeatDisplay above 180 BPM", () => {
-  it("flashes on the bar's first beat only; the dots still show every beat", () => {
+  it("flashes on the bar's first beat only; the ring still shows every beat", () => {
     const { container, rerender } = render(<BeatDisplay bpm={200} beatsPerBar={4} beat={{ index: 0, n: 1 }} />);
-    expect(container.querySelector(".metro-flash")).toHaveClass("on", "accent");
+    expect(container.querySelector(".beat-flash")).toHaveClass("on", "accent");
     rerender(<BeatDisplay bpm={200} beatsPerBar={4} beat={{ index: 1, n: 2 }} />);
-    expect(container.querySelector(".metro-flash")).not.toHaveClass("on");
-    expect(container.querySelectorAll(".metro-dot")[1]).toHaveClass("lit");
+    expect(container.querySelector(".beat-flash")).not.toHaveClass("on");
+    expect(container.querySelectorAll(".beat")[1]).toHaveClass("lit");
     rerender(<BeatDisplay bpm={120} beatsPerBar={4} beat={{ index: 1, n: 3 }} />);
-    expect(container.querySelector(".metro-flash")).toHaveClass("on");
+    expect(container.querySelector(".beat-flash")).toHaveClass("on");
   });
+});
+
+it("draws a beat for each of the bar's 2 to 7, the first one its own way", () => {
+  expect([BEATS_PER_BAR[0], BEATS_PER_BAR[BEATS_PER_BAR.length - 1]]).toEqual([2, 7]);
+  for (const beatsPerBar of BEATS_PER_BAR) {
+    const { container, unmount } = render(<BeatDisplay bpm={120} beatsPerBar={beatsPerBar} beat={null} />);
+    const beats = [...container.querySelectorAll(".beat")];
+    expect(beats).toHaveLength(beatsPerBar);
+    expect(beats.map((b) => b.classList.contains("first"))).toEqual(beats.map((_, i) => i === 0));
+    expect(new Set(beats.map((b) => b.getAttribute("d"))).size).toBe(beatsPerBar);
+    unmount();
+  }
 });

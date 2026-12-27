@@ -61,20 +61,25 @@ async function pressToLoad(selector: string) {
   await page.waitForFunction(() => document.readyState === "complete" && !document.documentElement.hasAttribute("data-left"));
 }
 const button = (name: string) => `::-p-aria([name="${name}"][role="button"])`;
-const path = () => new URL(page.url()).pathname;
 const shows = (words: string) => page.waitForSelector(`::-p-text(${words})`);
 const showsHq = (name: string) => page.waitForSelector(button(`${name}. Switch HQ`));
 
-/** Goes back, and says which page came out of the browser's memory, if one did. Waits until no more pages load. */
-async function goBack(): Promise<string | null> {
+/** Goes back to where it ends up (`to`), and says which page came out of the browser's memory, if one did. */
+async function goBack(to: string): Promise<string | null> {
+  // It goes once it has answered: a page that is on its way out may not answer any more.
   await page.evaluate(() => {
     sessionStorage.removeItem("restored");
-    history.back();
+    document.documentElement.dataset.left = location.pathname;
+    setTimeout(() => history.back());
   });
+  const arrived = () => page.waitForFunction((to) => document.readyState === "complete" && location.pathname === to && document.documentElement.dataset.left !== to, {}, to);
+  await arrived();
+  // The page that is back can load another one, or itself again.
   for (let last = -1; last !== loads.length; ) {
     last = loads.length;
     await new Promise((done) => setTimeout(done, 700));
   }
+  await arrived();
   return page.evaluate(() => sessionStorage.getItem("restored"));
 }
 
@@ -83,12 +88,10 @@ it("an invite of an HQ they are in: Back leads home, and Back again to the page 
   await open(JOIN);
   await showsHq(INVITED_HQ.name);
   loads = [];
-  expect(await goBack()).toBe(JOIN);
+  expect(await goBack("/")).toBe(JOIN);
   await showsHq(INVITED_HQ.name);
-  expect(path()).toBe("/");
   expect(loads.length).toBe(1);
-  await goBack();
-  expect(path()).toBe("/tools");
+  await goBack("/tools");
 });
 
 it("after joining: the same", async () => {
@@ -97,12 +100,10 @@ it("after joining: the same", async () => {
   await press(button(`Join ${INVITED_HQ.name}`));
   await showsHq(INVITED_HQ.name);
   loads = [];
-  expect(await goBack()).toBe(JOIN);
+  expect(await goBack("/")).toBe(JOIN);
   await showsHq(INVITED_HQ.name);
-  expect(path()).toBe("/");
   expect(loads.length).toBe(1);
-  await goBack();
-  expect(path()).toBe("/tools");
+  await goBack("/tools");
 });
 
 it("after creating an HQ: an empty form that works, and nothing more is created by going back", async () => {
@@ -112,17 +113,15 @@ it("after creating an HQ: an empty form that works, and nothing more is created 
   const before = app.created();
   await press(button("Create HQ"));
   await showsHq("Made Up New HQ");
-  expect(await goBack()).toBe("/hq/new");
+  expect(await goBack("/hq/new")).toBe("/hq/new");
   await showsHq("Made Up New HQ");
-  expect(path()).toBe("/hq/new");
   expect(await page.$eval("form input:not([type=file])", (box) => (box as HTMLInputElement).value)).toBe("");
   // Spaces, as the browser itself stops an empty box.
   await page.locator("form input:not([type=file])").fill("  ");
   await press(button("Create HQ"));
   await shows("Enter a name for your HQ.");
   expect(app.created()).toBe(before + 1);
-  await goBack();
-  expect(path()).toBe("/tools");
+  await goBack("/tools");
 });
 
 it("after switching HQ: the page before is the new HQ's too", async () => {
@@ -131,8 +130,7 @@ it("after switching HQ: the page before is the new HQ's too", async () => {
   await press(button(`${PERSON.hqs[0].name}. Switch HQ`));
   await press(`::-p-xpath(//button[contains(., "${INVITED_HQ.name}")])`);
   await showsHq(INVITED_HQ.name);
-  expect(await goBack()).toBe("/tools");
-  expect(path()).toBe("/tools");
+  expect(await goBack("/tools")).toBe("/tools");
   await showsHq(INVITED_HQ.name);
 });
 
@@ -148,7 +146,7 @@ it.each([
   if (role === "owner") await page.locator(".action-sheet input").fill(mine.name);
   await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${action}"])`);
   await shows(lands);
-  await goBack();
+  await goBack("/hq");
   await shows(lands);
   expect(await page.$(".action-sheet")).toBeNull();
   // The HQ page is the other HQ's now.
@@ -167,7 +165,7 @@ it.each([
   await page.waitForSelector(".action-sheet");
   await pressToLoad(`::-p-xpath(//*[contains(@class, "action-sheet")]//button[text()="${opens}"])`);
   await shows("Continue with Google");
-  await goBack();
+  await goBack("/tools");
   expect(await page.$(".account-page")).toBeNull();
   expect(await page.$(`::-p-text(${PERSON.email})`)).toBeNull();
 });
@@ -179,8 +177,7 @@ it("after moving on from an HQ they lost: a page that can be used", async () => 
   await page.waitForSelector(".access-bar");
   await press('nav a[href="/tracks"]');
   await shows("You're no longer in");
-  await goBack();
-  expect(path()).toBe("/songs");
+  await goBack("/songs");
   await page.waitForSelector("::-p-xpath(//h1[contains(., \"You're no longer in\")])");
   expect(await page.$(".access-bar")).toBeNull();
   await press('a[href="/join"]');
@@ -192,15 +189,15 @@ it("the login screen left for Google works again after Back, and is gone once lo
   await open("/");
   await press('a[href="/api/auth/google"]');
   await shows("Go on");
-  expect(await goBack()).toBe("/");
+  expect(await goBack("/")).toBe("/");
   await page.locator('input[type="email"]').fill("nobody@example.com");
   await press('a[href="/api/auth/google"]');
   await shows("Go on");
   app.answerMe(PERSON);
   await press('a[href="/"]');
   await showsHq(PERSON.hqs[0].name);
-  await goBack();
-  expect(await goBack()).toBe("/");
+  await goBack("/api/auth/google");
+  expect(await goBack("/")).toBe("/");
   await showsHq(PERSON.hqs[0].name);
   expect(await page.$('input[type="email"]')).toBeNull();
 });
@@ -212,7 +209,7 @@ it.each([["someone else", SOMEONE_ELSE], ["nobody", null]])("never shows one per
   await open("/api/auth/google");
   app.answerMe(now);
   await keep(now);
-  expect(await goBack()).toBe("/songs");
+  expect(await goBack("/songs")).toBe("/songs");
   if (now) await showsHq(INVITED_HQ.name);
   else await page.waitForSelector('input[type="email"]');
 });
@@ -224,7 +221,7 @@ it("a page left for another site comes back as it was, for the same person", asy
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await open("/api/auth/google");
   loads = [];
-  expect(await goBack()).toBe("/songs");
+  expect(await goBack("/songs")).toBe("/songs");
   expect(loads).toEqual([]);
   expect(await page.$eval('input[type="search"]', (box) => (box as HTMLInputElement).value)).toBe("typed");
 });

@@ -143,7 +143,7 @@ export default function TopBar() {
         </>
       ) : (
         <div className="topbar-brand">
-          <span className="topbar-logo" role="img" aria-label="Stereobloc">
+          <span className="logo-circle" role="img" aria-label="Stereobloc">
             <BoltIcon size={36} />
           </span>
           <span>{SITE_NAME}</span>

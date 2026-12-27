@@ -43,6 +43,9 @@ What's new on Stereo Set, newest first.
 - **Privacy has the new look**: each part under its own line, with its heading beside it on a computer. The words are the same.
 - **Create an HQ has the new look.** The band cover photo has a box of its own. On a computer the photo stands on the left of a card and the rest on the right. When a photo can't be read, or your HQ is ready but its photo couldn't be added, the page moves to where it says so, if that is out of sight. Without a connection, Try the photo again now says that it needs one.
 - **Account has the new look.** At the top your name's first letter stands in a blue circle. Your name's box has a heading of its own, Display name, with Save beside the box. On a computer the blocks stand two beside each other. How saving your name went is now said under the box, not over Save. The words are the same, and everything works as before.
+- **The tuner has the logo's ring round the note, on blue.** The needle turns round the ring, and an arrow stands beside "Tune up" or "Tune down". While you hold a note in tune the gap at the top fills, and once it is in tune the ring closes and the blue turns green. It listens and decides as before.
+- **The metronome has a ring round the tempo, with one part for each beat of the bar**, where there were dots. The metronome on a song's page has the same ring and buttons.
+- **On Tools without a login, the box with Sign up has the bolt.**
 
 ### Fixed
 
@@ -55,6 +58,7 @@ What's new on Stereo Set, newest first.
 - **Only closing or reloading the tab still shows the browser's own question.** A site can't draw that one itself.
 - **With the keyboard or a screen reader, you keep your place on a button that can't be used while the site is busy**, on every page. Before, you could lose it, for example on a song's transpose buttons, Save for offline, a recording's Download, or Save when a gig's details couldn't be saved. After Remove photo you're on Add photo, and after closing the lyrics to print you're on Print lyrics, or on a gig at its setlist.
 - **Account no longer offers your old name after you changed it on another phone.** The box kept the old one, and Save would have put it back.
+- **On Tools, the keyboard keeps its place when a button reaches its limit or goes away.** Slower, Faster, Lower reference and Raise reference fade at their limit but you stay on them, also on a song's metronome, and after Reset to 440 you're on Raise reference.
 
 ## Unreleased: A new look, part 3
 
