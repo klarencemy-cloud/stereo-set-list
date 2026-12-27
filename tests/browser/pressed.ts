@@ -1,4 +1,4 @@
-import type { Page } from "puppeteer-core";
+import type { HTTPRequest, Page } from "puppeteer-core";
 
 /** The buttons in `within` that can be pressed now. */
 const buttonsNow = (page: Page, within: string) =>
@@ -23,8 +23,12 @@ export async function pressNth(page: Page, within: string, nth: number): Promise
     button.focus();
     return seen;
   }, nth);
+  let leaves = false;
+  const sees = (request: HTTPRequest) => void (leaves ||= request.isNavigationRequest() && request.frame() === page.mainFrame());
+  const loaded = new Promise<void>((done) => page.once("domcontentloaded", () => done()));
+  page.on("request", sees);
   await page.keyboard.press("Enter");
-  return pressed.evaluate(async (pressed) => {
+  const seen = await pressed.evaluate(async (pressed) => {
     const { button } = pressed;
     const ends = (after: After) => ({ off: pressed.off, after });
     const frames = async (n: number) => {
@@ -37,7 +41,11 @@ export async function pressNth(page: Page, within: string, nth: number): Promise
     if (isOff()) return ends("still off");
     return ends(pressed.off && document.activeElement === document.body ? "lost" : "fine");
   }).catch((e: unknown) => {
-    if (!/navigation/.test(String(e))) throw e;
-    return { off: false, after: "left" };
+    if (!leaves) throw e;
+    return { off: false, after: "left" as const };
   });
+  page.off("request", sees);
+  if (!leaves) return seen;
+  await loaded;
+  return { off: seen.off, after: "left" };
 }
