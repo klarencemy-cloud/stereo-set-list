@@ -24,7 +24,7 @@ export function SceneLayout({ intro, inRing, over, className, children }: Pick<P
   return (
     <main className={["page scene-page", intro && "with-intro", className].filter(Boolean).join(" ")}>
       <Scene inRing={inRing} line={intro} over={over} />
-      <div className="scene-form">{children}</div>
+      <div className="form-box scene-form">{children}</div>
     </main>
   );
 }

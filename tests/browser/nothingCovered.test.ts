@@ -502,6 +502,8 @@ describe("Create an HQ", () => {
     expect(card.width).toBeLessThanOrEqual(480);
     expect(Math.abs(card.left + card.width / 2 - 640)).toBeLessThan(10);
     expect(title.left).toBe(open.left);
+    // As tall as Create HQ before it.
+    expect(open.height).toBeGreaterThanOrEqual(52);
   });
 
   /** How much of the card is left under its last button, and how much room the page has under the card at its end. */

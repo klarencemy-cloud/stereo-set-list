@@ -300,12 +300,15 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 @media print { .access-bar, .joined-note { display: none; } }
 
 /* Always there, for screen readers: empty, it takes no room. */
-.offline-note:empty, :is(.scene-form, .hq-new) [role="status"]:empty { position: absolute; }
+.offline-note:empty, .form-box [role="status"]:empty { position: absolute; }
 
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
 
-/* In a form's page, buttons are as wide as their place. An HQ's name in one can take several lines. */
-.scene-form .btn, .hq-new > .btn, .hq-new form > .btn, .hq-new .actions .btn { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* A form's box is the column of a page about logging in or joining, and of Create an HQ. Its buttons are as wide as their
+   place, but for the photo's own, and an HQ's name in one can take several lines. */
+.form-box .btn:not(:where(.cover-buttons .btn)) { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.form-box h1:focus { outline: none; }
+.form-box .actions { display: grid; gap: 10px; margin-top: 4px; }
 .field .input[name="code"] { min-height: 64px; font: 600 26px/1 var(--font-code); letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
 
 /* Create an HQ: one column on a phone. On a wide screen it is a card with the photo left of the rest, or a narrow one when
@@ -325,7 +328,9 @@ main.hq-new-page { max-width: 560px; }
 .photo-picked { gap: 8px; }
 .hq-new .hq-banner { width: 100%; height: 180px; border-radius: var(--radius-card); }
 @media (min-width: 900px) {
-  /* The rows after the last thing are empty, and the last one takes what the photo needs beyond the rest. */
+  /* A row for each of the eight things the right side can hold at once: title, the line under it, no connection, the
+     name, the line about its owner, what went wrong, Create HQ and Cancel. Rows left over are empty, and the last one
+     takes what the photo needs beyond the rest. */
   main.hq-new-page { max-width: 1012px; padding-top: 40px; }
   .hq-new { --size-title: 36px; --apart: 16px; grid-template-columns: 1.1fr 1fr; grid-template-rows: repeat(8, auto) 1fr; column-gap: 40px; padding: 28px 32px 12px 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
   :is(.hq-new, .hq-new > form) > * { grid-column: 2; }
@@ -337,17 +342,14 @@ main.hq-new-page { max-width: 560px; }
   .hq-new .hq-banner { height: 300px; }
 }
 
-
 /* One short message or form with a scene (ScenePage): on a phone the scene is above it and the form's round top lies over
    it. On a wide screen each has half the page, down to the bottom of the screen, or further when the form is longer. */
 .scene-page { --size-title: 28px; --ring: 92px; --scene-h: 156px; --crowd-h: 76px; --overlap: 22px; --scene-end: var(--overlap); --scene-gap: 16px; display: grid; max-width: none; padding: 0; }
 .scene-form { position: relative; display: grid; gap: var(--scene-gap); align-content: start; width: 100%; min-width: 0; max-width: 460px; margin: calc(-1 * var(--overlap)) auto 0; padding: 24px 20px 28px; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--bg); overflow-wrap: anywhere; }
 .scene-form > *, .scene-form form > * { min-width: 0; }
 .scene-form :is(h1, p, .field, .note, .seg) { margin: 0; }
-:is(.scene-form, .hq-new) h1:focus { outline: none; }
 .scene-form form { display: grid; gap: 14px; }
 .scene-form form > .text-button { justify-self: start; margin: -8px 0 -8px -10px; }
-:is(.scene-form, .hq-new) .actions { display: grid; gap: 10px; margin-top: 4px; }
 .scene-last { display: grid; justify-items: center; }
 .scene-last p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--size-small); }
@@ -483,7 +485,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
   cursor: pointer;
 }
 .btn .icon { flex: none; }
-.btn.big, .scene-form .btn, .hq-new form > .btn { min-height: 52px; border-radius: var(--radius-pill); font-size: var(--size-large); }
+.btn.big, .scene-form .btn, .hq-new :is(form, .actions) > .btn { min-height: 52px; border-radius: var(--radius-pill); font-size: var(--size-large); }
 .btn.danger { color: var(--error); border-color: var(--error); }
 /* The last yes to deleting something. */
 .btn.danger.full { background: var(--error); color: var(--error-text); }

@@ -101,7 +101,8 @@ export default function CreateHqPage() {
     });
   }
 
-  usePageTitle(made ? `${made.name} is ready` : "Name your HQ");
+  const title = made ? `${made.name} is ready` : "Name your HQ";
+  usePageTitle(title);
 
   const preview = photo && <HqPhoto hq={{ name: boxes.typed.hqName, cover: "" }} shape="banner" src={photo.url} />;
 
@@ -109,8 +110,8 @@ export default function CreateHqPage() {
     const photoMissing = photo && !made.cover ? photo : null;
     return (
       <main className="page hq-new-page">
-        <div className={preview ? "hq-new" : "hq-new bare"}>
-          <h1 tabIndex={-1}>{made.name} is ready</h1>
+        <div className={preview ? "form-box hq-new" : "form-box hq-new bare"}>
+          <h1 tabIndex={-1}>{title}</h1>
           <OfflineNote loaded={false} />
           {preview && <div className="hq-new-photo">{preview}</div>}
           <Outcome sending={sending} under={openButtons} />
@@ -118,7 +119,7 @@ export default function CreateHqPage() {
             {photoMissing && (
               <button
                 type="button"
-                className="btn big primary"
+                className="btn primary"
                 disabled={sending.busy}
                 onClick={() => void sending.send({ toDo: "add the photo", work: async () => open(await addPhoto(made, photoMissing.blob)), explain })}
               >
@@ -127,7 +128,7 @@ export default function CreateHqPage() {
             )}
             <button
               type="button"
-              className={photoMissing ? "btn big" : "btn big primary"}
+              className={photoMissing ? "btn" : "btn primary"}
               disabled={sending.busy}
               onClick={() => void sending.send({ toDo: "open it", work: async () => open(made), explain })}
             >
@@ -141,8 +142,8 @@ export default function CreateHqPage() {
 
   return (
     <main className="page hq-new-page">
-      <div className="hq-new">
-        <h1 tabIndex={-1}>Name your HQ</h1>
+      <div className="form-box hq-new">
+        <h1 tabIndex={-1}>{title}</h1>
         <p className="muted">Usually your band's name. You can change it later.</p>
         <OfflineNote loaded={false} />
         <SendForm sending={sending} action={cantTell ? "Check again" : "Create HQ"} waits={reading} onSend={send}>
