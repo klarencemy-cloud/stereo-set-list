@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ElementHandle } from "puppeteer-core";
 import { blockCopying, button, createHqWithoutItsPhoto, logIn, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, setMotion, settled, takeTime } from "./chrome";
-import { app, badButtons, barStays, editSetlist, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
+import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
@@ -449,15 +449,16 @@ describe("Create an HQ", () => {
   const openForm = async (width: number, height: number) => {
     await page.setViewport({ width, height });
     await page.goto(`${app.url}/hq/new`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("main.hq-new h1");
+    await page.waitForSelector(".hq-new h1");
     await settled(page);
   };
-  const PARTS = ["main h1", 'main input[name="hqName"]', "main .hq-new-photo", 'main [type="submit"]', "main > a.btn"];
+  const PARTS = ["main h1", 'main input[name="hqName"]', "main .hq-new-photo", 'main [type="submit"]', ".hq-new > a.btn"];
 
   it.each([360, 899])("has title, name, photo, Create HQ and Cancel under each other at %i px wide", async (width) => {
     await openForm(width, 800);
     const parts = await Promise.all(PARTS.map(box));
     for (const [i, part] of parts.slice(1).entries()) expect(part.top).toBeGreaterThanOrEqual(parts[i].bottom);
+    expect(parts[0].top - (await box(".topbar")).bottom).toBe(16);
     expect(await sideways()).toBe(0);
   });
 
@@ -469,7 +470,64 @@ describe("Create an HQ", () => {
     expect(create.top).toBeGreaterThanOrEqual(name.bottom);
     // The rest stays together, however tall the photo is.
     expect(create.top - name.bottom).toBeLessThan(80);
+    expect(await page.$eval(".photo-frame .muted", (words) => getComputedStyle(words).fontSize)).toBe("16px");
     expect(await sideways()).toBe(0);
+  });
+
+  /** A picked photo, whole in its banner. */
+  const showsWholePhoto = async () => {
+    await page.waitForSelector(".hq-banner[data-loaded]");
+    const { top, bottom } = await box(".hq-banner");
+    expect(await wholePhoto()).toEqual({ size: "contain", top, bottom });
+  };
+
+  it("has the photo, whole, left of the rest once the HQ is ready, at 1280 px wide", async () => {
+    await openForm(1280, 800);
+    await pickPhoto(page);
+    await showsWholePhoto();
+    await createHqWithoutItsPhoto(page);
+    await showsWholePhoto();
+    const photo = await box("main .hq-new-photo");
+    for (const part of ["main h1", "main .actions"]) expect((await box(part)).left).toBeGreaterThan(photo.right);
+  });
+
+  it("is one narrow column once the HQ is ready without a photo, at 1280 px wide", async () => {
+    await openForm(1280, 800);
+    await page.locator('input[name="hqName"]').fill("Made Up HQ");
+    // This phone can't keep the choice of HQ, so the page stays.
+    await page.evaluate(() => void (Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }));
+    await page.locator('main [type="submit"]').click();
+    await page.waitForSelector("main .actions");
+    const [card, title, open] = await Promise.all([".hq-new", "main h1", "main .actions .btn"].map(box));
+    expect(card.width).toBeLessThanOrEqual(480);
+    expect(Math.abs(card.left + card.width / 2 - 640)).toBeLessThan(10);
+    expect(title.left).toBe(open.left);
+  });
+
+  /** How much of the card is left under its last button, and how much room the page has under the card at its end. */
+  const underTheCard = async (last: string) => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const [card, button] = [await box(".hq-new"), await box(last)];
+    return { inCard: card.bottom - button.bottom, after: (await page.evaluate(() => innerHeight)) - card.bottom };
+  };
+
+  it("keeps its card to what is in it, while a recording plays on a wide screen", async () => {
+    await page.setViewport({ width: 1280, height: 800 });
+    await playRecording();
+    await goTo("/hq/new");
+    await page.waitForSelector(".hq-new h1");
+    expect((await underTheCard(".hq-new > a.btn")).inCard).toBeLessThan(40);
+    await createHqWithoutItsPhoto(page);
+    await settled(page);
+    expect((await underTheCard(".hq-new .actions")).inCard).toBeLessThan(40);
+  });
+
+  it("has room under its card at the end of the page, on a low wide screen", async () => {
+    await openForm(1280, 440);
+    expect((await underTheCard(".hq-new > a.btn")).after).toBeGreaterThan(23);
+    await createHqWithoutItsPhoto(page);
+    await settled(page);
+    expect((await underTheCard(".hq-new .actions")).after).toBeGreaterThan(23);
   });
 
   it("shows why the HQ wasn't created, and the button to try again, on a small phone", async () => {

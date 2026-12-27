@@ -309,8 +309,11 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .field .input[name="code"] { min-height: 64px; font: 600 26px/1 var(--font-code); letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
 
 /* Create an HQ: one column on a phone. On a wide screen it is a card with the photo left of the rest, or a narrow one when
-   there is no photo to show. The form's own box steps aside, so that what is in it can stand in either column. */
-.hq-new { --size-title: 30px; --apart: 14px; display: grid; align-content: start; max-width: 560px; overflow-wrap: anywhere; }
+   there is no photo to show. The form's own box steps aside, so that what is in it can stand in either column. The card
+   is a box in the page, which keeps the room under it for what floats there. It starts as far down as an HQ's page. */
+main.hq-page, main.hq-new-page { padding-top: 16px; }
+main.hq-new-page { max-width: 560px; }
+.hq-new { --size-title: 30px; --apart: 14px; display: grid; align-content: start; overflow-wrap: anywhere; }
 .hq-new > form { display: contents; }
 :is(.hq-new, .hq-new > form) > * { min-width: 0; margin: 0 0 var(--apart); }
 .hq-new small { font-size: var(--size-small); }
@@ -318,15 +321,16 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .photo-frame, .photo-picked { display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; font-weight: 400; }
 .photo-frame { gap: 8px 10px; min-height: 104px; padding: 14px; border: 2px dashed var(--outline); border-radius: var(--radius-card); }
 .photo-frame > .icon { flex: none; width: 26px; height: 26px; color: var(--muted); }
-.photo-frame > .muted { flex: 1; }
+.photo-frame > .muted { flex: 1; font-size: var(--size-text); }
 .photo-picked { gap: 8px; }
 .hq-new .hq-banner { width: 100%; height: 180px; border-radius: var(--radius-card); }
 @media (min-width: 900px) {
   /* The rows after the last thing are empty, and the last one takes what the photo needs beyond the rest. */
-  .hq-new { --size-title: 36px; --apart: 16px; grid-template-columns: 1.1fr 1fr; grid-template-rows: repeat(8, auto) 1fr; column-gap: 40px; width: calc(100% - 32px); max-width: 980px; margin-top: 40px; padding: 28px 32px 12px 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+  main.hq-new-page { max-width: 1012px; padding-top: 40px; }
+  .hq-new { --size-title: 36px; --apart: 16px; grid-template-columns: 1.1fr 1fr; grid-template-rows: repeat(8, auto) 1fr; column-gap: 40px; padding: 28px 32px 12px 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
   :is(.hq-new, .hq-new > form) > * { grid-column: 2; }
   .hq-new .hq-new-photo { grid-column: 1; grid-row: 1 / -1; align-self: start; }
-  .hq-new.bare { grid-template-columns: minmax(0, 1fr); max-width: 480px; padding: 32px 32px 16px; }
+  .hq-new.bare { grid-template-columns: minmax(0, 1fr); max-width: 480px; margin: 0 auto; padding: 32px 32px 16px; }
   .hq-new.bare > * { grid-column: 1; }
   .hq-new .photo-frame { flex-direction: column; justify-content: center; min-height: 300px; text-align: center; }
   .photo-frame > .muted { flex: none; }
@@ -576,7 +580,6 @@ button.list-row:not(:disabled) { cursor: pointer; }
 
 /* An HQ's own page: the photo, the name and the invite, then who is in it and what can be done with it. Beside each other
    on a computer. */
-main.hq-page { padding-top: 16px; }
 .hq-page .hq-banner { --letter: 92px; --letter-corners: 50%; height: 184px; border-radius: var(--radius-card); }
 .hq-head { display: grid; gap: 10px; margin-top: 12px; }
 .hq-head > div { min-width: 0; }

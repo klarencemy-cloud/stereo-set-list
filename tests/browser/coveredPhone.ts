@@ -70,7 +70,7 @@ export const smallestGap = (sheet: string) =>
 export const barStays = () => page.$eval(".topbar", (bar) => (getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0));
 
 /** Goes to a page of the app as a link does, without loading it all again, so what plays goes on. */
-const goTo = (path: string, state: object | null = null) =>
+export const goTo = (path: string, state: object | null = null) =>
   page.evaluate((path, usr) => {
     history.pushState({ usr, key: "made-up", idx: 1 }, "", path);
     dispatchEvent(new PopStateEvent("popstate", { state: history.state }));

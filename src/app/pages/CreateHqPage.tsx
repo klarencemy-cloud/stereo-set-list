@@ -106,58 +106,62 @@ export default function CreateHqPage() {
   if (made) {
     const photoMissing = photo && !made.cover ? photo : null;
     return (
-      <main className={preview ? "page hq-new" : "page hq-new bare"}>
-        <h1 tabIndex={-1}>{made.name} is ready</h1>
-        <OfflineNote loaded={false} />
-        {preview && <div className="hq-new-photo">{preview}</div>}
-        <Outcome sending={sending} under={openButtons} />
-        <div className="actions" ref={openButtons}>
-          {photoMissing && (
+      <main className="page hq-new-page">
+        <div className={preview ? "hq-new" : "hq-new bare"}>
+          <h1 tabIndex={-1}>{made.name} is ready</h1>
+          <OfflineNote loaded={false} />
+          {preview && <div className="hq-new-photo">{preview}</div>}
+          <Outcome sending={sending} under={openButtons} />
+          <div className="actions" ref={openButtons}>
+            {photoMissing && (
+              <button
+                type="button"
+                className="btn big primary"
+                disabled={sending.busy}
+                onClick={() => void sending.send({ toDo: "add the photo", work: async () => open(await addPhoto(made, photoMissing.blob)), explain })}
+              >
+                Try the photo again
+              </button>
+            )}
             <button
               type="button"
-              className="btn big primary"
+              className={photoMissing ? "btn big" : "btn big primary"}
               disabled={sending.busy}
-              onClick={() => void sending.send({ toDo: "add the photo", work: async () => open(await addPhoto(made, photoMissing.blob)), explain })}
+              onClick={() => void sending.send({ toDo: "open it", work: async () => open(made), explain })}
             >
-              Try the photo again
+              Open {made.name}
             </button>
-          )}
-          <button
-            type="button"
-            className={photoMissing ? "btn big" : "btn big primary"}
-            disabled={sending.busy}
-            onClick={() => void sending.send({ toDo: "open it", work: async () => open(made), explain })}
-          >
-            Open {made.name}
-          </button>
+          </div>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="page hq-new">
-      <h1 tabIndex={-1}>Name your HQ</h1>
-      <p className="muted">Usually your band's name. You can change it later.</p>
-      <OfflineNote loaded={false} />
-      <SendForm sending={sending} action={cantTell ? "Check again" : "Create HQ"} waits={reading} onSend={send}>
-        <Field boxes={boxes} name="hqName" label="HQ name" maxLength={LIMITS.hqName} autoComplete="off" aria-invalid={sending.error === NO_NAME || undefined} />
-        <div className="field hq-new-photo" role="group" aria-labelledby="hq-photo-label">
-          <span id="hq-photo-label">Band cover photo (optional)</span>
-          {/* The buttons keep their place among these, so that picking a photo doesn't draw them anew. */}
-          <div className={photo ? "photo-picked" : "photo-frame"}>
-            {preview}
-            {!photo && <ImageIcon />}
-            {!photo && <span className="muted">A photo of your band</span>}
-            <CoverButtons hasPhoto={!!photo} busy={sending.busy} onPicked={pick} onRemove={remove} onReading={setReading} onError={picking.refuse} />
+    <main className="page hq-new-page">
+      <div className="hq-new">
+        <h1 tabIndex={-1}>Name your HQ</h1>
+        <p className="muted">Usually your band's name. You can change it later.</p>
+        <OfflineNote loaded={false} />
+        <SendForm sending={sending} action={cantTell ? "Check again" : "Create HQ"} waits={reading} onSend={send}>
+          <Field boxes={boxes} name="hqName" label="HQ name" maxLength={LIMITS.hqName} autoComplete="off" aria-invalid={sending.error === NO_NAME || undefined} />
+          <div className="field hq-new-photo" role="group" aria-labelledby="hq-photo-label">
+            <span id="hq-photo-label">Band cover photo (optional)</span>
+            {/* The buttons keep their place among these, so that picking a photo doesn't draw them anew. */}
+            <div className={photo ? "photo-picked" : "photo-frame"}>
+              {preview}
+              {!photo && <ImageIcon />}
+              {!photo && <span className="muted">A photo of your band</span>}
+              <CoverButtons hasPhoto={!!photo} busy={sending.busy} onPicked={pick} onRemove={remove} onReading={setReading} onError={picking.refuse} />
+            </div>
+            <Outcome sending={picking} />
           </div>
-          <Outcome sending={picking} />
-        </div>
-        <small className="muted">You'll be its owner. Invite the others next.</small>
-      </SendForm>
-      <Link className="btn" to="/">
-        Cancel
-      </Link>
+          <small className="muted">You'll be its owner. Invite the others next.</small>
+        </SendForm>
+        <Link className="btn" to="/">
+          Cancel
+        </Link>
+      </div>
     </main>
   );
 }
