@@ -10,14 +10,13 @@ import { useSend, type Sending } from "./useSend";
 
 /* What the login screens (WelcomePage, EmailLinkPage, NamePage) are made of. */
 
-interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "name"> {
+type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "name" | "id"> & {
   /** What is typed in every box of the screen, and which of it this one holds. */
   boxes: Boxes;
   name: keyof Typed;
-  /** Without one, a label elsewhere names the box by the `id` given. */
-  label?: string;
   hint?: string;
-}
+  /** A box without a label is named by one elsewhere, which needs its `id`. */
+} & ({ label: string; id?: string } | { label?: undefined; id: string });
 
 export function Field({ boxes, name, label, hint, ...input }: FieldProps) {
   const own = useId();
