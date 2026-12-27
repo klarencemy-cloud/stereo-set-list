@@ -67,6 +67,22 @@ describe("Display name", () => {
     expect(saveOff()).toBe(false);
   });
 
+  it.each([
+    ["is the new one in the box, too, when it was changed on another phone", null, "Zed", true],
+    ["stays typed when the site then says it was changed on another phone", "Yan", "Yan", false],
+  ])("%s", async (_what, typed, shown, off) => {
+    site.logInAs(ALEX);
+    const { waits, answer } = later();
+    site.answers["/api/me"] = waits;
+    await site.open("/account");
+    expect(box("Display name").value).toBe("Alex");
+    if (typed) type("Display name", typed);
+    await answer(200, { ...ALEX, displayName: "Zed" });
+    expect(circle()).toBe("Z");
+    expect(box("Display name").value).toBe(shown);
+    expect(saveOff()).toBe(off);
+  });
+
   it("an answer that no longer lists the open HQ doesn't take it away unannounced, nor undoes an announced loss", async () => {
     const { me } = await openAccount();
     type("Display name", "Zed");

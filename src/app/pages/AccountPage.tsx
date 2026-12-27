@@ -32,6 +32,12 @@ function ownedIn(e: unknown): Owned[] | null {
 
 function NameForm({ me, sending }: { me: Me; sending: Sending }) {
   const boxes = useBoxes({ displayName: me.displayName });
+  const [known, setKnown] = useState(me.displayName);
+  // The page opens with the name this phone kept, and the site can then say a newer one. What is typed stays.
+  if (known !== me.displayName) {
+    setKnown(me.displayName);
+    if (boxes.typed.displayName === known) boxes.set({ displayName: me.displayName });
+  }
   const name = boxes.typed.displayName.trim();
   const id = useId();
   return (

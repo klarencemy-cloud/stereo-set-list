@@ -54,6 +54,7 @@ What's new on Stereo Set, newest first.
 - **A double tap can't answer one of these questions by accident**: the second tap comes too soon to count.
 - **Only closing or reloading the tab still shows the browser's own question.** A site can't draw that one itself.
 - **With the keyboard or a screen reader, you keep your place on a button that can't be used while the site is busy**, on every page. Before, you could lose it, for example on a song's transpose buttons, Save for offline, a recording's Download, or Save when a gig's details couldn't be saved. After Remove photo you're on Add photo, and after closing the lyrics to print you're on Print lyrics, or on a gig at its setlist.
+- **Account no longer offers your old name after you changed it on another phone.** The box kept the old one, and Save would have put it back.
 
 ## Unreleased: A new look, part 3
 
