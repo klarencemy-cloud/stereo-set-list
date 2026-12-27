@@ -35,11 +35,13 @@ const problem = () => screen.queryByRole("alert")?.textContent ?? null;
 const said = () => screen.getAllByRole("status").map((s) => s.textContent).join("");
 const saveOff = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled;
 const initial = () => screen.getByRole("link", { name: "Account" }).textContent;
+const circle = () => document.querySelector(".account-letter")!.textContent;
 
 describe("Display name", () => {
   it("is saved, and the top bar and this phone have it at once", async () => {
     await openAccount();
     expectScreen("Account", "first");
+    expect(circle()).toBe("A");
     expect(box("Display name").maxLength).toBe(LIMITS.displayName);
     expect(saveOff()).toBe(true);
     type("Display name", "  ");
@@ -51,6 +53,7 @@ describe("Display name", () => {
     expect(said()).toBe("Saved");
     expect(saveOff()).toBe(true);
     expect(initial()).toBe("Z");
+    expect(circle()).toBe("Z");
     expect(keptPerson()).toBe("Zed");
   });
 
