@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import type { ReactNode } from "react";
 import { STAGE_MODES } from "../../shared/stage";
 import type { StageMode } from "../../shared/stage";
 import { ChevronUpIcon, DownloadIcon } from "./Icons";
 import StageChoice from "./StageChoice";
 import { StageCount } from "./StageSlide";
+import { useFocusOnceGone } from "./useFocusOnceGone";
 import { STAGE_CONTROLS_CLASS } from "./useStageIdle";
 
 /** What is open over stage's bar, one at a time. */
@@ -89,12 +90,8 @@ export default function StageControls(props: {
   const toolsButton = useRef<HTMLButtonElement>(null);
   const notesButton = useRef<HTMLButtonElement>(null);
   const writingNotes = open === "notes";
-  const wasWriting = useRef(writingNotes);
-  // Done and Delete go away with the note, and leave the keyboard nowhere.
-  useEffect(() => {
-    if (wasWriting.current && !writingNotes && document.activeElement === document.body) notesButton.current?.focus();
-    wasWriting.current = writingNotes;
-  }, [writingNotes]);
+  // Done and Delete go away with the note.
+  useFocusOnceGone(writingNotes, notesButton);
   const toggle = (what: StageOpen) => onOpen(open === what ? null : what);
   const stageTools = (
     <StageTools

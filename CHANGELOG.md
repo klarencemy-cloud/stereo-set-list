@@ -51,7 +51,7 @@ What's new on Stereo Set, newest first.
 - **The page no longer jumps to another place when it asks about leaving**, so "Keep editing" leaves you where you were. It happened the first time, on a page opened by its address or loaded again.
 - **A double tap can't answer one of these questions by accident**: the second tap comes too soon to count.
 - **Only closing or reloading the tab still shows the browser's own question.** A site can't draw that one itself.
-- **With the keyboard or a screen reader, you keep your place on a button that can't be used while the site is busy**: on the HQ, Account and Categories pages, on the pages for logging in and joining, in the event and song forms, and on the buttons for a cover photo. Before, you could lose it. After Remove photo you're on Add photo.
+- **With the keyboard or a screen reader, you keep your place on a button that can't be used while the site is busy**, on every page. Before, you could lose it, for example on a song's transpose buttons, Save for offline, a recording's Download, or Save when a gig's details couldn't be saved. After Remove photo you're on Add photo, and after closing the lyrics to print you're on Print lyrics, or on a gig at its setlist.
 
 ## Unreleased: A new look, part 3
 

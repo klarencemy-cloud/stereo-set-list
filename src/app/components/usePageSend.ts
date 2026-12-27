@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { focusIfLost } from "./useFocusOnceGone";
+import { focusIfLost } from "../keepFocus";
 import { howItWent, useOneAtATime, type Sending, type ToSend } from "./useSend";
 
 export interface ToSendFromPage extends Omit<ToSend, "explain"> {

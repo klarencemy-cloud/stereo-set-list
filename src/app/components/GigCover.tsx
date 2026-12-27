@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { COULD_NOT_READ_PHOTO } from "../../shared/types";
 import { coverUrl, hqCoverUrl, shrinkPhoto } from "../cover";
 import { useOpenHq } from "../me";
 import { PhotoOrLetter } from "./HqPhoto";
-import { focusIfLost, useFocusKept } from "./useFocusOnceGone";
+import { useFocusOnceGone } from "./useFocusOnceGone";
 
 export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gig.cover) : "");
 
@@ -58,20 +58,9 @@ export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onRea
   }
 
   const disabled = busy || reading;
-  useFocusKept(disabled);
-  // Remove photo goes away with the photo, sometimes before the other button can be used.
+  // Remove photo goes away with the photo.
   const photoButton = useRef<HTMLInputElement>(null);
-  const removed = useRef(false);
-  useEffect(() => {
-    if (!removed.current || disabled) return;
-    removed.current = false;
-    focusIfLost(photoButton.current);
-  }, [hasPhoto, disabled]);
-
-  function remove() {
-    removed.current = true;
-    onRemove();
-  }
+  useFocusOnceGone(hasPhoto, photoButton);
 
   const [pickWords, removeWords] = photoButtons(hasPhoto);
   return (
@@ -81,7 +70,7 @@ export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onRea
         <input ref={photoButton} className="sr-only" type="file" accept="image/*" disabled={disabled} onChange={picked} />
       </label>
       {hasPhoto && (
-        <button type="button" className="btn" disabled={disabled} onClick={remove}>
+        <button type="button" className="btn" disabled={disabled} onClick={onRemove}>
           {removeWords}
         </button>
       )}

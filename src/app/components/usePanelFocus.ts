@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
+import { giveFocus, giveFocusBack } from "../keepFocus";
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), iframe, [contenteditable="true"]';
 
@@ -19,6 +20,7 @@ export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEs
   useEffect(() => {
     if (!open) return;
     const el = panel.current;
+    giveFocusBack();
     const opener = document.activeElement as HTMLElement | null;
     (el?.querySelector<HTMLElement>("[data-first-focus]") ?? el)?.focus({ preventScroll: true });
     const me = {};
@@ -43,7 +45,7 @@ export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEs
       openPanels.splice(openPanels.indexOf(me), 1);
       // Only when closing left the focus nowhere (or in the panel): something else may have taken it meanwhile.
       const at = document.activeElement;
-      if (!at || at === document.body || el?.contains(at)) opener?.focus?.({ preventScroll: true });
+      if (!at || at === document.body || el?.contains(at)) giveFocus(opener);
     };
   }, [open, panel]);
 }

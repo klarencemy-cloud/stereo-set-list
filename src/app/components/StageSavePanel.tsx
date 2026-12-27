@@ -48,6 +48,7 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
   const nextButton = useRef<HTMLButtonElement>(null);
   const was = useRef(pdf.kind);
   useEffect(() => {
+    // Not `focusIfLost`, which doesn't move the page: in a window zoomed in far, a long message pushes the button out of sight.
     if (was.current !== pdf.kind && !hidden && document.activeElement === document.body) nextButton.current?.focus();
     was.current = pdf.kind;
   }, [pdf.kind]);

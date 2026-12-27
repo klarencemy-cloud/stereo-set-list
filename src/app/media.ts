@@ -8,5 +8,8 @@ export function mediaMatches(query: string): boolean {
   return mediaQuery(query)?.matches ?? false;
 }
 
+/** Whether this is a phone or tablet: its main pointer is a finger. A laptop with a touch screen still counts as a laptop. */
+export const touchScreen = () => mediaMatches("(pointer: coarse)");
+
 /** Whether this phone or computer is set to show less movement. */
 export const reducedMotion = () => mediaMatches("(prefers-reduced-motion: reduce)");

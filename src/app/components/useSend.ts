@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { failureOf } from "../noSignal";
-import { useFocusKept } from "./useFocusOnceGone";
 
 export interface ToSend {
   /** What it is, after "You need a connection to": "log in". */
@@ -38,12 +37,11 @@ export async function howItWent({ toDo, work, says = "", explain }: ToSend): Pro
 
 /**
  * One at a time: `run` does nothing while an earlier one is underway, or once the page is being left. `busy` is for
- * switching buttons off, also while `waiting`: after it, the focus is back on the one that had it.
+ * switching buttons off, also while `waiting`.
  */
 export function useOneAtATime(waiting = false) {
   const [running, setRunning] = useState(false);
   const busy = running || waiting;
-  useFocusKept(busy);
   // Two presses can come before the button is drawn disabled.
   const underway = useRef(false);
 

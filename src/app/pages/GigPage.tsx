@@ -118,6 +118,8 @@ export default function GigPage() {
   useFocusOnceGone(editing, setlistHeading);
   useFocusOnceGone(!editing, setlistHeading);
   useFocusOnceGone(unsavedPhoto !== null, setlistHeading);
+  // Print lyrics: the choice that opened it is gone by the time it closes.
+  useFocusOnceGone(printing.isOpen, setlistHeading);
 
   const fromCalendar = cameFromCalendar(useLocation().state);
   const backTo = fromCalendar ? "/calendar" : "/";

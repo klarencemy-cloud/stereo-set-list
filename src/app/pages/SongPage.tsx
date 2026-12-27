@@ -31,6 +31,7 @@ import {
   PlayIcon,
 } from "../components/Icons";
 import { usePageTitle } from "../components/usePageTitle";
+import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useFontSize } from "../components/useFontSize";
 import { useShownRecord } from "../components/useShownRecord";
 import { useOtherHq } from "../components/useOtherHq";
@@ -93,6 +94,9 @@ export default function SongPage() {
   const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
   const printing = usePrintEditor(id, question);
+  // The choice that opened it is gone by the time it closes.
+  const printButton = useRef<HTMLButtonElement>(null);
+  useFocusOnceGone(printing.isOpen, printButton);
   useUnsavedChanges(printing.changed, question.ask, THROW_AWAY_PRINT);
   const [showMetronome, setShowMetronome] = useState(false);
   // For the pill's live dot: the open panel is playing.
@@ -337,7 +341,7 @@ export default function SongPage() {
             <MonitorIcon size={16} />
             Stage
           </button>
-          <button type="button" className="tool-btn" aria-expanded={choosingPrint} onClick={() => setChoosingPrint((v) => !v)}>
+          <button type="button" ref={printButton} className="tool-btn" aria-expanded={choosingPrint} onClick={() => setChoosingPrint((v) => !v)}>
             Print lyrics
           </button>
         </div>
