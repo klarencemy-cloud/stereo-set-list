@@ -176,7 +176,7 @@ const PAGES: Case[] = [
     what: "Songs, with originals,",
     path: "/songs",
     parts: ["h1", ".search-box", ".chip-row", ".song-row"],
-    known: [howMany(".song-row", "songs"), { jump: /^\.song-row \d+: (top|height)/, why: "which songs are originals, with a badge under the title, isn't known" }],
+    known: [howMany(".song-row", "songs"), { jump: /^\.song-row \d+: (top|height)/, why: "which songs are originals, with a badge under the title, isn't known", on: "a phone" }],
   },
   {
     what: "Gigs, with a next one without songs,",

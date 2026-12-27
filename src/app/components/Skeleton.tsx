@@ -251,7 +251,14 @@ export function SongsSkeleton() {
     <Skeleton className="list">
       {TITLES.map((w) => (
         <Row key={w} className="song-row">
-          <TwoLines w={w} />
+          <span className="grow song-text">
+            <strong><Words w={w} /></strong>
+            <span className="song-under">
+              <span className="song-who">
+                <span className="grow"><Words w="32%" /></span>
+              </span>
+            </span>
+          </span>
           <KeyBone />
           <Chevron />
         </Row>
