@@ -255,14 +255,25 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 
 .hq-page, .account-page { overflow-wrap: anywhere; }
 .hq-page h1, .account-page h1 { margin: 0; }
-/* Account: cards of rows under small headings. */
-.account-page .card { padding: 4px 14px; }
-.account-page .section-label { margin: 20px 0 8px; }
-.account-page .card > .choice-text + .choice { border-top: 1px solid var(--border); }
 .choice.danger, .danger > .text-button { color: var(--error); }
-.account-page > .card { margin-top: 16px; padding-block: 2px 14px; }
-.account-page > .text-button { margin-top: 16px; }
-.account-page > .danger { display: block; }
+
+/* Account: a block for each part, two beside each other on a wide screen. */
+.account-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.account-head h1 { min-width: 0; }
+.account-letter { flex: none; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; background: var(--brand-blue); color: var(--accent-text); font-size: var(--size-heading); font-weight: 600; }
+.account-blocks { display: grid; gap: 24px; }
+.account-blocks > section { min-width: 0; }
+/* The box and Save beside each other, and under them what is said of it. */
+.account-name { padding: 16px; }
+.account-name form { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+.account-name .field { display: contents; }
+.account-name .field .input { grid-area: 1 / 1; margin: 0; }
+.account-name .btn { grid-area: 1 / 2; min-width: 84px; }
+.account-name form :is(small, .note, [role="status"]) { grid-column: 1 / -1; }
+.account-name .note { margin: 12px 0 0; }
+.account-email .choice-text > * { display: block; }
+.account-email small { margin-top: 2px; }
+.account-ends { display: grid; justify-items: start; }
 
 /* The privacy page: short lists to read, each with its heading over it, or beside it on a wide screen. */
 .page.privacy-page { max-width: 1080px; overflow-wrap: anywhere; }
@@ -286,8 +297,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
   .privacy-page h2 { margin: 0; font-size: 24px; }
   .privacy-page .privacy-intro { margin-top: 4px; font-size: var(--size-heading); }
 }
-.account-email { padding: 12px 0; }
-.account-email b, .account-email span { display: block; }
 
 /* The bars over a page, each with room of its own above it: access was lost while it is open (AccessBar), which stays in
    sight as the page scrolls, and someone just joined (JoinedNote), which doesn't. */
@@ -314,7 +323,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 /* Create an HQ: one column on a phone. On a wide screen it is a card with the photo left of the rest, or a narrow one when
    there is no photo to show. The form's own box steps aside, so that what is in it can stand in either column. The card
    is a box in the page, which keeps the room under it for what floats there. It starts as far down as an HQ's page. */
-main.hq-page, main.hq-new-page { padding-top: 16px; }
+main.hq-page, main.hq-new-page, main.account-page { padding-top: 16px; }
 main.hq-new-page { max-width: 560px; }
 .hq-new { --size-title: 30px; --apart: 14px; display: grid; align-content: start; overflow-wrap: anywhere; }
 .hq-new > form { display: contents; }
@@ -588,8 +597,9 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .hq-head p { margin: 2px 0 0; }
 .hq-photo-buttons small { display: block; margin-top: 4px; font-size: var(--size-small); }
 .hq-columns h2 { margin: 24px 0 10px; }
-.hq-columns .list { margin: 0; }
-.member { cursor: default; }
+.account-blocks h2 { margin: 0 0 10px; }
+:is(.hq-columns, .account-blocks) .list { margin: 0; }
+.member, .account-email { cursor: default; }
 .member .btn { flex: none; min-width: 88px; }
 :is(.member, label.choice) .choice-icon { font-weight: 600; }
 .invite { --apart: 12px; margin-top: 20px; padding: 16px; border-radius: var(--radius-card); }
@@ -610,14 +620,20 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .invite-other .text-button { padding: 0 4px; color: inherit; text-decoration: underline var(--blue-line); text-underline-offset: 4px; }
 @media (hover: hover) { .invite-other .text-button:not(:disabled):hover { text-decoration-color: currentColor; } }
 @media (min-width: 900px) {
-  main.hq-page { max-width: 1240px; padding: 24px 28px 56px; }
+  :is(main.hq-page, main.account-page) { padding: 24px 28px 56px; }
+  main.hq-page { max-width: 1240px; }
+  main.account-page { max-width: 1000px; }
+  .account-head { margin-bottom: 28px; }
+  :is(.hq-head, .account-head) h1 { font-size: 36px; }
+  .account-letter { width: 72px; height: 72px; font-size: var(--size-title); }
+  .account-blocks { grid-template-columns: 1fr 1fr; align-items: start; gap: 32px 36px; }
+  .account-ends { grid-template-columns: auto auto; justify-content: start; gap: 32px; padding-top: 34px; }
   .hq-columns { display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 36px; }
   .hq-columns > * { min-width: 0; }
   .hq-columns > :last-child > :first-child h2 { margin-top: 0; }
   .hq-page .hq-banner { --letter: 132px; height: 300px; }
   .hq-head { display: flex; flex-wrap: wrap; align-items: start; gap: 12px 20px; margin-top: 16px; }
   .hq-head > :first-child { flex: 1 1 260px; }
-  .hq-head h1 { font-size: 36px; }
   .invite { --apart: 14px; padding: 22px 24px; }
   .invite > .btn { width: auto; padding-inline: 32px; }
   .invite-copy { grid-template: "link copy-link" "code copy-code" / 1fr 148px; gap: 10px 12px; }
