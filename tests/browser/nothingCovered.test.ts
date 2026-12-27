@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ElementHandle } from "puppeteer-core";
-import { blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, row, setMotion, settled, takeTime } from "./chrome";
+import { answers, blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, row, setMotion, settled, takeTime } from "./chrome";
 import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
@@ -868,6 +868,44 @@ describe("Continue, after losing access", () => {
     });
     expect(await continueAndCount()).toBe(1);
     expect(await page.$(".access-bar")).not.toBeNull();
+  });
+});
+
+describe("the Songs list", () => {
+  const LONG = "AWordThatGoesOnAndOnWithoutAnySpaceInItSoThatItCannotBeBrokenThere";
+  const song = (title: string, rest: object) => ({ id: title, title, artist: "", originalKey: "C", bandKey: "C", capo: 0, updatedAt: "x", hasChords: true, ...rest });
+  const SONGS = [
+    song("A", { artist: "Nobody" }),
+    song("B", { trackId: "t1", originalKey: "F#m", bandKey: "F#m", hasChords: false }),
+    song("C", {}),
+    song("D", { artist: "Somebody With A Longer Name", trackId: "t2", hasChords: false, originalKey: "", bandKey: "" }),
+    song(LONG, { artist: LONG, originalKey: "Ebm", bandKey: "Ebm", hasChords: false }),
+  ];
+
+  async function openSongs(width: number) {
+    await page.setViewport({ width, height: 800, isMobile: width < 900, hasTouch: width < 900 });
+    await answers(page, "/songs", JSON.stringify(SONGS));
+    await open("/songs");
+    await page.waitForSelector(".song-row");
+  }
+
+  it.each([900, 1280])("has its columns in line from row to row, whatever a song has (%d px)", async (width) => {
+    await openSongs(width);
+    const lefts = (part: string) => page.$$eval(`.song-row ${part}`, (all) => [...new Set(all.map((el) => Math.round(el.getBoundingClientRect().left)))]);
+    for (const part of ["strong", ".song-who", ".badge.missing", ".key-chip"]) expect([part, (await lefts(part)).length]).toEqual([part, 1]);
+  });
+
+  it.each([360, 899, 900])("keeps long words without a space clear of the key, inside its card (%d px)", async (width) => {
+    await openSongs(width);
+    const out = await page.$$eval(".song-row", (rows) =>
+      rows.flatMap((row) => {
+        const key = row.querySelector(".key-chip")!.getBoundingClientRect();
+        const end = row.querySelector(":scope > :last-child")!.getBoundingClientRect().right;
+        const reaching = [...row.querySelectorAll(".song-text *")].filter((el) => el.getBoundingClientRect().right > key.left);
+        return [...reaching.map((el) => el.textContent), ...(end > row.getBoundingClientRect().right ? ["the arrow"] : [])];
+      }),
+    );
+    expect(out).toEqual([]);
   });
 });
 
