@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { blockCopying, button, createHqWithoutItsPhoto, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, row, settled } from "./chrome";
+import { blockCopying, button, createHqWithoutItsPhoto, holdAnswers, logIn, loseSignal, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, row, settled } from "./chrome";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
@@ -69,16 +69,13 @@ async function editSetlistWhilePlaying() {
 
 async function joinWithoutConnection() {
   await page.waitForSelector(".invited-by b");
-  await loseSignal();
+  await loseSignal(page);
   await page.locator('.scene-form [type="submit"]').click();
   await page.waitForSelector('.scene-form [role="alert"]');
 }
 
-/** Not by taking the network away, which the service worker's own requests don't notice. */
-const loseSignal = () => page.evaluate(() => void (window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))));
-
 async function saveNameWithoutSignal() {
-  await loseSignal();
+  await loseSignal(page);
   await page.locator(".account-name .input").fill("Another Name");
   await press("Save");
   await page.waitForSelector('.account-name [role="alert"]');

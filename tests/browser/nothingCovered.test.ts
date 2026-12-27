@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ElementHandle } from "puppeteer-core";
-import { blockCopying, button, createHqWithoutItsPhoto, logIn, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, setMotion, settled, takeTime } from "./chrome";
+import { blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, row, setMotion, settled, takeTime } from "./chrome";
 import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
@@ -772,7 +772,6 @@ it("Now playing changes its shape while its recording plays on, with the keyboar
   await changed(WHOLE);
 });
 
-// Chrome keeps what the router noted about a page when the same address loads again, which the pretend browser can't show.
 describe("the Account page", () => {
   const openAccount = async (width: number, height = 800) => {
     await page.setViewport({ width, height });
@@ -801,12 +800,32 @@ describe("the Account page", () => {
     expect([login.top, ends.top]).toEqual([name.top, phone.top]);
     expect(login.left).toBeGreaterThanOrEqual(name.right);
     expect(phone.top).toBeGreaterThanOrEqual(Math.max(name.bottom, login.bottom));
+    const list = await box(".account-blocks > section:nth-child(3) .list");
+    expect([(await box(".account-ends a")).top, (await box(".account-ends button")).top]).toEqual([list.top, list.top]);
     expect(await sideways()).toBe(0);
+  });
+
+  it("leaves no room of its own under a note at the end of a block", async () => {
+    await openAccount(390);
+    await loseSignal(page);
+    await page.locator(row("Change password")).click();
+    await page.waitForSelector('.account-page [role="alert"]');
+    await settled(page);
+    const block = await box(".account-blocks > section:nth-child(2)");
+    expect((await box('.account-page [role="alert"]')).bottom).toBe(block.bottom);
+  });
+
+  it.each(["Log out", "Delete account"])("has the %s button as far under the sheet's words as the sheet's parts are apart", async (name) => {
+    await openAccount(390);
+    await page.locator(name === "Log out" ? row(name) : button(name)).click();
+    await page.waitForSelector(".action-sheet");
+    await settled(page);
+    expect((await box(".action-sheet form button")).top - (await box(".action-sheet p")).bottom).toBe(12);
   });
 
   it("moves to where it says the name couldn't be saved, under Save", async () => {
     await openAccount(667, 375);
-    await page.evaluate(() => void (window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))));
+    await loseSignal(page);
     await page.locator(".account-name .input").fill("Another Name");
     // Save just above the menu, so what comes under it is out of sight.
     await page.$eval(".account-name .btn", (save) => {
@@ -821,6 +840,7 @@ describe("the Account page", () => {
   });
 });
 
+// Chrome keeps what the router noted about a page when the same address loads again, which the pretend browser can't show.
 describe("Continue, after losing access", () => {
   /** Presses Continue on the first page, whose fresh load finds access lost again, and says how often a page loaded. */
   async function continueAndCount() {
