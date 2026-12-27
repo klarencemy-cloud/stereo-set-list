@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ElementHandle } from "puppeteer-core";
-import { blockCopying, button, createHqWithoutItsPhoto, logIn, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, setMotion, settled, takeTime } from "./chrome";
+import { blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, row, setMotion, settled, takeTime } from "./chrome";
 import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
@@ -770,6 +770,74 @@ it("Now playing changes its shape while its recording plays on, with the keyboar
   expect(await focused()).toBe("Pause");
   await press(button("Cancel setlist changes"));
   await changed(WHOLE);
+});
+
+describe("the Account page", () => {
+  const openAccount = async (width: number, height = 800) => {
+    await page.setViewport({ width, height });
+    await open("/account");
+    await page.waitForSelector(".account-name .input");
+    await settled(page);
+  };
+
+  it.each([360, 1280])("has Save beside the name's box, as tall as it, at %i px wide", async (width) => {
+    await openAccount(width);
+    const [input, save] = [await box(".account-name .input"), await box(".account-name .btn")];
+    expect(save.left).toBeGreaterThanOrEqual(input.right);
+    expect([save.top, save.bottom]).toEqual([input.top, input.bottom]);
+  });
+
+  it("has its blocks under each other up to 899 px wide, and two beside each other from 900 px", async () => {
+    const corners = () => page.$$eval(".account-blocks > section", (all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+    await openAccount(899);
+    const under = await corners();
+    expect(under).toHaveLength(4);
+    for (const [i, part] of under.slice(1).entries()) expect(part.top).toBeGreaterThanOrEqual(under[i].bottom);
+
+    await page.setViewport({ width: 900, height: 800 });
+    await settled(page);
+    const [name, login, phone, ends] = await corners();
+    expect([login.top, ends.top]).toEqual([name.top, phone.top]);
+    expect(login.left).toBeGreaterThanOrEqual(name.right);
+    expect(phone.top).toBeGreaterThanOrEqual(Math.max(name.bottom, login.bottom));
+    const list = await box(".account-blocks > section:nth-child(3) .list");
+    expect([(await box(".account-ends a")).top, (await box(".account-ends button")).top]).toEqual([list.top, list.top]);
+    expect(await sideways()).toBe(0);
+  });
+
+  it("leaves no room of its own under a note at the end of a block", async () => {
+    await openAccount(390);
+    await loseSignal(page);
+    await page.locator(row("Change password")).click();
+    await page.waitForSelector('.account-page [role="alert"]');
+    await settled(page);
+    const block = await box(".account-blocks > section:nth-child(2)");
+    expect((await box('.account-page [role="alert"]')).bottom).toBe(block.bottom);
+  });
+
+  it.each(["Log out", "Delete account"])("has the %s button as far under the sheet's words as the sheet's parts are apart", async (name) => {
+    await openAccount(390);
+    await page.locator(name === "Log out" ? row(name) : button(name)).click();
+    await page.waitForSelector(".action-sheet");
+    await settled(page);
+    expect((await box(".action-sheet form button")).top - (await box(".action-sheet p")).bottom).toBe(12);
+  });
+
+  it("moves to where it says the name couldn't be saved, under Save", async () => {
+    await openAccount(667, 375);
+    await loseSignal(page);
+    await page.locator(".account-name .input").fill("Another Name");
+    // Save just above the menu, so what comes under it is out of sight.
+    await page.$eval(".account-name .btn", (save) => {
+      scrollBy(0, save.getBoundingClientRect().bottom - document.querySelector('nav[aria-label="Main"]')!.getBoundingClientRect().top + 2);
+      (save as HTMLElement).click();
+    });
+    await page.waitForSelector('.account-name [role="alert"]');
+    await settled(page);
+    const note = await box('.account-name [role="alert"]');
+    expect(note.top).toBeGreaterThanOrEqual((await box(".account-name .btn")).bottom);
+    expect(note.bottom).toBeLessThanOrEqual((await box('nav[aria-label="Main"]')).top);
+  });
 });
 
 // Chrome keeps what the router noted about a page when the same address loads again, which the pretend browser can't show.

@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { blockCopying, button, createHqWithoutItsPhoto, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, row, settled } from "./chrome";
+import { blockCopying, button, createHqWithoutItsPhoto, holdAnswers, logIn, loseSignal, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, row, settled } from "./chrome";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
@@ -69,10 +69,21 @@ async function editSetlistWhilePlaying() {
 
 async function joinWithoutConnection() {
   await page.waitForSelector(".invited-by b");
-  // Not by taking the network away, which the service worker's own requests don't notice.
-  await page.evaluate(() => void (window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))));
+  await loseSignal(page);
   await page.locator('.scene-form [type="submit"]').click();
   await page.waitForSelector('.scene-form [role="alert"]');
+}
+
+async function saveNameWithoutSignal() {
+  await loseSignal(page);
+  await page.locator(".account-name .input").fill("Another Name");
+  await press("Save");
+  await page.waitForSelector('.account-name [role="alert"]');
+}
+
+async function askForPasswordLink() {
+  await pressRow("Change password");
+  await page.waitForSelector('[role="status"] .note');
 }
 
 /** Signs up on the page that is open, up to where it says an email was sent. */
@@ -201,6 +212,12 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "leaving the HQ", path: () => "/hq", opens: () => pressRow("Leave this HQ"), shows: "Leave" },
   { what: "deleting the HQ", ...OWNER, opens: () => pressRow("Delete HQ"), shows: "Delete HQ" },
   { what: "Account", path: () => "/account", shows: "Delete account" },
+  { what: "Account, for someone without an HQ", path: () => "/account", me: { ...PERSON, hqs: [] }, before: () => logIn(page, { ...PERSON, hqs: [] }), shows: "Delete account" },
+  { what: "Account, where the name couldn't be saved", path: () => "/account", opens: saveNameWithoutSignal, shows: "Save" },
+  { what: "Account, once a password link is sent", path: () => "/account", opens: askForPasswordLink, shows: "Delete account" },
+  { what: "logging out", path: () => "/account", opens: () => pressRow("Log out"), shows: "Cancel" },
+  { what: "deleting an account", path: () => "/account", opens: () => press("Delete account"), shows: "Cancel" },
+  { what: "deleting the account of an owner", ...OWNER, path: () => "/account", opens: () => press("Delete account"), shows: `Go to ${PERSON.hqs[0].name}` },
   { what: "an HQ they are no longer in", path: () => "/", me: TAKEN_OUT, before: () => logIn(page, TAKEN_OUT), shows: "Go to another HQ" },
   { what: "an HQ they are no longer in, with no other", path: () => "/", me: { ...PERSON, hqs: [] }, before: () => logIn(page, { ...PERSON, hqs: [] }), shows: "Join with a code", role: "link" },
   { what: "a deleted HQ", path: () => "/", me: DELETED, before: () => logIn(page, DELETED), shows: "Bring it back" },

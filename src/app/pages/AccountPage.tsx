@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { LIMITS } from "../../shared/types";
 import type { Me } from "../../shared/hq";
 import { ApiError, api, saysLoggedOut } from "../api";
@@ -15,6 +15,7 @@ import { usePageTitle } from "../components/usePageTitle";
 import { usePageSend } from "../components/usePageSend";
 import type { Sending } from "../components/useSend";
 import { asUs, lookAtMe, useSure } from "../components/useSure";
+import { firstLetter } from "../firstLetter";
 import { explain } from "../noSignal";
 import { CANT_SWITCH, goToHq } from "../hq";
 import { loadPage } from "../loadPage";
@@ -31,23 +32,38 @@ function ownedIn(e: unknown): Owned[] | null {
 
 function NameForm({ me, sending }: { me: Me; sending: Sending }) {
   const boxes = useBoxes({ displayName: me.displayName });
+  const [known, setKnown] = useState(me.displayName);
+  // The page opens with the name this phone kept, and the site can then say a newer one. What is typed stays.
+  if (known !== me.displayName) {
+    setKnown(me.displayName);
+    if (boxes.typed.displayName === known) boxes.set({ displayName: me.displayName });
+  }
   const name = boxes.typed.displayName.trim();
+  const id = useId();
   return (
-    <SendForm
-      sending={sending}
-      action="Save"
-      waits={!name || name === me.displayName}
-      onSend={() =>
-        void sending.send({
-          toDo: "save your name",
-          work: async () => nameChanged((await asUs(() => api.saveMe(name))).displayName),
-          says: "Saved",
-          explain,
-        })
-      }
-    >
-      <Field boxes={boxes} name="displayName" label="Display name" hint="What your bandmates see." maxLength={LIMITS.displayName} autoComplete="nickname" />
-    </SendForm>
+    <section>
+      <h2>
+        <label htmlFor={id}>Display name</label>
+      </h2>
+      <div className="card account-name">
+        <SendForm
+          sending={sending}
+          action="Save"
+          saidBelow
+          waits={!name || name === me.displayName}
+          onSend={() =>
+            void sending.send({
+              toDo: "save your name",
+              work: async () => nameChanged((await asUs(() => api.saveMe(name))).displayName),
+              says: "Saved",
+              explain,
+            })
+          }
+        >
+          <Field id={id} boxes={boxes} name="displayName" hint="What your bandmates see." maxLength={LIMITS.displayName} autoComplete="nickname" />
+        </SendForm>
+      </div>
+    </section>
   );
 }
 
@@ -99,7 +115,7 @@ function DeleteAccountSheet({ owned, sending, onDelete, onClose }: { owned: Owne
   );
 }
 
-function ChangePassword({ email, sending }: { email: string; sending: Sending }) {
+function Login({ email, sending }: { email: string; sending: Sending }) {
   const send = () =>
     void sending.send({
       toDo: "change your password",
@@ -108,10 +124,20 @@ function ChangePassword({ email, sending }: { email: string; sending: Sending })
       explain,
     });
   return (
-    <>
-      <ChoiceButton title="Change password" line="We email you a link to choose a new one" disabled={sending.busy} onClick={send} />
+    <section>
+      <h2>Login</h2>
+      <div className="list">
+        <div className="choice account-email">
+          <span className="choice-text">
+            <b>Email</b>
+            <span>{email}</span>
+            <small>Only you can see this.</small>
+          </span>
+        </div>
+        <ChoiceButton title="Change password" line="We email you a link to choose a new one" disabled={sending.busy} onClick={send} />
+      </div>
       <Outcome sending={sending} />
-    </>
+    </section>
   );
 }
 
@@ -152,42 +178,39 @@ export default function AccountPage() {
 
   return (
     <main className="page account-page">
-      <h1 ref={heading} tabIndex={-1}>Account</h1>
+      <header className="account-head">
+        <span className="account-letter" aria-hidden="true">{firstLetter(me.displayName)}</span>
+        <h1 ref={heading} tabIndex={-1}>Account</h1>
+      </header>
       <OfflineNote loaded={false} />
-      <section className="card">
+      <div className="account-blocks">
         <NameForm me={me} sending={at("name")} />
-      </section>
-      <section>
-        <h2 className="section-label">Login</h2>
-        <div className="card">
-          <div className="choice-text account-email">
-            <b>Email</b>
-            <span>{me.email}</span>
-            <small>Only you can see this.</small>
+        <Login email={me.email} sending={at("login")} />
+        <section>
+          <h2>This phone</h2>
+          <div className="list">
+            <ChoiceButton title="Log out" line="Saved songs are taken off this phone" disabled={sending.busy} onClick={() => ask("phone", "logout")} />
           </div>
-          <ChangePassword email={me.email} sending={at("login")} />
-        </div>
-      </section>
-      <section>
-        <h2 className="section-label">This phone</h2>
-        <div className="card">
-          <ChoiceButton title="Log out" line="Saved songs are taken off this phone" disabled={sending.busy} onClick={() => ask("phone", "logout")} />
           <Outcome sending={at("phone")} />
-        </div>
-      </section>
-      <PrivacyLink />
-      <span className="danger">
-        <TextButton
-          disabled={sending.busy}
-          onClick={() => {
-            setSaid(null);
-            ask("account", "delete");
-          }}
-        >
-          Delete account
-        </TextButton>
-      </span>
-      <Outcome sending={at("account")} />
+        </section>
+        <section>
+          <div className="account-ends">
+            <PrivacyLink />
+            <span className="danger">
+              <TextButton
+                disabled={sending.busy}
+                onClick={() => {
+                  setSaid(null);
+                  ask("account", "delete");
+                }}
+              >
+                Delete account
+              </TextButton>
+            </span>
+          </div>
+          <Outcome sending={at("account")} />
+        </section>
+      </div>
       {sheet === "logout" && <LogOutSheet sending={sending} onLogOut={() => void send("phone", LOG_OUT_HERE)} onClose={closeSheet} />}
       {sheet === "delete" && (
         <DeleteAccountSheet

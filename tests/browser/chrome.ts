@@ -74,6 +74,9 @@ export async function holdAnswers(page: Page, { only = /./, from = (): boolean =
   return release;
 }
 
+/** From now on this page finds no signal. Not by taking the network away, which the service worker's own requests don't notice. */
+export const loseSignal = (page: Page) => page.evaluate(() => void (window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))));
+
 /** Finds a button, or a link, by the name a screen reader says. */
 export const button = (name: string, role: "button" | "link" | "tab" = "button") => `::-p-aria([name="${name}"][role="${role}"])`;
 

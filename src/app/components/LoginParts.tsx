@@ -10,19 +10,20 @@ import { useSend, type Sending } from "./useSend";
 
 /* What the login screens (WelcomePage, EmailLinkPage, NamePage) are made of. */
 
-interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "name"> {
+type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "name" | "id"> & {
   /** What is typed in every box of the screen, and which of it this one holds. */
   boxes: Boxes;
   name: keyof Typed;
-  label: string;
   hint?: string;
-}
+  /** A box without a label is named by one elsewhere, which needs its `id`. */
+} & ({ label: string; id?: string } | { label?: undefined; id: string });
 
 export function Field({ boxes, name, label, hint, ...input }: FieldProps) {
-  const id = useId();
+  const own = useId();
+  const id = input.id ?? own;
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      {label && <label htmlFor={id}>{label}</label>}
       <input
         {...input}
         id={id}
@@ -48,7 +49,7 @@ export function NewPasswordField({ boxes, label = "Password" }: { boxes: Boxes; 
 }
 
 /** A form with one button that sends it, and what came of that. */
-export function SendForm({ sending, onSend, action, quiet, danger, waits = false, children }: {
+export function SendForm({ sending, onSend, action, quiet, danger, waits = false, saidBelow, children }: {
   sending: Sending;
   /** Given the form, whose boxes `boxes.read` reads. */
   onSend: (form: HTMLFormElement) => void;
@@ -59,10 +60,13 @@ export function SendForm({ sending, onSend, action, quiet, danger, waits = false
   danger?: boolean;
   /** Something in the form isn't ready to be sent yet. */
   waits?: boolean;
+  /** How it went is said under the button, not over it. */
+  saidBelow?: boolean;
   children?: ReactNode;
 }) {
   const errorId = useId();
   const button = useRef<HTMLButtonElement>(null);
+  const outcome = <Outcome sending={sending} errorId={errorId} under={saidBelow ? undefined : button} />;
   return (
     <form
       aria-describedby={sending.error ? errorId : undefined}
@@ -72,10 +76,11 @@ export function SendForm({ sending, onSend, action, quiet, danger, waits = false
       }}
     >
       {children}
-      <Outcome sending={sending} errorId={errorId} under={button} />
+      {!saidBelow && outcome}
       <button ref={button} type="submit" className={danger ? "btn danger full" : quiet ? "btn" : "btn primary"} disabled={sending.busy || waits}>
         {action}
       </button>
+      {saidBelow && outcome}
     </form>
   );
 }

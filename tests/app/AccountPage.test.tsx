@@ -35,11 +35,13 @@ const problem = () => screen.queryByRole("alert")?.textContent ?? null;
 const said = () => screen.getAllByRole("status").map((s) => s.textContent).join("");
 const saveOff = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled;
 const initial = () => screen.getByRole("link", { name: "Account" }).textContent;
+const circle = () => document.querySelector(".account-letter")!.textContent;
 
 describe("Display name", () => {
   it("is saved, and the top bar and this phone have it at once", async () => {
     await openAccount();
     expectScreen("Account", "first");
+    expect(circle()).toBe("A");
     expect(box("Display name").maxLength).toBe(LIMITS.displayName);
     expect(saveOff()).toBe(true);
     type("Display name", "  ");
@@ -51,6 +53,7 @@ describe("Display name", () => {
     expect(said()).toBe("Saved");
     expect(saveOff()).toBe(true);
     expect(initial()).toBe("Z");
+    expect(circle()).toBe("Z");
     expect(keptPerson()).toBe("Zed");
   });
 
@@ -62,6 +65,22 @@ describe("Display name", () => {
     expect(problem()).toBe("You need a connection to save your name.");
     expect(box("Display name").value).toBe("Zed");
     expect(saveOff()).toBe(false);
+  });
+
+  it.each([
+    ["is the new one in the box, too, when it was changed on another phone", null, "Zed", true],
+    ["stays typed when the site then says it was changed on another phone", "Yan", "Yan", false],
+  ])("%s", async (_what, typed, shown, off) => {
+    site.logInAs(ALEX);
+    const { waits, answer } = later();
+    site.answers["/api/me"] = waits;
+    await site.open("/account");
+    expect(box("Display name").value).toBe("Alex");
+    if (typed) type("Display name", typed);
+    await answer(200, { ...ALEX, displayName: "Zed" });
+    expect(circle()).toBe("Z");
+    expect(box("Display name").value).toBe(shown);
+    expect(saveOff()).toBe(off);
   });
 
   it("an answer that no longer lists the open HQ doesn't take it away unannounced, nor undoes an announced loss", async () => {
