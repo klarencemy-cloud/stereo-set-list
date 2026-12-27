@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef } from "react";
  */
 export function useNewViewFocus(view: string): void {
   const shown = useRef(view);
-  // Before any effect: a message of the new view (Outcome) is brought into sight after the heading, and stays there.
+  // Before any useEffect: a message of the new view (Outcome) is brought into sight after the heading, and stays there.
   useLayoutEffect(() => {
     if (shown.current === view) return;
     shown.current = view;
