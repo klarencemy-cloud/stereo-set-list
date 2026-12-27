@@ -79,6 +79,7 @@ it("refuses an empty name, and one longer than allowed can't be typed", async ()
   type("HQ name", "   ");
   await send();
   expect(problem()).toBe("Enter a name for your HQ.");
+  expect(box("HQ name").getAttribute("aria-invalid")).toBe("true");
   expect(site.requests).toEqual([]);
 });
 

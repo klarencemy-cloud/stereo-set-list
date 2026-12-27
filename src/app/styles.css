@@ -236,7 +236,6 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .hq-banner { display: flex; align-items: center; justify-content: center; background-color: var(--raised); background-position: center; background-size: cover; }
 .hq-banner > img, .hq-banner:has(> .hq-tile)::before, .hq-banner:has(> .hq-tile)::after { display: none; }
 .hq-banner > .hq-tile { border-radius: var(--letter-corners, var(--radius-medium)); }
-.box-page .hq-banner { height: 140px; margin: 12px 0; border-radius: var(--radius-card); }
 
 /* A row that leads somewhere, or picks an HQ (ChoiceLink, the switcher). */
 .choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
@@ -301,26 +300,39 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 @media print { .access-bar, .joined-note { display: none; } }
 
 /* Always there, for screen readers: empty, it takes no room. */
-.offline-note:empty, .scene-form [role="status"]:empty { position: absolute; }
+.offline-note:empty, :is(.scene-form, .hq-new) [role="status"]:empty { position: absolute; }
 
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
 
-/* A page that is one short message or form and what to do next (BoxPage): narrow, its buttons under each other. A card on
-   wide screens. */
-.box-page { max-width: 420px; padding: 24px 16px; }
-/* An HQ's name in a button can take several lines. */
-.box-page .btn, .scene-form .btn { width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.box-page .actions { margin-top: 16px; }
-.box-page p { overflow-wrap: anywhere; }
-.box-page .cover-buttons .btn { width: auto; }
-.box-page form + .btn { margin-top: 10px; }
-.box-page form > small { display: block; margin: 12px 0; }
-.photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; font-weight: 400; }
+/* In a form's page, buttons are as wide as their place. An HQ's name in one can take several lines. */
+.scene-form .btn, .hq-new > .btn, .hq-new form > .btn, .hq-new .actions .btn { width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .field .input[name="code"] { min-height: 64px; font: 600 26px/1 var(--font-code); letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
+
+/* Create an HQ: one column on a phone. On a wide screen it is a card with the photo left of the rest, or a narrow one when
+   there is no photo to show. The form's own box steps aside, so that what is in it can stand in either column. */
+.hq-new { --size-title: 30px; --apart: 14px; display: grid; align-content: start; max-width: 560px; overflow-wrap: anywhere; }
+.hq-new > form { display: contents; }
+:is(.hq-new, .hq-new > form) > * { min-width: 0; margin: 0 0 var(--apart); }
+.hq-new small { font-size: var(--size-small); }
+.hq-new :is(.offline-note, .hq-new-photo) .note { margin: 8px 0 0; }
+.photo-frame, .photo-picked { display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; font-weight: 400; }
+.photo-frame { gap: 8px 10px; min-height: 104px; padding: 14px; border: 2px dashed var(--outline); border-radius: var(--radius-card); }
+.photo-frame > .icon { flex: none; width: 26px; height: 26px; color: var(--muted); }
+.photo-frame > .muted { flex: 1; }
+.photo-picked { gap: 8px; }
+.hq-new .hq-banner { width: 100%; height: 180px; border-radius: var(--radius-card); }
 @media (min-width: 900px) {
-  .box-page { padding: 44px 0; }
-  .box { padding: 12px 24px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+  /* The rows after the last thing are empty, and the last one takes what the photo needs beyond the rest. */
+  .hq-new { --size-title: 36px; --apart: 16px; grid-template-columns: 1.1fr 1fr; grid-template-rows: repeat(8, auto) 1fr; column-gap: 40px; width: calc(100% - 32px); max-width: 980px; margin-top: 40px; padding: 28px 32px 12px 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+  :is(.hq-new, .hq-new > form) > * { grid-column: 2; }
+  .hq-new .hq-new-photo { grid-column: 1; grid-row: 1 / -1; align-self: start; }
+  .hq-new.bare { grid-template-columns: minmax(0, 1fr); max-width: 480px; padding: 32px 32px 16px; }
+  .hq-new.bare > * { grid-column: 1; }
+  .hq-new .photo-frame { flex-direction: column; justify-content: center; min-height: 300px; text-align: center; }
+  .photo-frame > .muted { flex: none; }
+  .hq-new .hq-banner { height: 300px; }
 }
+
 
 /* One short message or form with a scene (ScenePage): on a phone the scene is above it and the form's round top lies over
    it. On a wide screen each has half the page, down to the bottom of the screen, or further when the form is longer. */
@@ -328,10 +340,10 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .scene-form { position: relative; display: grid; gap: var(--scene-gap); align-content: start; width: 100%; min-width: 0; max-width: 460px; margin: calc(-1 * var(--overlap)) auto 0; padding: 24px 20px 28px; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--bg); overflow-wrap: anywhere; }
 .scene-form > *, .scene-form form > * { min-width: 0; }
 .scene-form :is(h1, p, .field, .note, .seg) { margin: 0; }
-.scene-form h1:focus { outline: none; }
+:is(.scene-form, .hq-new) h1:focus { outline: none; }
 .scene-form form { display: grid; gap: 14px; }
 .scene-form form > .text-button { justify-self: start; margin: -8px 0 -8px -10px; }
-.scene-form .actions { display: grid; gap: 10px; margin-top: 4px; }
+:is(.scene-form, .hq-new) .actions { display: grid; gap: 10px; margin-top: 4px; }
 .scene-last { display: grid; justify-items: center; }
 .scene-last p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--size-small); }
@@ -467,7 +479,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
   cursor: pointer;
 }
 .btn .icon { flex: none; }
-.btn.big, .scene-form .btn { min-height: 52px; border-radius: var(--radius-pill); font-size: var(--size-large); }
+.btn.big, .scene-form .btn, .hq-new form > .btn { min-height: 52px; border-radius: var(--radius-pill); font-size: var(--size-large); }
 .btn.danger { color: var(--error); border-color: var(--error); }
 /* The last yes to deleting something. */
 .btn.danger.full { background: var(--error); color: var(--error-text); }
