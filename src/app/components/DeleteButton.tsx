@@ -12,7 +12,7 @@ interface Props {
 
 /**
  * Asks before it deletes. Never `disabled`: the focus comes back to it as its question closes, and a disabled button
- * would lose it.
+ * can't take it.
  */
 export default function DeleteButton({ className, label, what, deleting, blocked = deleting, onAsk }: Props) {
   return (

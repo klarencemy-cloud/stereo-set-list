@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { COULD_NOT_READ_PHOTO } from "../../shared/types";
 import { coverUrl, hqCoverUrl, shrinkPhoto } from "../cover";
+import { focusIfLost } from "../keepFocus";
 import { useOpenHq } from "../me";
 import { PhotoOrLetter } from "./HqPhoto";
-import { focusIfLost, useFocusKept } from "./useFocusOnceGone";
 
 export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gig.cover) : "");
 
@@ -58,7 +58,6 @@ export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onRea
   }
 
   const disabled = busy || reading;
-  useFocusKept(disabled);
   // Remove photo goes away with the photo, sometimes before the other button can be used.
   const photoButton = useRef<HTMLInputElement>(null);
   const removed = useRef(false);

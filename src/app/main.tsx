@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { keepFocus } from "./keepFocus";
 import { MOVE_HASH, newAddress, receiveMove } from "./moveDevice";
 import { registerServiceWorker, removeOfflineCopies } from "./offline";
 import MovedPage from "./pages/MovedPage";
@@ -18,6 +19,7 @@ if (!movedTo && location.hash.startsWith(MOVE_HASH)) {
   history.replaceState(null, "", location.pathname + location.search);
 }
 
+keepFocus();
 createRoot(document.getElementById("root")!).render(<StrictMode>{movedTo ? <MovedPage address={movedTo} /> : <App />}</StrictMode>);
 
 // The old address has no app to open offline any more.
