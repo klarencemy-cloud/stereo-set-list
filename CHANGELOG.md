@@ -25,7 +25,7 @@ What's new on Stereo Set, newest first.
 - **Logging in, signing up and what goes with them have their new look**: a stage with lights and a crowd, and the logo's ring in the middle. On a phone it is above the form, on a computer beside it. Forgot your password, Check your email, the pages the links in our emails open, and the one that asks for your name have it too. Logging in itself works as before.
 - **When you log in or sign up from an invite, the band's cover photo stands beside its name**, or its first letter without a photo.
 - **The page that asks for your name shows its first letter in the ring** while you type.
-- **When logging in or signing up doesn't work, or an email was sent, the page moves to where it says so**, right above the button, if that is out of sight. The other forms with one button do so too: those on Account and Create HQ, the box for an invite code, and sheets such as Rename.
+- **When logging in or signing up doesn't work, or an email was sent, the page moves to where it says so**, right above the button, if that is out of sight. The other forms with one button do so too: Create HQ, the box for an invite code, sheets such as Rename, and your name on Account, where it says so under the box.
 - **While the site is busy logging you in, the switch between Log in and Sign up fades**, like the other buttons that can't be used then.
 - **The sign beside a note or an error is the same size all over the site**, a little smaller than before.
 - **An invite has the new look too.** The band's cover photo takes the stage's place above the form, or beside it on a computer, whole whatever its shape. A band without a photo has its first letter in the ring on the stage, which also shows while a photo loads and if it can't be had. Who invited you and how many are in the band stand beside a sign of people.
@@ -42,7 +42,7 @@ What's new on Stereo Set, newest first.
 - **Not found has a yellow All gigs button** instead of the small link at the top.
 - **Privacy has the new look**: each part under its own line, with its heading beside it on a computer. The words are the same.
 - **Create an HQ has the new look.** The band cover photo has a box of its own. On a computer the photo stands on the left of a card and the rest on the right. When a photo can't be read, or your HQ is ready but its photo couldn't be added, the page moves to where it says so, if that is out of sight. Without a connection, Try the photo again now says that it needs one.
-- **Account has the new look.** At the top your first letter stands in a blue circle. Display name, Login and This phone each have their own block, with Save beside the name's box. On a computer they stand two beside each other. How saving your name went is now said under the box, not over Save. The words are the same, and everything works as before.
+- **Account has the new look.** At the top your name's first letter stands in a blue circle. Your name's box has a heading of its own, Display name, with Save beside the box. On a computer the blocks stand two beside each other. How saving your name went is now said under the box, not over Save. The words are the same, and everything works as before.
 
 ### Fixed
 
