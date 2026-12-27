@@ -11,77 +11,7 @@ vi.mock("../../src/app/api", async () => {
 import ToolsPage from "../../src/app/pages/ToolsPage";
 import { AppRoutes } from "../../src/app/App";
 import { analysisSize } from "../../src/app/tuner/pitch";
-
-/** A stand-in AudioContext that records the clicks booked and lets tests move its clock. */
-class FakeAudioContext {
-  static instances: FakeAudioContext[] = [];
-  currentTime = 0;
-  sampleRate = 48000;
-  destination = {};
-  state = "running";
-  started: number[] = [];
-  /** Looped bars of clicks: when they start, how far into the bar, the bar length, and when they stop. */
-  loops: { loop: boolean; loopEnd: number; when?: number; offset?: number; stoppedAt?: number }[] = [];
-  createBuffer(_channels: number, length: number) {
-    const data = new Float32Array(length);
-    return { length, getChannelData: () => data };
-  }
-  createBufferSource() {
-    const node = {
-      loop: false,
-      loopEnd: 0,
-      when: undefined as number | undefined,
-      offset: undefined as number | undefined,
-      stoppedAt: undefined as number | undefined,
-      connect: (n: unknown) => n,
-      start: (when: number, offset: number) => {
-        node.when = when;
-        node.offset = offset;
-        this.loops.push(node);
-      },
-      stop: (at: number) => {
-        node.stoppedAt = at;
-      },
-    };
-    return node;
-  }
-  /** What the fake microphone "hears". */
-  input: Float32Array | null = null;
-  constructor() {
-    FakeAudioContext.instances.push(this);
-  }
-  resume = vi.fn(async () => {});
-  suspend = vi.fn(async () => {});
-  close = vi.fn(async () => {});
-  createOscillator() {
-    return {
-      frequency: { value: 0 },
-      connect: (n: unknown) => n,
-      start: (t: number) => this.started.push(t),
-      stop: () => {},
-    };
-  }
-  createGain() {
-    const node = {
-      gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
-      connect: (n: unknown) => n,
-    };
-    return node;
-  }
-  createAnalyser() {
-    const ctx = this;
-    return {
-      fftSize: 2048,
-      getFloatTimeDomainData(buf: Float32Array) {
-        if (ctx.input) buf.set(ctx.input.subarray(0, buf.length));
-        else buf.fill(0);
-      },
-    };
-  }
-  createMediaStreamSource() {
-    return { connect: () => {} };
-  }
-}
+import { FakeAudioContext, fakeAudio } from "./fakeAudio";
 
 function sine(freq: number, sr = 48000): Float32Array {
   const n = analysisSize(sr);
@@ -93,8 +23,7 @@ const getUserMedia = vi.fn();
 
 beforeEach(() => {
   localStorage.clear();
-  FakeAudioContext.instances = [];
-  (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
+  fakeAudio();
   track.stop.mockReset();
   getUserMedia.mockReset();
   getUserMedia.mockResolvedValue({ getTracks: () => [track] });

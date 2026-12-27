@@ -5,54 +5,13 @@ import SongMetronome from "../../src/app/components/SongMetronome";
 import { useQuestion } from "../../src/app/components/useQuestion";
 import { METRONOME_KEY } from "../../src/app/components/Metronome";
 import type { Song } from "../../src/shared/types";
+import { FakeAudioContext, fakeAudio } from "./fakeAudio";
 import { answer, asked, waysToSayNo } from "./question";
 
 const song: Song = {
   id: "s1", title: "Song", artist: "Band", sourceUrl: null, originalKey: "C", bandKey: "C", capo: 0, content: "",
   bpm: 96, beatsPerBar: 3, updatedAt: "x",
 };
-
-/** A looped bar the fake context was asked to play. */
-interface FakeLoop {
-  loop: boolean;
-  loopEnd: number;
-  when?: number;
-  stoppedAt?: number;
-}
-
-/** A stand-in AudioContext that records the looped bars booked. */
-class FakeAudioContext {
-  static instances: FakeAudioContext[] = [];
-  currentTime = 0;
-  sampleRate = 48000;
-  destination = {};
-  loops: FakeLoop[] = [];
-  constructor() {
-    FakeAudioContext.instances.push(this);
-  }
-  resume = vi.fn(async () => {});
-  suspend = vi.fn(async () => {});
-  close = vi.fn(async () => {});
-  createBuffer(_channels: number, length: number) {
-    const data = new Float32Array(length);
-    return { length, getChannelData: () => data };
-  }
-  createBufferSource() {
-    const node: FakeLoop & Record<string, unknown> = {
-      loop: false,
-      loopEnd: 0,
-      connect: (n: unknown) => n,
-      start: (when: number) => {
-        node.when = when;
-        this.loops.push(node);
-      },
-      stop: (at: number) => {
-        node.stoppedAt = at;
-      },
-    };
-    return node;
-  }
-}
 
 const onSaveTempo = vi.fn(async (_t: { bpm: number; beatsPerBar: number }) => true);
 const bpm = () => document.querySelector(".metro-bpm")!.textContent;
@@ -76,8 +35,7 @@ function renderPanel(s: Song = song, extra: { saving?: boolean; onRunning?: (r: 
 beforeEach(() => {
   localStorage.clear();
   onSaveTempo.mockClear();
-  FakeAudioContext.instances = [];
-  (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
+  fakeAudio();
 });
 
 afterEach(() => {
