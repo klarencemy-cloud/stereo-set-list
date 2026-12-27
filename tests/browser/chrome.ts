@@ -75,7 +75,7 @@ export async function holdAnswers(page: Page, { only = /./, from = (): boolean =
 }
 
 /** Finds a button, or a link, by the name a screen reader says. */
-export const button = (name: string, role: "button" | "link" = "button") => `::-p-aria([name="${name}"][role="${role}"])`;
+export const button = (name: string, role: "button" | "link" | "tab" = "button") => `::-p-aria([name="${name}"][role="${role}"])`;
 
 /** A row of the page that opens a sheet, by a part of its words. */
 export const row = (words: string) => `::-p-xpath(//main//button[contains(., "${words}")])`;

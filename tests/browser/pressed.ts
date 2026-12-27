@@ -1,26 +1,32 @@
 import type { Page } from "puppeteer-core";
 
-/** The buttons in `within` that can be pressed now, by what a screen reader says. */
-export const buttonsIn = (page: Page, within: string) =>
-  page.$$eval(`${within} button:enabled`, (all) => all.filter((button) => button.checkVisibility()).map((button) => button.getAttribute("aria-label") || button.textContent!));
+/** The buttons in `within` that can be pressed now. */
+const buttonsNow = (page: Page, within: string) =>
+  page.evaluateHandle((within) => [...document.querySelectorAll<HTMLButtonElement>(`${within} button:enabled`)].filter((button) => button.checkVisibility()), within);
 
-/** Presses the `nth` of those with the keyboard. `off`: it was, at some time. `after`: where that left the focus, once it is on again. */
-export async function pressNth(page: Page, within: string, nth: number): Promise<{ off: boolean; after: "lost" | "still off" | "fine" }> {
-  const pressed = await page.evaluateHandle(
-    (within, nth) => {
-      const button = [...document.querySelectorAll<HTMLButtonElement>(`${within} button:enabled`)].filter((button) => button.checkVisibility())[nth];
-      const seen = { button, off: false };
-      new MutationObserver(() => (seen.off ||= button.disabled)).observe(button, { attributeFilter: ["disabled"] });
-      button.focus();
-      return seen;
-    },
-    within,
-    nth,
-  );
+/** The same, by what a screen reader says. */
+export const buttonsIn = async (page: Page, within: string) =>
+  (await buttonsNow(page, within)).evaluate((all) => all.map((button) => button.getAttribute("aria-label") || button.textContent!));
+
+type After = "lost" | "still off" | "left" | "fine";
+
+/**
+ * Presses the `nth` of those with the keyboard. `off`: it was, at some time. `after`: "still off" when it isn't on again
+ * within three seconds, "lost" when it was off and nothing has the focus now, "left" when it loaded another page, and
+ * "fine" otherwise.
+ */
+export async function pressNth(page: Page, within: string, nth: number): Promise<{ off: boolean; after: After }> {
+  const pressed = await (await buttonsNow(page, within)).evaluateHandle((all, nth) => {
+    const button = all[nth];
+    const seen = { button, off: false };
+    new MutationObserver(() => (seen.off ||= button.disabled)).observe(button, { attributeFilter: ["disabled"] });
+    button.focus();
+    return seen;
+  }, nth);
   await page.keyboard.press("Enter");
   return pressed.evaluate(async (pressed) => {
     const { button } = pressed;
-    const ends = (after: "lost" | "still off" | "fine") => ({ off: pressed.off, after });
+    const ends = (after: After) => ({ off: pressed.off, after });
     const frames = async (n: number) => {
       while (n--) await new Promise(requestAnimationFrame);
     };
@@ -30,5 +36,8 @@ export async function pressNth(page: Page, within: string, nth: number): Promise
     await frames(3);
     if (isOff()) return ends("still off");
     return ends(pressed.off && document.activeElement === document.body ? "lost" : "fine");
+  }).catch((e: unknown) => {
+    if (!/navigation/.test(String(e))) throw e;
+    return { off: false, after: "left" };
   });
 }
