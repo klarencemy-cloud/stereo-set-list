@@ -2,6 +2,8 @@ import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
 import { findBadButtons } from "./buttons";
 import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+
+export { PHOTO_BUTTON } from "./chrome";
 import { findCovered } from "./covered";
 import { PERSON, startApp } from "./server";
 
@@ -81,8 +83,6 @@ export async function sayOnCalendar() {
   await page.waitForSelector(`::-p-text(${STATUS})`);
 }
 
-/** Add photo or Change photo: the box to pick a file in lies unseen behind its words. */
-export const PHOTO_BUTTON = '.cover-buttons input[type="file"]';
 export const hasFocus = (selector: string) => page.$eval(selector, (el) => el === document.activeElement);
 
 /** How far the page can be moved sideways, which it never should. */

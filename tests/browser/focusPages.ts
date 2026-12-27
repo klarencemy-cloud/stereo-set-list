@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { button, holdAnswers, logIn, openStageTools, settled, takeTime } from "./chrome";
+import { button, createHqWithoutItsPhoto, holdAnswers, logIn, openStageTools, settled, takeTime } from "./chrome";
 import { app, open, openList, type Path, page, press } from "./coveredPhone";
 import { buttonsIn, pressNth } from "./pressed";
 import { deletedPerson, HQ_ID, INVITE_CODE, PERSON, personWithHq } from "./server";
@@ -45,6 +45,12 @@ async function songHasRecording() {
 /** One stands for all, and has no song page yet, so that its name is a button. */
 const oneRecording = () =>
   changed((path, json) => (path.endsWith("/tracks") ? JSON.stringify([{ ...(JSON.parse(json) as object[])[0], title: "Made Up Recording", songId: undefined }]) : json));
+
+/** The page stays when Open is pressed: this phone can't keep the choice of HQ from here on. */
+async function readyWithoutPhoto() {
+  await createHqWithoutItsPhoto(page);
+  await page.evaluate(() => void (Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }));
+}
 
 export const fromMenu = (name: string) => press(button("More actions")).then(() => press(button(name)));
 
@@ -147,6 +153,7 @@ export const OTHER_PAGES: PageCase[] = [
   { what: "Tools", path: "/tools", off: ["Start tuner"] },
   { what: "the HQ page", path: "/hq", before: () => asOwner().then(() => noSignalFor("PUT", /./)), off: ["Remove photo", "Copy link", "Copy code", "Cancel invite"] },
   { what: "Create an HQ", path: "/hq/new", before: () => noSignalFor("POST", /./), opens: () => fill(`${FORM} .input`, "Made Up HQ"), within: FORM, off: ["Create HQ"] },
+  { what: "Create an HQ, once it is ready without its photo", path: "/hq/new", opens: readyWithoutPhoto, within: ".actions", off: ["Try the photo again", "Open Made Up New HQ"] },
   { what: "Account", path: "/account", opens: () => fill(`${FORM} .input`, "Another Name"), off: ["Save", "Change password We email you a link to choose a new one"] },
   { what: "an invite", path: () => `/join/${INVITE_CODE}`, before: () => noSignalFor("POST", /./), off: ["Join Another Made Up Band With A Very Long Name HQ"] },
   { what: "Log in", path: "/", instead: "WelcomePage", before: loggedOut, opens: typeLogin, off: ["Log in"] },

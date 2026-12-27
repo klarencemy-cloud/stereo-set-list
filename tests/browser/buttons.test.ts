@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { blockCopying, button, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, row, settled } from "./chrome";
+import { blockCopying, button, createHqWithoutItsPhoto, holdAnswers, logIn, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, row, settled } from "./chrome";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
@@ -184,6 +184,9 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "an email link that has ended", path: () => "/confirm", me: null, shows: "Send the link" },
   { what: "the page that asks for a name", path: () => "/", me: { ...PERSON, displayName: "", suggestedName: "Nobody" }, shows: "Continue" },
   { what: "Switch HQ", path: () => "/hq", opens: () => press(`${PERSON.hqs[0].name}. Switch HQ`), shows: "Close" },
+  { what: "Create an HQ", path: () => "/hq/new", shows: "Create HQ" },
+  { what: "Create an HQ, with a photo picked", path: () => "/hq/new", opens: () => pickPhoto(page), shows: "Remove photo" },
+  { what: "an HQ just created without its photo", path: () => "/hq/new", opens: () => createHqWithoutItsPhoto(page), shows: "Try the photo again" },
   { what: "the HQ page", path: () => "/hq", shows: "New invite" },
   { what: "the HQ page, for its owner", ...OWNER, shows: "Manage Jo" },
   { what: "the HQ page, for an admin, with a photo", ...ADMIN, shows: "Remove photo" },
