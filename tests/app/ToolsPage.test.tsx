@@ -150,6 +150,16 @@ describe("Tuner", () => {
   });
 
   /** How much of the ring's gap is filled, from 0 to 100, while the note is held. */
+  it("is not in tune any more once it stops, even in the same millisecond as the last reading", async () => {
+    renderTools();
+    const play = await startListening();
+    await play(sine(110), 1300);
+    expect(document.querySelector(".tuner.in-tune")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Stop tuner" }));
+    expect(advice()).toHaveTextContent("Tap Start, then play a note");
+    expect(document.querySelector(".tuner.in-tune, .tuner-closed")).toBeNull();
+  });
+
   const filled = () => parseFloat(document.querySelector(".tuner-held")!.getAttribute("stroke-dasharray")!);
 
   it("holds 0 for a second before saying In tune", async () => {

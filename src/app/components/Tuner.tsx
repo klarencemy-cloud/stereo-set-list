@@ -64,9 +64,10 @@ export default function Tuner() {
   const note = tuner.freq !== null ? noteFromFrequency(tuner.freq, a4) : null;
 
   // The in-tune lock advances once per reading. It's kept in a ref, keyed by the reading's time and A4, so every
-  // render of the same reading sees the same lock, and a new A4 starts the lock over.
+  // render of the same reading sees the same lock, and a new A4 starts the lock over. Without a note there is never a
+  // lock: Stop can come in the same millisecond as the last reading.
   const lockRef = useRef<{ at: number; a4: number; state: LockState }>({ at: -1, a4, state: LOCK_OFF });
-  if (lockRef.current.at !== tuner.at || lockRef.current.a4 !== a4) {
+  if (!note || lockRef.current.at !== tuner.at || lockRef.current.a4 !== a4) {
     const prev = lockRef.current.a4 === a4 ? lockRef.current.state : LOCK_OFF;
     const reading = note ? { cents: note.exactCents, midi: note.midi } : null;
     lockRef.current = { at: tuner.at, a4, state: nextLock(prev, reading, tuner.at) };
@@ -74,9 +75,10 @@ export default function Tuner() {
   const lock = lockRef.current.state;
 
   const cents = note ? shownCents(note.exactCents) : 0;
+  const turn = !note || lock.phase === "locked" || lock.phase === "holding" ? null : cents > 0 ? "down" : "up";
 
   /** What a screen reader hears: the note and which way to turn, said again only when that changes. */
-  const advice = lock.phase === "locked" ? "in tune" : lock.phase !== "off" ? "almost in tune" : cents < 0 ? "tune up" : "tune down";
+  const advice = lock.phase === "locked" ? "in tune" : lock.phase !== "off" ? "almost in tune" : `tune ${turn}`;
   const said = note ? `${note.name}${note.octave}, ${advice}` : "";
 
   const raise = useRef<HTMLButtonElement>(null);
@@ -88,7 +90,7 @@ export default function Tuner() {
       <div className="deep tool-show">
         {tuner.listening && <span className="tuner-live" role="status">Listening</span>}
         <p id="tuner-said" className="sr-only" aria-live="polite">{said}</p>
-        <TunerDial note={note} cents={cents} lock={lock} listening={tuner.listening} />
+        <TunerDial note={note} cents={cents} turn={turn} lock={lock} listening={tuner.listening} />
       </div>
       <Note kind="bad">{tuner.error}</Note>
       <button

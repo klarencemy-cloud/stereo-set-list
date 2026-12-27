@@ -88,17 +88,18 @@ const Layer = ({ className, children }: { className?: string; children: ReactNod
 
 interface Props {
   note: ReturnType<typeof noteFromFrequency> | null;
-  /** Whole cents to show, and to say which way to turn by. */
+  /** Whole cents to show. */
   cents: number;
+  /** Which way to turn; null without a note, and while it is held or in tune. */
+  turn: "up" | "down" | null;
   lock: LockState;
   listening: boolean;
 }
 
 /** The note in the logo's ring, with how far off it is and which way to turn. */
-export default function TunerDial({ note, cents, lock, listening }: Props) {
-  const dial = useNeedle(note ? Math.max(-SIDE, Math.min(SIDE, note.exactCents)) : null);
+export default function TunerDial({ note, cents, turn, lock, listening }: Props) {
+  const dial = useNeedle(note && note.exactCents);
   const { phase } = lock;
-  const turn = note === null || phase === "locked" || phase === "holding" ? null : cents > 0 ? "down" : "up";
   /** The end of the dial this turn is for stands out, the other one steps back; in tune both do. */
   const end = (of: "up" | "down") => (turn === of ? "on" : turn || phase === "locked" ? "dim" : undefined);
   return (
