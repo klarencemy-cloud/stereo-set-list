@@ -773,6 +773,54 @@ it("Now playing changes its shape while its recording plays on, with the keyboar
 });
 
 // Chrome keeps what the router noted about a page when the same address loads again, which the pretend browser can't show.
+describe("the Account page", () => {
+  const openAccount = async (width: number, height = 800) => {
+    await page.setViewport({ width, height });
+    await open("/account");
+    await page.waitForSelector(".account-name .input");
+    await settled(page);
+  };
+
+  it.each([360, 1280])("has Save beside the name's box, as tall as it, at %i px wide", async (width) => {
+    await openAccount(width);
+    const [input, save] = [await box(".account-name .input"), await box(".account-name .btn")];
+    expect(save.left).toBeGreaterThanOrEqual(input.right);
+    expect([save.top, save.bottom]).toEqual([input.top, input.bottom]);
+  });
+
+  it("has its blocks under each other up to 899 px wide, and two beside each other from 900 px", async () => {
+    const corners = () => page.$$eval(".account-blocks > section", (all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+    await openAccount(899);
+    const under = await corners();
+    expect(under).toHaveLength(4);
+    for (const [i, part] of under.slice(1).entries()) expect(part.top).toBeGreaterThanOrEqual(under[i].bottom);
+
+    await page.setViewport({ width: 900, height: 800 });
+    await settled(page);
+    const [name, login, phone, ends] = await corners();
+    expect([login.top, ends.top]).toEqual([name.top, phone.top]);
+    expect(login.left).toBeGreaterThanOrEqual(name.right);
+    expect(phone.top).toBeGreaterThanOrEqual(Math.max(name.bottom, login.bottom));
+    expect(await sideways()).toBe(0);
+  });
+
+  it("moves to where it says the name couldn't be saved, under Save", async () => {
+    await openAccount(667, 375);
+    await page.evaluate(() => void (window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))));
+    await page.locator(".account-name .input").fill("Another Name");
+    // Save just above the menu, so what comes under it is out of sight.
+    await page.$eval(".account-name .btn", (save) => {
+      scrollBy(0, save.getBoundingClientRect().bottom - document.querySelector('nav[aria-label="Main"]')!.getBoundingClientRect().top + 2);
+      (save as HTMLElement).click();
+    });
+    await page.waitForSelector('.account-name [role="alert"]');
+    await settled(page);
+    const note = await box('.account-name [role="alert"]');
+    expect(note.top).toBeGreaterThanOrEqual((await box(".account-name .btn")).bottom);
+    expect(note.bottom).toBeLessThanOrEqual((await box('nav[aria-label="Main"]')).top);
+  });
+});
+
 describe("Continue, after losing access", () => {
   /** Presses Continue on the first page, whose fresh load finds access lost again, and says how often a page loaded. */
   async function continueAndCount() {

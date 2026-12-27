@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { button, createHqWithoutItsPhoto, holdAnswers, logIn, openStageTools, settled, takeTime } from "./chrome";
+import { button, createHqWithoutItsPhoto, holdAnswers, logIn, openStageTools, row, settled, takeTime } from "./chrome";
 import { app, open, openList, type Path, page, press } from "./coveredPhone";
 import { buttonsIn, pressNth } from "./pressed";
 import { deletedPerson, HQ_ID, INVITE_CODE, PERSON, personWithHq } from "./server";
@@ -155,6 +155,8 @@ export const OTHER_PAGES: PageCase[] = [
   { what: "Create an HQ", path: "/hq/new", before: () => noSignalFor("POST", /./), opens: () => fill(`${FORM} .input`, "Made Up HQ"), within: FORM, off: ["Create HQ"] },
   { what: "Create an HQ, once it is ready without its photo", path: "/hq/new", opens: readyWithoutPhoto, within: ".actions", off: ["Try the photo again", "Open Made Up New HQ"] },
   { what: "Account", path: "/account", opens: () => fill(`${FORM} .input`, "Another Name"), off: ["Save", "Change password We email you a link to choose a new one"] },
+  { what: "logging out", path: "/account", before: () => noSignalFor("POST", /./), opens: () => press(row("Log out")), within: ".action-sheet", off: ["Log out"] },
+  { what: "deleting an account", path: "/account", before: () => noSignalFor("DELETE", /./), opens: () => press(button("Delete account")), within: ".action-sheet", off: ["Delete account"] },
   { what: "an invite", path: () => `/join/${INVITE_CODE}`, before: () => noSignalFor("POST", /./), off: ["Join Another Made Up Band With A Very Long Name HQ"] },
   { what: "Log in", path: "/", instead: "WelcomePage", before: loggedOut, opens: typeLogin, off: ["Log in"] },
   { what: "a forgotten password", path: "/forgot", before: loggedOut, opens: () => fill('input[type="email"]', "somebody@example.com"), off: ["Send the link"] },
