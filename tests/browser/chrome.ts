@@ -80,7 +80,6 @@ export const button = (name: string, role: "button" | "link" | "tab" = "button")
 /** A row of the page that opens a sheet, by a part of its words. */
 export const row = (words: string) => `::-p-xpath(//main//button[contains(., "${words}")])`;
 
-/** Every page opened from now on finds copying refused, as a browser can. */
 /** Add photo or Change photo: the box to pick a file in lies unseen behind its words. */
 export const PHOTO_BUTTON = '.cover-buttons input[type="file"]';
 
@@ -100,6 +99,7 @@ export async function createHqWithoutItsPhoto(page: Page) {
   await page.waitForSelector("main .actions");
 }
 
+/** Every page opened from now on finds copying refused, as a browser can. */
 export const blockCopying = (page: Page) =>
   page.evaluateOnNewDocument(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
 

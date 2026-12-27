@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { ElementHandle } from "puppeteer-core";
 import { blockCopying, button, createHqWithoutItsPhoto, logIn, openRehearsal, openToday, pickPhoto, setMotion, settled, takeTime } from "./chrome";
 import { app, badButtons, barStays, editSetlist, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, PHOTO_BUTTON, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
@@ -482,7 +483,10 @@ describe("Create an HQ", () => {
 
   it("shows why a photo couldn't be read", async () => {
     await openForm(SIDEWAYS.width, SIDEWAYS.height);
-    await pickPhoto(page, "package.json");
+    // Add photo at the bottom of the screen, where the message under it would be out of sight.
+    const input = (await page.waitForSelector(PHOTO_BUTTON)) as ElementHandle<HTMLInputElement>;
+    await input.evaluate((el) => el.closest(".cover-buttons")!.scrollIntoView({ block: "end" }));
+    await input.uploadFile("package.json");
     await page.waitForSelector('main [role="alert"]');
     await settled(page);
     expect(await inSight('main [role="alert"]')).toEqual([true]);
@@ -495,8 +499,8 @@ describe("Create an HQ", () => {
     expect(await inSight('main [role="alert"]')).toEqual([true]);
   });
 
-  it("shows why the photo wasn't added again, with both buttons, on a small phone", async () => {
-    await openForm(360, 640);
+  it("shows why the photo wasn't added again, with both buttons, on a phone held sideways", async () => {
+    await openForm(844, 390);
     await createHqWithoutItsPhoto(page);
     await failsInSight({ within: "main", press: ".actions .btn:first-child", buttons: ".actions .btn" });
   });
