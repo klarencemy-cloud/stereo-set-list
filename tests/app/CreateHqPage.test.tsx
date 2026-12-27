@@ -79,7 +79,12 @@ it("refuses an empty name, and one longer than allowed can't be typed", async ()
   type("HQ name", "   ");
   await send();
   expect(problem()).toBe("Enter a name for your HQ.");
+  expect(box("HQ name").getAttribute("aria-invalid")).toBe("true");
   expect(site.requests).toEqual([]);
+  type("HQ name", "N");
+  expect(box("HQ name").getAttribute("aria-invalid")).toBeNull();
+  type("HQ name", " ");
+  expect(box("HQ name").getAttribute("aria-invalid")).toBe("true");
 });
 
 it("the photo can be changed and removed, and none is kept in memory", async () => {
@@ -132,6 +137,17 @@ describe("when the photo fails", () => {
     await send();
     return opened;
   };
+
+  it("a second try that couldn't reach the site says it needs a connection", async () => {
+    site.answers["/api/hq/h9/covers"] = NO_SIGNAL;
+    await withPhoto();
+    expect(problem()).toBe("Your HQ was created, but its photo couldn't be added.");
+    await press("Try the photo again");
+    expect(problem()).toBe("You need a connection to add the photo.");
+    site.answers["/api/hq/h9/covers"] = SERVER_FAILED;
+    await press("Try the photo again");
+    expect(problem()).toBe("Your HQ was created, but its photo couldn't be added.");
+  });
 
   it("when that is because the internet went, it says so too", async () => {
     site.answers["/api/hq/h9/covers"] = NO_SIGNAL;

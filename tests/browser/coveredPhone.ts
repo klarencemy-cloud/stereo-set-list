@@ -2,6 +2,7 @@ import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
 import { findBadButtons } from "./buttons";
 import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+
 import { findCovered } from "./covered";
 import { PERSON, startApp } from "./server";
 
@@ -69,7 +70,7 @@ export const smallestGap = (sheet: string) =>
 export const barStays = () => page.$eval(".topbar", (bar) => (getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0));
 
 /** Goes to a page of the app as a link does, without loading it all again, so what plays goes on. */
-const goTo = (path: string, state: object | null = null) =>
+export const goTo = (path: string, state: object | null = null) =>
   page.evaluate((path, usr) => {
     history.pushState({ usr, key: "made-up", idx: 1 }, "", path);
     dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
@@ -81,8 +82,6 @@ export async function sayOnCalendar() {
   await page.waitForSelector(`::-p-text(${STATUS})`);
 }
 
-/** Add photo or Change photo: the box to pick a file in lies unseen behind its words. */
-export const PHOTO_BUTTON = '.cover-buttons input[type="file"]';
 export const hasFocus = (selector: string) => page.$eval(selector, (el) => el === document.activeElement);
 
 /** How far the page can be moved sideways, which it never should. */

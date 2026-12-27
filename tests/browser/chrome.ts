@@ -1,4 +1,4 @@
-import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import puppeteer, { type Browser, type ElementHandle, type Page } from "puppeteer-core";
 import { inject } from "vitest";
 import type { Me } from "../../src/shared/hq";
 import { HQ_ID, PERSON } from "./server";
@@ -79,6 +79,25 @@ export const button = (name: string, role: "button" | "link" | "tab" = "button")
 
 /** A row of the page that opens a sheet, by a part of its words. */
 export const row = (words: string) => `::-p-xpath(//main//button[contains(., "${words}")])`;
+
+/** Add photo or Change photo: the box to pick a file in lies unseen behind its words. */
+export const PHOTO_BUTTON = '.cover-buttons input[type="file"]';
+
+/** Picks `file` there, as someone at the keyboard does. */
+export async function pickPhoto(page: Page, file = "public/logo-192.png") {
+  const input = (await page.waitForSelector(PHOTO_BUTTON)) as ElementHandle<HTMLInputElement>;
+  await input.focus();
+  await input.uploadFile(file);
+}
+
+/** On Create an HQ: an HQ whose photo the made-up site has nowhere to put, which leaves the page that says it is ready. */
+export async function createHqWithoutItsPhoto(page: Page) {
+  await page.locator('input[name="hqName"]').fill("Made Up HQ");
+  await pickPhoto(page);
+  await page.waitForSelector(".hq-banner");
+  await page.locator('main [type="submit"]').click();
+  await page.waitForSelector("main .actions");
+}
 
 /** Every page opened from now on finds copying refused, as a browser can. */
 export const blockCopying = (page: Page) =>

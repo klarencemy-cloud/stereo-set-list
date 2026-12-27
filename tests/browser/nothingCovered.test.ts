@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { blockCopying, button, logIn, openRehearsal, openToday, setMotion, settled, takeTime } from "./chrome";
-import { app, badButtons, barStays, editSetlist, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, PHOTO_BUTTON, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
+import type { ElementHandle } from "puppeteer-core";
+import { blockCopying, button, createHqWithoutItsPhoto, logIn, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, setMotion, settled, takeTime } from "./chrome";
+import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
@@ -105,8 +106,9 @@ it("a long HQ name leaves the whole top bar on the narrowest phone", async () =>
   expect(await sideways()).toBe(0);
 });
 
+const box = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
+
 describe("the frame of the site", () => {
-  const box = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
   const menuWords = () => page.$$eval('nav[aria-label="Main"] a', (links) => links.map((link) => (link as HTMLElement).innerText.trim()));
 
   it("has the menu at the bottom up to 899 px wide, and in the top bar from 900 px", async () => {
@@ -245,6 +247,36 @@ const wholePhoto = () =>
     return { size: backgroundSize, top: box.top + parseFloat(top), bottom: box.bottom - parseFloat(bottom) };
   });
 
+/** Whether each of `parts` is all in sight, between the bar and the menu. */
+const inSight = (parts: string) =>
+  page.evaluate((parts) => {
+    const menu = document.querySelector(".bottom-nav")?.getBoundingClientRect();
+    const screen = { top: document.querySelector(".topbar")!.getBoundingClientRect().bottom, bottom: menu?.height && menu.top > innerHeight / 2 ? menu.top : innerHeight };
+    return [...document.querySelectorAll(parts)].map((part) => {
+      const { top, bottom, height } = part.getBoundingClientRect();
+      return height > 0 && top >= screen.top && bottom <= screen.bottom;
+    });
+  }, parts);
+
+/** Sends what is in `within` twice, as the same words come back the second time, and checks each time that they and the
+ *  buttons are in sight. `within`: where the message shows, with what is pressed. `press`: the button to press. `buttons`:
+ *  those that must be in sight with the message, by default that one. `things`: how many the message and they are.
+ *  `answer`: what else to wait for, asked for before the press. */
+async function failsInSight({ within = ".scene-form", press = '[type="submit"]', buttons = press, things = 2, answer }: { within?: string; press?: string; buttons?: string; things?: number; answer?: () => Promise<unknown> } = {}) {
+  for (const time of ["first", "second"]) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const answered = answer?.();
+    // Not with a press by Puppeteer, which may scroll first.
+    await page.$eval(`${within} ${press}`, (submit) => (submit as HTMLElement).click());
+    await answered;
+    await page.waitForSelector(`${within} [role="alert"]`);
+    await page.waitForSelector(`${within} ${press}:not(:disabled)`);
+    await settled(page);
+    const seen = await inSight(`${within} :is([role="alert"], ${buttons})`);
+    expect(seen, `the ${time} time`).toEqual(Array(things).fill(true));
+  }
+}
+
 describe("the scene of a page about logging in or joining", () => {
   /** Where the scene and what is beside or under it are, in whole pixels. `under`: how far down the top bar goes. */
   const places = () =>
@@ -313,37 +345,11 @@ describe("the scene of a page about logging in or joining", () => {
     }
   });
 
-  /** For what a form says went wrong, and its button: whether each is all in sight. */
-  const inSight = () =>
-    page.evaluate(() => {
-      const screen = { top: document.querySelector(".topbar")!.getBoundingClientRect().bottom, bottom: innerHeight };
-      return [...document.querySelectorAll('.scene-form :is([role="alert"], [type="submit"])')].map((part) => {
-        const { top, bottom, height } = part.getBoundingClientRect();
-        return height > 0 && top >= screen.top && bottom <= screen.bottom;
-      });
-    });
-
-  /** Sends the form that is open twice, as the same words come back the second time, and checks each time that they and
-   *  the button are in sight. `answer`: what else to wait for, asked for before the press. */
-  async function failsInSight(answer?: () => Promise<unknown>) {
-    for (const time of ["first", "second"]) {
-      await page.evaluate(() => window.scrollTo(0, 0));
-      const answered = answer?.();
-      // Not with a press by Puppeteer, which may scroll first.
-      await page.$eval('.scene-form [type="submit"]', (submit) => (submit as HTMLElement).click());
-      await answered;
-      await page.waitForSelector('.scene-form [role="alert"]');
-      await page.waitForSelector('.scene-form [type="submit"]:not(:disabled)');
-      await settled(page);
-      expect(await inSight(), `the ${time} time`).toEqual([true, true]);
-    }
-  }
-
   it("shows why logging in failed, and the button to try again, on a small phone", async () => {
     await openLoggedOut("/", 360, 640);
     await page.locator('input[type="email"]').fill("somebody@example.com");
     await page.locator('input[type="password"]').fill("made up password");
-    await failsInSight(() => page.waitForResponse((answer) => answer.url().endsWith("/api/auth/login")));
+    await failsInSight({ answer: () => page.waitForResponse((answer) => answer.url().endsWith("/api/auth/login")) });
   });
 
   it("shows why joining failed, and the button to try again, on a small phone", async () => {
@@ -368,7 +374,6 @@ describe("the scene of a page about logging in or joining", () => {
     { width: 390, height: 844 },
     { width: 1280, height: 800 },
   ])("shows all of a band's photo on its invite once it has loaded, and the letter until then or without it ($width px)", async ({ width, height }) => {
-    const rect = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON());
     /** What is in front in the middle of the scene. */
     const middle = () =>
       page.evaluate(() => {
@@ -389,11 +394,11 @@ describe("the scene of a page about logging in or joining", () => {
     photo.answer(true);
     await page.waitForSelector(".scene .ring-in", { hidden: true });
     expect(await middle()).toBe("hq-banner");
-    const scene = await rect(".scene");
-    expect(await rect(".scene .hq-banner")).toEqual(scene);
+    const scene = await box(".scene");
+    expect(await box(".scene .hq-banner")).toEqual(scene);
     // The whole photo is what the banner draws over its blurred copy. On a phone it ends where the form begins.
     const whole = await wholePhoto();
-    const form = await rect(".scene-form");
+    const form = await box(".scene-form");
     expect(whole).toEqual({ size: "contain", top: scene.top, bottom: width < 900 ? form.top : scene.bottom });
     // On a phone the form's round top lies over the blurred copy.
     if (width < 900) {
@@ -437,6 +442,127 @@ describe("the scene of a page about logging in or joining", () => {
       expect(form.right, `${width} px`).toBeLessThanOrEqual(scene.left);
       expect(await sideways(), `${width} px`).toBe(0);
     }
+  });
+});
+
+describe("Create an HQ", () => {
+  const openForm = async (width: number, height: number) => {
+    await page.setViewport({ width, height });
+    await page.goto(`${app.url}/hq/new`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".hq-new h1");
+    await settled(page);
+  };
+  const PARTS = ["main h1", 'main input[name="hqName"]', "main .hq-new-photo", 'main [type="submit"]', ".hq-new > a.btn"];
+
+  it.each([360, 899])("has title, name, photo, Create HQ and Cancel under each other at %i px wide", async (width) => {
+    await openForm(width, 800);
+    const parts = await Promise.all(PARTS.map(box));
+    for (const [i, part] of parts.slice(1).entries()) expect(part.top).toBeGreaterThanOrEqual(parts[i].bottom);
+    expect(parts[0].top - (await box(".topbar")).bottom).toBe(16);
+    expect(await sideways()).toBe(0);
+  });
+
+  it.each([900, 1280])("has the photo left of the rest at %i px wide", async (width) => {
+    await openForm(width, 800);
+    const [title, name, photo, create, cancel] = await Promise.all(PARTS.map(box));
+    for (const part of [title, name, create, cancel]) expect(part.left).toBeGreaterThan(photo.right);
+    expect(photo.top).toBeLessThan(name.top);
+    expect(create.top).toBeGreaterThanOrEqual(name.bottom);
+    // The rest stays together, however tall the photo is.
+    expect(create.top - name.bottom).toBeLessThan(80);
+    expect(await page.$eval(".photo-frame .muted", (words) => getComputedStyle(words).fontSize)).toBe("16px");
+    expect(await sideways()).toBe(0);
+  });
+
+  /** A picked photo, whole in its banner. */
+  const showsWholePhoto = async () => {
+    await page.waitForSelector(".hq-banner[data-loaded]");
+    const { top, bottom } = await box(".hq-banner");
+    expect(await wholePhoto()).toEqual({ size: "contain", top, bottom });
+  };
+
+  it("has the photo, whole, left of the rest once the HQ is ready, at 1280 px wide", async () => {
+    await openForm(1280, 800);
+    await pickPhoto(page);
+    await showsWholePhoto();
+    await createHqWithoutItsPhoto(page);
+    await showsWholePhoto();
+    const photo = await box("main .hq-new-photo");
+    for (const part of ["main h1", "main .actions"]) expect((await box(part)).left).toBeGreaterThan(photo.right);
+  });
+
+  it("is one narrow column once the HQ is ready without a photo, at 1280 px wide", async () => {
+    await openForm(1280, 800);
+    await page.locator('input[name="hqName"]').fill("Made Up HQ");
+    // This phone can't keep the choice of HQ, so the page stays.
+    await page.evaluate(() => void (Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }));
+    await page.locator('main [type="submit"]').click();
+    await page.waitForSelector("main .actions");
+    const [card, title, open] = await Promise.all([".hq-new", "main h1", "main .actions .btn"].map(box));
+    expect(card.width).toBeLessThanOrEqual(480);
+    expect(Math.abs(card.left + card.width / 2 - 640)).toBeLessThan(10);
+    expect(title.left).toBe(open.left);
+    // As tall as Create HQ before it.
+    expect(open.height).toBeGreaterThanOrEqual(52);
+  });
+
+  /** How much of the card is left under its last button, and how much room the page has under the card at its end. */
+  const underTheCard = async (last: string) => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const [card, button] = [await box(".hq-new"), await box(last)];
+    return { inCard: card.bottom - button.bottom, after: (await page.evaluate(() => innerHeight)) - card.bottom };
+  };
+
+  it("keeps its card to what is in it, while a recording plays on a wide screen", async () => {
+    await page.setViewport({ width: 1280, height: 800 });
+    await playRecording();
+    await goTo("/hq/new");
+    await page.waitForSelector(".hq-new h1");
+    expect((await underTheCard(".hq-new > a.btn")).inCard).toBeLessThan(40);
+    await createHqWithoutItsPhoto(page);
+    await settled(page);
+    expect((await underTheCard(".hq-new .actions")).inCard).toBeLessThan(40);
+  });
+
+  it("has room under its card at the end of the page, on a low wide screen", async () => {
+    await openForm(1280, 440);
+    expect((await underTheCard(".hq-new > a.btn")).after).toBeGreaterThan(23);
+    await createHqWithoutItsPhoto(page);
+    await settled(page);
+    expect((await underTheCard(".hq-new .actions")).after).toBeGreaterThan(23);
+  });
+
+  it("shows why the HQ wasn't created, and the button to try again, on a small phone", async () => {
+    await openForm(360, 640);
+    await page.locator('input[name="hqName"]').fill("Made Up HQ");
+    await pickPhoto(page);
+    await page.waitForSelector(".hq-banner");
+    await page.setOfflineMode(true);
+    await failsInSight({ within: "main" });
+  });
+
+  it("shows why a photo couldn't be read", async () => {
+    await openForm(SIDEWAYS.width, SIDEWAYS.height);
+    // Add photo at the bottom of the screen, where the message under it would be out of sight.
+    const input = (await page.waitForSelector(PHOTO_BUTTON)) as ElementHandle<HTMLInputElement>;
+    await input.evaluate((el) => el.closest(".cover-buttons")!.scrollIntoView({ block: "end" }));
+    await input.uploadFile("package.json");
+    await page.waitForSelector('main [role="alert"]');
+    await settled(page);
+    expect(await inSight('main [role="alert"]')).toEqual([true]);
+  });
+
+  it("shows why the photo wasn't added as soon as the HQ is ready, on a phone held sideways", async () => {
+    await openForm(844, 390);
+    await createHqWithoutItsPhoto(page);
+    await settled(page);
+    expect(await inSight('main [role="alert"]')).toEqual([true]);
+  });
+
+  it("shows why the photo wasn't added again, with both buttons, on a phone held sideways", async () => {
+    await openForm(844, 390);
+    await createHqWithoutItsPhoto(page);
+    await failsInSight({ within: "main", press: ".actions .btn:first-child", buttons: ".actions .btn", things: 3 });
   });
 });
 

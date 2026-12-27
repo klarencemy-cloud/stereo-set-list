@@ -17,8 +17,8 @@ const WITHOUT: Record<string, { states: number; why: string }> = {
 const pages = readdirSync("src/app/pages").map((file) => ({ page: file.replace(".tsx", ""), code: readFileSync(`src/app/pages/${file}`, "utf8") }));
 const count = (code: string, part: RegExp) => code.match(part)?.length ?? 0;
 
-/** The states of a page (each is drawn in a <main>, BoxPage, ScenePage or SceneLayout of its own) that lack the note. */
-const statesWithout = (code: string) => count(code, /<(main|BoxPage|ScenePage|SceneLayout)\b/g) - count(code, /<OfflineNote\b/g);
+/** The states of a page (each is drawn in a <main>, ScenePage or SceneLayout of its own) that lack the note. */
+const statesWithout = (code: string) => count(code, /<(main|ScenePage|SceneLayout)\b/g) - count(code, /<OfflineNote\b/g);
 /** What decides whether the note is there. It looks for itself whether there is internet, and `loaded` changes its words. */
 const conditions = (code: string) => [...code.matchAll(/([^\s{(][^{}\n]*?)\s*(?:&&|\?\?|\|\||\?|:)\s*\(?\s*<OfflineNote\b/g)].map(([, condition]) => condition);
 

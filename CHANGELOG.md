@@ -41,6 +41,7 @@ What's new on Stereo Set, newest first.
 - **When the site can't be reached, the page now has a heading**, "Can't reach the site", which is also the browser tab's name.
 - **Not found has a yellow All gigs button** instead of the small link at the top.
 - **Privacy has the new look**: each part under its own line, with its heading beside it on a computer. The words are the same.
+- **Create an HQ has the new look.** The band cover photo has a box of its own. On a computer the photo stands on the left of a card and the rest on the right. When a photo can't be read, or your HQ is ready but its photo couldn't be added, the page moves to where it says so, if that is out of sight. Without a connection, Try the photo again now says that it needs one.
 
 ### Fixed
 
