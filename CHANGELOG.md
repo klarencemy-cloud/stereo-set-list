@@ -42,6 +42,7 @@ What's new on Stereo Set, newest first.
 - **Not found has a yellow All gigs button** instead of the small link at the top.
 - **Privacy has the new look**: each part under its own line, with its heading beside it on a computer. The words are the same.
 - **Create an HQ has the new look.** The band cover photo has a box of its own. On a computer the photo stands on the left of a card and the rest on the right. When a photo can't be read, or your HQ is ready but its photo couldn't be added, the page moves to where it says so, if that is out of sight. Without a connection, Try the photo again now says that it needs one.
+- **Account has the new look.** At the top your first letter stands in a blue circle. Display name, Login and This phone each have their own block, with Save beside the name's box. On a computer they stand two beside each other. How saving your name went is now said under the box, not over Save. The words are the same, and everything works as before.
 
 ### Fixed
 
