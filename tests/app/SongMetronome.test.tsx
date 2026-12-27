@@ -180,13 +180,24 @@ describe("SongMetronome", () => {
 });
 
 describe("BeatDisplay above 180 BPM", () => {
-  it("flashes on the bar's first beat only; the dots still show every beat", () => {
+  it("flashes on the bar's first beat only; the ring still shows every beat", () => {
     const { container, rerender } = render(<BeatDisplay bpm={200} beatsPerBar={4} beat={{ index: 0, n: 1 }} />);
-    expect(container.querySelector(".metro-flash")).toHaveClass("on", "accent");
+    expect(container.querySelector(".beat-flash")).toHaveClass("on", "accent");
     rerender(<BeatDisplay bpm={200} beatsPerBar={4} beat={{ index: 1, n: 2 }} />);
-    expect(container.querySelector(".metro-flash")).not.toHaveClass("on");
-    expect(container.querySelectorAll(".metro-dot")[1]).toHaveClass("lit");
+    expect(container.querySelector(".beat-flash")).not.toHaveClass("on");
+    expect(container.querySelectorAll(".beat")[1]).toHaveClass("lit");
     rerender(<BeatDisplay bpm={120} beatsPerBar={4} beat={{ index: 1, n: 3 }} />);
-    expect(container.querySelector(".metro-flash")).toHaveClass("on");
+    expect(container.querySelector(".beat-flash")).toHaveClass("on");
   });
+});
+
+it("draws a beat for each of the bar's 2 to 7, the first one its own way", () => {
+  for (const beatsPerBar of [2, 7]) {
+    const { container, unmount } = render(<BeatDisplay bpm={120} beatsPerBar={beatsPerBar} beat={null} />);
+    const beats = [...container.querySelectorAll(".beat")];
+    expect(beats).toHaveLength(beatsPerBar);
+    expect(beats.map((b) => b.classList.contains("first"))).toEqual(beats.map((_, i) => i === 0));
+    expect(new Set(beats.map((b) => b.getAttribute("d"))).size).toBe(beatsPerBar);
+    unmount();
+  }
 });

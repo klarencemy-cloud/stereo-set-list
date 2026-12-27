@@ -49,9 +49,10 @@
   --error: var(--light-error);
   --error-hover: #8f001a;
   --error-text: #ffffff;
-  /* In tune. */
   --light-good: #137a35;
   --good: var(--light-good);
+  /* Behind a note in tune, the same in light and dark. */
+  --in-tune: #4cd07a;
   /* Behind a note about what went wrong or well. */
   --light-note-bad: #fdecee;
   --light-note-good: #e6f4ea;
@@ -60,8 +61,7 @@
   /* The chosen side of a switch, which is in --raised. */
   --chosen: #ffffff;
   --shadow-chosen: 0 1px 3px rgba(0, 0, 0, 0.2);
-  /* The tuner is listening. */
-  --live: #ff453a;
+  /* On a switch, and the tuner's needle close to the note. */
   --knob: #ffffff;
   /* Behind the pages in the print editor. */
   --desk: #d9d9d2;
@@ -141,7 +141,7 @@
     --error: #ff8a9b;
     --error-hover: #ffa3b0;
     --error-text: #2a0a10;
-    --good: #4cd07a;
+    --good: var(--in-tune);
     --note-bad: #3a2025;
     --note-good: #1b3324;
     --chosen: #50505a;
@@ -210,8 +210,8 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .topbar-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 /* The last thing in the bar: who is logged in, or the way to log in. */
 .topbar-end { gap: 8px; margin-left: auto; }
-.topbar-logo { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--brand-blue); color: var(--brand-yellow); }
-.topbar-logo .bolt { filter: drop-shadow(1px 0 0 var(--accent-text)) drop-shadow(-1px 0 0 var(--accent-text)) drop-shadow(0 1px 0 var(--accent-text)) drop-shadow(0 -1px 0 var(--accent-text)); }
+.logo-circle { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--brand-blue); color: var(--brand-yellow); }
+.logo-circle .bolt { filter: drop-shadow(1px 0 0 var(--accent-text)) drop-shadow(-1px 0 0 var(--accent-text)) drop-shadow(0 1px 0 var(--accent-text)) drop-shadow(0 -1px 0 var(--accent-text)); }
 /* The calendar's bar does the same at this height, further down. */
 @media (max-height: 500px) {
   :root { --topbar-stays: 0px; }
@@ -305,8 +305,8 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 /* Create an HQ: one column on a phone. On a wide screen it is a card with the photo left of the rest, or a narrow one when
    there is no photo to show. The form's own box steps aside, so that what is in it can stand in either column. The card
    is a box in the page, which keeps the room under it for what floats there. It starts as far down as an HQ's page, as
-   Account does. */
-main.hq-page, main.hq-new-page, main.account-page { padding-top: 16px; }
+   Account and Tools do. */
+main.hq-page, main.hq-new-page, main.account-page, main.tools-page { padding-top: 16px; }
 main.hq-new-page { max-width: 560px; }
 .hq-new { --size-title: 30px; --apart: 14px; display: grid; align-content: start; overflow-wrap: anywhere; }
 .hq-new > form { display: contents; }
@@ -602,8 +602,8 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .invite-other .text-button { padding: 0 4px; color: inherit; text-decoration: underline var(--blue-line); text-underline-offset: 4px; }
 @media (hover: hover) { .invite-other .text-button:not(:disabled):hover { text-decoration-color: currentColor; } }
 @media (min-width: 900px) {
-  :is(main.hq-page, main.account-page) { padding: 24px 28px 56px; }
-  main.hq-page { max-width: 1240px; }
+  :is(main.hq-page, main.account-page, main.tools-page) { padding: 24px 28px 56px; }
+  main.hq-page, main.tools-page { max-width: 1240px; }
   .hq-columns { display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 36px; }
   .hq-columns > * { min-width: 0; }
   .hq-columns > :last-child > :first-child h2 { margin-top: 0; }
@@ -1288,66 +1288,56 @@ body.stage { padding-bottom: 0; }
 /* Something that is missing. */
 .badge.missing { border-color: var(--outline); background: none; }
 
-/* Tools: tuner and metronome */
-.tool { margin: 8px 0 24px; padding: 12px 16px 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
-.tool h2 { margin-top: 4px; }
+/* Tools: each is a card whose blue part shows, in a ring, the note that is heard or the beat. */
+.tool { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.tool > * { flex-shrink: 0; margin: 0; }
+/* On a phone its tab says it already: there it is for screen readers. */
+.tool > h2 { position: absolute; z-index: 1; top: 26px; left: 28px; opacity: 0; color: var(--accent-text); }
 .tool-note { font-size: var(--size-small); }
+.tool-show { position: relative; display: grid; place-items: center; padding: 16px 12px 14px; border-radius: var(--radius-card); overflow: hidden; }
+/* What is in the ring grows with it: --u is a hundredth of its width, or about that where a browser can't tell. */
+.tool-dial { --u: 2.8px; container-type: inline-size; position: relative; font-weight: 600; line-height: 1; text-align: center; }
+@supports (width: 1cqw) { .tool-dial { --u: 1cqw; } }
+.tool-dial > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.btn.step { flex: none; width: 44px; padding: 0; font-size: var(--size-heading); }
+.metro-beats > span, .tuner-ref-name > span { font-size: var(--size-control); font-weight: 500; }
 
-.tuner { padding-bottom: 16px; }
-.tuner-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-top: 2px; }
-.tuner-head h2 { margin: 0; }
-.tuner-live { display: inline-flex; align-items: center; gap: 6px; font-size: var(--size-note); font-weight: 500; color: var(--muted); }
-.tuner-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); animation: tuner-pulse 1.4s ease-in-out infinite; }
-@keyframes tuner-pulse { 50% { opacity: 0.3; } }
-@media (prefers-reduced-motion: reduce) { .tuner-live-dot { animation: none; } }
+.tuner-dial { width: min(100%, 312px); aspect-ratio: 400 / 346; }
+.tuner-live { position: absolute; top: 12px; right: 14px; display: flex; align-items: center; gap: 7px; font-size: var(--size-small); font-weight: 500; }
+.tuner-live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.tuner-marks { stroke: color-mix(in srgb, var(--accent-text) 50%, transparent); stroke-width: 3; }
+.tuner-marks .mid { stroke: var(--accent-text); stroke-width: 5; }
+.tuner-track { stroke: color-mix(in srgb, var(--accent-text) 20%, transparent); stroke-width: 26; }
+.tuner-zone { stroke: var(--accent-text); stroke-width: 6; opacity: 0.75; }
+.near .tuner-zone { opacity: 1; }
+/* From the needle to the gap, and what fills the gap over the second the note must be held. */
+.tuner-off, .tuner-held { stroke: var(--accent-text); stroke-width: 26; }
+/* TunerDial.tsx writes --turned as the needle glides. */
+.tuner-off, .tuner-needle { transform: rotate(var(--turned)); transform-origin: 200px 200px; }
+.tuner-needle path { stroke: var(--brand-yellow); stroke-width: 13; stroke-linecap: round; }
+.near .tuner-needle path { stroke: var(--knob); }
+.tuner-needle .edge.edge { stroke: var(--accent-text); stroke-width: 22; }
+.tuner-dial text { fill: currentColor; font-size: var(--size-heading); font-weight: 500; text-anchor: middle; }
+.tuner-dial text.on { font-weight: 700; }
+.tuner-dial text.dim { opacity: 0.75; }
+/* In tune the ring is closed and the whole blue part is green, to be seen from across a room. */
+.tuner-closed { stroke: var(--accent-text); stroke-width: 32; }
+.in-tune .tool-show { background: var(--in-tune); }
+.in-tune :is(.tuner-marks, .tuner-zone) { display: none; }
 
-/* Fixed height so the card doesn't jump between a note and the dash. */
-.tuner-note {
-  display: flex; align-items: center; justify-content: center; height: 104px; margin-top: 8px;
-  font-size: 96px; font-weight: 600; line-height: 1;
-}
-.tuner-note.idle { font-size: 64px; color: var(--muted); }
-.tuner-octave { position: relative; top: 24px; margin-left: 2px; font-size: 36px; font-weight: 600; }
-.tuner-cents { min-height: 24px; text-align: center; font-weight: 500; color: var(--muted); }
-.tuner-cents strong { color: var(--text); }
-.in-tune .tuner-note, .in-tune .tuner-cents { color: var(--good); }
-.tuner-check { font-weight: 600; }
+.tuner-reading { position: absolute; inset: 0; display: grid; align-content: start; justify-items: center; }
+.tuner-note { display: flex; align-items: center; height: calc(36 * var(--u)); margin-top: calc(19 * var(--u)); font-size: calc(36 * var(--u)); letter-spacing: -0.03em; }
+.tuner-note .bolt { height: calc(34 * var(--u)); }
+.tuner-octave { align-self: flex-end; margin: 0 0 calc(5 * var(--u)) calc(var(--u)); font-size: calc(12 * var(--u)); font-weight: 500; letter-spacing: 0; }
+.tuner-cents { display: grid; align-items: center; height: calc(7 * var(--u)); margin-top: calc(3 * var(--u)); font-size: max(var(--size-control), 5.4 * var(--u)); font-weight: 500; }
+.tuner-advice { display: flex; align-items: center; gap: calc(1.5 * var(--u)); height: calc(12 * var(--u)); margin-top: calc(3.5 * var(--u)); font-size: calc(7.8 * var(--u)); white-space: nowrap; }
+.tuner-advice .icon { width: 1em; height: 1em; stroke-width: 3; }
+.idle .tuner-advice { height: auto; max-width: max(130px, 50 * var(--u)); margin-top: calc(10 * var(--u)); font-size: max(var(--size-large), 5.6 * var(--u)); line-height: 1.25; white-space: normal; }
 
-.tuner-meter { margin: 18px 0 6px; }
-.tuner-dir { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: var(--size-subheading); font-weight: 600; color: var(--muted); }
-.tuner-dir span { opacity: 0.45; transition: opacity 0.2s; }
-.tuner-dir span.on { opacity: 1; color: var(--accent-ink); }
-.tuner-track { position: relative; height: 44px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-small); }
-/* The target area, +-5 cents of the 100-cent meter. (In tune itself is +-3: see tuner/lock.ts.) Stronger when
-   within a cent, strongest when locked. */
-.tuner-zone { position: absolute; top: 0; bottom: 0; left: 45%; width: 10%; background: color-mix(in srgb, var(--good) 22%, transparent); }
-.near .tuner-zone { background: color-mix(in srgb, var(--good) 34%, transparent); }
-.in-tune .tuner-zone { background: color-mix(in srgb, var(--good) 45%, transparent); }
-.tuner-tick { position: absolute; bottom: 0; width: 1px; height: 10px; margin-left: -0.5px; background: var(--muted); opacity: 0.6; }
-.tuner-tick.mid { top: 0; height: auto; width: 2px; margin-left: -1px; opacity: 0.9; }
-/* No CSS transition: Tuner.tsx glides `left` itself each animation frame. */
-.tuner-needle {
-  position: absolute; top: -6px; bottom: -6px; left: 50%; width: 6px; margin-left: -3px; border-radius: var(--radius-tiny);
-  background: var(--accent-ink);
-}
-.in-tune .tuner-needle { background: var(--good); }
-/* Fills over the second the pitch must be held at 0 before "In tune". */
-.tuner-hold { height: 4px; margin-top: 10px; border-radius: var(--radius-tiny); background: color-mix(in srgb, var(--border) 60%, transparent); overflow: hidden; }
-.tuner-hold-fill { display: block; height: 100%; width: 0; border-radius: var(--radius-tiny); background: var(--accent-ink); transition: width 50ms linear; }
-.in-tune .tuner-hold-fill { background: var(--good); }
-.tuner-scale { display: flex; justify-content: space-between; margin-top: 6px; font-size: var(--size-tiny); color: var(--muted); }
-
-.tuner-go { width: 100%; margin-top: 16px; }
-
-.tuner-ref {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
-  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: var(--size-small); color: var(--muted);
-}
-.tuner-ref .tuner-step { width: 44px; padding: 0; color: var(--text); font-size: var(--size-subheading); }
-.tuner-ref-box {
-  display: inline-flex; align-items: center; gap: 4px; height: 44px; padding: 0 10px;
-  background: var(--surface); border: 1px solid var(--outline); border-radius: var(--radius-ctl); cursor: text;
-}
+.tuner-ref { display: flex; align-items: flex-start; gap: 8px; }
+.tuner-ref-name { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; }
+.tuner-ref-name > span { line-height: 44px; }
+.tuner-ref-box { display: flex; align-items: center; gap: 4px; padding: 0 8px; border: 1px solid var(--outline); border-radius: var(--radius-ctl); cursor: text; }
 .tuner-ref-box:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 /* The - / + buttons do the stepping, so the browser's spinners are hidden to keep the box narrow. */
 .tuner-ref-input {
@@ -1355,35 +1345,45 @@ body.stage { padding-bottom: 0; }
   font: inherit; font-size: var(--size-text); font-weight: 600; outline: none; -moz-appearance: textfield; appearance: textfield;
 }
 .tuner-ref-input::-webkit-inner-spin-button, .tuner-ref-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.tuner-ref-unit { font-size: var(--size-note); font-weight: 500; color: var(--muted); }
 
-.metro-flash {
-  display: flex; align-items: baseline; justify-content: center; gap: 8px;
-  padding: 18px 0; margin: 4px 0 8px; border-radius: var(--radius-card);
-  background: var(--raised); border: 1px solid var(--border);
-}
-.metro-flash.on { animation: metro-flash 0.18s ease-out; }
-.metro-flash.on.accent { animation-name: metro-flash-accent; }
-@keyframes metro-flash { from { background: var(--brand-blue); color: var(--accent-text); } }
-@keyframes metro-flash-accent { from { background: var(--brand-yellow); color: var(--accent-text); } }
-.metro-flash.on .metro-unit { animation: metro-flash-unit 0.18s ease-out; }
-@keyframes metro-flash-unit { from { color: var(--accent-text); } }
-@media (prefers-reduced-motion: reduce) {
-  .metro-flash.on, .metro-flash.on .metro-unit { animation: none; }
-}
-.metro-bpm { font-size: 64px; font-weight: 600; line-height: 1; }
-.metro-unit { font-weight: 600; color: var(--muted); }
-.metro-dots { display: flex; justify-content: center; gap: 12px; list-style: none; margin: 8px 0 12px; padding: 0; }
-.metro-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--outline); }
-.metro-dot.first { border-color: var(--accent-ink); }
-.metro-dot.lit { background: var(--brand-blue); border-color: var(--accent-ink); }
-.metro-dot.first.lit { background: var(--brand-yellow); border-color: var(--accent-line); }
-.metro-tempo { display: flex; align-items: center; gap: 12px; }
-.metro-tempo .btn { min-width: 48px; min-height: 48px; font-size: 22px; padding: 0; }
+/* On a low screen the ring leaves room for the controls under it. */
+.beat-ring { display: grid; place-content: center; width: min(74%, max(210px, 100vh - 580px)); width: min(74%, max(210px, 100dvh - 580px)); aspect-ratio: 1; }
+.beat { fill: none; stroke: color-mix(in srgb, var(--accent-text) 20%, transparent); stroke-width: 22; }
+.beat.first { stroke: color-mix(in srgb, var(--accent-text) 42%, transparent); stroke-width: 30; }
+.beat.lit { stroke: var(--accent-text); stroke-width: 38; }
+.beat.first.lit { stroke: var(--brand-yellow); filter: var(--edge); }
+.beat-flash { fill: transparent; }
+.metro-bpm, .metro-unit { position: relative; }
+.metro-bpm { font-size: calc(36 * var(--u)); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.metro-unit { font-size: max(var(--size-small), 7 * var(--u)); font-weight: 500; }
+.metro-tempo { display: flex; align-items: center; gap: 8px; }
+.metro-tempo .step { width: 48px; height: 48px; }
 .metro-slider { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent-ink); }
+.metro-beats { display: grid; gap: 6px; }
+.metro-beats .seg { margin: 0; }
+.metro-beats .seg > button { padding: 0; }
+.metro-go { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.song-metronome { margin: 8px 0 16px; }
 
-/* Song metronome (SongPage panel) */
-.song-metronome { margin: 8px 0 16px; padding-bottom: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .tuner .tool-show { transition: background-color 0.15s; }
+  .tuner-live::before { animation: tuner-pulse 1.4s ease-in-out infinite; }
+  .tuner-held { transition: stroke-dasharray 50ms linear; }
+  .beat-flash.on { animation: beat-flash 0.2s ease-out; }
+  .beat-flash.on.accent { animation-name: beat-flash-accent; }
+}
+@keyframes tuner-pulse { 50% { opacity: 0.3; } }
+@keyframes beat-flash { from { fill: color-mix(in srgb, var(--knob) 30%, transparent); } }
+@keyframes beat-flash-accent { from { fill: color-mix(in srgb, var(--brand-yellow) 55%, transparent); } }
+
+@media (min-width: 900px) {
+  .tool { gap: 14px; padding: 16px; }
+  .tool > h2 { top: 30px; left: 32px; opacity: 1; }
+  .tool-show { flex: 1; padding: 22px 16px 16px; }
+  .tuner-dial { width: min(100%, 400px); }
+  .beat-ring { width: min(100%, 270px); }
+}
+
 .live-dot {
   width: 10px; height: 10px; border-radius: 50%; background: var(--good);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 30%, transparent);
@@ -1872,19 +1872,23 @@ body.stage .now-playing { display: none; }
   .save-bar .note { order: 1; flex: 1 0 100%; }
 }
 
-/* Tools: Tuner / Metronome tabs on phones (both mounted), side by side on wide screens. */
-.tool-panel { display: none; }
-.tool-panel.active { display: block; }
-.tools-sign-up { max-width: 420px; margin: 24px auto 0; padding: 16px; }
-.tools-sign-up p { margin: 0 0 4px; }
-.tools-sign-up .btn { width: 100%; margin-top: 8px; }
-.metro-beats > button { padding: 0; }
-.tools-page .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* Tools: a tab for each on a phone, side by side on a wide screen. Both are always there. */
+.tools-page h1 { margin: 0 0 12px; }
+.tools-page .tool-tabs { margin: 0 0 12px; }
+.tools-sign-up { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 16px; padding: 16px; }
+.tools-sign-up .logo-circle { width: 44px; height: 44px; }
+.tools-sign-up-words { flex: 1 1 210px; }
+.tools-sign-up-words p { margin: 0; }
+@media (max-width: 899px) {
+  .tools-page h1 { margin-bottom: 8px; font-size: 27px; }
+  .tool-panel:not(.active) { display: none; }
+  .tools-sign-up .btn { width: 100%; }
+}
 @media (min-width: 900px) {
-  .tools-page { max-width: 1100px; }
-  .tool-tabs { display: none; }
-  .tool-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
-  .tool-panel, .tool-panel.active { display: block; }
+  .tools-page .tool-tabs { display: none; }
+  .tool-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .tool-panel { display: grid; }
+  .tools-sign-up { margin-top: 20px; padding: 16px 20px; }
 }
 
 /* Every button in the main action's yellow. Here, after the rules that give each its shape and plain colours. */

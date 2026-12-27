@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM, bpmFromTaps, clampBpm } from "../metronome/schedule";
 import { useMetronome } from "../metronome/useMetronome";
-import { useWakeLock } from "./useWakeLock";
 import BeatDisplay from "./BeatDisplay";
 import Note from "./Note";
+import StepButton from "./StepButton";
+import { useWakeLock } from "./useWakeLock";
 
 export const METRONOME_KEY = "stereo-set:metronome";
 /**
@@ -61,6 +62,7 @@ export function MetronomeControls({
 }) {
   const taps = useRef<number[]>([]);
   const { bpm, beatsPerBar } = tempo;
+  const beatsLabel = useId();
 
   function tap() {
     taps.current = [...taps.current, performance.now()].slice(-8);
@@ -72,9 +74,7 @@ export function MetronomeControls({
     <>
       <BeatDisplay bpm={bpm} beatsPerBar={beatsPerBar} beat={metro.beat} />
       <div className="metro-tempo">
-        <button type="button" className="btn" aria-label="Slower" disabled={bpm <= MIN_BPM} onClick={() => onChange({ bpm: bpm - 1 })}>
-          {"−"}
-        </button>
+        <StepButton label="Slower" atLimit={bpm <= MIN_BPM} onStep={() => onChange({ bpm: bpm - 1 })}>−</StepButton>
         <input
           className="metro-slider"
           type="range"
@@ -86,31 +86,25 @@ export function MetronomeControls({
           aria-valuetext={`${bpm} BPM`}
           onChange={(e) => onChange({ bpm: Number(e.target.value) })}
         />
-        <button type="button" className="btn" aria-label="Faster" disabled={bpm >= MAX_BPM} onClick={() => onChange({ bpm: bpm + 1 })}>
-          +
-        </button>
+        <StepButton label="Faster" atLimit={bpm >= MAX_BPM} onStep={() => onChange({ bpm: bpm + 1 })}>+</StepButton>
       </div>
-      <div className="seg metro-beats" role="group" aria-label="Beats per bar">
-        {BEATS_PER_BAR.map((n) => (
-          <button
-            key={n}
-            type="button"
-            aria-pressed={n === beatsPerBar}
-            onClick={() => onChange({ beatsPerBar: n })}
-          >
-            {n}
-          </button>
-        ))}
+      <div className="metro-beats">
+        <span id={beatsLabel}>Beats per bar</span>
+        <div className="seg" role="group" aria-labelledby={beatsLabel}>
+          {BEATS_PER_BAR.map((n) => (
+            <button key={n} type="button" aria-pressed={n === beatsPerBar} onClick={() => onChange({ beatsPerBar: n })}>
+              {n}
+            </button>
+          ))}
+        </div>
       </div>
       <Note kind="bad">{metro.error}</Note>
-      <p className="actions">
-        <button type="button" className="btn" onClick={tap}>Tap tempo</button>
-        {metro.running ? (
-          <button type="button" className="btn" onClick={metro.stop}>Stop</button>
-        ) : (
-          <button type="button" className={quiet ? "btn" : "btn primary"} onClick={metro.start}>Start</button>
-        )}
-      </p>
+      <div className="metro-go">
+        <button type="button" className="btn big" onClick={tap}>Tap tempo</button>
+        <button type="button" className={`btn big${metro.running || quiet ? "" : " primary"}`} onClick={metro.running ? metro.stop : metro.start}>
+          {metro.running ? "Stop" : "Start"}
+        </button>
+      </div>
       <p className="muted tool-note">
         On iPhone, if you hear nothing, check the silent switch. Bluetooth headphones lag the click a little.
       </p>
@@ -130,7 +124,7 @@ export default function Metronome() {
   }
 
   return (
-    <section className="tool" aria-labelledby="metronome-heading">
+    <section className="card tool" aria-labelledby="metronome-heading">
       <h2 id="metronome-heading">Metronome</h2>
       <MetronomeControls tempo={settings} onChange={update} metro={metro} />
     </section>

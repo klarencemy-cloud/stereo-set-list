@@ -66,14 +66,12 @@ function SongMetronomePanel({ song, ask, onSaveTempo, saving, onRunning }: Props
   useFocusOnceGone(differs, panel);
 
   return (
-    <section ref={panel} tabIndex={-1} className="tool song-metronome" aria-label="Metronome">
+    <section ref={panel} tabIndex={-1} className="card tool song-metronome" aria-label="Metronome">
       <MetronomeControls tempo={tempo} onChange={change} metro={metro} quiet />
       {differs && (
-        <p className="actions">
-          <button type="button" className="btn" disabled={saving} onClick={saveTempo}>
-            Save as song tempo
-          </button>
-        </p>
+        <button type="button" className="btn big" disabled={saving} onClick={saveTempo}>
+          Save as song tempo
+        </button>
       )}
     </section>
   );

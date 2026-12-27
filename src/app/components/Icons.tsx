@@ -86,6 +86,22 @@ export function ChevronDownIcon(p: IconProps) {
   );
 }
 
+export function ArrowUpIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M12 20V5M5 12l7-7 7 7" />
+    </Icon>
+  );
+}
+
+export function ArrowDownIcon(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M12 4v15M5 12l7 7 7-7" />
+    </Icon>
+  );
+}
+
 export function CheckIcon(p: IconProps) {
   return (
     <Icon {...p}>

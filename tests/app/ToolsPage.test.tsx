@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -54,6 +54,14 @@ describe("Tools in the main nav", () => {
   });
 });
 
+/** At its limit a button says it is off and does nothing, but the keyboard can still be on it. */
+function atItsLimit(name: string) {
+  const button = screen.getByRole("button", { name });
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(button).toBeEnabled();
+  fireEvent.click(button);
+}
+
 describe("Tuner", () => {
   const a4 = () => screen.getByRole("spinbutton", { name: "Reference pitch A4" }) as HTMLInputElement;
   const reset = () => screen.queryByRole("button", { name: "Reset to 440" });
@@ -91,13 +99,15 @@ describe("Tuner", () => {
     expect(screen.queryByText("Chromatic tuner. Uses the microphone.")).toBeNull();
   });
 
-  const cents = () => document.querySelector(".tuner-cents")!;
+  const cents = () => document.querySelector(".tuner-cents");
+  const advice = () => document.querySelector(".tuner-advice");
   const needle = () => document.querySelector(".tuner-needle");
-  const lit = () => Array.from(document.querySelectorAll(".tuner-dir .on")).map((el) => el.textContent);
+  const lit = () => Array.from(document.querySelectorAll(".tuner-dial text.on")).map((el) => el.textContent);
 
   it("before Start, says what to do and shows no needle", () => {
     renderTools();
-    expect(cents()).toHaveTextContent("Tap Start, then play a note");
+    expect(advice()).toHaveTextContent("Tap Start, then play a note");
+    expect(cents()).toBeNull();
     expect(needle()).toBeNull();
     expect(lit()).toEqual([]);
     expect(screen.queryByRole("status")).toBeNull();
@@ -109,50 +119,57 @@ describe("Tuner", () => {
     await screen.findByRole("button", { name: "Stop tuner" });
     expect(screen.getByRole("status")).toHaveTextContent("Listening");
     // Listening but nothing heard yet: a prompt, still no needle.
-    expect(cents()).toHaveTextContent("Play a note");
+    expect(advice()).toHaveTextContent("Play a note");
     expect(needle()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Stop tuner" }));
     expect(screen.queryByRole("status")).toBeNull();
-    expect(cents()).toHaveTextContent("Tap Start, then play a note");
+    expect(advice()).toHaveTextContent("Tap Start, then play a note");
   });
 
   it("says which way to turn, and lights that side of the meter", async () => {
     renderTools();
     const play = await startListening();
     await play(sine(110 * Math.pow(2, 20 / 1200))); // 20 cents sharp
-    expect(cents()).toHaveTextContent("+20 cents · tune down");
-    expect(cents().querySelector("strong")).toHaveTextContent("+20 cents");
+    expect(cents()).toHaveTextContent("+20 cents");
+    expect(advice()).toHaveTextContent("Tune down");
+    expect(advice()!.querySelector("svg")).not.toBeNull();
     expect(needle()).not.toBeNull();
-    expect(lit()).toEqual(["▶ ♯"]);
+    expect(lit()).toEqual(["+50 ♯"]);
 
     await play(sine(110), 1700); // glides to 0, then holds it for a second: in tune, neither side lit
-    expect(cents()).toHaveTextContent("In tune");
+    expect(advice()).toHaveTextContent("In tune");
+    expect(advice()!.querySelector("svg")).not.toBeNull();
+    expect(cents()).toBeEmptyDOMElement();
     expect(lit()).toEqual([]);
     expect(document.querySelector(".tuner.in-tune")).not.toBeNull();
 
     // Silence: once the tuner stops holding the last note (1 s), the needle goes away.
     for (let i = 0; i < 4; i++) await play(sine(0));
     expect(needle()).toBeNull();
-    expect(cents()).toHaveTextContent("Play a note");
+    expect(advice()).toHaveTextContent("Play a note");
   });
 
-  const fill = () => document.querySelector(".tuner-hold-fill") as HTMLElement;
+  /** How much of the ring's gap is filled, from 0 to 100, while the note is held. */
+  const filled = () => parseFloat(document.querySelector(".tuner-held")!.getAttribute("stroke-dasharray")!);
 
   it("holds 0 for a second before saying In tune", async () => {
     renderTools();
     const play = await startListening();
     await play(sine(110), 350);
-    expect(cents()).toHaveTextContent("0 cents · hold…");
-    expect(cents()).not.toHaveTextContent("In tune");
-    expect(parseFloat(fill().style.width)).toBeGreaterThan(0);
+    expect(cents()).toHaveTextContent("0 cents");
+    expect(advice()).toHaveTextContent("Hold…");
+    const soFar = filled();
+    expect(soFar).toBeGreaterThan(0);
     await play(sine(110), 600); // 950 ms in: the hold started at the 3rd reading, so not yet
-    expect(cents()).toHaveTextContent("hold…");
+    expect(advice()).toHaveTextContent("Hold…");
     expect(document.querySelector(".tuner.in-tune")).toBeNull();
-    expect(parseFloat(fill().style.width)).toBeLessThan(100);
+    expect(document.querySelector(".tuner-closed")).toBeNull();
+    expect(filled()).toBeGreaterThan(soFar);
+    expect(filled()).toBeLessThan(100);
     await play(sine(110), 400);
-    expect(cents()).toHaveTextContent("In tune");
+    expect(advice()).toHaveTextContent("In tune");
     expect(document.querySelector(".tuner.in-tune")).not.toBeNull();
-    expect(fill().style.width).toBe("100%");
+    expect(document.querySelector(".tuner-closed")).not.toBeNull();
   });
 
   it("never calls 4 cents sharp in tune", async () => {
@@ -160,32 +177,34 @@ describe("Tuner", () => {
     const play = await startListening();
     for (let i = 0; i < 10; i++) {
       await play(sine(110 * Math.pow(2, 4 / 1200)), 300);
-      expect(cents()).not.toHaveTextContent("In tune");
-      expect(cents()).not.toHaveTextContent("hold");
+      expect(advice()).toHaveTextContent("Tune down");
     }
-    expect(cents()).toHaveTextContent("+4 cents · tune down");
-    expect(lit()).toEqual(["▶ ♯"]);
+    expect(cents()).toHaveTextContent("+4 cents");
+    expect(lit()).toEqual(["+50 ♯"]);
   });
 
   it("calls 2 cents sharp in tune once held, showing the real cents while holding", async () => {
     renderTools();
     const play = await startListening();
     await play(sine(110 * Math.pow(2, 2 / 1200)), 350);
-    expect(cents()).toHaveTextContent("+2 cents · hold…");
+    expect(cents()).toHaveTextContent("+2 cents");
+    expect(advice()).toHaveTextContent("Hold…");
     await play(sine(110 * Math.pow(2, 2 / 1200)), 1000);
-    expect(cents()).toHaveTextContent("In tune");
+    expect(advice()).toHaveTextContent("In tune");
   });
 
   it("applies a new A4 at once, without restarting", async () => {
     renderTools();
     const play = await startListening();
     await play(sine(440), 1300);
-    expect(cents()).toHaveTextContent("In tune");
+    expect(advice()).toHaveTextContent("In tune");
     fireEvent.click(screen.getByRole("button", { name: "Raise reference" }));
     // 440 Hz against A4 = 441 is 3.9 cents flat: out of tune straight away.
-    expect(cents()).toHaveTextContent("-4 cents · tune up");
+    expect(cents()).toHaveTextContent("−4 cents");
+    expect(advice()).toHaveTextContent("Tune up");
     await play(sine(440), 50);
-    expect(cents()).toHaveTextContent("-4 cents · tune up");
+    expect(cents()).toHaveTextContent("−4 cents");
+    expect(advice()).toHaveTextContent("Tune up");
     expect(document.querySelector(".tuner.in-tune")).toBeNull();
     expect(screen.getByRole("button", { name: "Stop tuner" })).toBeInTheDocument();
   });
@@ -203,7 +222,7 @@ describe("Tuner", () => {
     const play = await startListening();
     await play(sine(432), 1300);
     expect(document.querySelector(".tuner-note")).toHaveTextContent("A4");
-    expect(cents()).toHaveTextContent("In tune");
+    expect(advice()).toHaveTextContent("In tune");
   });
 
   it("raises A4 with + and resets it to 440", () => {
@@ -212,9 +231,12 @@ describe("Tuner", () => {
     expect(reset()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Raise reference" }));
     expect(a4().value).toBe("441");
+    act(() => reset()!.focus());
     fireEvent.click(reset()!);
     expect(a4().value).toBe("440");
     expect(reset()).toBeNull();
+    // Reset is gone: the keyboard goes on from the button after it.
+    expect(screen.getByRole("button", { name: "Raise reference" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Lower reference" }));
     expect(a4().value).toBe("439");
   });
@@ -231,7 +253,13 @@ describe("Tuner", () => {
     fireEvent.change(a4(), { target: { value: "999" } });
     fireEvent.blur(a4());
     expect(a4().value).toBe("466");
-    expect(screen.getByRole("button", { name: "Raise reference" })).toBeDisabled();
+    atItsLimit("Raise reference");
+    expect(a4().value).toBe("466");
+    fireEvent.change(a4(), { target: { value: "415" } });
+    atItsLimit("Lower reference");
+    expect(a4().value).toBe("415");
+    fireEvent.change(a4(), { target: { value: "466" } });
+    fireEvent.blur(a4());
 
     fireEvent.change(a4(), { target: { value: "" } });
     fireEvent.blur(a4());
@@ -283,9 +311,22 @@ describe("Tuner", () => {
 
     ctx.input = sine(110 * Math.pow(2, -20 / 1200)); // 20 cents flat
     await listen(1000);
-    expect(cents()).toHaveTextContent("-20 cents · tune up");
-    expect(cents().querySelector("strong")).toHaveTextContent("-20 cents");
-    expect(lit()).toEqual(["♭ ◀"]);
+    expect(cents()).toHaveTextContent("−20 cents");
+    expect(advice()).toHaveTextContent("Tune up");
+    expect(lit()).toEqual(["♭ −50"]);
+  });
+
+  it("turns the needle to the cents heard, at once when motion is reduced", async () => {
+    const turned = () => parseFloat(document.querySelector<SVGElement>(".tuner-dial svg")!.style.getPropertyValue("--turned"));
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    renderTools();
+    const play = await startListening();
+    await play(sine(110 * Math.pow(2, -20 / 1200)), 1000);
+    const low = turned();
+    expect(low).toBeLessThan(-40);
+    await play(sine(110 * Math.pow(2, 20 / 1200)), 1000);
+    expect(turned()).toBeCloseTo(-low, 0);
   });
 
   it("tells a screen reader the note and which way to turn, not every change of cents", async () => {
@@ -293,7 +334,8 @@ describe("Tuner", () => {
     const play = await startListening();
     const said = document.querySelector("#tuner-said")!;
     expect(said).toHaveAttribute("aria-live", "polite");
-    expect(document.querySelector(".tuner-display")).not.toHaveAttribute("aria-live");
+    expect(document.querySelectorAll(".tuner [aria-live]")).toHaveLength(1);
+    expect(document.querySelector(".tuner-dial")!.closest("[aria-live], [role=status]")).toBeNull();
     const heard: string[] = [];
     const watch = new MutationObserver(() => heard.push(said.textContent!));
     watch.observe(said, { childList: true, characterData: true, subtree: true });
@@ -342,7 +384,24 @@ describe("Metronome", () => {
     expect(bpm()).toBe("119");
     fireEvent.change(screen.getByRole("slider", { name: "Tempo" }), { target: { value: "300" } });
     expect(bpm()).toBe("300");
-    expect(screen.getByRole("button", { name: "Faster" })).toBeDisabled();
+    atItsLimit("Faster");
+    expect(bpm()).toBe("300");
+    fireEvent.change(screen.getByRole("slider", { name: "Tempo" }), { target: { value: "30" } });
+    atItsLimit("Slower");
+    expect(bpm()).toBe("30");
+    expect(screen.getByRole("button", { name: "Faster" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("keeps the keyboard's place on Start and Stop, in the tuner too", async () => {
+    renderTools();
+    for (const [start, stop] of [["Start", "Stop"], ["Start tuner", "Stop tuner"]]) {
+      const button = screen.getByRole("button", { name: start });
+      act(() => button.focus());
+      fireEvent.click(button);
+      expect(await screen.findByRole("button", { name: stop })).toHaveFocus();
+      fireEvent.click(button);
+      expect(screen.getByRole("button", { name: start })).toHaveFocus();
+    }
   });
 
   it("sets the tempo from taps", () => {
@@ -373,13 +432,13 @@ describe("Metronome", () => {
     // 3 beats at 120 BPM: a 1.5 s bar, looped by the audio engine from 0.05 s.
     expect(loopsOf(ctx)).toEqual([{ when: 0.05, offset: 0, loopEnd: 1.5, stoppedAt: undefined }]);
     expect(ctx.loops[0].loop).toBe(true);
-    // The beat dots follow the audio clock.
+    // The ring's beats follow the audio clock.
     ctx.currentTime = 1.0;
     await act(async () => {
       vi.advanceTimersByTime(30);
     });
-    expect(document.querySelectorAll(".metro-dot")).toHaveLength(3);
-    expect(document.querySelectorAll(".metro-dot")[1]).toHaveClass("lit");
+    expect(document.querySelectorAll(".beat")).toHaveLength(3);
+    expect(document.querySelectorAll(".beat")[1]).toHaveClass("lit");
     expect(ctx.loops).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));

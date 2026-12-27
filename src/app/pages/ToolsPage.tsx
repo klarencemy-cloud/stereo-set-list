@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { BoltIcon } from "../components/Icons";
 import Metronome from "../components/Metronome";
 import { usePageTitle } from "../components/usePageTitle";
 import Tuner from "../components/Tuner";
@@ -49,10 +50,13 @@ export default function ToolsPage() {
       </div>
       {loggedOut && (
         <section className="card tools-sign-up" aria-label="Sign up">
-          <p>
-            <strong>Playing in a band?</strong>
-          </p>
-          <p className="muted">Log in to see your gigs, songs and recordings.</p>
+          <span className="logo-circle" aria-hidden="true"><BoltIcon size={44} /></span>
+          <div className="tools-sign-up-words">
+            <p>
+              <strong>Playing in a band?</strong>
+            </p>
+            <p className="muted">Log in to see your gigs, songs and recordings.</p>
+          </div>
           <Link className="btn" to="/?login=signup">
             Sign up
           </Link>
