@@ -643,7 +643,6 @@ button.list-row:not(:disabled) { cursor: pointer; }
 @media (min-width: 900px) {
   main.account-page { max-width: 1000px; }
   .account-head { margin-bottom: 28px; }
-  .account-head h1 { font-size: 40px; }
   .account-letter { width: 72px; height: 72px; font-size: 31px; }
   .account-blocks { grid-template-columns: 1fr 1fr; align-items: start; gap: 36px 32px; }
   /* As far down as the list beside them, under its heading. */
