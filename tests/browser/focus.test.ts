@@ -1,7 +1,7 @@
 import type { HTTPRequest } from "puppeteer-core";
 import { expect, it } from "vitest";
-import { button, pickPhoto, takeTime } from "./chrome";
-import { app, hasFocus, open, type Path, page, PHOTO_BUTTON, press, usePhone } from "./coveredPhone";
+import { button, PHOTO_BUTTON, pickPhoto, takeTime } from "./chrome";
+import { app, hasFocus, open, type Path, page, press, usePhone } from "./coveredPhone";
 import { asOwner, changed, fromMenu, gig, GIGS_AND_SONGS, loggedOut, noButtonLosesTheFocus, noSignalFor, openStage, OTHER_PAGES, song } from "./focusPages";
 import { insteadLeftOut, pagesLeftOut } from "./pagesWith";
 
@@ -12,8 +12,6 @@ usePhone();
 
 const SEND = 'main form [type="submit"]';
 const SAYS_WHY = '[role="alert"]';
-
-const pickTheirPhoto = () => pickPhoto(page);
 
 it.each<{ what: string; path: Path; before?: () => Promise<void>; sends: () => Promise<void>; focus: string }>([
   {
@@ -37,7 +35,7 @@ it.each<{ what: string; path: Path; before?: () => Promise<void>; sends: () => P
     },
     focus: button("Add category"),
   },
-  { what: "the HQ's photo", path: "/hq", before: asOwner, sends: pickTheirPhoto, focus: PHOTO_BUTTON },
+  { what: "the HQ's photo", path: "/hq", before: asOwner, sends: () => pickPhoto(page), focus: PHOTO_BUTTON },
   {
     what: "removing the HQ's photo",
     path: "/hq",
@@ -48,7 +46,7 @@ it.each<{ what: string; path: Path; before?: () => Promise<void>; sends: () => P
     sends: () => press(button("Remove photo")),
     focus: button("Remove photo"),
   },
-  { what: "a gig's photo", path: () => `/gigs/${app.gigId}`, sends: pickTheirPhoto, focus: PHOTO_BUTTON },
+  { what: "a gig's photo", path: () => `/gigs/${app.gigId}`, sends: () => pickPhoto(page), focus: PHOTO_BUTTON },
 ])("once $what couldn't be sent, the focus is back on what sent it", async ({ path, before, sends, focus }) => {
   await before?.();
   await takeTime(page);
@@ -68,7 +66,7 @@ it.each<{ what: string; path: string; opens?: () => Promise<void> }>([
   await takeTime(page);
   await open(path);
   await opens?.();
-  await pickTheirPhoto();
+  await pickPhoto(page);
   await page.waitForSelector(button("Remove photo"));
   expect(await hasFocus(PHOTO_BUTTON), "after picking").toBe(true);
   await press(button("Remove photo"));

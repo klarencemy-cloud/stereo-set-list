@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ElementHandle } from "puppeteer-core";
-import { blockCopying, button, createHqWithoutItsPhoto, logIn, openRehearsal, openToday, pickPhoto, setMotion, settled, takeTime } from "./chrome";
-import { app, badButtons, barStays, editSetlist, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, PHOTO_BUTTON, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
+import { blockCopying, button, createHqWithoutItsPhoto, logIn, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, setMotion, settled, takeTime } from "./chrome";
+import { app, badButtons, barStays, editSetlist, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
@@ -106,8 +106,9 @@ it("a long HQ name leaves the whole top bar on the narrowest phone", async () =>
   expect(await sideways()).toBe(0);
 });
 
+const box = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
+
 describe("the frame of the site", () => {
-  const box = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
   const menuWords = () => page.$$eval('nav[aria-label="Main"] a', (links) => links.map((link) => (link as HTMLElement).innerText.trim()));
 
   it("has the menu at the bottom up to 899 px wide, and in the top bar from 900 px", async () => {
@@ -246,7 +247,7 @@ const wholePhoto = () =>
     return { size: backgroundSize, top: box.top + parseFloat(top), bottom: box.bottom - parseFloat(bottom) };
   });
 
-/** For what a form says went wrong, and its button: whether each is all in sight, between the bar and the menu. */
+/** Whether each of `parts` is all in sight, between the bar and the menu. */
 const inSight = (parts: string) =>
   page.evaluate((parts) => {
     const menu = document.querySelector(".bottom-nav")?.getBoundingClientRect();
@@ -258,8 +259,10 @@ const inSight = (parts: string) =>
   }, parts);
 
 /** Sends what is in `within` twice, as the same words come back the second time, and checks each time that they and the
- *  buttons are in sight. `answer`: what else to wait for, asked for before the press. `press`: the button to press. */
-async function failsInSight({ within = ".scene-form", press = '[type="submit"]', buttons = press, answer }: { within?: string; press?: string; buttons?: string; answer?: () => Promise<unknown> } = {}) {
+ *  buttons are in sight. `within`: where the message shows, with what is pressed. `press`: the button to press. `buttons`:
+ *  those that must be in sight with the message, by default that one. `things`: how many the message and they are.
+ *  `answer`: what else to wait for, asked for before the press. */
+async function failsInSight({ within = ".scene-form", press = '[type="submit"]', buttons = press, things = 2, answer }: { within?: string; press?: string; buttons?: string; things?: number; answer?: () => Promise<unknown> } = {}) {
   for (const time of ["first", "second"]) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const answered = answer?.();
@@ -270,8 +273,7 @@ async function failsInSight({ within = ".scene-form", press = '[type="submit"]',
     await page.waitForSelector(`${within} ${press}:not(:disabled)`);
     await settled(page);
     const seen = await inSight(`${within} :is([role="alert"], ${buttons})`);
-    expect(seen.length, `the ${time} time`).toBeGreaterThan(1);
-    expect(seen, `the ${time} time`).not.toContain(false);
+    expect(seen, `the ${time} time`).toEqual(Array(things).fill(true));
   }
 }
 
@@ -372,7 +374,6 @@ describe("the scene of a page about logging in or joining", () => {
     { width: 390, height: 844 },
     { width: 1280, height: 800 },
   ])("shows all of a band's photo on its invite once it has loaded, and the letter until then or without it ($width px)", async ({ width, height }) => {
-    const rect = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON());
     /** What is in front in the middle of the scene. */
     const middle = () =>
       page.evaluate(() => {
@@ -393,11 +394,11 @@ describe("the scene of a page about logging in or joining", () => {
     photo.answer(true);
     await page.waitForSelector(".scene .ring-in", { hidden: true });
     expect(await middle()).toBe("hq-banner");
-    const scene = await rect(".scene");
-    expect(await rect(".scene .hq-banner")).toEqual(scene);
+    const scene = await box(".scene");
+    expect(await box(".scene .hq-banner")).toEqual(scene);
     // The whole photo is what the banner draws over its blurred copy. On a phone it ends where the form begins.
     const whole = await wholePhoto();
-    const form = await rect(".scene-form");
+    const form = await box(".scene-form");
     expect(whole).toEqual({ size: "contain", top: scene.top, bottom: width < 900 ? form.top : scene.bottom });
     // On a phone the form's round top lies over the blurred copy.
     if (width < 900) {
@@ -451,7 +452,6 @@ describe("Create an HQ", () => {
     await page.waitForSelector("main.hq-new h1");
     await settled(page);
   };
-  const box = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
   const PARTS = ["main h1", 'main input[name="hqName"]', "main .hq-new-photo", 'main [type="submit"]', "main > a.btn"];
 
   it.each([360, 899])("has title, name, photo, Create HQ and Cancel under each other at %i px wide", async (width) => {
@@ -502,7 +502,7 @@ describe("Create an HQ", () => {
   it("shows why the photo wasn't added again, with both buttons, on a phone held sideways", async () => {
     await openForm(844, 390);
     await createHqWithoutItsPhoto(page);
-    await failsInSight({ within: "main", press: ".actions .btn:first-child", buttons: ".actions .btn" });
+    await failsInSight({ within: "main", press: ".actions .btn:first-child", buttons: ".actions .btn", things: 3 });
   });
 });
 

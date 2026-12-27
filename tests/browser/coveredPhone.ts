@@ -3,7 +3,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
 import { findBadButtons } from "./buttons";
 import { button, logIn, newPhone, openChrome, settled } from "./chrome";
 
-export { PHOTO_BUTTON } from "./chrome";
 import { findCovered } from "./covered";
 import { PERSON, startApp } from "./server";
 
