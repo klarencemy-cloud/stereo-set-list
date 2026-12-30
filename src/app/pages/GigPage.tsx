@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, MouseEvent, ReactNode } from "react";
+import type { FormEvent, MouseEvent, ReactNode, RefObject } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
@@ -8,6 +8,7 @@ import { LEAVE, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterA
 import { randomId } from "../device";
 import { formatGigDate } from "../formatDate";
 import { PHONE_LAYOUT } from "../media";
+import { giveFocus, leavePanel } from "../keepFocus";
 import { NO_NAME_OR_DATE } from "../gigForm";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -18,7 +19,7 @@ import { GigSkeleton } from "../components/Skeleton";
 import SaveBar from "../components/SaveBar";
 import SaveNotice from "../components/SaveNotice";
 import { PrintLyricsSheet } from "../components/PrintLyrics";
-import DeleteButton from "../components/DeleteButton";
+import DeleteButton, { DELETING } from "../components/DeleteButton";
 import { useUnderway } from "../components/useUnderway";
 import { usePrintEditor } from "../components/usePrintEditor";
 import { loadGigAndSongs, loadSong, peekGig, peekGigAndSongs, rememberGig } from "../songCache";
@@ -56,7 +57,7 @@ import {
   TrashIcon,
 } from "../components/Icons";
 import Ring from "../components/Ring";
-import Note from "../components/Note";
+import Note, { Said } from "../components/Note";
 import OfflineNote from "../components/OfflineNote";
 import OfflineReport from "../components/OfflineReport";
 import { useIntoSight } from "../components/useIntoSight";
@@ -67,6 +68,12 @@ function IntoSight({ message, times, children }: { message: unknown; times?: num
   useIntoSight([message], times, [box]);
   return <div ref={box}>{children}</div>;
 }
+
+/** Finds `part` to give it the focus, once the page has moved to it, unless it is in sight already. */
+const inSight = (part: RefObject<HTMLElement>) => () => {
+  part.current?.scrollIntoView?.({ block: "nearest" });
+  return part.current;
+};
 
 export default function GigPage() {
   const { id = "" } = useParams();
@@ -128,11 +135,24 @@ export default function GigPage() {
   usePanelFocus(menuRef, menuOpen, () => setMenuOpen(false));
   // A phone turned with More open can be wide enough for the column: no menu then, which would hold the keyboard in it.
   const besideSetlist = !useMedia(PHONE_LAYOUT);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  /** Whether the column was the open menu before the phone was turned. */
+  const wasMenu = useRef(false);
   useEffect(() => {
-    if (!besideSetlist || !menuOpen) return;
-    menuRef.current?.focus({ preventScroll: true });
+    // Turned back, the column is hidden, with what had the focus in it.
+    if (!besideSetlist && wasMenu.current) leavePanel(menuRef.current, moreButton.current);
+    wasMenu.current = besideSetlist && menuOpen;
+    if (!wasMenu.current) return;
+    giveFocus(menuRef.current);
     setMenuOpen(false);
   }, [besideSetlist]);
+  /** What the menu's last action opens on the page: that gets the focus, instead of More as the menu closes. */
+  const opens = useRef<RefObject<HTMLElement> | null>(null);
+  useEffect(() => {
+    if (menuOpen || !opens.current) return;
+    giveFocus(inSight(opens.current)());
+    opens.current = null;
+  }, [menuOpen]);
 
   // The whole setlist, which is what edits start from and what is saved. The page shows only the songs this phone knows;
   // any other is one its songs list hasn't caught up with (the server takes deleted songs out), so it is never dropped.
@@ -160,11 +180,11 @@ export default function GigPage() {
   useFocusOnceGone(!editing, setlistHeading);
   useFocusOnceGone(unsavedPhoto !== null, setlistHeading);
   const gigHeading = useRef<HTMLHeadingElement>(null);
-  useFocusOnceGone(!editingDetails, gigHeading);
-  useFocusOnceGone(editingDetails, gigHeading);
+  useFocusOnceGone(!editingDetails, inSight(gigHeading));
+  useFocusOnceGone(editingDetails, inSight(gigHeading));
   const importPanel = useRef<HTMLElement>(null);
-  useFocusOnceGone(!importing, importPanel);
-  useFocusOnceGone(importing, setlistHeading);
+  useFocusOnceGone(!importing, inSight(importPanel));
+  useFocusOnceGone(importing, inSight(setlistHeading));
 
   const fromCalendar = cameFromCalendar(useLocation().state);
   const backTo = fromCalendar ? "/calendar" : "/";
@@ -259,6 +279,7 @@ export default function GigPage() {
 
   function openImport() {
     importId.current = randomId();
+    if (menuOpen) opens.current = importPanel;
     setImporting(true);
   }
 
@@ -348,6 +369,7 @@ export default function GigPage() {
     setDate(gig.date);
     setTimePlace(timePlaceOf(gig));
     setError("");
+    if (menuOpen) opens.current = gigHeading;
     setEditingDetails(true);
   }
 
@@ -413,12 +435,15 @@ export default function GigPage() {
     </button>
   );
   const isEmpty = items.length === 0 && !importing;
+  /** More, with Delete in it, has closed by then. */
+  const deletingHere = !besideSetlist && deleting.has(gig.id);
 
   return (
     <main className="page wide-page gig-page">
       <div className="page-bar">
         {backLink}
         <button
+          ref={moreButton}
           type="button"
           className="icon-btn more-btn"
           aria-label="More actions"
@@ -489,6 +514,10 @@ export default function GigPage() {
           <OfflineReport report={offline.report} />
         </IntoSight>
         {!editing && saveNotice}
+        {/* On a computer Delete says it. */}
+        <IntoSight message={deletingHere}>
+          <Said kind="plain">{deletingHere && DELETING}</Said>
+        </IntoSight>
         <IntoSight message={error} times={errors}>
           <Note kind="bad">{error}</Note>
         </IntoSight>

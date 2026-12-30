@@ -41,7 +41,9 @@ import GigPage from "../../src/app/pages/GigPage";
 import { clearLists, loadList, peekList } from "../../src/app/listCache";
 import { loadGigAndSongs, clearSongCache } from "../../src/app/songCache";
 import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
+import { PHONE_LAYOUT } from "../../src/app/media";
 import { later } from "./later";
+import { fakeSwitch } from "./media";
 import { answer, asked, pressEscape, waysToSayNo } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -2201,16 +2203,50 @@ describe("GigPage: what went right or wrong", () => {
   it("comes into sight when the details don't save", async () => {
     renderGig();
     fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    // The form came into sight as it opened.
+    scrolled.mockClear();
     await detailsFail();
     expect(scrolled.mock.calls).toEqual([["The server is down."]]);
   });
 
-  it("comes into sight when the details don't save while the setlist is edited too", async () => {
+  it("comes into sight each time the details don't save while the setlist is edited too", async () => {
     renderGig();
     fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
-    await detailsFail();
+    scrolled.mockClear();
+    for (const times of [1, 2]) {
+      await detailsFail();
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(times));
+      expect(scrolled).toHaveBeenLastCalledWith("The server is down.");
+    }
+  });
+
+  /** What the page says above the setlist while the gig is being deleted. */
+  const deletingSaid = () => [...document.querySelectorAll('.gig-notes [role="status"]')].map((said) => said.textContent).join("");
+
+  it("says in sight on a phone that the gig is being deleted, as More has closed", async () => {
+    fakeSwitch(PHONE_LAYOUT, true);
+    const { promise, fail } = later<void>();
+    mocked.deleteGig.mockReturnValue(promise);
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(deletingSaid()).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    expect(deletingSaid()).toBe("Deleting...");
+    expect(scrolled.mock.calls).toEqual([["Deleting..."]]);
+    await fail(new ApiError(500, "The server is down."));
+    expect(deletingSaid()).toBe("");
     expect(scrolled).toHaveBeenLastCalledWith("The server is down.");
+  });
+
+  it("leaves it to Delete gig on a computer, where that stays in sight", async () => {
+    mocked.deleteGig.mockReturnValue(later<void>().promise);
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    expect(screen.getByRole("button", { name: "Deleting..." })).toBeInTheDocument();
+    expect(deletingSaid()).toBe("");
   });
 
   it("comes into sight when a bandmate saved first while both are edited", async () => {

@@ -43,6 +43,12 @@ export function focusIfLost(next: HTMLElement | null): void {
   if (document.activeElement === document.body && !(next && opensKeyboard(next))) giveFocus(next);
 }
 
+/** Moves the focus to `next` as `panel` closes, unless something else has it by then. */
+export function leavePanel(panel: HTMLElement | null, next: HTMLElement | null): void {
+  const at = document.activeElement;
+  if (!at || at === document.body || panel?.contains(at)) giveFocus(next);
+}
+
 /**
  * Chrome takes the focus from a button that is switched off, as most are while the site is busy, and doesn't give it back.
  * From now on this does, on every page, unless something else has the focus by then or the person did something else.

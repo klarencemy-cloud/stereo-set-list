@@ -150,6 +150,57 @@ it("More is no menu any more once its actions stand beside the setlist: Tab goes
   expect(await opened()).toEqual({ open: [], focusInIt: false });
 });
 
+it("More has the focus again when a phone turned with it open is turned back", async () => {
+  await turn(700, 900);
+  await open(gig);
+  await press(button("More actions"));
+  await turn(1000, 700);
+  await settled(page);
+  await turn(700, 900);
+  await settled(page);
+  expect(await hasFocus(button("More actions"))).toBe(true);
+});
+
+describe.each([
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+])("what More opens on the page, at $width x $height px", ({ width, height }) => {
+  const NAME = ".gig-head h1";
+  const PANEL = ".playlist-panel";
+
+  beforeEach(async () => {
+    await setScreen(page, width, height);
+    await openLong(12);
+    // More is still in sight, what it opens may not be.
+    await page.$eval(button("More actions"), (more) => window.scrollBy(0, more.getBoundingClientRect().top - 100));
+  });
+
+  /** Waits until this has the focus. All of `shows` is in sight then. */
+  async function goesTo(part: string, shows = part) {
+    await expect.poll(() => page.$(part).then((el) => !!el && hasFocus(part))).toBe(true);
+    await settled(page);
+    expect(await inSight(shows)).toEqual([true]);
+  }
+
+  it("Edit details gets the focus, and the gig's name after Cancel and after Save", async () => {
+    await fromMenu("Edit details");
+    await goesTo(".gig-details h1");
+    await press(button("Cancel"));
+    await goesTo(NAME);
+    await fromMenu("Edit details");
+    await page.locator(".gig-details input").fill("Another Made Up Gig");
+    await press('.gig-details [type="submit"]');
+    await goesTo(NAME);
+  });
+
+  it("Import Playlist gets the focus, and the setlist after Cancel", async () => {
+    await fromMenu("Import Playlist");
+    await goesTo(PANEL, `${PANEL} [type="url"]`);
+    await press(`${PANEL} ${button("Cancel")}`);
+    await goesTo(".gig-setlist h2");
+  });
+});
+
 it.each([
   { where: "on the gig's page", path: gig },
   { where: "on Gigs", path: "/" },
