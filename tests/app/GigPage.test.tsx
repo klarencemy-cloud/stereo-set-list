@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 
@@ -273,6 +273,14 @@ describe("GigPage no-chords tag", () => {
     const row = (await screen.findByText(setlistRow("1. Alpha — Key: A"))).closest("a")!;
     expect(within(row).getByText("No chords yet")).toBeInTheDocument();
     expect(screen.getAllByText("No chords yet")).toHaveLength(1);
+  });
+
+  it("is read after the title, then the note, and the key last, as at the end of the row", async () => {
+    mocked.listSongs.mockResolvedValue([{ ...songs[0], hasChords: false }]);
+    mocked.getGig.mockResolvedValue({ ...gig, setlist: [{ type: "song", songId: "s1", note: "Slow start" }] });
+    renderGig();
+    const row = (await screen.findByText(setlistRow("1. Alpha — Key: A"))).closest("a")!;
+    expect(row.textContent!.replace(/\s+/g, " ")).toBe("1. Alpha No chords yet Slow start — Key: A");
   });
 });
 
@@ -726,6 +734,23 @@ describe("GigPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     expect(screen.getByRole("button", { name: "Edit setlist" })).not.toHaveClass("primary");
+  });
+
+  it.each(["Edit details", "Import Playlist"])("makes Stage mode the main button, but not while %s is open", async (action) => {
+    renderGig();
+    const stage = await screen.findByRole("link", { name: "Stage mode" });
+    expect(stage).toHaveClass("primary");
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    expect(stage).not.toHaveClass("primary");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(stage).toHaveClass("primary");
+  });
+
+  it("has a title, unseen, also when it couldn't load", async () => {
+    mocked.getGig.mockRejectedValue(new ApiError(500, "The server is down."));
+    renderGig();
+    await screen.findByText("The server is down.");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Gig$/);
   });
 
   it("shows name, formatted date and numbered setlist rows linking to songs", async () => {
@@ -2134,6 +2159,7 @@ describe("GigPage: what went right or wrong", () => {
     };
   });
   afterEach(() => {
+    (canSaveOffline as unknown as Mock).mockReturnValue(false);
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
@@ -2150,15 +2176,70 @@ describe("GigPage: what went right or wrong", () => {
     }
   });
 
-  it("stands above the setlist: the offline save, then what wasn't saved", async () => {
-    mocked.deleteGig.mockRejectedValue(new ApiError(500, "The server is down."));
+  /** Saves the gig for offline with this outcome. */
+  async function saveForOffline(outcome: { saved: number; total: number }) {
+    (canSaveOffline as unknown as Mock).mockReturnValue(true);
+    (saveGigForOffline as unknown as Mock).mockResolvedValue(outcome);
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Save for offline" }));
+    return screen.findByText(`Saved ${outcome.saved} songs for offline.`);
+  }
+
+  it("comes into sight when the gig is saved for offline", async () => {
+    await saveForOffline({ saved: 3, total: 3 });
+    expect(scrolled.mock.calls).toEqual([["Saved 3 songs for offline."]]);
+  });
+
+  /** Presses Save in the details, with another name: it fails. */
+  async function detailsFail() {
+    mocked.updateGig.mockRejectedValue(new ApiError(500, "The server is down."));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Summer Show" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("The server is down.");
+  }
+
+  it("comes into sight when the details don't save", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    await detailsFail();
+    expect(scrolled.mock.calls).toEqual([["The server is down."]]);
+  });
+
+  it("comes into sight when the details don't save while the setlist is edited too", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    await detailsFail();
+    expect(scrolled).toHaveBeenLastCalledWith("The server is down.");
+  });
+
+  it("comes into sight when a bandmate saved first while both are edited", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    mocked.updateGig.mockRejectedValue(conflict(theirGig));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const reload = await screen.findByRole("button", { name: "Reload" });
+    expect(scrolled).toHaveBeenLastCalledWith(reload.closest(".note")!.textContent);
+  });
+
+  it("comes into sight when a new cover photo doesn't save", async () => {
+    mocked.uploadCover.mockRejectedValue(new ApiError(500, "The server is down."));
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await screen.findByText("Your new cover photo isn't saved.");
+    expect(scrolled.mock.calls.flat()).toContainEqual(expect.stringContaining("Your new cover photo isn't saved."));
+  });
+
+  it("stands above the setlist: the offline save, then what wasn't saved", async () => {
+    mocked.deleteGig.mockRejectedValue(new ApiError(500, "The server is down."));
+    const offline = await saveForOffline({ saved: 3, total: 3 });
     fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
     await answer("Delete gig");
     const said = await screen.findByText("The server is down.");
+    const inOrder = [screen.getByRole("heading", { name: "Winter Show" }), offline, said, screen.getAllByRole("heading", { name: "Setlist" })[0]];
     const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(after(screen.getByRole("heading", { name: "Winter Show" }), said)).toBe(true);
-    expect(after(said, screen.getAllByRole("heading", { name: "Setlist" })[0])).toBe(true);
+    expect(inOrder.slice(1).map((el, i) => after(inOrder[i], el))).toEqual([true, true, true]);
   });
 });
