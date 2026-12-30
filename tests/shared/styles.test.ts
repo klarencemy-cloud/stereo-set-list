@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { SAVE_BAR_AT_BOTTOM } from "../../src/app/components/NowPlaying";
+import { PHONE_LAYOUT } from "../../src/app/media";
 import { AUTOMATIC_BESIDE } from "../../src/app/components/StageColoursPanel";
 import { TOOLS_IN_BAR } from "../../src/app/components/StageControls";
 import { STAGE_COLOURS } from "../../src/app/components/stageSettings";
@@ -26,7 +26,7 @@ describe("stage's controls", () => {
 
 describe("Now playing", () => {
   it("can be one line where the Save bar it lies on is at the bottom", () => {
-    expect(styleOf(".save-bar", SAVE_BAR_AT_BOTTOM)).toMatchObject({ position: "fixed", bottom: "var(--menu-stays)" });
+    expect(styleOf(".save-bar", PHONE_LAYOUT)).toMatchObject({ position: "fixed", bottom: "var(--menu-stays)" });
   });
 
   it("has an X and a Mute that change colour under a mouse", () => {

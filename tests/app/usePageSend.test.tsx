@@ -257,6 +257,20 @@ describe("a sheet opened while another one's change is on its way", () => {
 });
 
 describe("a sheet with nothing left to ask", () => {
+  it("keeps what it says when the page tells how something else went, which stays there after it", async () => {
+    render(<Page />);
+    act(() => page.ask("top", { asks: "rename" }));
+    act(() => page.sending.refuse("Enter a title."));
+    act(() => page.tell("end", "It broke."));
+    expect(dialog()).toHaveTextContent("Enter a title.");
+    expect(on("end")).toBe("It broke.");
+    act(() => page.closeSheet());
+    expect(on("top")).toBe("");
+    expect(on("end")).toBe("It broke.");
+    act(() => page.tell("end", ""));
+    expect(on("end")).toBe("");
+  });
+
   it("closes, and what it said stays on the page", async () => {
     const { rerender } = render(<Page />);
     press("Open rename");

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Track } from "../../shared/types";
+import { PHONE_LAYOUT } from "../media";
 import { trackAudioUrl } from "../upload";
 import AudioCard from "./AudioCard";
 import { useMedia } from "./useMedia";
@@ -29,9 +30,6 @@ export function useNowPlaying(): NowPlayingApi {
 
 /** Tells Now playing whether a Save bar shows. Without a provider above it there is nothing to tell. */
 const SaveBarContext = createContext<(shows: boolean) => void>(() => {});
-
-/** Where a Save bar lies over the bottom of the page, as in styles.css. On a wider screen it is at the top. */
-export const SAVE_BAR_AT_BOTTOM = "(max-width: 899px)";
 
 /** For SaveBar: on a phone, Now playing is one line on top of it. */
 export function useSaveBarShows() {
@@ -84,7 +82,7 @@ export function NowPlayingProvider({ hqOpen, children }: { hqOpen: boolean; chil
 }
 
 function NowPlayingCard({ now, saveBar, onClose }: { now: NowPlayingTrack; saveBar: boolean; onClose: () => void }) {
-  const barAtBottom = useMedia(SAVE_BAR_AT_BOTTOM);
+  const barAtBottom = useMedia(PHONE_LAYOUT);
   const card = useRoomFor<HTMLElement>("--player-h");
   const title = now.songId ? (
     <Link className="audio-card-title" to={`/songs/${now.songId}`}>{now.title}</Link>

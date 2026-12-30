@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
+import { PHONE_LAYOUT } from "../media";
 import { failureOf } from "../noSignal";
 import {
   changesOf, contentOf, formOf, inputOf, isUnsaved, newForm, problemsOf, withImport, withOriginalKey,
@@ -22,7 +23,6 @@ import DeleteButton from "../components/DeleteButton";
 import ConflictNotice from "../components/ConflictNotice";
 import FieldError from "../components/FieldError";
 import { WarnIcon } from "../components/Icons";
-import { SAVE_BAR_AT_BOTTOM } from "../components/NowPlaying";
 import SaveBar from "../components/SaveBar";
 import StepButton from "../components/StepButton";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
@@ -77,7 +77,7 @@ function SongFormFor({ id }: {
   const [chordsView, setChordsView] = useState<"write" | "preview">("write");
   // For this visit only.
   const [editorSize, setEditorSize] = useState(EDITOR_SIZE.start);
-  const onPhone = useMedia(SAVE_BAR_AT_BOTTOM);
+  const onPhone = useMedia(PHONE_LAYOUT);
   // A bandmate saved the song first: `theirs` is what is stored now, loaded into the form on Reload.
   const [conflict, setConflict] = useState<{ message: string; theirs: Song } | null>(null);
   // Raised by Try again, to load the song once more.

@@ -101,6 +101,18 @@ export function usePageSend<Part extends string, Sheet>({ waiting = false, still
     const nth = ++times.current;
     if (problem) setFailures((all) => [...all, { from: open, part, error: problem, nth }]);
   }
+  /**
+   * Says in `part` how something went that isn't sent from here, whatever sheet is open by then: an open one keeps what
+   * it says itself. "" only takes back what the page said.
+   */
+  function tell(part: Part, problem: string) {
+    const nth = ++times.current;
+    setSaid(null);
+    setFailures((all) => [
+      ...all.filter((f) => f.from && f.from === showing.current),
+      ...(problem ? [{ from: null, part, error: problem, nth }] : []),
+    ]);
+  }
   /** Opens a sheet that belongs to `part`. */
   function ask(part: Part, sheet: Sheet) {
     startAfresh();
@@ -139,5 +151,5 @@ export function usePageSend<Part extends string, Sheet>({ waiting = false, still
     },
   };
 
-  return { sending, send, refuse, at, sheet: open?.sheet ?? null, ask, closeSheet, heading };
+  return { sending, send, refuse, tell, at, sheet: open?.sheet ?? null, ask, closeSheet, heading };
 }
