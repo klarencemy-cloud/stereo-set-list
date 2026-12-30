@@ -9,8 +9,8 @@ import { useFocusOnceGone } from "./useFocusOnceGone";
 export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gig.cover) : "");
 
 /**
- * A gig cover photo as a square of `size` px, cropped to fit, or without a size whole, in a banner that the stylesheet
- * sizes. With no photo, or one that can't load (offline and not saved on this phone), it shows the band's own, then its
+ * A gig cover photo as a square of `size` px, or as the stylesheet sizes it instead, cropped to fit. Without a size it
+ * is whole, in a banner that the stylesheet sizes. With no photo, or one that can't load (offline and not saved on this phone), it shows the band's own, then its
  * HQ's first letter. A banner shows the letter while its first photo loads too.
  */
 export function GigCover({ src, size }: { src: string; size?: number }) {

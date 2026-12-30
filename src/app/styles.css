@@ -304,9 +304,9 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 
 /* Create an HQ: one column on a phone. On a wide screen it is a card with the photo left of the rest, or a narrow one when
    there is no photo to show. The form's own box steps aside, so that what is in it can stand in either column. The card
-   is a box in the page, which keeps the room under it for what floats there. It starts as far down as an HQ's page, as
-   Account and Tools do. */
-main.hq-page, main.hq-new-page, main.account-page, main.tools-page, main.songs-page, main.tracks-page, main.gigs-page { padding-top: 16px; }
+   is a box in the page, which keeps the room under it for what floats there. It starts as far down as the
+   pages that use the width of a computer (`wide-page`). */
+main.wide-page, main.hq-new-page { padding-top: 16px; }
 main.hq-new-page { max-width: 560px; }
 .hq-new { --size-title: 30px; --apart: 14px; display: grid; align-content: start; overflow-wrap: anywhere; }
 .hq-new > form { display: contents; }
@@ -581,7 +581,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .hq-head p { margin: 2px 0 0; }
 .hq-photo-buttons small { display: block; margin-top: 4px; font-size: var(--size-small); }
 .hq-columns h2 { margin: 24px 0 10px; }
-:is(.hq-columns, .account-blocks, .songs-page, .tracks-page, .gigs-page) .list { margin: 0; }
+.wide-page .list { margin: 0; }
 .member, .account-email { cursor: default; }
 .member .btn { flex: none; min-width: 88px; }
 :is(.member, label.choice) .choice-icon { font-weight: 600; }
@@ -603,8 +603,8 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .invite-other .text-button { padding: 0 4px; color: inherit; text-decoration: underline var(--blue-line); text-underline-offset: 4px; }
 @media (hover: hover) { .invite-other .text-button:not(:disabled):hover { text-decoration-color: currentColor; } }
 @media (min-width: 900px) {
-  :is(main.hq-page, main.account-page, main.tools-page, main.songs-page, main.tracks-page, main.gigs-page) { padding: 24px 28px 56px; }
-  main.hq-page, main.tools-page, main.songs-page, main.tracks-page, main.gigs-page, main.song-form { max-width: 1240px; }
+  main.wide-page { padding: 24px 28px 56px; }
+  main.wide-page, main.song-form { max-width: 1240px; }
   main.song-form { padding: 0 28px 28px; }
   .hq-columns { display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 36px; }
   .hq-columns > * { min-width: 0; }
@@ -1515,8 +1515,8 @@ body.stage { padding-bottom: 0; }
 .gig-page .gig-head h1 { font-size: 24px; }
 /* Side by side while each button's words fit, else under each other. The buttons stretch, so their padding is only the
    least room beside the words: at 18px they would already part on a phone 360px wide. */
-.gig-primary, .next-gig-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.gig-primary { margin-bottom: 16px; }
+.gig-primary, .next-gig-actions { display: flex; flex-wrap: wrap; }
+.gig-primary { gap: 10px; margin-bottom: 16px; }
 .next-gig-actions { gap: 8px; }
 :is(.gig-primary, .next-gig-actions) > .btn, .skeleton :is(.gig-primary, .next-gig-actions) > .bone { flex: 1 1 140px; }
 :is(.gig-primary, .next-gig-actions) > .btn { padding-inline: 10px; }

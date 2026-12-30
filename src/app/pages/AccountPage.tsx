@@ -177,7 +177,7 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="page account-page">
+    <main className="page wide-page account-page">
       <header className="account-head">
         <span className="account-letter" aria-hidden="true">{firstLetter(me.displayName)}</span>
         <h1 ref={heading} tabIndex={-1}>Account</h1>

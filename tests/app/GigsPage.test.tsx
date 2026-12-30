@@ -14,6 +14,7 @@ import { api, ApiError } from "../../src/app/api";
 import GigsPage from "../../src/app/pages/GigsPage";
 import { clearLists, loadList } from "../../src/app/listCache";
 import { later } from "./later";
+import { fakeMedia } from "./media";
 
 beforeEach(() => clearLists());
 
@@ -193,14 +194,9 @@ describe("GigsPage new gig", () => {
   });
 
   it("puts the focus on the form itself on a phone, where a box would open the keyboard", async () => {
-    const real = window.matchMedia;
-    window.matchMedia = ((query: string) => ({ ...real?.(query), matches: query === "(pointer: coarse)", addEventListener() {}, removeEventListener() {} })) as typeof window.matchMedia;
-    try {
-      await openForm();
-      expect(screen.getByRole("form", { name: "New gig" })).toHaveFocus();
-    } finally {
-      window.matchMedia = real;
-    }
+    fakeMedia((query) => ({ matches: query === "(pointer: coarse)" }));
+    await openForm();
+    expect(screen.getByRole("form", { name: "New gig" })).toHaveFocus();
   });
 
   it("shows an error when creating fails", async () => {

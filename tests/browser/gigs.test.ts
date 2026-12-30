@@ -3,7 +3,7 @@ import { todayISO } from "../../src/app/formatDate";
 import { addDays } from "../../src/shared/calendar";
 import type { Gig } from "../../src/shared/types";
 import { button, setScreen, settled, wordLines } from "./chrome";
-import { app, hasFocus, open, page, press, usePhone } from "./coveredPhone";
+import { app, hasFocus, open, page, press, usePhone, wholePhoto } from "./coveredPhone";
 import { changed } from "./focusPages";
 
 usePhone();
@@ -34,27 +34,25 @@ it.each(
   const [lines] = await wordLines(page, ".next-gig .ring");
   expect(lines.map(({ words }) => words)).toEqual(says);
   const ring = await page.$eval(".next-gig .ring", (el) => {
-    const { left, right } = el.getBoundingClientRect();
+    const { left, top, width, height } = el.getBoundingClientRect();
     // The inner side of its line, in the drawing of 438 wide: 184 from the middle.
-    const line = (right - left) * (0.5 - 184 / 438);
-    return { left: left + line, right: right - line };
+    return { x: left + width / 2, y: top + height / 2, inside: (width * 184) / 438 };
   });
-  for (const line of lines) {
-    expect(line.left, line.words).toBeGreaterThanOrEqual(ring.left);
-    expect(line.right, line.words).toBeLessThanOrEqual(ring.right);
+  // It is narrower above and below its middle, so what counts is how far each corner of a line is from there.
+  for (const { words, left, right, top, bottom } of lines) {
+    const farthest = Math.hypot(Math.max(ring.x - left, right - ring.x), Math.max(ring.y - top, bottom - ring.y));
+    expect(farthest, words).toBeLessThanOrEqual(ring.inside);
   }
 });
 
 it.each(SCREENS)("at $width px, the next gig's photo is whole", async ({ width, height }) => {
   await setScreen(page, width, height);
   await openWith({ cover: "wide" });
-  await page.waitForSelector(".next-gig .gig-cover[data-loaded]");
-  const drawn = await page.$eval(".next-gig .gig-cover", (el) => {
-    const { backgroundSize, backgroundImage } = getComputedStyle(el, "::after");
-    return { backgroundSize, photo: backgroundImage.includes("/covers/wide"), height: el.getBoundingClientRect().height };
-  });
-  expect(drawn).toMatchObject({ backgroundSize: "contain", photo: true });
-  expect(drawn.height).toBeGreaterThanOrEqual(150);
+  const photo = '.next-gig .gig-cover[data-loaded][style*="/covers/wide"]';
+  await page.waitForSelector(photo);
+  const { top, bottom } = await page.$eval(photo, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  expect(await wholePhoto(photo)).toEqual({ size: "contain", top, bottom });
+  expect(bottom - top).toBeGreaterThanOrEqual(150);
 });
 
 it("a press on the next gig's photo opens the gig", async () => {

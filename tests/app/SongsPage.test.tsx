@@ -10,6 +10,7 @@ vi.mock("../../src/app/api", async () => {
 import { api } from "../../src/app/api";
 import SongsPage from "../../src/app/pages/SongsPage";
 import { clearLists } from "../../src/app/listCache";
+import { later } from "./later";
 
 beforeEach(() => clearLists());
 
@@ -161,6 +162,17 @@ describe("SongsPage with nothing to show", () => {
     renderPage();
     const box = (await screen.findByText("No songs yet. Add the first one.")).parentElement!;
     expect(screen.getAllByRole("link", { name: "Add song" })).toEqual([within(box).getByRole("link")]);
+  });
+
+  it.each([true, false])("Add song keeps the focus, if it had that (%s), when it moves into that box", async (had) => {
+    const list = later();
+    mocked.listSongs.mockReturnValue(list.promise);
+    renderPage();
+    const addSong = () => screen.getByRole("link", { name: "Add song" });
+    if (had) addSong().focus();
+    await list.answer([]);
+    expect(screen.getByText(/No songs yet/).parentElement).toContainElement(addSong());
+    expect(document.activeElement).toBe(had ? addSong() : document.body);
   });
 
   it("keeps Add song at the top when the search finds nothing", async () => {

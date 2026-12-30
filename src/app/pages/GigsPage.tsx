@@ -7,6 +7,7 @@ import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
 import { touchScreen } from "../media";
 import { failureOf } from "../noSignal";
+import { useFocusAlong } from "../components/useFocusAlong";
 import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
@@ -50,15 +51,17 @@ export default function GigsPage() {
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverError, setCoverError] = useState("");
   const [showPast, setShowPast] = useState(false);
-  const newGigButton = useRef<HTMLButtonElement>(null);
+  const noGigs = gigs !== null && gigs.length === 0;
+  // Once it is known that there are none, New gig moves into the box that says so.
+  const newGigPlace = useFocusAlong<HTMLButtonElement>(noGigs);
   const form = useRef<HTMLFormElement>(null);
   const nameBox = useRef<HTMLInputElement>(null);
   // New gig makes way for the form: the focus goes to its first box, or to the form where that would open the keyboard.
   useFocusOnceGone(!creating, () => (touchScreen() ? form : nameBox).current);
   // Cancel, at the form's end, takes the form away: back to New gig, which can be out of sight by then.
   useFocusOnceGone(creating, () => {
-    newGigButton.current?.scrollIntoView?.({ block: "nearest" });
-    return newGigButton.current;
+    newGigPlace.ref.current?.scrollIntoView?.({ block: "nearest" });
+    return newGigPlace.ref.current;
   });
   const tooManyTicked = showPlaylist && songsOver(ticked.length, EMPTY_SETLIST) > 0;
   const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
@@ -108,18 +111,11 @@ export default function GigsPage() {
   const sections = splitGigs(gigs ?? [], today);
   const [next, ...later] = sections.upcoming;
   const loading = gigs === null && !error;
-
-  const noGigs = gigs !== null && gigs.length === 0;
-  // Once it is known that there are none, New gig moves into the box that says so, with the focus if it had that.
-  const newGigFocused = useRef(false);
-  useFocusOnceGone(!noGigs, () => (newGigFocused.current ? newGigButton.current : null));
   const newGig = !creating && (
     <button
-      ref={newGigButton}
+      {...newGigPlace}
       type="button"
       className={next || loading ? "btn" : "btn primary"}
-      onFocus={() => (newGigFocused.current = true)}
-      onBlur={() => (newGigFocused.current = false)}
       onClick={() => setCreating(true)}
     >
       <PlusIcon size={18} />
@@ -128,7 +124,7 @@ export default function GigsPage() {
   );
 
   return (
-    <main className="page gigs-page">
+    <main className="page wide-page gigs-page">
       <div className="row page-head">
         <h1>Gigs</h1>
         {!noGigs && newGig}

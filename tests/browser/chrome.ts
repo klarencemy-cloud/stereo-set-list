@@ -44,7 +44,7 @@ export const setScreen = (page: Page, width: number, height: number) => page.set
 
 /**
  * For each part of the page that `within` finds, its lines of words where they are drawn: words can run out of their
- * box, which then says nothing about where they are.
+ * box, which then says nothing about where they are. `top` and `bottom` are those of the letters, not of the line.
  */
 export const wordLines = (page: Page, within: string) =>
   page.$$eval(within, (parts) =>
@@ -54,7 +54,13 @@ export const wordLines = (page: Page, within: string) =>
           if (node.nodeType !== Node.TEXT_NODE || !one.checkVisibility()) return [];
           const range = document.createRange();
           range.selectNodeContents(node);
-          return [...range.getClientRects()].filter(({ width }) => width > 1).map(({ left, right }) => ({ words: node.textContent!, left, right }));
+          const drawing = document.createElement("canvas").getContext("2d")!;
+          drawing.font = getComputedStyle(one).font;
+          const letters = drawing.measureText(node.textContent!);
+          return [...range.getClientRects()].filter(({ width }) => width > 1).map(({ left, right, top }) => {
+            const foot = top + letters.fontBoundingBoxAscent;
+            return { words: node.textContent!, left, right, top: foot - letters.actualBoundingBoxAscent, bottom: foot + letters.actualBoundingBoxDescent };
+          });
         }))));
 
 /** Whether the phone asks for less movement. Setting one thing resets the others, so its look is set again with it. */

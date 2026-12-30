@@ -84,6 +84,15 @@ export async function sayOnCalendar() {
 
 export const hasFocus = (selector: string) => page.$eval(selector, (el) => el === document.activeElement);
 
+/** The whole photo is what a banner draws over its blurred copy: how it fits it in there, and where. */
+export const wholePhoto = (banner = ".hq-banner") =>
+  page.$eval(banner, (banner) => {
+    const { display, backgroundSize, top, bottom } = getComputedStyle(banner, "::after");
+    if (display === "none") return null;
+    const box = banner.getBoundingClientRect();
+    return { size: backgroundSize, top: box.top + parseFloat(top), bottom: box.bottom - parseFloat(bottom) };
+  });
+
 /** How far the page can be moved sideways, which it never should. */
 export const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 export const [{ name: LONG_NAME }] = PERSON.hqs;
