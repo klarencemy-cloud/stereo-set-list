@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { answers, blockCopying, button, createHqWithoutItsPhoto, failToStartTuner, hearTone, holdAnswers, logIn, loseSignal, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, refuseMicrophone, row, settled, startTuner } from "./chrome";
+import { answers, blockCopying, button, createHqWithoutItsPhoto, failToStartTuner, hearTone, holdAnswers, logIn, loseSignal, neverSends, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, pickRecording, refuseMicrophone, row, settled, startTuner } from "./chrome";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
@@ -35,6 +35,12 @@ const openStageWithTools = () => press("Stage").then(() => openStageTools(page))
 
 /** Phones and computers differ in how wide the site's font is. Space between the letters stands in for a wide one. */
 const FONTS = { "this computer's font": "normal", "a wide font": "0.15em" };
+
+async function sendRecording(shows: string) {
+  await pickRecording(page);
+  await press("Upload");
+  await page.waitForSelector(shows);
+}
 
 async function newCategory() {
   await page.locator(".event-category").click();
@@ -180,8 +186,13 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "stage's Save panel", path: () => `${song()}?gig=${app.gigId}`, opens: () => openStageWithTools().then(() => press("Save")), shows: "Save stage PDF" },
   { what: "a note on stage", path: song, opens: () => press("Stage").then(() => press("Notes")).then(() => page.locator(".stage-row:nth-child(3)").click()), shows: "Done" },
   { what: "Original Songs", path: () => "/tracks", shows: "Upload recording" },
-  { what: "a recording being uploaded", path: () => "/tracks", opens: () => press("Upload recording"), shows: "Upload" },
-  { what: "a recording being renamed", path: () => "/tracks", opens: () => press("More for Made Up Recording 1").then(() => press("Rename Made Up Recording 1")), shows: "Save" },
+  { what: "Original Songs, with none yet", path: () => "/tracks", before: () => answers(page, "/tracks", "[]"), shows: "Upload recording" },
+  { what: "Original Songs that couldn't load", path: () => "/tracks", before: () => answers(page, "/tracks"), shows: "Upload recording" },
+  { what: "a recording to upload", path: () => "/tracks", opens: () => press("Upload recording"), shows: "Upload" },
+  { what: "a recording being uploaded", path: () => "/tracks", before: () => neverSends(page), opens: () => sendRecording(".upload-progress"), shows: "More for Made Up Recording 1" },
+  { what: "a recording that couldn't be uploaded", path: () => "/tracks", opens: () => sendRecording(".upload-form .note.bad"), shows: "Retry upload" },
+  { what: "a recording's More", path: () => "/tracks", opens: () => press("More for Made Up Recording 1"), shows: "Rename" },
+  { what: "a recording being renamed", path: () => "/tracks", opens: () => press("More for Made Up Recording 1").then(() => press("Rename")), shows: "Save" },
   { what: "a recording playing", path: () => "/tracks", opens: () => press("Play Made Up Recording 1"), shows: "Mute" },
   { what: "a recording playing in one line, over a setlist being edited", path: () => "/tracks", opens: editSetlistWhilePlaying, shows: "Save setlist" },
   { what: "the tuner", path: () => "/tools", shows: "Start tuner" },

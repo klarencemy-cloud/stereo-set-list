@@ -105,11 +105,11 @@ describe("without internet", () => {
   it("Original Songs still says so beside what is wrong with a change", async () => {
     await open("/tracks");
     await page.locator(".track-more-btn").click();
-    await page.locator("::-p-xpath(//button[normalize-space()='Rename'])").click();
+    await page.locator(".track-more ::-p-text(Rename)").click();
     await loseInternet();
-    await page.locator(".rename-form input").click({ count: 3 });
+    await page.locator(".action-sheet input").click({ count: 3 });
     await page.keyboard.press("Backspace");
-    await press(".rename-form [type=submit]");
+    await press(".action-sheet .btn.primary");
     await page.waitForSelector("::-p-text(Enter a title.)");
     expect(await said()).toEqual([OLD]);
   });

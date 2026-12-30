@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../../src/shared/calendar";
 import type { HqDetails, Role } from "../../src/shared/hq";
-import type { Gig, Song, SongSummary } from "../../src/shared/types";
+import type { Gig, Song, SongSummary, Track } from "../../src/shared/types";
 import { holdAnswers, logIn, openRehearsal, setMotion, setScreen, settled } from "./chrome";
 import { app, open, page, type Path, press, usePhone } from "./coveredPhone";
 import { pagesLeftOut } from "./pagesWith";
@@ -72,8 +72,9 @@ interface Answers {
   songs?: (stored: SongSummary[]) => SongSummary[];
   song?: (stored: Song) => Song;
   events?: (stored: CalendarEvent[]) => CalendarEvent[];
+  tracks?: (stored: Track[]) => Track[];
 }
-const ASKED: Record<keyof Answers, RegExp> = { gigs: /\/gigs$/, gig: /\/gigs\/\w+/, songs: /\/songs$/, song: /\/songs\/\w+/, events: /\/events$/ };
+const ASKED: Record<keyof Answers, RegExp> = { gigs: /\/gigs$/, gig: /\/gigs\/\w+/, songs: /\/songs$/, song: /\/songs\/\w+/, events: /\/events$/, tracks: /\/tracks$/ };
 
 interface Case {
   what: string;
@@ -243,10 +244,11 @@ const PAGES: Case[] = [
   {
     what: "Original Songs",
     path: "/tracks",
-    parts: ["h1", ".track-card", ".track-play", ".track-title"],
-    only: { "a computer": [".track-menu"] },
-    known: [howMany(".track-card", "recordings"), howMany(".track-play", "recordings"), howMany(".track-title", "recordings"), { ...howMany(".track-menu", "recordings"), on: "a computer" }],
+    parts: ["h1", ".page-head", ".track-card", ".track-play", ".track-title", ".track-card > .icon-btn"],
+    only: { "a phone": [".page-head .btn"], "a computer": [".track-changes", ".track-changes > .text-button", ".upload-form"] },
+    known: [howMany(".track-card", "recordings"), howMany(".track-play", "recordings"), howMany(".track-title", "recordings"), howMany(".track-card > .icon-btn", "recordings"), ...[".track-changes", ".track-changes > .text-button"].map((part) => ({ ...howMany(part, "recordings"), on: "a computer" as const }))],
   },
+  { what: "Original Songs, with none yet,", path: "/tracks", answers: { tracks: () => [] }, parts: ["h1", ".page-head"], only: { "a phone": [".page-head .btn"], "a computer": [".upload-form"] } },
   { what: "the calendar", path: "/calendar", answers: { events: onlyRehearsals }, parts: CALENDAR_PARTS, known: [LEGEND] },
   {
     what: "the calendar, with a full day,",

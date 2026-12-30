@@ -2221,6 +2221,8 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 /* These have the shapes' own grey, or the brand blue. */
 .skeleton .song-bar .bone { background: var(--border); }
 .skeleton.deep .bone { background: var(--on-blue); }
+/* As high as the link or button a title is. */
+.skeleton .track-title { line-height: 44px; }
 .skeleton.deep .words { background: var(--blue-line); }
 .skeleton .tool-scroll::after { content: none; }
 .skeleton .event-main { --kind: var(--raised); }

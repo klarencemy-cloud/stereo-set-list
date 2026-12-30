@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ElementHandle } from "puppeteer-core";
-import { answers, blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
+import { answers, blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, pickRecording, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
 import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
@@ -184,6 +184,7 @@ describe("the frame of the site", () => {
     { what: "Original Songs, access lost, on a computer", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 900 },
     { what: "Original Songs, playing, on a computer", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 1280 },
     { what: "Original Songs, playing, on a phone on its side", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 667, height: 375 },
+    { what: "Original Songs, playing, in a low window", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 1280, height: 440 },
     { what: "Original Songs, access lost, on a phone on its side", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 667, height: 375 },
     { what: "the calendar's list, on a computer", path: "/calendar", shows: button("List"), opens: openList, width: 900 },
     { what: "the calendar's month", path: "/calendar", shows: ".cal-month button.cal-day" },
@@ -201,6 +202,58 @@ describe("the frame of the site", () => {
     await opens?.();
     await settled(page);
     expect(await hiddenFromKeyboard()).toEqual([]);
+  });
+
+  it.each([
+    { width: 900, height: 700 },
+    { width: 1280, height: 440 },
+  ])("keeps the form for a recording clear of the top bar and Now playing, with all of it to be reached ($width x $height)", async ({ width, height }) => {
+    await page.setViewport({ width, height });
+    await playRecording();
+    await pickRecording(page);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await settled(page);
+    const form = await box(".upload-form");
+    expect(form.top).toBeGreaterThanOrEqual((await box(".topbar")).bottom);
+    expect(form.bottom).toBeLessThanOrEqual((await box(".now-playing")).top);
+    const outOfSight = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".upload-form :is(input, button)")]
+        .filter((el) => el.checkVisibility())
+        .filter((el) => {
+          el.focus();
+          const { left, top, width, height } = (el.closest("label.file-box") ?? el).getBoundingClientRect();
+          // Its top and its end: one of them alone may be in sight.
+          return ![top + 2, top + height - 2].every((y) => el.closest(".upload-form")!.contains(document.elementFromPoint(left + width / 2, y)));
+        })
+        .map((el) => el.getAttribute("aria-label") ?? el.textContent ?? el.tagName),
+    );
+    expect(outOfSight).toEqual([]);
+  });
+
+  it.each([
+    { what: "downloaded", width: 390, fails: ["[aria-label^='Download']"] },
+    { what: "downloaded", width: 1280, fails: ["[aria-label^='Download']"] },
+    { what: "deleted", width: 390, fails: ["[aria-label^='More for']", ".track-more .danger", ".question-sheet .danger"] },
+    { what: "deleted", width: 1280, fails: [".track-changes .danger", ".question-sheet .danger"] },
+  ])("says in sight that the last recording couldn't be $what, also when it says the same again ($width px)", async ({ width, fails }) => {
+    // Lower, and the top bar would scroll away.
+    await page.setViewport({ width, height: 600 });
+    await open("/tracks");
+    await recordingsShown();
+    await loseSignal(page);
+    for (const time of ["first", "second"]) {
+      await page.evaluate(() => {
+        document.querySelector("main .note")?.setAttribute("data-before", "");
+        scrollTo(0, document.documentElement.scrollHeight);
+      });
+      expect(await inSight(".track-card:first-child"), time).toEqual([false]);
+      // Not with a press by Puppeteer, which may scroll first.
+      for (const pressed of fails) await (await page.waitForSelector(pressed.startsWith("[") || pressed.startsWith(".track-changes") ? `.track-card:last-child ${pressed}` : pressed))!.evaluate((el) => (el as HTMLElement).click());
+      await page.waitForSelector("main .note:not([data-before])");
+      await page.waitForSelector(".sheet-backdrop", { hidden: true });
+      await settled(page);
+      expect(await inSight("main .note"), time).toEqual([true]);
+    }
   });
 
   it.each([900, 1280])("opens the switcher right under the HQ's name (%d px)", async (width) => {

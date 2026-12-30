@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { button, createHqWithoutItsPhoto, holdAnswers, logIn, openStageTools, row, settled, takeTime } from "./chrome";
+import { button, createHqWithoutItsPhoto, holdAnswers, logIn, openStageTools, pickRecording, row, settled, takeTime } from "./chrome";
 import { app, open, openList, type Path, page, press } from "./coveredPhone";
 import { buttonsIn, pressNth } from "./pressed";
 import { deletedPerson, HQ_ID, INVITE_CODE, PERSON, personWithHq } from "./server";
@@ -72,16 +72,10 @@ async function pasteSongs() {
   await page.locator(".playlist-panel textarea").fill("A Made Up Song - Nobody");
 }
 
-async function pickRecording() {
-  await press(button("Upload recording"));
-  await page.waitForSelector('.upload-card [type="file"]');
-  await page.$eval('.upload-card [type="file"]', (input) => {
-    const picked = new DataTransfer();
-    picked.items.add(new File(["made up"], "Made Up Recording.mp3"));
-    (input as HTMLInputElement).files = picked.files;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await page.waitForSelector('.upload-card [type="submit"]:enabled');
+async function openRename() {
+  await press("[aria-label^='More for']");
+  await press(".track-more .choice");
+  await page.locator(".action-sheet input").fill("Another Made Up Title");
 }
 
 const openMetronome = () => press(button("Metronome · 120")).then(() => press(button("Faster")));
@@ -147,7 +141,8 @@ export const GIGS_AND_SONGS: PageCase[] = [
 
 export const OTHER_PAGES: PageCase[] = [
   { what: "Original Songs", path: "/tracks", before: oneRecording, off: ["Open Made Up Recording", "Download Made Up Recording"] },
-  { what: "a recording to upload", path: "/tracks", opens: pickRecording, within: ".upload-card", off: ["Upload"] },
+  { what: "a recording to upload", path: "/tracks", opens: () => pickRecording(page), within: ".upload-form", off: [] },
+  { what: "a recording to rename", path: "/tracks", opens: openRename, within: ".action-sheet", off: ["Save"] },
   { what: "the calendar", path: "/calendar", opens: openList, off: [] },
   { what: "an event", path: () => `/calendar/events/${app.eventId}`, off: ["Save event"] },
   // Its sheets send for it: focus.test.ts has one.
