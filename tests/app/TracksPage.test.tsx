@@ -569,6 +569,20 @@ describe("TracksPage redesign", () => {
     expect(within(sheet("Second")!).getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
+  it("says in the row that the recording is being deleted on a phone, where its button is out of sight", async () => {
+    const setPhone = onPhone();
+    const deleting = later();
+    mocked.deleteTrack.mockReturnValue(deleting.promise);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "More for Demo Song" }));
+    fireEvent.click(within(sheet("Demo Song")!).getByRole("button", { name: "Delete" }));
+    await answer("Delete");
+    const says = () => screen.getAllByRole("status").map((status) => status.textContent).filter(Boolean);
+    expect(says()).toEqual(["Deleting..."]);
+    setPhone(false);
+    expect(says()).toEqual([]);
+  });
+
   it("keeps the sheet and what was typed when the window gets wider or narrower", async () => {
     const setPhone = onPhone();
     renderPage();

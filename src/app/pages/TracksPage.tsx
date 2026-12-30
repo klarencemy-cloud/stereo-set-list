@@ -175,7 +175,8 @@ export default function TracksPage() {
                       )}
                       <span className="track-state">
                         {playing && <small>Now playing</small>}
-                        <small role="status">{loading && "Loading…"}</small>
+                        {/* On a computer Delete says it. */}
+                        <small role="status">{onPhone && deleting.has(t.id) ? "Deleting..." : loading && "Loading…"}</small>
                       </span>
                     </span>
                     <button type="button" className="icon-btn" onClick={() => onDownload(t)} disabled={loading} aria-label={`Download ${t.title}`}>
