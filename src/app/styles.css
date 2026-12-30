@@ -1874,7 +1874,8 @@ body.stage { padding-bottom: 0; }
 @media (min-width: 900px) {
   .tracks-columns { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: start; gap: 28px; }
   .tracks-columns > section { grid-area: 1 / 1; }
-  /* It stays in sight, over Now playing. On a low screen what doesn't fit scrolls in it. */
+  /* Once the page is scrolled it stays in sight, clear of Now playing, which at the top of the page can lie over its lower
+     part, as over the list. On a low screen what doesn't fit scrolls in it. */
   .upload-form {
     --over: calc(var(--topbar-stays) + var(--under-topbar-h) + 24px);
     grid-area: 1 / 2;
