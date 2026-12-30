@@ -211,7 +211,7 @@ describe("the frame of the site", () => {
   it.each([
     { width: 900, height: 700 },
     { width: 1280, height: 440 },
-  ])("keeps the form for a recording clear of the top bar and Now playing, with all of it to be reached ($width x $height)", async ({ width, height }) => {
+  ])("keeps the form for a recording, once the page is scrolled, clear of the top bar and Now playing, with all of it to be reached ($width x $height)", async ({ width, height }) => {
     await page.setViewport({ width, height });
     await playRecording();
     await pickRecording(page);
@@ -235,11 +235,11 @@ describe("the frame of the site", () => {
   });
 
   it.each([
-    { what: "downloaded", width: 390, fails: ["[aria-label^='Download']"] },
-    { what: "downloaded", width: 1280, fails: ["[aria-label^='Download']"] },
-    { what: "deleted", width: 390, fails: ["[aria-label^='More for']", ".track-more .danger", ".question-sheet .danger"] },
-    { what: "deleted", width: 1280, fails: [".track-changes .danger", ".question-sheet .danger"] },
-  ])("says in sight that the last recording couldn't be $what, also when it says the same again ($width px)", async ({ width, fails }) => {
+    { what: "downloaded", width: 390, inRow: "[aria-label^='Download']", then: [] },
+    { what: "downloaded", width: 1280, inRow: "[aria-label^='Download']", then: [] },
+    { what: "deleted", width: 390, inRow: "[aria-label^='More for']", then: [".track-more .danger", ".question-sheet .danger"] },
+    { what: "deleted", width: 1280, inRow: ".track-changes .danger", then: [".question-sheet .danger"] },
+  ])("says in sight that the last recording couldn't be $what, also when it says the same again ($width px)", async ({ width, inRow, then }) => {
     // Lower, and the top bar would scroll away.
     await page.setViewport({ width, height: 600 });
     await open("/tracks");
@@ -252,7 +252,7 @@ describe("the frame of the site", () => {
       });
       expect(await inSight(".track-card:first-child"), time).toEqual([false]);
       // Not with a press by Puppeteer, which may scroll first.
-      for (const pressed of fails) await (await page.waitForSelector(pressed.startsWith("[") || pressed.startsWith(".track-changes") ? `.track-card:last-child ${pressed}` : pressed))!.evaluate((el) => (el as HTMLElement).click());
+      for (const pressed of [`.track-card:last-child ${inRow}`, ...then]) await (await page.waitForSelector(pressed))!.evaluate((el) => (el as HTMLElement).click());
       await page.waitForSelector("main .note:not([data-before])");
       await page.waitForSelector(".sheet-backdrop", { hidden: true });
       await settled(page);

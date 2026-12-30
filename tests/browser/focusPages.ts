@@ -117,6 +117,8 @@ interface PageCase {
   opens?: () => Promise<unknown>;
   within?: string;
   off: string[];
+  /** Those that aren't switched off but go, leaving their place to something that has to take the focus. */
+  makesWay?: string[];
 }
 
 export const GIGS_AND_SONGS: PageCase[] = [
@@ -141,7 +143,7 @@ export const GIGS_AND_SONGS: PageCase[] = [
 
 export const OTHER_PAGES: PageCase[] = [
   { what: "Original Songs", path: "/tracks", before: oneRecording, off: ["Open Made Up Recording", "Download Made Up Recording"] },
-  { what: "a recording to upload", path: "/tracks", opens: () => pickRecording(page), within: ".upload-form", off: [] },
+  { what: "a recording to upload", path: "/tracks", opens: () => pickRecording(page), within: ".upload-form", off: [], makesWay: ["Upload"] },
   { what: "a recording to rename", path: "/tracks", opens: openRename, within: ".action-sheet", off: ["Save"] },
   { what: "the calendar", path: "/calendar", opens: openList, off: [] },
   { what: "an event", path: () => `/calendar/events/${app.eventId}`, off: ["Save event"] },
@@ -170,7 +172,7 @@ export const OTHER_PAGES: PageCase[] = [
 const AT_A_LIMIT = /^(Smaller|Bigger) text$/;
 
 /** Each file that calls this runs at the same time as the others, on a phone of its own. */
-export const noButtonLosesTheFocus = (pages: PageCase[]) => it.each(pages)("no button that is off while it is busy loses the focus: $what", async ({ path, before, opens, within = "body", off }) => {
+export const noButtonLosesTheFocus = (pages: PageCase[]) => it.each(pages)("no button that is off while it is busy loses the focus: $what", async ({ path, before, opens, within = "body", off, makesWay = [] }) => {
   // The page asks before it is left with something typed.
   page.on("dialog", (dialog) => void dialog.accept());
   await before?.();
@@ -195,11 +197,12 @@ export const noButtonLosesTheFocus = (pages: PageCase[]) => it.each(pages)("no b
       await show(saved);
       await expect.poll(() => buttonsIn(page, within), { timeout: 5_000 }).toEqual(names);
     }
-    const { off: wasOff, after } = await pressNth(page, within, nth);
+    const { off: wasOff, after } = await pressNth(page, within, nth, makesWay.includes(name));
     const atALimit = after === "still off" && AT_A_LIMIT.test(name);
     if (wasOff && !atALimit) wentOff.push(name);
     if ((after === "lost" || after === "still off") && !atALimit) lost.push(`${name}: ${after}`);
   }
   expect(lost).toEqual([]);
   expect(wentOff).toEqual(off);
+  for (const gone of makesWay) expect(names).toContain(gone);
 });
