@@ -1,6 +1,6 @@
 import type { HTTPRequest } from "puppeteer-core";
 import { expect, it } from "vitest";
-import { button, PHOTO_BUTTON, pickPhoto, takeTime } from "./chrome";
+import { button, gone, PHOTO_BUTTON, pickPhoto, takeTime } from "./chrome";
 import { app, hasFocus, open, type Path, page, press, usePhone } from "./coveredPhone";
 import { asOwner, changed, fromMenu, gig, GIGS_AND_SONGS, loggedOut, noButtonLosesTheFocus, noSignalFor, openStage, OTHER_PAGES, song } from "./focusPages";
 import { insteadLeftOut, pagesLeftOut } from "./pagesWith";
@@ -55,7 +55,7 @@ it.each<{ what: string; path: Path; before?: () => Promise<void>; sends: () => P
   await open(path);
   await sends();
   await page.waitForSelector(SAYS_WHY);
-  await page.waitForFunction(() => !document.querySelector(".file-btn.disabled"));
+  await gone(page, ".file-btn.disabled");
   expect(await hasFocus(focus)).toBe(true);
 });
 

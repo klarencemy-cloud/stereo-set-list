@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it, onTestFinished } from "vitest";
 import { findBadButtons } from "./buttons";
-import { button, logIn, newPhone, openChrome, openStageTools, settled } from "./chrome";
+import { button, gone, logIn, newPhone, openChrome, openStageTools, settled } from "./chrome";
 import { startApp } from "./server";
 
 // What stage does only in a real browser: how a song is cut into slides goes by measured letters, and what the mouse is
@@ -223,7 +223,7 @@ it.each([3, 387])("on a phone, a tap at %i px across, beside the open Colours, c
   await openColours();
   const { top } = await page.$eval(".stage-colours", (panel) => panel.getBoundingClientRect().toJSON());
   await page.touchscreen.tap(x, top + 20);
-  await page.waitForFunction(() => !document.querySelector(".stage-colours"));
+  await gone(page, ".stage-colours");
   await settled(page);
   expect(await count()).toBe(before);
   await page.touchscreen.tap(x, 300);

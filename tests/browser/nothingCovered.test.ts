@@ -82,7 +82,7 @@ describe("opening a sheet", () => {
     await settled(page);
     expect(await slides()).toBe("1");
     await press(button("Close"));
-    await page.waitForFunction(() => !document.querySelector(".bottom-sheet"));
+    await gone(page, ".bottom-sheet");
     await settled(page);
     await openRehearsal(page);
     await press(button("Delete"));

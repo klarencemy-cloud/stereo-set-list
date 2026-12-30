@@ -21,6 +21,7 @@ import SongsPage from "../../src/app/pages/SongsPage";
 import TracksPage from "../../src/app/pages/TracksPage";
 import { clearLists } from "../../src/app/listCache";
 import { clearSongCache } from "../../src/app/songCache";
+import { LOADING_LINE } from "../shared/loadingLine";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -93,6 +94,11 @@ describe("Skeleton", () => {
     expect(skeleton()).toBeNull();
     await wait(1);
     expect(skeleton()).toHaveTextContent("shapes");
+  });
+
+  it("has its status line from the start, before the 0.2 seconds, where the button walk in Chrome looks for it", () => {
+    render(<Skeleton><i>shapes</i></Skeleton>);
+    expect(document.querySelector(LOADING_LINE)).not.toBeNull();
   });
 
   it("is hidden from screen readers, which hear that the page is loading instead", async () => {
