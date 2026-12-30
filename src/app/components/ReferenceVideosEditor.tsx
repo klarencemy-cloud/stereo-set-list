@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { api } from "../api";
+import { focusIfLost } from "../keepFocus";
 import { LIMITS, MAX_REFERENCE_VIDEOS, type ReferenceVideo } from "../../shared/types";
 import { youtubeVideoFrom } from "../../shared/youtube";
 import { dragAnnouncements } from "./dragAnnouncements";
 import FieldError from "./FieldError";
 import { TrashIcon } from "./Icons";
 import SortableRow from "./SortableRow";
-import { useFocusOnceGone } from "./useFocusOnceGone";
 
 const LINK_HELP = "Paste one video's link from YouTube (Share, then Copy link), not a playlist or channel.";
 const BLOCKED = "This video can't play inside the page; it will open on YouTube instead.";
@@ -44,10 +44,28 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
   const current = useRef(videos);
   current.current = videos;
 
+  const removeButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const lastTitle = useRef<HTMLInputElement>(null);
+  const linkBox = useRef<HTMLInputElement>(null);
+  // Where the keyboard goes on once what it was on is gone. Set by each change made here that can do that: the list
+  // also changes when the form is loaded again.
+  const goesOn = useRef<(() => HTMLElement | null) | null>(null);
+  useEffect(() => {
+    const next = goesOn.current;
+    goesOn.current = null;
+    if (next) focusIfLost(next());
+  }, [videos]);
+
+  function remove(i: number) {
+    // The next one's Remove, the one before's, or the link box.
+    goesOn.current = () => removeButtons.current[Math.min(i, videos.length - 2)] ?? linkBox.current;
+    onVideosChange(videos.filter((_, at) => at !== i));
+  }
+
   // What is wrong with a link is said under its box, which can stand at the end of what is in sight.
   const linkPart = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (problem && linkPart.current?.contains(document.activeElement)) linkPart.current.scrollIntoView?.({ block: "nearest" });
+    if (problem && linkBox.current === document.activeElement) linkPart.current?.scrollIntoView?.({ block: "nearest" });
   }, [problem, draft]);
 
   const sensors = useSensors(
@@ -82,6 +100,8 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
     if (current.current.some((v) => v.videoId === link.videoId)) return setProblem("That video has already been added.");
     const warning = found.status === "blocked" ? BLOCKED : found.status === "missing" ? MISSING : "";
     if (warning) setWarnings((w) => new Map(w).set(link.videoId, warning));
+    // The last video there is room for takes the link box away.
+    goesOn.current = () => (linkBox.current ? null : lastTitle.current);
     onVideosChange([...current.current, { ...link, title: found.status === "ok" ? found.title : "" }]);
     onDraftChange("");
   }
@@ -94,14 +114,6 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
   }
 
   const full = videos.length >= MAX_REFERENCE_VIDEOS;
-  const last = videos.length - 1;
-  // Where the keyboard goes on once its Remove went with the video: the next one's, the one before's, or the link box.
-  const [removed, setRemoved] = useState(0);
-  const afterRemove = useRef<HTMLButtonElement & HTMLInputElement>(null);
-  useFocusOnceGone(videos.length, afterRemove);
-  // The last video there is room for takes the link box away.
-  const lastTitle = useRef<HTMLInputElement>(null);
-  useFocusOnceGone(!full, lastTitle);
 
   return (
     <fieldset className="field reference-videos-editor">
@@ -119,7 +131,7 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
                 <SortableRow key={v.videoId} id={v.videoId} dragLabel={`Drag video ${i + 1}`} disabled={false} className="video-row">
                   <span className="grow">
                     <input
-                      ref={i === last ? lastTitle : undefined}
+                      ref={i === videos.length - 1 ? lastTitle : undefined}
                       className="input"
                       aria-label={`Video title ${i + 1}`}
                       value={v.title}
@@ -133,13 +145,10 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
                   </span>
                   <button
                     type="button"
-                    ref={i === Math.min(removed, last) ? afterRemove : undefined}
+                    ref={(el) => void (removeButtons.current[i] = el)}
                     className="icon-btn remove-btn"
                     aria-label={`Remove video ${i + 1}`}
-                    onClick={() => {
-                      setRemoved(i);
-                      onVideosChange(videos.filter((x) => x !== v));
-                    }}
+                    onClick={() => remove(i)}
                   >
                     <TrashIcon />
                   </button>
@@ -156,7 +165,7 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
           <label className="field">
             YouTube link
             <input
-              ref={videos.length === 0 ? afterRemove : undefined}
+              ref={linkBox}
               className="input"
               type="url"
               value={draft}
