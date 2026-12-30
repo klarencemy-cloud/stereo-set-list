@@ -1546,8 +1546,10 @@ body.stage { padding-bottom: 0; }
 
 /* Gig page: the gig on the band's blue, how things went, then the setlist with what can be done beside it, or in More. */
 .gig-page :is(h1, h2, .playlist-panel):focus { outline: none; }
+main.gig-page { padding-top: 8px; }
 .gig-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; overflow: hidden; padding: 14px; border-radius: var(--radius-card); }
-.gig-head > .gig-cover { --letter-size: 40px; border: 0; border-radius: var(--radius-medium); }
+.gig-head > .gig-cover { --letter-size: 40px; border: 0; border-radius: var(--radius-medium); background: var(--on-blue); }
+.gig-head .hq-tile { background: none; }
 .gig-head h1 { margin: 0; font-size: 26px; overflow-wrap: anywhere; }
 .gig-when { margin-top: 6px; font-size: var(--size-control); line-height: 1.5; }
 .gig-when p { margin: 0; }
@@ -1575,7 +1577,7 @@ body.stage { padding-bottom: 0; }
 .setlist-num { width: 24px; flex: none; color: var(--muted); font-size: var(--size-note); text-align: right; }
 .setlist-title { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .setlist-row { min-height: 58px; gap: 10px; padding: 8px 14px 8px 16px; }
-.setlist-row .setlist-num { width: 22px; font-size: inherit; font-variant-numeric: tabular-nums; text-align: left; }
+.setlist-row .setlist-num { width: auto; min-width: 22px; font-size: inherit; font-variant-numeric: tabular-nums; text-align: left; }
 .setlist-text { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
 /* As wide as its longest word, up to the whole line: what stands beside it goes under it before a word is broken. */
 .setlist-text > .setlist-title { flex: 1 1 0; min-width: auto; max-width: 100%; overflow-wrap: break-word; }
@@ -1619,12 +1621,14 @@ body.stage { padding-bottom: 0; }
 
 @media (min-width: 900px) {
   .gig-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-content: start; align-items: start; column-gap: 18px; }
+  main.gig-page { padding-top: 14px; }
   .gig-page > *, .gig-skeleton > .gig-head { grid-column: 1 / -1; }
   .gig-page .more-btn, .gig-page .menu-backdrop, .gig-page .menu-cancel { display: none; }
   .gig-head { --photo: min(320px, 28vw); --ring: 136px; grid-template: 1fr auto / minmax(0, 1fr) auto; gap: 0 30px; min-height: 212px; padding: 0 34px 0 calc(var(--photo) + 30px); }
   /* As high as the words and the buttons make the card, which its own height has no say in. */
   .gig-head > .gig-cover { --letter-size: 72px; position: absolute; left: 0; border-radius: 0; }
   .gig-head > .gig-cover, .gig-head .hq-tile { min-height: 100%; max-height: 100%; }
+  .skeleton .gig-head > .gig-cover { min-width: var(--photo); }
   .gig-head-text { align-self: end; padding-top: 22px; }
   .gig-head:not(:has(> .gig-primary)) > .gig-head-text { grid-row: 1 / 3; align-self: center; padding-bottom: 22px; }
   .gig-head h1 { font-size: clamp(32px, 3.5vw, 44px); }
@@ -1641,7 +1645,7 @@ body.stage { padding-bottom: 0; }
   .setlist-break:not(.list-row) { padding: 9px 24px 9px 60px; }
   /* The notes under each other, beside the titles. */
   .setlist-text:has(> .setlist-note) > .setlist-title { flex: 0 1 46%; }
-  .setlist-text > .setlist-note { flex: 1 1 6em; font-size: var(--size-control); }
+  .setlist-text > .setlist-note { flex: 1 1 11em; font-size: var(--size-control); }
   .setlist-text > .badge { order: 1; margin-left: auto; }
   .gig-page .gig-actions, .gig-skeleton > .gig-actions {
     position: static;
@@ -2336,6 +2340,7 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 .skeleton .words { display: inline-block; height: .9em; vertical-align: -.1em; }
 /* Words that are known, and can take more than one line. */
 .skeleton .known-words { display: inline; color: transparent; white-space: normal; }
+.skeleton .gig-facts > span { border-radius: var(--radius-small); background: var(--on-blue); color: transparent; }
 /* As wide as the icon in it, which is drawn narrower. */
 .bone-icon { flex: none; display: flex; justify-content: center; width: 20px; }
 .skeleton .form-tabs { justify-items: center; align-items: center; box-sizing: content-box; }

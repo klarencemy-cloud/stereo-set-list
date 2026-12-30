@@ -109,8 +109,8 @@ const FROM_SONGS = { path: "/songs", link: ".song-row", waitsFor: "song" } as co
 const FROM_CALENDAR = { path: "/calendar", link: ".cal-buttons a", waitsFor: "events", first: () => openRehearsal(page) } as const;
 
 const GIGS_PARTS = ["h1", "h2", ".next-gig", ".next-gig .gig-cover", ".next-gig .ring", ".next-gig-text", ".next-gig-actions", ".list-row"];
-const GIG_PARTS = [".back-link", ".gig-head", "h1", ".gig-cover", ".gig-primary", ".setlist-head", ".setlist-head > *"];
-const ACTIONS = { "a computer": [".action-group", ".action-group > h2"] };
+const GIG_PARTS = [".back-link", ".gig-head", "h1", ".gig-cover", ".gig-primary", ".gig-setlist", ".setlist-head", ".setlist-head > *"];
+const ACTIONS = { "a computer": [".gig-head > .ring", ".action-group", ".action-group > h2"] };
 const SONG_PARTS = [".back-link", "h1", ".song-info", ".song-info > *", ".tool-row", ".tool-row > *", ".transpose-note"];
 const WORDS = ".sheet-line:nth-child(-n + 7)";
 const BAR_PARTS = [".song-bar", ".song-bar > *", ".bar-middle > *"];
@@ -138,6 +138,7 @@ const full = (gig: Gig): Gig => ({
   location: "A Made Up Hall",
   setlist: [...gig.setlist!.map((item) => ({ ...item, note: "Made up note" })), { type: "break", id: "b1", label: "Made up break" }],
 });
+const LONG_WORDS = "Made up words that take more than one line on a phone and in the big letters of a computer";
 const empty = (gig: Gig): Gig => ({ ...gig, setlist: [] });
 const ofTheGig = (change: (gig: Gig) => Gig): Answers => ({ gig: change, gigs: (all) => all.map((gig) => (gig.id === app.gigId ? change(gig) : gig)) });
 const ofTheSong = (change: Partial<SongSummary>): Answers => ({ song: (song) => ({ ...song, ...change }), songs: (all) => all.map((song) => ({ ...song, ...change })) });
@@ -161,7 +162,21 @@ const PAGES: Case[] = [
     parts: [...GIGS_PARTS, ".show-past"],
     known: [{ jump: /: \d+ shapes, then \d+$|^h2 1: /, why: "whether a gig is to come isn't known, and the first heading is Next up only then" }],
   },
-  { what: "a gig", path: aGig, parts: [...GIG_PARTS, ".setlist-row"], only: ACTIONS, known: [howMany(".setlist-row", "songs")] },
+  {
+    what: "a gig",
+    path: aGig,
+    parts: [...GIG_PARTS, ".setlist-row"],
+    only: ACTIONS,
+    known: [howMany(".setlist-row", "songs"), { jump: /^\.gig-setlist 1: height/, why: "how many songs there are isn't known" }],
+  },
+  {
+    what: "a gig with a long name, place and note, opened from Gigs,",
+    path: aGig,
+    from: FROM_GIGS,
+    answers: ofTheGig((gig) => ({ ...full(gig), name: LONG_WORDS, location: LONG_WORDS, setlist: gig.setlist!.map((item) => ({ ...item, note: LONG_WORDS })) })),
+    parts: [...GIG_PARTS, ".gig-facts", ".setlist-row"],
+    only: ACTIONS,
+  },
   { what: "a gig opened from Gigs", path: aGig, from: FROM_GIGS, parts: [...GIG_PARTS, ".setlist-row"], only: ACTIONS },
   {
     what: "a gig with everything, opened from Gigs,",
