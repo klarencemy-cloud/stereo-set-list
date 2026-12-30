@@ -1061,10 +1061,22 @@ describe("versions (lost-update protection)", () => {
     const made = { id: crypto.randomUUID(), name: "Mine", date: "2026-01-01", cover };
     await setup.createGig(made);
     const kv = interleave(base, `gigs/${made.id}`, () => setup.updateGig(made.id, { name: "Theirs" }));
-    const second = await makeRepo(kv).createGig({ ...made, cover: "", again: true });
+    const second = await makeRepo(kv).createGig({ ...made, cover: "", attempt: 2 });
     expect(second.id).not.toBe(made.id);
     expect((await setup.listGigs()).map((g) => g.name).sort()).toEqual(["Mine", "Theirs"]);
     expect(await setup.getCover(cover)).not.toBeNull();
+  });
+
+  it("a song deleted from the setlist of a form's gig is a change too: the form's next try leaves that gig as it is", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song());
+    const made = { id: crypto.randomUUID(), name: "Mine", date: "2026-01-01" };
+    await repo.createGig({ ...made, setlist: [{ type: "song", songId: s.id }, { type: "break", id: "b", label: "Break" }] });
+    await repo.deleteSong(s.id);
+    const first = await repo.getGig(made.id);
+    const second = await repo.createGig({ ...made, attempt: 2 });
+    expect(second.id).not.toBe(made.id);
+    expect(await repo.getGig(made.id)).toEqual(first);
   });
 
   it("deleting a song from setlists doesn't undo a setlist edit made at the same moment", async () => {

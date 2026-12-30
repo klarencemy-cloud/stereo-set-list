@@ -47,8 +47,8 @@ export default function GigsPage() {
   const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
   const sending = useSend();
   const problemId = useId();
-  /** The id of the gig that this opening of the form makes, with however many tries, and whether one was sent. */
-  const tries = useRef({ id: "", sent: false });
+  /** The id of the gig that this opening of the form makes, with however many tries, and how many were sent. */
+  const tries = useRef({ id: "", sent: 0 });
   // The optional playlist: null until "Import Playlist" is opened.
   const [allSongs, setAllSongs] = useState<SongSummary[] | null>(null);
   const [showPlaylist, setShowPlaylist] = useState(false);
@@ -100,7 +100,7 @@ export default function GigsPage() {
   }
 
   function openForm() {
-    tries.current = { id: randomId(), sent: false };
+    tries.current = { id: randomId(), sent: 0 };
     // What was entered before Cancel is still there, without what was said about it.
     sending.refuse("");
     picking.refuse("");
@@ -130,8 +130,7 @@ export default function GigsPage() {
         // Uploaded on every try: the server throws away the photo of a save that failed.
         if (photo) input.cover = await api.uploadCover(photo.blob);
         if (showPlaylist && playlistCover) input.spotifyCover = playlistCover;
-        if (tries.current.sent) input.again = true;
-        tries.current.sent = true;
+        input.attempt = ++tries.current.sent;
         const gig = await api.createGig(input);
         if (here.current) navigate(`/gigs/${gig.id}`);
         return "leaving";

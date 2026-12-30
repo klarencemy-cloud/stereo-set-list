@@ -281,9 +281,15 @@ function formId(id: unknown = crypto.randomUUID()): string {
   return id;
 }
 
-/** The id of the song that an import makes of a track: the same in every try of one form. */
-function importedSongId(form: string, trackKey: string): string {
-  const hash = createHash("sha256").update(`${form} ${trackKey}`).digest("hex");
+/** Which of a form's tries this is; the first, when it doesn't say. */
+function checkAttempt(attempt: unknown = 1): number {
+  if (!Number.isInteger(attempt) || (attempt as number) < 1) throw new ValidationError("attempt must be a whole number from 1");
+  return attempt as number;
+}
+
+/** The id of one of the things a form makes, the song of a track for one: the same in every try of that form. */
+function idFrom(form: string, what: string): string {
+  const hash = createHash("sha256").update(`${form} ${what}`).digest("hex");
   return hash.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5");
 }
 
@@ -350,8 +356,11 @@ type StoredGig = {
   cover?: string;
   /** Missing on gigs saved before versions existed. */
   updatedAt?: string;
-  /** The `updatedAt` that the New gig form gave it: nobody has changed the gig for as long as the two are the same. */
-  madeAt?: string;
+  /**
+   * The try of the New gig form that wrote it, and the `updatedAt` it got then: nobody has changed the gig for as long
+   * as that one is still the same. Every later save keeps both.
+   */
+  made?: { attempt: number; at: string };
 };
 
 function toGig(stored: StoredGig): Gig {
@@ -417,9 +426,13 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
   async function dropOtherCovers(ids: (string | undefined)[], kept: string | undefined) {
     for (const id of new Set(ids)) if (id !== kept) await dropCover(id);
   }
-  /** After a gig save that failed: removes its photos, but not the one the gig already has (a save that sent it unchanged). */
-  async function dropCoversOfFailed(gigId: string, added: string | undefined, fromPlaylist: string | undefined) {
-    await dropOtherCovers([added, fromPlaylist], (await readJson<StoredGig>(kv, `gigs/${gigId}`))?.cover);
+  /**
+   * Removes those of the photos that no gig has: a save that failed can still have been stored, or have sent the photo
+   * its gig already had. Removes none when the gigs can't be read (the tidy-up gets them later).
+   */
+  async function dropUnusedCovers(...ids: (string | undefined)[]) {
+    const gigs = ids.some(Boolean) ? await readAll<StoredGig>(kv, "gigs/").catch(() => null) : null;
+    if (gigs) for (const id of ids) if (!gigs.some((g) => g.cover === id)) await dropCover(id);
   }
   /** The playlist cover copied from Spotify; undefined when it can't be: the gig then saves without one. */
   async function copyPlaylistCover(url: string, fetchFn: typeof fetch): Promise<string | undefined> {
@@ -527,24 +540,24 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
   }
 
   /**
-   * Stores a new gig, and resolves the gig its form ends up with and the photo that one had before. Where an earlier
-   * try of the form made a gig, a later one (`again`) writes over it, unless somebody has changed it since: then
-   * that one stays and this is a second gig. A first try that arrives after a later one changes nothing.
+   * Stores a new gig, and resolves the gig its form ends up with and the photo that one had before. Every try of a form
+   * goes past the same ids. A gig that the same or a later try wrote is the answer, as it is now. One that an earlier
+   * try wrote is written over, unless somebody has changed it since: then it stays, and the next id is looked at.
    */
-  async function storeNewGig(gig: StoredGig, again: boolean): Promise<{ stored: StoredGig; before?: string }> {
-    const made = (id: string, updatedAt: string): StoredGig => ({ ...gig, id, updatedAt, madeAt: updatedAt });
-    const fresh = made(gig.id, nextStamp());
-    if (await kv.setTextIfNew(`gigs/${gig.id}`, JSON.stringify(fresh))) return { stored: fresh };
-    let before = null as StoredGig | null;
-    const stored = await modify<StoredGig>(kv, `gigs/${gig.id}`, (cur) => {
-      const unchanged = cur.madeAt !== undefined && cur.madeAt === cur.updatedAt;
-      before = again && unchanged ? cur : null;
-      return before && made(gig.id, nextStamp(cur.updatedAt));
-    });
-    if (stored && (before || !again)) return { stored, before: before?.cover };
-    const second = made(crypto.randomUUID(), nextStamp());
-    await writeJson(kv, `gigs/${second.id}`, second);
-    return { stored: second };
+  async function storeNewGig(gig: Omit<StoredGig, "id">, form: string, attempt: number): Promise<{ stored: StoredGig; before?: string }> {
+    for (let place = 1; ; place++) {
+      const id = place === 1 ? form : idFrom(form, `gig ${place}`);
+      const made = (at: string): StoredGig => ({ ...gig, id, updatedAt: at, made: { attempt, at } });
+      const fresh = made(nextStamp());
+      if (await kv.setTextIfNew(`gigs/${id}`, JSON.stringify(fresh))) return { stored: fresh };
+      let before: string | undefined;
+      const stored = await modify<StoredGig>(kv, `gigs/${id}`, (cur) => {
+        const writeOver = cur.made && cur.made.attempt < attempt && cur.made.at === cur.updatedAt;
+        before = writeOver ? cur.cover : undefined;
+        return writeOver ? made(nextStamp(cur.updatedAt)) : null;
+      });
+      if (stored?.made && stored.made.attempt >= attempt) return { stored, before };
+    }
   }
 
   return {
@@ -579,7 +592,7 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
         const key = songMatchKey(t.title, t.artist);
         const found = byKey.get(key);
         if (found) return t.spotifyTrackId && !found.spotifyTrackId ? fillSpotifyTrack(found, t.spotifyTrackId) : found;
-        const song = blankSong({ id: importedSongId(importId, key), title: t.title, artist: t.artist, spotifyTrackId: t.spotifyTrackId });
+        const song = blankSong({ id: idFrom(importId, key), title: t.title, artist: t.artist, spotifyTrackId: t.spotifyTrackId });
         if (await kv.setTextIfNew(`songs/${song.id}`, JSON.stringify(song))) return song;
         // Another try made it since the songs were read. Under a new name it is no longer this track's.
         const made = await getSong(song.id);
@@ -642,8 +655,7 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
       const id = checkCover(asked);
       await assertCoverExists(id);
       await save(id);
-      const gigs = before ? await readAll<StoredGig>(kv, "gigs/").catch(() => null) : null;
-      if (gigs && !gigs.some((g) => g.cover === before)) await dropCover(before);
+      await dropUnusedCovers(before);
     },
     /**
      * `spotifyCover` is copied from Spotify (with `fetchFn`) only when no photo was added. A photo the gig doesn't
@@ -652,17 +664,17 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
      * A form can send its gig more than once, when the answer to a try that did work got lost: see storeNewGig.
      */
     async createGig(input: NewGigInput, fetchFn: typeof fetch = fetch): Promise<Gig> {
-      const id = formId((input as NewGigInput | null)?.id);
       const added = addedCover(input);
       let fromPlaylist: string | undefined;
       let made: Awaited<ReturnType<typeof storeNewGig>>;
       try {
         const clean = cleanGig(input, false);
+        const form = formId(input.id);
+        const attempt = checkAttempt(input.attempt);
         const url = checkSpotifyCover(input);
         await assertCoverExists(clean.cover);
         if (url && !coverAfter(clean, "")) fromPlaylist = await copyPlaylistCover(url, fetchFn);
         const gig = {
-          id,
           name: clean.name!,
           date: clean.date!,
           start: clean.start ?? "",
@@ -670,9 +682,9 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
           setlist: clean.setlist!,
           cover: coverAfter(clean, "", fromPlaylist),
         };
-        made = await storeNewGig(gig, input.again === true);
+        made = await storeNewGig(gig, form, attempt);
       } catch (e) {
-        await dropCoversOfFailed(id, added, fromPlaylist);
+        await dropUnusedCovers(added, fromPlaylist);
         throw e;
       }
       await dropOtherCovers([added, fromPlaylist, made.before], made.stored.cover);
@@ -716,10 +728,11 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
             setlist: clean.setlist ?? setlistOf(cur),
             cover: coverAfter(clean, cur.cover, fromPlaylist),
             updatedAt: nextStamp(cur.updatedAt),
+            made: cur.made,
           };
         });
       } catch (e) {
-        await dropCoversOfFailed(id, added, fromPlaylist);
+        await dropUnusedCovers(added, fromPlaylist);
         // Send back the gig the way getGig shows it, so a reload and a conflict can't disagree.
         if (e instanceof ConflictError) throw new ConflictError(e.message, await getGig(id));
         throw e;

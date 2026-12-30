@@ -71,7 +71,7 @@ What's new on Stereo Set, newest first.
 
 ### Fixed
 
-- **Pressing Create gig again no longer makes a second gig** when the first one was saved but its answer didn't reach you, on a bad signal for example. It holds while the form stays open. When a bandmate changed that first gig by then, theirs stays as it is and yours becomes a second one.
+- **Pressing Create gig again no longer makes a second gig** when the first one was saved but its answer didn't reach you, on a bad signal for example. It holds while the form stays open. When a bandmate changed that first gig by then, theirs stays as it is and yours becomes a second one, which further tries don't double.
 - **Songs from a playlist are no longer made twice** when you press Create gig or Add songs again while the first try is still at work.
 - **Moving through a page with the keyboard no longer stops under a bar**, the song bar or Now playing.
 - **Questions come in a sheet of the site itself**, not in the browser's grey box: before leaving with unsaved changes, before throwing away changes to a setlist, before deleting a gig or a song, and before replacing a gig's cover photo or a song's tempo that a bandmate changed meanwhile. The print editor's own question looks the same now. Escape or pressing beside it means no.

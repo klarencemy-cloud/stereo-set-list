@@ -87,6 +87,7 @@ describe("GigsPage playlist import", () => {
     expect(mocked.importSongs).toHaveBeenCalledWith(tracks, mocked.createGig.mock.lastCall![0].id);
     expect(mocked.createGig).toHaveBeenCalledWith({
       id: expect.stringMatching(UUID),
+      attempt: 1,
       name: "Pub",
       date: "2099-12-31",
       start: "",
@@ -151,7 +152,7 @@ describe("GigsPage playlist import", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     await screen.findByText("gig page");
     expect(mocked.importSongs).not.toHaveBeenCalled();
-    expect(mocked.createGig).toHaveBeenCalledWith({ id: expect.stringMatching(UUID), name: "Pub", date: "2099-12-31", start: "", location: "", setlist: [] });
+    expect(mocked.createGig).toHaveBeenCalledWith({ id: expect.stringMatching(UUID), attempt: 1, name: "Pub", date: "2099-12-31", start: "", location: "", setlist: [] });
   });
 
   it("saves the start time and location, and shows them on the gigs that have them", async () => {
@@ -191,24 +192,25 @@ describe("GigsPage playlist import", () => {
     expect(mocked.createGig).toHaveBeenCalledTimes(2);
   });
 
-  it("sends the same id with every try, says from the second one that it is not the first, and starts anew once the form is opened again", async () => {
+  it("sends the same id with every try and the number of the try, and starts anew once the form is opened again", async () => {
     mocked.createGig.mockRejectedValue(new ApiError(500, "Server is down"));
     await openForm();
     const send = async () => {
       fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
       await waitFor(() => expect(screen.getByRole("button", { name: "Create gig" })).toBeEnabled());
-      return mocked.createGig.mock.lastCall![0] as { id: string; again?: boolean };
+      return mocked.createGig.mock.lastCall![0] as { id: string; attempt: number };
     };
     const first = await send();
     expect(first.id).toMatch(UUID);
-    expect(first.again).toBeUndefined();
-    expect(await send()).toEqual({ ...first, again: true });
+    expect(first.attempt).toBe(1);
+    expect(await send()).toEqual({ ...first, attempt: 2 });
+    expect(await send()).toEqual({ ...first, attempt: 3 });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "New gig" }));
     const reopened = await send();
     expect(reopened.id).not.toBe(first.id);
-    expect(reopened.again).toBeUndefined();
-    expect(mocked.createGig).toHaveBeenCalledTimes(3);
+    expect(reopened.attempt).toBe(1);
+    expect(mocked.createGig).toHaveBeenCalledTimes(4);
   });
 
   it("creates nothing while more songs are ticked than a setlist holds, and says how many to untick", async () => {

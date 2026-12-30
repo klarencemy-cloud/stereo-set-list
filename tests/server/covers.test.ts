@@ -174,7 +174,7 @@ describe("gig cover photo: changing it", () => {
       const made = await createGig({ id, cover: first });
       expect(made.gig).toMatchObject({ id, cover: first });
       const { id: second } = await upload(jpeg(2));
-      const { res, gig } = await createGig({ id, again: true, cover: second, name: "Club", start: "20:00" });
+      const { res, gig } = await createGig({ id, attempt: 2, cover: second, name: "Club", start: "20:00" });
       expect(res.status).toBe(201);
       expect(gig).toMatchObject({ id, cover: second, name: "Club", start: "20:00" });
       expect(gig.updatedAt > made.gig.updatedAt).toBe(true);
@@ -182,7 +182,7 @@ describe("gig cover photo: changing it", () => {
       expect(await coverBytes(first)).toBeNull();
       expect(await coverBytes(second)).toEqual(jpeg(2));
       // And a third time, now without a photo.
-      expect((await createGig({ id, again: true })).gig).toMatchObject({ id, cover: "" });
+      expect((await createGig({ id, attempt: 3 })).gig).toMatchObject({ id, cover: "" });
       expect(await listed(site)).toHaveLength(1);
       expect(await coverBytes(second)).toBeNull();
       // Another form makes another gig.
@@ -190,15 +190,21 @@ describe("gig cover photo: changing it", () => {
       expect(await listed(site)).toHaveLength(2);
     });
 
-    it("makes a second gig when a bandmate has changed the first: theirs stays as it is, with its photo", async () => {
-      const site = setup();
-      const { gigs, upload, createGig, coverBytes } = site;
+    /** A bandmate changes the gig that the form's first try made. */
+    async function changedByBandmate({ gigs, upload, createGig }: ReturnType<typeof setup>) {
       const { gig: made } = await createGig({ id, cover: (await upload(jpeg(1))).id });
       const { id: theirs } = await upload(jpeg(2));
       const change = { name: "Moved", location: "Barn", cover: theirs, baseVersion: made.updatedAt };
       const changed = await (await gigs(jsonReq("PUT", `/api/gigs/${id}`, change))).json();
+      return { theirs, changed };
+    }
+
+    it("makes a second gig when a bandmate has changed the first: theirs stays as it is, with its photo", async () => {
+      const site = setup();
+      const { upload, createGig, coverBytes } = site;
+      const { theirs, changed } = await changedByBandmate(site);
       const { id: mine } = await upload(jpeg(3));
-      const { res, gig } = await createGig({ id, again: true, cover: mine });
+      const { res, gig } = await createGig({ id, attempt: 2, cover: mine });
       expect(res.status).toBe(201);
       expect(gig).toMatchObject({ name: "Pub", location: "", cover: mine });
       expect(gig.id).not.toBe(id);
@@ -209,18 +215,73 @@ describe("gig cover photo: changing it", () => {
       expect(await coverBytes(mine)).toEqual(jpeg(3));
     });
 
-    it("keeps what the second try made when the first one lands after it", async () => {
+    it("writes over that second gig with every further try, also when the answer to one got lost", async () => {
       const site = setup();
       const { upload, createGig, coverBytes } = site;
-      const { id: first } = await upload(jpeg(1));
-      const { id: second } = await upload(jpeg(2));
-      const { gig } = await createGig({ id, again: true, name: "Club", cover: second });
-      const { res, gig: answer } = await createGig({ id, cover: first });
+      const { theirs, changed } = await changedByBandmate(site);
+      const { id: second } = await upload(jpeg(3));
+      const { gig: lost } = await createGig({ id, attempt: 2, cover: second });
+      const { id: third } = await upload(jpeg(4));
+      const { gig } = await createGig({ id, attempt: 3, name: "Club", cover: third });
+      expect(gig).toMatchObject({ id: lost.id, name: "Club", cover: third });
+      const all = await listed(site);
+      expect(all).toHaveLength(2);
+      expect(all).toEqual(expect.arrayContaining([changed, gig]));
+      expect(await coverBytes(theirs)).toEqual(jpeg(2));
+      expect(await coverBytes(second)).toBeNull();
+      expect(await coverBytes(third)).toEqual(jpeg(4));
+      // Changed by somebody too: that one stays as well.
+      await site.gigs(jsonReq("PUT", `/api/gigs/${gig.id}`, { name: "Moved too" }));
+      await createGig({ id, attempt: 4 });
+      expect((await listed(site)).map((g: { name: string }) => g.name).sort()).toEqual(["Moved", "Moved too", "Pub"]);
+    });
+
+    it.each([
+      { what: "the first after the second", later: { attempt: 2 }, earlier: {} },
+      { what: "the second after the third", later: { attempt: 3 }, earlier: { attempt: 2 } },
+    ])("keeps what a later try made when an earlier one lands after it: $what", async ({ later, earlier }) => {
+      const site = setup();
+      const { upload, createGig, coverBytes } = site;
+      const { id: old } = await upload(jpeg(1));
+      const { id: newer } = await upload(jpeg(2));
+      const { gig } = await createGig({ id, ...later, name: "Club", cover: newer });
+      const { res, gig: answer } = await createGig({ id, ...earlier, cover: old });
       expect(res.status).toBe(201);
       expect(answer).toEqual(gig);
       expect(await listed(site)).toEqual([gig]);
-      expect(await coverBytes(first)).toBeNull();
-      expect(await coverBytes(second)).toEqual(jpeg(2));
+      expect(await coverBytes(old)).toBeNull();
+      expect(await coverBytes(newer)).toEqual(jpeg(2));
+    });
+
+    it("answers a try that arrives twice with its gig as a bandmate changed it since, and makes no other", async () => {
+      const site = setup();
+      const { changed } = await changedByBandmate(site);
+      expect((await site.createGig({ id })).gig).toEqual(changed);
+      expect(await listed(site)).toEqual([changed]);
+    });
+
+    it("keeps the photo of a second gig that was stored, though its storage said it wasn't", async () => {
+      const site = setup();
+      await changedByBandmate(site);
+      const { id: cover } = await site.upload(jpeg(3));
+      const cutOff = {
+        ...site.kv,
+        setTextIfNew: async (k: string, v: string) => {
+          if (await site.kv.setTextIfNew(k, v)) throw new Error("cut off");
+          return false;
+        },
+      };
+      await expect(makeRepo(cutOff).createGig({ id, attempt: 2, name: "Pub", date: "2026-12-01", cover })).rejects.toThrow("cut off");
+      expect(await listed(site)).toEqual(expect.arrayContaining([expect.objectContaining({ name: "Pub", cover })]));
+      expect(await site.coverBytes(cover)).toEqual(jpeg(3));
+    });
+
+    it.each([{ id: "../songs/x" }, { id, attempt: 0 }, { id, attempt: 1.5 }, { id, attempt: "2" }])("refuses %o, and keeps no photo of it", async (wrong) => {
+      const site = setup();
+      const { id: cover } = await site.upload();
+      expect((await site.createGig({ ...wrong, cover })).res.status).toBe(400);
+      expect(await listed(site)).toEqual([]);
+      expect(await site.coverBytes(cover)).toBeNull();
     });
   });
 
@@ -304,6 +365,18 @@ describe("gig cover photo: nothing left behind", () => {
     const cover = await repo.saveCover(jpeg(1).buffer);
     await expect(repo.createGig({ name: "Pub", date: "2026-12-01", cover })).rejects.toThrow("cut off");
     expect(await repo.listGigs()).toMatchObject([{ cover }]);
+    expect(await repo.getCover(cover)).not.toBeNull();
+  });
+
+  it("a failed save says why it failed, also when it can't be seen whether its photo is in use: that one stays", async () => {
+    const kv = memoryKV();
+    const repo = makeRepo(kv);
+    const gig = await repo.createGig({ name: "Pub", date: "2026-12-01" });
+    const cover = await repo.saveCover(jpeg(1).buffer);
+    const down = async () => Promise.reject(new Error("read failed"));
+    const unreadable = makeRepo({ ...kv, getText: down, getAllText: down });
+    await expect(unreadable.createGig({ name: "", date: "2026-12-01", cover })).rejects.toThrow("name is required");
+    await expect(unreadable.updateGig(gig.id, { name: "", cover })).rejects.toThrow("name is required");
     expect(await repo.getCover(cover)).not.toBeNull();
   });
 

@@ -80,8 +80,8 @@ export interface GigInput {
 export interface NewGigInput extends GigInput {
   /** A UUID that a form keeps for all its tries, so that sending it again makes no second gig. */
   id?: string;
-  /** Sent before with this `id`: that try can have made the gig already. */
-  again?: boolean;
+  /** Which of those tries this is, counted from 1: an earlier one can have made the gig already. */
+  attempt?: number;
 }
 
 /** Largest gig cover photo the server keeps, after the phone has shrunk it. */
