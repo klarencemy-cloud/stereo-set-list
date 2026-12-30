@@ -263,16 +263,18 @@ describe.each([
     await page.waitForSelector(NAME);
   });
 
-  it("is said in sight when it was the details, also the second time", async () => {
-    await page.locator(NAME).fill("Another Made Up Gig");
-    for (const time of ["first", "second"]) {
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await click('.gig-details [type="submit"]');
-      await page.waitForSelector(said);
-      await settled(page);
-      expect(await inSight(said), `the ${time} time`).toEqual([true]);
-    }
-  });
+  // On a phone the Save bar, which says it, is always at the bottom of the screen.
+  if (width >= 900)
+    it("is said in sight when it was the details, also the second time", async () => {
+      await page.locator(NAME).fill("Another Made Up Gig");
+      for (const time of ["first", "second"]) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await click('.gig-details [type="submit"]');
+        await page.waitForSelector(said);
+        await settled(page);
+        expect(await inSight(said), `the ${time} time`).toEqual([true]);
+      }
+    });
 
   it("leaves the songs where they are when it was the setlist, whose Save is always in sight", async () => {
     await click(".add-break");

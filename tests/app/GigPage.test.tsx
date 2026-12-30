@@ -2221,6 +2221,18 @@ describe("GigPage: what went right or wrong", () => {
     }
   });
 
+  it("doesn't move the page when the setlist doesn't save while the details are edited too", async () => {
+    mocked.updateGig.mockRejectedValue(new ApiError(500, "The server is down."));
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove Alpha" }));
+    scrolled.mockClear();
+    saveSetlist();
+    await screen.findByText("The server is down.");
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
   /** What the page says above the setlist while the gig is being deleted. */
   const deletingSaid = () => [...document.querySelectorAll('.gig-notes [role="status"]')].map((said) => said.textContent).join("");
 
