@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Gig, SongSummary } from "../../src/shared/types";
-import { answers, button, setScreen, settled, wordLines } from "./chrome";
+import { answers, button, gone, holdAddress, setScreen, settled, wordLines } from "./chrome";
 import { hasFocus, inSight, open, page, press, sideways, usePhone } from "./coveredPhone";
-import { changed, fromMenu, gig, noSignalFor } from "./focusPages";
+import { changed, fromMenu, gig, noSignalFor, pasteSongs } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
 
 usePhone();
@@ -199,6 +199,30 @@ describe.each([
     await press(`${PANEL} ${button("Cancel")}`);
     await goesTo(".gig-setlist h2");
   });
+});
+
+it.each([
+  { width: 390, height: 500 },
+  { width: 844, height: 390 },
+])("an import that is done leaves the page and the focus where someone is typing, at $width x $height px", async ({ width, height }) => {
+  const NAME = ".gig-details input";
+  await setScreen(page, width, height);
+  await answers(page, "/songs/batch", JSON.stringify([{ id: "new", title: "A Made Up Song", artist: "Nobody", content: "" }]));
+  const come = await holdAddress(page, "/songs/batch");
+  await openLong(12);
+  await pasteSongs();
+  await fromMenu("Edit details");
+  await press(button("Add 1 song"));
+  await page.locator(NAME).fill("Another Made Up Gig");
+  await settled(page);
+  expect((await inSight(NAME))[0]).toBe(true);
+  const top = () => page.$eval(NAME, (name) => Math.round(name.getBoundingClientRect().top));
+  const before = await top();
+  await come();
+  await gone(page, ".playlist-panel");
+  await settled(page);
+  expect(await top()).toBe(before);
+  expect(await hasFocus(NAME)).toBe(true);
 });
 
 it.each([

@@ -67,7 +67,7 @@ async function typePlaylist() {
   await page.locator(".playlist-panel .input").fill("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M");
 }
 
-async function pasteSongs() {
+export async function pasteSongs() {
   await fromMenu("Import Playlist");
   await press(button("Paste track list"));
   await page.locator(".playlist-panel textarea").fill("A Made Up Song - Nobody");
