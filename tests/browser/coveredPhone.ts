@@ -157,14 +157,16 @@ async function hiddenOnTheWay(backwards: boolean, least: number) {
       if (backwards) await page.keyboard.up("Shift");
     }
     const found = await page.evaluate((backwards) => {
+      const at = document.activeElement!;
       const LINE = 5;
       // A box of many lines can be taller than the room there is: its first lines show. Chrome moves one to type in only
       // until the line being typed on does.
       const TALLEST = 120;
       // The song form's chords are as high as all the room on a phone held sideways, so less of them shows by then.
-      const TALLEST_TYPED = document.activeElement!.matches(".sheet-input") ? 40 : 60;
-      const at = document.activeElement!;
-      const stays = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && el.checkVisibility());
+      const TALLEST_TYPED = innerHeight <= 500 && at.matches(".sheet-input") ? 40 : 60;
+      // From 1200 px the chords stand still beside the rest of the form: a part of the page, not a bar over what is in it.
+      const column = at.closest(".panel-chords");
+      const stays = [...document.querySelectorAll("body *")].filter((el) => el !== column && ["fixed", "sticky"].includes(getComputedStyle(el).position) && el.checkVisibility());
       if (!at.closest("main") || stays.some((bar) => bar.contains(at))) return null;
       const box = at.getBoundingClientRect();
       const { left, right, height } = box;
