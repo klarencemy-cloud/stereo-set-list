@@ -6,6 +6,10 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
+- **Add song and Edit song have their new look.** On a phone, Details, Chords and Links stay in sight at the top while you scroll, and the one you tap opens at its start. One that needs fixing has a warning sign. On a computer the details and links are on the left, and the chords have the rest of the page; from 1200 pixels wide the preview stands beside them, and both are as high as the window has room for. A reference video is removed with a trash can.
+- **The song form keeps your place when you use the keyboard**: after you remove a video, add the fifth, import, reload or try again, it goes on from what comes next.
+- **On a phone held sideways, the song form, the event form and a setlist being changed are as wide as their Cancel and Save.**
+- **When you no longer have access and the blue bar shows, what stays in sight under it stands right against it**, without a gap where the page shone through.
 - **Songs has its new look.** When the four filters don't fit on one line they go onto a second, instead of scrolling sideways. On a computer the page is wider, and each song's title, artist, **No chords yet** and key stand in columns. With no songs yet, **Add song** is in the box that says so.
 - **Stage's controls stand in one blue block at the bottom.** On a phone it has the slide number, Notes, **Stage tools** and Exit. Tap Stage tools for Lyrics/Both/Chords, columns, text size, Colours and Save. On a wide screen they are all in one bar. The slides themselves are the same as before, except while Notes is on: they get the room the block leaves.
 - **The controls no longer hide while you're using them.** They still go after 3 seconds, but not while Stage tools, a panel or Notes is open, while the mouse is on a button, or while you're on one you reached with the Tab key. A tap on the slide number no longer turns the slide: it belongs to the controls now.
