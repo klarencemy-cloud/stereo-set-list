@@ -29,7 +29,7 @@ export const song = () => `/songs/${app.songIds[0]}`;
 export const gig = () => `/gigs/${app.gigId}`;
 
 /** Every page opened from now on has Save for offline, which finds no room to save in. */
-const withOffline = () =>
+export const withOffline = () =>
   page.evaluateOnNewDocument(() => {
     const serviceWorker = { controller: {}, register: () => Promise.resolve() };
     Object.defineProperty(navigator, "serviceWorker", { value: serviceWorker });

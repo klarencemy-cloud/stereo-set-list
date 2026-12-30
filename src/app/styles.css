@@ -1558,8 +1558,8 @@ main.gig-page { padding-top: 8px; }
 /* Side by side while each button's words fit, else under each other. The buttons stretch, so their padding is only the
    least room beside the words. */
 .gig-primary, .next-gig-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-:is(.gig-primary, .next-gig-actions) > .btn, .skeleton .next-gig-actions > .bone { flex: 1 1 140px; padding-inline: 10px; }
-.gig-primary > .btn { flex-basis: auto; }
+:is(.gig-primary, .next-gig-actions) > .btn, .skeleton :is(.gig-primary, .next-gig-actions) > .bone { flex: 1 1 140px; padding-inline: 10px; }
+.gig-primary > .btn, .skeleton .gig-primary > .bone { flex-basis: auto; }
 .gig-head > .gig-primary { grid-column: 1 / -1; }
 .gig-details { padding: 16px; }
 .gig-details h1 { margin: 0; font-size: 24px; }
@@ -1582,10 +1582,10 @@ main.gig-page { padding-top: 8px; }
 /* As wide as its longest word, up to the whole line: what stands beside it goes under it before a word is broken. */
 .setlist-text > .setlist-title { flex: 1 1 0; min-width: auto; max-width: 100%; overflow-wrap: break-word; }
 .setlist-text > .setlist-note { flex: 0 0 100%; min-width: 0; font-size: var(--size-small); line-height: 1.35; overflow-wrap: anywhere; }
-@media (max-width: 379px) { .gig-primary > .btn { gap: 6px; padding-inline: 9px; font-size: var(--size-control); } }
+@media (max-width: 379px) { .gig-primary > .btn, .skeleton .gig-primary > .bone { gap: 6px; padding-inline: 9px; font-size: var(--size-control); } }
 @media (min-width: 900px) {
   .next-gig-actions { padding: 18px 32px 26px 30px; }
-  :is(.gig-primary, .next-gig-actions) > .btn, .skeleton .next-gig-actions > .bone { flex: none; padding-inline: 22px; }
+  :is(.gig-primary, .next-gig-actions) > .btn, .skeleton :is(.gig-primary, .next-gig-actions) > .bone { flex: none; padding-inline: 22px; }
 }
 
 /* The gig's More menu: hidden until More opens it as a bottom sheet (phones); a side column on wide screens. */
@@ -2356,7 +2356,7 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 .skeleton .tool-scroll::after { content: none; }
 .skeleton .event-main { --kind: var(--raised); }
 @media (min-width: 900px) {
-  /* Its two halves are the gig page's two columns. */
+  /* Its parts are placed in the gig page's two columns, as the page's own are. */
   .gig-skeleton { display: contents; }
 }
 @media (prefers-reduced-motion: no-preference) {
