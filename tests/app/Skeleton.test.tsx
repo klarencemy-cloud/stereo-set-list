@@ -137,7 +137,7 @@ describe("a skeleton has a shape for every part of the real page's rows, so noth
     { part: "Gigs row", path: "/", call: "listGigs", answer: [gig, { ...gig, id: "g2" }], row: ".list-row" },
     { part: "Songs row", path: "/songs", call: "listSongs", answer: [song], row: ".song-row" },
     { part: "Original Songs card", path: "/tracks", call: "listTracks", answer: [track], row: ".track-card" },
-    { part: "Original Songs card's buttons", path: "/tracks", call: "listTracks", answer: [track], row: ".track-menu" },
+    { part: "Original Songs card's words", path: "/tracks", call: "listTracks", answer: [track], row: ".track-changes" },
     { part: "setlist row", path: "/gigs/g1", call: "getGig", answer: gigWithSong, row: ".setlist-line" },
     { part: "Edit song Details panel", path: "/songs/s1/edit", call: "getSong", answer: song, row: ".panel-details" },
     { part: "Edit song link row", path: "/songs/s1/edit", call: "getSong", answer: song, row: ".import-row" },
@@ -158,7 +158,7 @@ describe("what works while a page loads", () => {
   it.each([
     { page: "Gigs", path: "/", call: "listGigs", controls: [["heading", "Gigs"], ["button", "New gig"]] },
     { page: "Songs", path: "/songs", call: "listSongs", controls: [["heading", "Songs"], ["searchbox", "Search songs"], ["link", "Add song"]] },
-    { page: "Original Songs", path: "/tracks", call: "listTracks", controls: [["heading", "Original Songs"], ["button", "Upload recording"]] },
+    { page: "Original Songs", path: "/tracks", call: "listTracks", controls: [["heading", "Original Songs"], ["form", "Upload recording"]] },
   ])("keeps the $page heading and controls", async ({ path, call, controls }) => {
     pendingCall(call);
     renderAt(path);

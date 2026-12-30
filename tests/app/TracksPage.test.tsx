@@ -13,8 +13,10 @@ import { changeList, clearLists } from "../../src/app/listCache";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 
 beforeEach(() => clearLists());
+import { PHONE_LAYOUT } from "../../src/app/media";
 import { downloadFileName } from "../../src/app/upload";
 import { later } from "./later";
+import { fakeSwitch } from "./media";
 import { answer, asked, waysToSayNo } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -32,6 +34,30 @@ function renderPage() {
     </MemoryRouter>,
   );
 }
+/** The page on a phone; what it returns makes the window as wide as a computer's. Without this it is that already. */
+function onPhone() {
+  const phone = fakeSwitch(PHONE_LAYOUT, true);
+  return (isPhone: boolean) => act(() => phone.set(isPhone));
+}
+/** Presses a button as a keyboard does: the focus is on it. */
+function press(name: string) {
+  const button = screen.getByRole("button", { name });
+  button.focus();
+  fireEvent.click(button);
+  return button;
+}
+const sheet = (name: string) => screen.queryByRole("dialog", { name });
+const titleBox = () => within(sheet("Rename")!).getByLabelText("Title");
+const rename = (title: string) => {
+  fireEvent.change(titleBox(), { target: { value: title } });
+  press("Save");
+};
+const rowOf = (title: string) => screen.getByRole("button", { name: `Play ${title}` }).closest("li")!;
+const picker = () => screen.getByLabelText(/^mp3 file \(max 25 MB\)/);
+const mp3 = (name: string) => new File(["abc"], name, { type: "audio/mpeg" });
+const pick = (file: File) => fireEvent.change(picker(), { target: { files: [file] } });
+const uploadTitle = () => within(screen.getByRole("form", { name: "Upload recording" })).getByLabelText("Title");
+
 function SongStub() {
   const { id } = useParams();
   return <p>song page {id}</p>;
@@ -55,40 +81,84 @@ describe("TracksPage rename", () => {
   it("renames a track and shows the new title", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
-    const input = screen.getByLabelText("Title for Demo Song");
-    expect(input).toHaveValue("Demo Song");
-    fireEvent.change(input, { target: { value: " Better " } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(titleBox()).toHaveValue("Demo Song");
+    rename(" Better ");
     await waitFor(() => expect(mocked.updateTrack).toHaveBeenCalledWith("t1", "Better"));
     expect(await screen.findByText("Better")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Title for Demo Song")).not.toBeInTheDocument();
+    expect(sheet("Rename")).toBeNull();
   });
 
   it("cancel keeps the old title", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
-    fireEvent.change(screen.getByLabelText("Title for Demo Song"), { target: { value: "Other" } });
+    fireEvent.change(titleBox(), { target: { value: "Other" } });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(sheet("Rename")).toBeNull();
     expect(screen.getByText("Demo Song")).toBeInTheDocument();
     expect(mocked.updateTrack).not.toHaveBeenCalled();
+    // What was typed is not there the next time.
+    fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
+    expect(titleBox()).toHaveValue("Demo Song");
   });
 
   it("does not save an empty title", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
-    fireEvent.change(screen.getByLabelText("Title for Demo Song"), { target: { value: "  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    rename("  ");
     expect(mocked.updateTrack).not.toHaveBeenCalled();
+    expect(within(sheet("Rename")!).getByRole("alert")).toHaveTextContent("Enter a title.");
+    expect(titleBox()).toHaveAttribute("aria-invalid", "true");
+    expect(titleBox()).toHaveFocus();
+    fireEvent.change(titleBox(), { target: { value: "B" } });
+    expect(titleBox()).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("shows the error and stays in edit mode when saving fails", async () => {
+  it("keeps the sheet and what was typed when saving fails, and says why there", async () => {
     mocked.updateTrack.mockRejectedValue(new ApiError(500, "nope"));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
-    fireEvent.change(screen.getByLabelText("Title for Demo Song"), { target: { value: "X" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("nope");
-    expect(screen.getByLabelText("Title for Demo Song")).toBeInTheDocument();
+    rename("X");
+    expect(await within(sheet("Rename")!).findByRole("alert")).toHaveTextContent("nope");
+    expect(titleBox()).toHaveValue("X");
+    expect(titleBox()).not.toHaveAttribute("aria-invalid");
+    mocked.updateTrack.mockRejectedValue(new ApiError(0, "Can't reach the server."));
+    rename("X");
+    expect(await screen.findByText("You need a connection to rename a song.")).toBeInTheDocument();
+  });
+
+  it("says on the page what it couldn't rename once the sheet is closed", async () => {
+    const saving = later();
+    mocked.updateTrack.mockReturnValue(saving.promise);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
+    rename("X");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await saving.fail(new ApiError(500, "nope"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not rename Demo Song. nope");
+  });
+
+  it("says in the sheet that a bandmate deleted the recording, and takes it off the list", async () => {
+    mocked.updateTrack.mockRejectedValue(new ApiError(404, "Not found"));
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
+    mocked.listTracks.mockResolvedValue([]);
+    rename("Better");
+    expect(await within(sheet("Rename")!).findByRole("alert")).toHaveTextContent("Someone else deleted this recording.");
+    expect(titleBox()).toHaveValue("Better");
+    await waitFor(() => expect(screen.queryByText("Demo Song")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("heading", { name: "Original Songs" })).toHaveFocus();
+  });
+
+  it("goes back to the button that opened it", async () => {
+    renderPage();
+    await screen.findByText("Demo Song");
+    const opener = press("Rename Demo Song");
+    expect(titleBox()).toHaveFocus();
+    rename("Better");
+    await screen.findByText("Better");
+    expect(opener).toHaveFocus();
   });
 });
 
@@ -122,6 +192,53 @@ describe("TracksPage download", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Download Demo Song" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Server is down");
     expect(created).toHaveLength(0);
+    mocked.getTrackPart.mockRejectedValue(new ApiError(0, "Can't reach the server."));
+    fireEvent.click(screen.getByRole("button", { name: "Download Demo Song" }));
+    expect(await screen.findByText("You need a connection to download a recording.")).toBeInTheDocument();
+  });
+
+  it("says Loading in its own row, for as long as that one takes", async () => {
+    mocked.listTracks.mockResolvedValue([{ ...track }, { ...track, id: "t2", title: "Second" }]);
+    const slow = later<ArrayBuffer>();
+    const fast = later<ArrayBuffer>();
+    mocked.getTrackPart.mockImplementation((id: string) => (id === "t1" ? slow : fast).promise);
+    renderPage();
+    await screen.findByText("Demo Song");
+    for (const title of ["Demo Song", "Second"]) fireEvent.click(screen.getByRole("button", { name: `Download ${title}` }));
+    expect(within(rowOf("Demo Song")).getByRole("status")).toHaveTextContent("Loading…");
+    expect(within(rowOf("Second")).getByRole("status")).toHaveTextContent("Loading…");
+    await fast.answer(new ArrayBuffer(1));
+    expect(within(rowOf("Second")).getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("button", { name: "Download Second" })).toBeEnabled();
+    expect(within(rowOf("Demo Song")).getByRole("status")).toHaveTextContent("Loading…");
+    expect(screen.getByRole("button", { name: "Play Demo Song" })).toBeDisabled();
+  });
+
+  it("that fails while a recording is being renamed is said on the page, and leaves the sheet alone", async () => {
+    const slow = later();
+    mocked.getTrackPart.mockReturnValue(slow.promise);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Download Demo Song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
+    rename(" ");
+    await slow.fail(new ApiError(500, "Server is down"));
+    expect(within(sheet("Rename")!).getByRole("alert")).toHaveTextContent("Enter a title.");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Server is down");
+  });
+
+  it("brings the same message into sight again when it fails again", async () => {
+    const shown: string[] = [];
+    Element.prototype.scrollIntoView = function () {
+      shown.push(this.textContent!);
+    };
+    mocked.getTrackPart.mockRejectedValue(new ApiError(500, "Server is down"));
+    renderPage();
+    for (const times of [1, 2]) {
+      fireEvent.click(await screen.findByRole("button", { name: "Download Demo Song" }));
+      await waitFor(() => expect(shown).toEqual(Array(times).fill("Server is down")));
+    }
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
 });
 
@@ -130,50 +247,68 @@ describe("TracksPage upload title", () => {
     Object.values(mocked).forEach((f) => f.mockReset());
     mocked.listTracks.mockResolvedValue([]);
   });
-  const openUpload = () => {
-    if (!screen.queryByLabelText("mp3 file (max 25 MB)")) fireEvent.click(screen.getByRole("button", { name: "Upload recording" }));
-  };
-  const pick = (name: string) => {
-    openUpload();
-    fireEvent.change(screen.getByLabelText("mp3 file (max 25 MB)"), {
-      target: { files: [new File(["x"], name, { type: "audio/mpeg" })] },
-    });
-  };
-  const titleInput = () => {
-    openUpload();
-    return screen.getByLabelText("Title") as HTMLInputElement;
-  };
-
   it("fills an empty title from the file name", async () => {
     renderPage();
     await screen.findByText(/No songs yet/);
-    pick("Demo Take.mp3");
-    expect(titleInput().value).toBe("Demo Take");
+    pick(mp3("Demo Take.mp3"));
+    expect(uploadTitle()).toHaveValue("Demo Take");
   });
 
   it("keeps a title the user typed before picking the file", async () => {
     renderPage();
     await screen.findByText(/No songs yet/);
-    fireEvent.change(titleInput(), { target: { value: "Real Name" } });
-    pick("Demo Take.mp3");
-    expect(titleInput().value).toBe("Real Name");
+    fireEvent.change(uploadTitle(), { target: { value: "Real Name" } });
+    pick(mp3("Demo Take.mp3"));
+    expect(uploadTitle()).toHaveValue("Real Name");
   });
 
   it("replaces an autofilled title when another file is picked", async () => {
     renderPage();
     await screen.findByText(/No songs yet/);
-    pick("A.mp3");
-    pick("B.mp3");
-    expect(titleInput().value).toBe("B");
+    pick(mp3("A.mp3"));
+    pick(mp3("B.mp3"));
+    expect(uploadTitle()).toHaveValue("B");
   });
 
   it("keeps an edited autofilled title when another file is picked", async () => {
     renderPage();
     await screen.findByText(/No songs yet/);
-    pick("A.mp3");
-    fireEvent.change(titleInput(), { target: { value: "A live" } });
-    pick("B.mp3");
-    expect(titleInput().value).toBe("A live");
+    pick(mp3("A.mp3"));
+    fireEvent.change(uploadTitle(), { target: { value: "A live" } });
+    pick(mp3("B.mp3"));
+    expect(uploadTitle()).toHaveValue("A live");
+  });
+
+  it("fills the title again from another file after it was emptied", async () => {
+    renderPage();
+    await screen.findByText(/No songs yet/);
+    pick(mp3("A.mp3"));
+    fireEvent.change(uploadTitle(), { target: { value: " " } });
+    pick(mp3("B.mp3"));
+    expect(uploadTitle()).toHaveValue("B");
+  });
+
+  it("keeps the file and the title when the next pick is cancelled", async () => {
+    renderPage();
+    await screen.findByText(/No songs yet/);
+    pick(mp3("A.mp3"));
+    fireEvent.change(picker(), { target: { files: [] } });
+    expect(picker()).toHaveAccessibleName("mp3 file (max 25 MB) A.mp3");
+    expect(uploadTitle()).toHaveValue("A");
+    expect(screen.getByRole("button", { name: "Upload" })).toBeEnabled();
+  });
+
+  it("needs both a file and a title", async () => {
+    renderPage();
+    await screen.findByText(/No songs yet/);
+    expect(picker()).toHaveAccessibleName("mp3 file (max 25 MB) Choose file");
+    expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
+    fireEvent.change(uploadTitle(), { target: { value: "A" } });
+    expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
+    pick(mp3("A.mp3"));
+    expect(screen.getByRole("button", { name: "Upload" })).toBeEnabled();
+    fireEvent.change(uploadTitle(), { target: { value: " " } });
+    expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
   });
 });
 
@@ -236,8 +371,7 @@ describe("TracksPage after a change", () => {
     mocked.updateTrack.mockResolvedValue({ ...track, title: "Better" });
     const first = renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
-    fireEvent.change(screen.getByLabelText("Title for Demo Song"), { target: { value: "Better" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    rename("Better");
     await screen.findByText("Better");
     first.unmount();
     renderPage();
@@ -261,13 +395,12 @@ describe("TracksPage after a change", () => {
     expect(asked()).not.toBeNull();
   });
 
-  it("goes back to a recording's More button, which opened the menu that Delete closed", async () => {
+  it("goes back to a recording's More button once Delete was asked for and not wanted", async () => {
     renderPage();
-    const more = await screen.findByRole("button", { name: "More for Demo Song" });
-    fireEvent.click(more);
-    const remove = screen.getByRole("button", { name: "Delete Demo Song" });
-    remove.focus();
-    fireEvent.click(remove);
+    await screen.findByText("Demo Song");
+    const more = press("More for Demo Song");
+    fireEvent.click(within(sheet("Demo Song")!).getByRole("button", { name: "Delete" }));
+    expect(sheet("Demo Song")).toBeNull();
     await answer("Cancel");
     expect(more).toHaveFocus();
   });
@@ -283,8 +416,42 @@ describe("TracksPage after a change", () => {
     await waitFor(() => expect(mocked.listTracks).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Demo Song")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
-    // The button that asked went with it.
-    expect(screen.getByRole("heading", { name: "Original Songs" })).toHaveFocus();
+    // The button that asked went with it, and no other row is left.
+    expect(picker()).toHaveFocus();
+  });
+
+  it("goes to the same button of the recording that takes the place of a deleted one, or of the last", async () => {
+    const rows = ["First", "Demo Song", "Last"].map((title, n) => ({ ...track, id: `t${n}`, title }));
+    mocked.listTracks.mockReset().mockResolvedValue(rows);
+    mocked.deleteTrack.mockImplementation(async (id: string) => {
+      rows.splice(rows.findIndex((row) => row.id === id), 1);
+      mocked.listTracks.mockResolvedValue([...rows]);
+    });
+    renderPage();
+    await screen.findByText("Demo Song");
+    press("More for Demo Song");
+    fireEvent.click(within(sheet("Demo Song")!).getByRole("button", { name: "Delete" }));
+    await answer("Delete");
+    await waitFor(() => expect(screen.queryByText("Demo Song")).toBeNull());
+    expect(screen.getByRole("button", { name: "More for Last" })).toHaveFocus();
+    press("Delete Last");
+    await answer("Delete");
+    await waitFor(() => expect(screen.queryByText("Last")).toBeNull());
+    expect(screen.getByRole("button", { name: "Delete First" })).toHaveFocus();
+  });
+
+  it("leaves the focus where it is when another recording goes", async () => {
+    mocked.listTracks.mockReset().mockResolvedValue([{ ...track }, { ...track, id: "t2", title: "Second" }]);
+    renderPage();
+    await screen.findByText("Demo Song");
+    press("Play Second");
+    act(() => changeList("tracks", (rows) => rows!.slice(1)));
+    expect(screen.getByRole("button", { name: "Play Second" })).toHaveFocus();
+    // Nor does it come back to a row that was left.
+    act(() => changeList("tracks", (rows) => [...rows!, { ...track }]));
+    (document.activeElement as HTMLElement).blur();
+    act(() => changeList("tracks", (rows) => rows!.slice(0, 1)));
+    expect(document.body).toHaveFocus();
   });
 
   it("keeps the focus on the page when the second of two deletes is done first", async () => {
@@ -303,7 +470,7 @@ describe("TracksPage after a change", () => {
     await second.answer(undefined);
     await waitFor(() => expect(screen.queryByText("Other Song")).toBeNull());
     expect(screen.getByRole("button", { name: "Deleting Demo Song" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Original Songs" })).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Deleting Demo Song" })).toHaveFocus();
   });
 
   it("puts an uploaded recording first, also when the list can't be asked for again", async () => {
@@ -311,9 +478,7 @@ describe("TracksPage after a change", () => {
     mocked.putTrackPart.mockResolvedValue(undefined);
     renderPage();
     await screen.findByText("Demo Song");
-    fireEvent.click(screen.getByRole("button", { name: "Upload recording" }));
-    const file = new File(["abc"], "Fresh take.mp3", { type: "audio/mpeg" });
-    fireEvent.change(screen.getByLabelText("mp3 file (max 25 MB)"), { target: { files: [file] } });
+    pick(mp3("Fresh take.mp3"));
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     await waitFor(() => expect(mocked.listTracks).toHaveBeenCalledTimes(2));
     expect(screen.getAllByRole("button", { name: /^Play / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Play Fresh take", "Play Demo Song"]);
@@ -327,9 +492,7 @@ describe("TracksPage after a change", () => {
     mocked.putTrackPart.mockReturnValue(new Promise<void>((resolve) => (stored = resolve)));
     const left = renderPage();
     await screen.findByText("Demo Song");
-    fireEvent.click(screen.getByRole("button", { name: "Upload recording" }));
-    const file = new File(["abc"], "Fresh take.mp3", { type: "audio/mpeg" });
-    fireEvent.change(screen.getByLabelText("mp3 file (max 25 MB)"), { target: { files: [file] } });
+    pick(mp3("Fresh take.mp3"));
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     await waitFor(() => expect(mocked.putTrackPart).toHaveBeenCalled());
     left.unmount();
@@ -353,20 +516,6 @@ describe("TracksPage redesign", () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  it("keeps the upload form closed until Upload recording opens it", async () => {
-    renderPage();
-    await screen.findByText("Demo Song");
-    const open = screen.getByRole("button", { name: "Upload recording" });
-    expect(open).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByLabelText("mp3 file (max 25 MB)")).not.toBeInTheDocument();
-    fireEvent.click(open);
-    expect(open).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByLabelText("mp3 file (max 25 MB)")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
-    fireEvent.click(open);
-    expect(screen.queryByLabelText("mp3 file (max 25 MB)")).not.toBeInTheDocument();
-  });
-
   it("plays the track in the Now playing card that names it, one at a time", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
@@ -375,28 +524,215 @@ describe("TracksPage redesign", () => {
     // Streamed: the player starts on the first few hundred KB; nothing is downloaded first.
     expect(player.querySelector("audio")).toHaveAttribute("src", "/api/hq/h1/tracks/t1/audio");
     expect(mocked.getTrackPart).not.toHaveBeenCalled();
-    const row = (name: string) => screen.getByRole("button", { name }).closest("li");
-    expect(row("Play Demo Song")).toHaveTextContent("Now playing");
+    expect(rowOf("Demo Song")).toHaveTextContent("Now playing");
     fireEvent.click(screen.getByRole("button", { name: "Play Second" }));
     await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Second"));
-    expect(row("Play Second")).toHaveTextContent("Now playing");
-    expect(row("Play Demo Song")).not.toHaveTextContent("Now playing");
+    expect(rowOf("Second")).toHaveTextContent("Now playing");
+    expect(rowOf("Demo Song")).not.toHaveTextContent("Now playing");
     expect(document.querySelectorAll("audio")).toHaveLength(1);
     expect(document.querySelector("audio")).toHaveAttribute("src", "/api/hq/h1/tracks/t2/audio");
   });
 
-  it("puts Rename and Delete behind each track's More button", async () => {
+  it("has Rename and Delete in the sheet that a recording's More opens", async () => {
     renderPage();
     const more = await screen.findByRole("button", { name: "More for Demo Song" });
-    const menu = document.getElementById(more.getAttribute("aria-controls")!)!;
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    expect(menu).not.toHaveClass("open");
+    expect(more).toHaveAttribute("aria-haspopup", "dialog");
     fireEvent.click(more);
-    expect(menu).toHaveClass("open");
-    expect(menu).toContainElement(screen.getByRole("button", { name: "Rename Demo Song" }));
-    expect(menu).toContainElement(screen.getByRole("button", { name: "Delete Demo Song" }));
+    const choices = within(sheet("Demo Song")!);
+    expect(choices.getAllByRole("button").map((b) => b.textContent!.trim())).toEqual(["", "Rename", "Delete"]);
+    fireEvent.click(choices.getByRole("button", { name: "Rename" }));
+    expect(sheet("Demo Song")).toBeNull();
+    expect(titleBox()).toHaveValue("Demo Song");
+  });
+
+  it("goes back to More after a rename that started there", async () => {
+    mocked.updateTrack.mockImplementation(async (_id: string, title: string) => ({ ...track, songId: "s1", title }));
+    renderPage();
+    await screen.findByText("Demo Song");
+    const more = press("More for Demo Song");
+    fireEvent.click(within(sheet("Demo Song")!).getByRole("button", { name: "Rename" }));
+    rename("Better");
+    await screen.findByText("Better");
+    expect(more).toHaveFocus();
+  });
+
+  it("says in More that the recording is being deleted", async () => {
+    const deleting = later();
+    mocked.deleteTrack.mockReturnValue(deleting.promise);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
+    await answer("Delete");
+    fireEvent.click(screen.getByRole("button", { name: "More for Demo Song" }));
+    expect(within(sheet("Demo Song")!).getByRole("button", { name: "Deleting..." })).toBeDisabled();
+    fireEvent.click(within(sheet("Demo Song")!).getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for Second" }));
+    expect(within(sheet("Second")!).getByRole("button", { name: "Delete" })).toBeEnabled();
+  });
+
+  it("keeps the sheet and what was typed when the window gets wider or narrower", async () => {
+    const setPhone = onPhone();
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "More for Demo Song" }));
+    setPhone(false);
+    fireEvent.click(within(sheet("Demo Song")!).getByRole("button", { name: "Rename" }));
+    fireEvent.change(titleBox(), { target: { value: "Bet" } });
+    setPhone(true);
+    expect(titleBox()).toHaveValue("Bet");
+  });
+});
+
+describe("TracksPage without a list", () => {
+  beforeEach(() => {
+    Object.values(mocked).forEach((f) => f.mockReset());
+  });
+
+  it("says that it needs a connection, or the site's own reason", async () => {
+    mocked.listTracks.mockRejectedValue(new ApiError(0, "Can't reach the server."));
+    const first = renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("You need a connection to see the original songs.");
+    expect(screen.queryByText(/No songs yet/)).toBeNull();
+    first.unmount();
+    clearLists();
+    mocked.listTracks.mockRejectedValue(new ApiError(500, "The server is down."));
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server is down.");
+  });
+
+  it("says what to do when there are no recordings yet", async () => {
+    mocked.listTracks.mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText("No songs yet. Upload the first one.")).toBeInTheDocument();
+  });
+});
+
+describe("TracksPage upload form", () => {
+  beforeEach(() => {
+    Object.values(mocked).forEach((f) => f.mockReset());
+    mocked.listTracks.mockResolvedValue([{ ...track }]);
+    mocked.deleteTrack.mockResolvedValue(undefined);
+    mocked.createTrack.mockImplementation(async (title: string) => ({ ...track, id: "t2", title, parts: 3, uploadedParts: 0 }));
+  });
+  const form = () => screen.queryByRole("form", { name: "Upload recording" });
+  const ring = () => screen.getByRole("progressbar", { name: "Upload progress" });
+  /** Fills in the form and sends it, each part of the file waiting for the test. */
+  async function startUpload() {
+    const parts = [later<void>(), later<void>(), later<void>()];
+    mocked.putTrackPart.mockImplementation((_id: string, n: number) => parts[n].promise);
+    renderPage();
+    await screen.findByText("Demo Song");
+    pick(mp3("Take 2.mp3"));
+    fireEvent.change(uploadTitle(), { target: { value: "Fresh take" } });
+    press("Upload");
+    await waitFor(() => expect(mocked.putTrackPart).toHaveBeenCalled());
+    return parts;
+  }
+
+  it("is closed on a phone until Upload recording opens it, and keeps what was filled in when it is closed", async () => {
+    onPhone();
+    renderPage();
+    await screen.findByText("Demo Song");
+    expect(form()).toBeNull();
+    expect(screen.getByRole("button", { name: "Upload recording" })).toHaveAttribute("aria-expanded", "false");
+    press("Upload recording");
+    expect(form()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upload recording" })).toBeNull();
+    expect(picker()).toHaveFocus();
+    pick(mp3("Take 2.mp3"));
+    press("Close");
+    expect(form()).toBeNull();
+    expect(screen.getByRole("button", { name: "Upload recording" })).toHaveFocus();
+    press("Upload recording");
+    expect(picker()).toHaveAccessibleName("mp3 file (max 25 MB) Take 2.mp3");
+    expect(uploadTitle()).toHaveValue("Take 2");
+    expect(screen.getByRole("button", { name: "Upload" })).toBeEnabled();
+  });
+
+  it("is always there on a computer, and stays with what was filled in when the window becomes a phone's", async () => {
+    const setPhone = onPhone();
+    setPhone(false);
+    renderPage();
+    await screen.findByText("Demo Song");
+    expect(form()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upload recording" })).toBeNull();
+    fireEvent.change(uploadTitle(), { target: { value: "Fresh take" } });
+    setPhone(true);
+    expect(uploadTitle()).toHaveValue("Fresh take");
+    setPhone(false);
+    expect(uploadTitle()).toHaveValue("Fresh take");
+  });
+
+  it("shows how far the upload is, with the file's name, and is empty for the next one once it worked", async () => {
+    const parts = await startUpload();
+    expect(ring()).toHaveAttribute("aria-valuenow", "0");
+    expect(ring().closest("[role=group]")).toHaveAccessibleName("Uploading… Take 2.mp3");
+    expect(ring().closest("[role=group]")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /^(Upload|Close)$/ })).toBeNull();
+    expect(picker()).toBeDisabled();
+    expect(uploadTitle()).toBeDisabled();
+    await parts[0].answer(undefined);
+    expect(ring()).toHaveAttribute("aria-valuenow", "33");
+    expect(ring()).toHaveTextContent("33%");
+    // The list can take as long as it likes: the upload itself is done.
+    mocked.listTracks.mockReturnValue(new Promise(() => {}));
+    await parts[1].answer(undefined);
+    await parts[2].answer(undefined);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(uploadTitle()).toHaveValue("");
+    expect(picker()).toHaveAccessibleName("mp3 file (max 25 MB) Choose file");
+    expect(picker()).toHaveFocus();
+    expect(screen.getAllByRole("button", { name: /^Play / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Play Fresh take", "Play Demo Song"]);
+  });
+
+  it("keeps the file and the title when the upload fails, says why, and can be tried again", async () => {
+    const parts = await startUpload();
+    await parts[0].fail(new ApiError(0, "Can't reach the server."));
+    expect(screen.getByRole("alert")).toHaveTextContent("You need a connection to upload a recording.");
+    expect(form()).toHaveAccessibleDescription("You need a connection to upload a recording.");
+    expect(picker()).toHaveAccessibleName("mp3 file (max 25 MB) Take 2.mp3");
+    expect(uploadTitle()).toHaveValue("Fresh take");
+    expect(screen.getByRole("button", { name: "Retry upload" })).toHaveFocus();
+    mocked.putTrackPart.mockResolvedValue(undefined);
+    mocked.listTracks.mockReturnValue(new Promise(() => {}));
+    press("Retry upload");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Play Fresh take" })).toBeInTheDocument();
+  });
+
+  it.each([
+    { file: new File(["abc"], "Take 2.wav", { type: "audio/wav" }), says: "Only mp3 files" },
+    { file: Object.defineProperty(mp3("Take 2.mp3"), "size", { value: 25 * 1024 * 1024 + 1 }), says: "That file is over 25 MB" },
+  ])("sends nothing and says: $says", async ({ file, says }) => {
+    renderPage();
+    await screen.findByText("Demo Song");
+    pick(file);
+    press("Upload");
+    expect(await screen.findByRole("alert")).toHaveTextContent(says);
+    expect(mocked.createTrack).not.toHaveBeenCalled();
+    expect(uploadTitle()).toHaveValue("Take 2");
+    // Another file is another try.
+    pick(mp3("Other.mp3"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Upload" })).toBeEnabled();
+  });
+
+  it.each(["works", "fails"])("leaves the focus where the person went while it was on its way, when it %s", async (how) => {
+    const parts = await startUpload();
+    const play = screen.getByRole("button", { name: "Download Demo Song" });
+    play.focus();
+    if (how === "fails") await parts[0].fail(new ApiError(500, "The server is down."));
+    else for (const part of parts) await part.answer(undefined);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(play).toHaveFocus();
+  });
+
+  it("goes on while another recording is renamed", async () => {
+    mocked.updateTrack.mockImplementation(async (_id: string, title: string) => ({ ...track, title }));
+    const parts = await startUpload();
     fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
-    expect(screen.getByLabelText("Title for Demo Song")).toBeInTheDocument();
+    rename("Better");
+    await screen.findByText("Better");
+    await parts[0].answer(undefined);
+    expect(ring()).toHaveAttribute("aria-valuenow", "33");
   });
 });
 
@@ -456,34 +792,18 @@ describe("TracksPage Now playing card", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
     await screen.findByRole("region", { name: "Now playing" });
     fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
-    fireEvent.change(screen.getByLabelText("Title for Demo Song"), { target: { value: "Better" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    rename("Better");
     await waitFor(() => expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent("Better"));
   });
 
-  it("still says that a recording is playing while it is being renamed", async () => {
+  it("still says that a recording is playing while it is being renamed or downloaded", async () => {
+    mocked.getTrackPart.mockReturnValue(new Promise(() => {}));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Play Demo Song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Download Demo Song" }));
     fireEvent.click(screen.getByRole("button", { name: "Rename Demo Song" }));
-    expect(within(screen.getByLabelText("Title for Demo Song").closest("li")!).getByText("Now playing")).toBeInTheDocument();
-  });
-
-  it("makes Upload recording the main button again once the recording being renamed is deleted", async () => {
-    mocked.deleteTrack.mockResolvedValue(undefined);
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
-    expect(screen.getByRole("button", { name: "Upload recording" })).not.toHaveClass("primary");
-    mocked.listTracks.mockResolvedValue([]);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Demo Song" }));
-    await answer("Delete");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Upload recording" })).toHaveClass("primary"));
-  });
-
-  it("makes Upload recording the main button again once a bandmate deleted the recording being renamed", async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
-    act(() => changeList("tracks", () => []));
-    expect(screen.getByRole("button", { name: "Upload recording" })).toHaveClass("primary");
+    expect(rowOf("Demo Song")).toHaveTextContent("Now playing");
+    expect(rowOf("Demo Song")).toHaveTextContent("Loading…");
   });
 
   it("a song that can't be streamed says why in the card", async () => {

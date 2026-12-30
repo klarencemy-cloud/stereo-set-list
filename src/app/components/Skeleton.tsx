@@ -272,9 +272,9 @@ export function TracksSkeleton() {
     <Skeleton className="list">
       {TITLES.slice(0, 5).map((w) => (
         <div key={w} className="list-row track-card">
-          <Bone w={44} h={44} className="track-play" />
+          <Bone className="icon-btn track-play" />
           <span className="grow track-title">
-            <strong><Words w={w} /></strong>
+            <Words w={w} />
           </span>
           <span className="icon-btn">
             <Bone w={20} h={20} />
@@ -282,10 +282,13 @@ export function TracksSkeleton() {
           <span className="icon-btn track-more-btn">
             <Bone w={20} h={20} />
           </span>
-          <div className="track-menu">
-            <Bone w={97} h={44} />
-            <Bone w={84} h={44} />
-          </div>
+          <span className="track-changes">
+            {["Rename", "Delete"].map((name) => (
+              <span key={name} className="text-button">
+                <Bone like={name} h={16} />
+              </span>
+            ))}
+          </span>
         </div>
       ))}
     </Skeleton>
