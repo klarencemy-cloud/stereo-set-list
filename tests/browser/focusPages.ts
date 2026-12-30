@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { button, createHqWithoutItsPhoto, holdAnswers, logIn, openStageTools, pickRecording, row, settled, takeTime, typeNewGigPlaylist } from "./chrome";
+import { button, createHqWithoutItsPhoto, gone, holdAnswers, logIn, openStageTools, pickRecording, row, settled, takeTime, typeNewGigPlaylist } from "./chrome";
 import { app, open, openList, type Path, page, press } from "./coveredPhone";
 import { buttonsIn, pressNth } from "./pressed";
 import { deletedPerson, HQ_ID, INVITE_CODE, PERSON, personWithHq } from "./server";
+import { LOADING_LINE } from "../shared/loadingLine";
 
 export async function asOwner() {
   const me = personWithHq({ role: "owner", cover: "wide" });
@@ -183,7 +184,8 @@ export const noButtonLosesTheFocus = (pages: PageCase[]) => it.each(pages)("no b
     if (saved) await page.evaluate((saved) => (localStorage.clear(), void Object.assign(localStorage, saved)), saved);
     await open(path);
     await page.waitForSelector("main button:not(.skeleton *), .stage-bar button");
-    await page.waitForSelector(".skeleton", { hidden: true });
+    // The line that will say "Loading..." is there from the start of loading; its words and the shapes come only after a moment.
+    await gone(page, LOADING_LINE);
     await opens?.();
   };
   await show();
@@ -205,5 +207,5 @@ export const noButtonLosesTheFocus = (pages: PageCase[]) => it.each(pages)("no b
   }
   expect(lost).toEqual([]);
   expect(wentOff).toEqual(off);
-  for (const gone of makesWay) expect(names).toContain(gone);
+  for (const name of makesWay) expect(names).toContain(name);
 });
