@@ -101,11 +101,18 @@ it.each([PHONE, COMPUTER])("at $width px, the longest words stay in their place"
   await settled(page);
   expect(await sideways()).toBe(0);
   expect(await badButtons(".playlist-import")).toEqual([]);
-  for (const part of [".playlist-head", ROWS]) {
-    const box = await page.$eval(part, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
-    for (const { words, left, right } of (await wordLines(page, part))[0]) {
-      expect(left, words).toBeGreaterThanOrEqual(box.left);
-      expect(right, words).toBeLessThanOrEqual(box.right);
+  const side = (part: string, side: "left" | "right") => page.$eval(part, (el, side) => el.getBoundingClientRect()[side], side);
+  const places = [
+    { part: `${HEAD} .grow`, from: await side(`${HEAD} .gig-cover`, "right"), to: await side(HEAD, "right") },
+    { part: `${ROWS} .grow`, from: await side(`${ROWS} input`, "right"), to: await side(`${ROWS} .badge`, "left") },
+    { part: `${ROWS} .badge`, from: await side(`${ROWS} .grow`, "right"), to: await side(ROWS, "right") },
+  ];
+  for (const { part, from, to } of places) {
+    const [lines] = await wordLines(page, part);
+    expect(lines.length, part).toBeGreaterThan(0);
+    for (const { left, right } of lines) {
+      expect(left, part).toBeGreaterThanOrEqual(from);
+      expect(right, part).toBeLessThanOrEqual(to);
     }
   }
 });

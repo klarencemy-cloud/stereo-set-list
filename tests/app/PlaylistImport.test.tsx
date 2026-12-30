@@ -54,7 +54,7 @@ describe("PlaylistImport", () => {
     expect(mocked.readPlaylist).toHaveBeenCalledWith(LINK);
     expect(within(rowOf("WONDERWALL")).getByText("in Songs")).toBeInTheDocument();
     expect(within(rowOf("Yellow")).getByText("new")).toBeInTheDocument();
-    expect(within(rowOf("Yellow")).getByRole("checkbox")).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Yellow Coldplay new" })).toBeChecked();
     expect(last()).toEqual([{ title: "WONDERWALL", artist: "oasis" }, { title: "Yellow", artist: "Coldplay" }]);
   });
 
@@ -79,7 +79,8 @@ describe("PlaylistImport", () => {
     const full = Array.from({ length: 100 }, (_, i) => inSetlist(`full${i}`)).flat();
     renderIt({ setlist: full });
     await load([{ title: "Yellow", artist: "Coldplay" }]);
-    expect(screen.getByText("This setlist is full, so no more songs fit.").closest('[role="status"]')).toBeInTheDocument();
+    // The other status is for what Load did.
+    expect(screen.getAllByRole("status").map((said) => said.textContent)).toEqual(["", "This setlist is full, so no more songs fit."]);
   });
 
   it("shows a repeated track once", async () => {
@@ -187,7 +188,6 @@ describe("PlaylistImport", () => {
     expect(linkBox()).toHaveFocus();
   });
 
-  it("keeps the list and its ticks when another link can't be loaded, once Spotify's list is back", async () => {
   it("gives the paste box the focus when it comes by itself in place of Paste track list, which had it", async () => {
     mocked.readPlaylist.mockRejectedValue(new ApiError(422, "Couldn't read that playlist."));
     renderIt();
@@ -205,6 +205,7 @@ describe("PlaylistImport", () => {
     expect(screen.getByRole("button", { name: "Paste track list" })).toHaveFocus();
   });
 
+  it("keeps the list and its ticks when another link can't be loaded, once Spotify's list is back", async () => {
     renderIt();
     await load([{ title: "Yellow", artist: "Coldplay" }, { title: "Creep", artist: "Radiohead" }]);
     fireEvent.click(within(rowOf("Yellow")).getByRole("checkbox"));
