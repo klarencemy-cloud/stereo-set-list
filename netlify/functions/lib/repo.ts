@@ -659,8 +659,8 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
     },
     /**
      * `spotifyCover` is copied from Spotify (with `fetchFn`) only when no photo was added. A photo the gig doesn't
-     * end up with is deleted, so a failed save leaves nothing behind (the page uploads it again). Each new gig
-     * also clears out old photos that no gig uses.
+     * end up with is deleted, also when the save failed (the page uploads it again); only when the gigs can't be read
+     * then does it stay. Each new gig also clears out old photos that no gig uses.
      * A form can send its gig more than once, when the answer to a try that did work got lost: see storeNewGig.
      */
     async createGig(input: NewGigInput, fetchFn: typeof fetch = fetch): Promise<Gig> {

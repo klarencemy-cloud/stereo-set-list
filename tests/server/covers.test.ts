@@ -253,6 +253,13 @@ describe("gig cover photo: changing it", () => {
       expect(await coverBytes(newer)).toEqual(jpeg(2));
     });
 
+    it.each([{}, { attempt: 2 }])("leaves the gig as it was when the same try arrives twice: %o", async (which) => {
+      const site = setup();
+      const { gig } = await site.createGig({ id, ...which });
+      expect((await site.createGig({ id, ...which })).gig).toEqual(gig);
+      expect(await listed(site)).toEqual([gig]);
+    });
+
     it("answers a try that arrives twice with its gig as a bandmate changed it since, and makes no other", async () => {
       const site = setup();
       const { changed } = await changedByBandmate(site);
