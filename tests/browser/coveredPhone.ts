@@ -106,7 +106,8 @@ export async function openList() {
 export async function playRecording() {
   await open("/tracks");
   await press(button("Play Made Up Recording 1"));
-  await page.waitForSelector(".now-playing");
+  // Now playing says Resume until the recording has started.
+  await page.waitForSelector(`.now-playing ${button("Pause")}`);
 }
 
 export async function editSetlist() {
