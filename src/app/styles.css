@@ -1412,7 +1412,7 @@ body.stage { padding-bottom: 0; }
 .next-gig h3 { margin: 4px 0 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
 .next-gig h3 a { color: inherit; text-decoration: none; }
 @media (hover: hover) { .next-gig h3 a:hover { text-decoration: underline; } }
-/* The whole card opens the gig, but for its buttons: the link reaches over all of it, under what is there, which lets a press through. */
+/* The card opens the gig, but for the row with its buttons: the link reaches under all of it, and the photo and the text let a press through. */
 .next-gig h3 a::after { content: ""; position: absolute; inset: 0; z-index: -1; }
 .next-gig > :is(.gig-cover, .next-gig-text) { pointer-events: none; }
 .next-gig h3 a { pointer-events: auto; }
