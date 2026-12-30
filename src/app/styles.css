@@ -1840,7 +1840,7 @@ body.stage { padding-bottom: 0; }
 .tracks-columns section > .note { margin: 0 0 14px; }
 .upload-form { display: grid; gap: 14px; margin-bottom: 16px; padding: 16px; }
 .upload-form > :is(.field, .note) { margin: 0; }
-.upload-head { min-height: 44px; }
+.upload-form > .upload-head { min-height: 44px; margin: 0; }
 .upload-head h2 { margin: 0; }
 .file-box { position: relative; display: flex; align-items: center; gap: 10px; }
 .file-box > .icon { flex: none; }
@@ -1866,6 +1866,7 @@ body.stage { padding-bottom: 0; }
 .playing .track-state { color: var(--text); }
 .track-changes { display: none; }
 @media (max-width: 899px) {
+  .tracks-page .page-head { min-height: 0; }
   .tracks-page .page-head .btn { width: 100%; min-height: 48px; }
 }
 @media (min-width: 900px) {
