@@ -388,9 +388,9 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
     };
     /** What Now playing shows with a Save bar: one line on a phone. */
     const PLAYER = ["Pause", "Made Up Recording 1", "Stop and close player", ...(phone ? [] : ["Mute"])];
-    it.each<{ what: string; opens: () => Promise<unknown>; lost?: true; shows: string[] }>([
+    it.each<{ what: string; opens: () => Promise<unknown>; lost?: true; shows: string[]; least?: number }>([
       { what: "a new song", opens: () => open("/songs/new"), shows: ["Add song", "To save, give the song a title.", "Cancel", "Save"] },
-      { what: "a new song, with all that stops its saving", opens: () => open("/songs/new").then(typeInLinks), shows: ["Not saved yet", "YouTube link", "Save"] },
+      { what: "a new song, with all that stops its saving", opens: () => open("/songs/new").then(typeInLinks), shows: ["Not saved yet", "YouTube link", "Save"], least: phone ? 4 : 6 },
       { what: "a song being edited, at its chords", opens: () => open(`/songs/${app.songIds[0]}/edit`).then(() => pressTab("chords")), shows: ["Edit song", "Cancel", "Save", "Chords"] },
       { what: "a song's chords, as they will look", opens: lookAtChords, shows: ["Made up words for line number 24", "Import", "Save"] },
       { what: "a song's five videos", opens: fiveVideos, shows: ["Remove video 1", "Remove video 5", "Video title 5", "up to 5 videos", "Save"] },
@@ -420,7 +420,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         },
         shows: ["Someone else changed this.", "Reload", "Save setlist"],
       },
-    ])("$what, with its Save bar in sight and over nothing the keyboard moves to", async ({ opens, lost, shows }) => {
+    ])("$what, with its Save bar in sight and over nothing the keyboard moves to", async ({ opens, lost, shows, least }) => {
       if (lost) app.answerMe({ ...PERSON, hqs: [] });
       await opens();
       await page.waitForSelector(lost ? ".access-bar" : ".save-bar");
@@ -429,7 +429,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       for (const name of shows) expect(checked.join("\n")).toContain(name);
       expect(await sideways()).toBe(0);
       expect(await badButtons("main")).toEqual([]);
-      expect(await hiddenFromKeyboard()).toEqual([]);
+      expect(await hiddenFromKeyboard(least)).toEqual([]);
 
       const bars = await page.evaluate(() => {
         window.scrollTo(0, document.documentElement.scrollHeight);

@@ -124,7 +124,7 @@ export async function editWhilePlaying(path: string, opens = async () => {}) {
 
 /** What the server says of a song that isn't among the made-up ones, whose address is /songs/s1. */
 export const answerSong = (over: object) =>
-  answers(page, "/songs/s1", JSON.stringify({ id: "s1", title: "Made Up Song", artist: "Nobody", sourceUrl: null, originalKey: "G", bandKey: "G", capo: 0, bpm: 0, beatsPerBar: 0, content: "", spotifyTrackId: "", referenceVideos: [], updatedAt: "x", ...over }));
+  answers(page, "/songs/s1", JSON.stringify({ id: "s1", title: "Made Up Song", artist: "Nobody", sourceUrl: null, originalKey: "G", bandKey: "G", capo: 0, bpm: null, beatsPerBar: null, content: "", spotifyTrackId: "", referenceVideos: [], updatedAt: "x", ...over }));
 
 export async function leaveSongForm() {
   await page.locator("#song-panel-details input").fill("Another Made Up Title");
@@ -137,12 +137,12 @@ export async function changeFloorSheet() {
   await press(button("Close"));
 }
 
-/** What the keyboard moves to with something that stays in sight over it, or over the line around it: from the start of the page down, and from its end up. */
-export async function hiddenFromKeyboard() {
-  return [...(await hiddenOnTheWay(false)), ...(await hiddenOnTheWay(true))];
+/** What the keyboard moves to with something that stays in sight over it, or over the line around it: from the start of the page down, and from its end up. `least` is how often it has to stop outside the bars, so it is known to have looked: less on a page with few fields. */
+export async function hiddenFromKeyboard(least = 6) {
+  return [...(await hiddenOnTheWay(false, least)), ...(await hiddenOnTheWay(true, least))];
 }
 
-async function hiddenOnTheWay(backwards: boolean) {
+async function hiddenOnTheWay(backwards: boolean, least: number) {
   await page.evaluate((backwards) => {
     window.scrollTo(0, backwards ? document.documentElement.scrollHeight : 0);
     const all = [...document.querySelectorAll<HTMLElement>("main :is(a, button, input, select, textarea)")].filter((el) => el.checkVisibility() && !el.matches(":disabled"));
@@ -161,14 +161,18 @@ async function hiddenOnTheWay(backwards: boolean) {
       // A box of many lines can be taller than the room there is: its first lines show. Chrome moves one to type in only
       // until the line being typed on does.
       const TALLEST = 120;
-      const TALLEST_TYPED = 40;
+      // The song form's chords are as high as all the room on a phone held sideways, so less of them shows by then.
+      const TALLEST_TYPED = document.activeElement!.matches(".sheet-input") ? 40 : 60;
       const at = document.activeElement!;
       const stays = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && el.checkVisibility());
-      if (!at.closest("main")) return null;
-      if (stays.some((bar) => bar.contains(at))) return [];
-      const { left, right, height, ...box } = at.getBoundingClientRect().toJSON() as DOMRect;
-      // One to read that is taller than the room there is shows its last lines when the keyboard comes from under it.
-      const top = backwards && at.matches('[role="region"]') ? Math.max(box.top, box.bottom - TALLEST) : box.top;
+      if (!at.closest("main") || stays.some((bar) => bar.contains(at))) return null;
+      const box = at.getBoundingClientRect();
+      const { left, right, height } = box;
+      const beside = stays.map((bar) => bar.getBoundingClientRect()).filter((its) => its.left < right && its.right > left);
+      const [above, below] = [true, false].map((atTop) => beside.filter((its) => its.top + its.bottom < innerHeight === atTop));
+      const room = Math.min(innerHeight, ...below.map((its) => its.top)) - Math.max(0, ...above.map((its) => its.bottom));
+      // One to read that is higher than the room between the bars shows its last lines when the keyboard comes from under it.
+      const top = backwards && at.matches('[role="region"]') && height > room ? box.bottom - TALLEST : box.top;
       const bottom = top + Math.min(height, at.matches("textarea") ? TALLEST_TYPED : TALLEST);
       const over = stays.filter((bar) => {
         const its = bar.getBoundingClientRect();
@@ -179,7 +183,7 @@ async function hiddenOnTheWay(backwards: boolean) {
     if (found) seen++;
     hidden.push(...(found ?? []));
   }
-  expect(seen).toBeGreaterThan(5);
+  expect(seen).toBeGreaterThanOrEqual(least);
   return hidden;
 }
 

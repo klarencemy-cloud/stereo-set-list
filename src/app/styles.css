@@ -1776,7 +1776,7 @@ body.stage { padding-bottom: 0; }
   .chords-link { padding-top: 0; border-top: 0; border-radius: 0 0 var(--radius-card) var(--radius-card); }
   .chords-write, .chords-preview { display: block; }
   .chords-write .field .input { margin: 0; }
-  /* 156px: what else is in their box. */
+  /* The 156px are for what is over the text box in the same card, and for the start of the link under it. */
   .chords-write .sheet-input { height: max(420px, 100vh - var(--over) - var(--under) - 156px); resize: none; }
   .chords-preview { min-width: 0; margin-top: 16px; }
   .chords-preview:has(.empty) { display: grid; padding: 0; border: 0; background: none; }
