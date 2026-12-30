@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
@@ -50,6 +50,11 @@ export default function GigsPage() {
   const { photo, pick, remove, reading, setReading } = usePickedPhoto();
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverError, setCoverError] = useState("");
+  // Import Playlist makes way for the box for the link.
+  const linkBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (showPlaylist) linkBox.current?.focus();
+  }, [showPlaylist]);
   const [showPast, setShowPast] = useState(false);
   const noGigs = gigs !== null && gigs.length === 0;
   // Once it is known that there are none, New gig moves into the box that says so.
@@ -97,7 +102,6 @@ export default function GigsPage() {
       const input: GigInput = { name: name.trim(), date, ...timePlace, setlist };
       // Uploaded on every try: the server throws away the photo of a save that failed.
       if (photo) input.cover = await api.uploadCover(photo.blob);
-      // The server uses it only when no photo was added.
       if (showPlaylist && playlistCover) input.spotifyCover = playlistCover;
       const gig = await api.createGig(input);
       if (here.current) navigate(`/gigs/${gig.id}`);
@@ -154,7 +158,15 @@ export default function GigsPage() {
           </label>
           <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />
           {showPlaylist ? (
-            <PlaylistImport songs={allSongs ?? []} setlist={EMPTY_SETLIST} onTicked={setTicked} onCover={setPlaylistCover} disabled={saving} />
+            <PlaylistImport
+              songs={allSongs ?? []}
+              setlist={EMPTY_SETLIST}
+              hasPhoto={!!photo}
+              onTicked={setTicked}
+              onCover={setPlaylistCover}
+              disabled={saving}
+              linkBox={linkBox}
+            />
           ) : (
             <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
           )}

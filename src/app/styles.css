@@ -291,7 +291,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 @media print { .access-bar, .joined-note { display: none; } }
 
 /* Always there, for screen readers: empty, it takes no room. */
-.offline-note:empty, :is(.form-box, .reference-videos-editor, .upload-form) [role="status"]:empty { position: absolute; }
+.offline-note:empty, :is(.form-box, .reference-videos-editor, .upload-form, .playlist-import) [role="status"]:empty { position: absolute; }
 
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
 
@@ -416,7 +416,7 @@ main.hq-new-page { max-width: 560px; }
 @media (hover: hover) { .text-button.topbar-end:hover, .scene-form .text-button:not(:disabled):hover, .track-changes .text-button:not([aria-disabled="true"]):hover { background: var(--raised); text-decoration: none; } }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-form > .row, .playlist-import > .row, .playlist-panel > .row { margin-top: 12px; }
+form > .row, .playlist-panel > .row { margin-top: 12px; }
 .grow { flex: 1; min-width: 0; }
 .block { display: block; }
 .muted { color: var(--muted); }
@@ -990,11 +990,27 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 /* Add several songs at once */
 .add-songs-heading { margin: 0.5rem 0; font-size: var(--size-subheading); font-weight: 600; }
 .add-songs-list { max-height: 50vh; overflow-y: auto; }
-.add-songs-row { cursor: pointer; }
 .no-matches { padding: 14px; }
-.add-songs-row:has(:focus-visible) { outline: 3px solid var(--accent-ink); outline-offset: -3px; }
-.add-songs-row input:focus-visible { outline: none; }
-@media (hover: hover) { .add-songs-row:hover { background: var(--raised); } }
+/* A song to tick: all of its row can be pressed. */
+.tick-row:not(:has(:disabled)) { cursor: pointer; }
+.tick-row:has(:focus-visible) { outline: 3px solid var(--accent-ink); outline-offset: -3px; }
+.tick-row input:focus-visible { outline: none; }
+@media (hover: hover) { .tick-row:not(:has(:disabled)):hover { background: var(--raised); } }
+
+/* Songs from a playlist (PlaylistImport), in a gig's form or on its page. */
+.playlist-import { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 14px 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-medium); background: var(--bg); }
+.playlist-import :is(.field, .note, .list) { margin: 0; }
+.playlist-import > .btn { justify-self: start; }
+/* As wide while it says "Loading...". */
+.playlist-import .import-row .btn { min-width: 104px; border-radius: var(--radius-ctl); }
+.playlist-head { display: flex; align-items: center; gap: 12px; }
+.playlist-head .gig-cover { flex: none; border-radius: var(--radius-ctl); }
+.playlist-head h3 { margin: 0; font-size: var(--size-heading); line-height: 1.25; overflow-wrap: anywhere; }
+.playlist-head p { margin: 2px 0 0; font-size: var(--size-small); }
+.playlist-row { gap: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.playlist-row strong { font-weight: 500; }
+.playlist-row strong + .block { color: var(--muted); font-size: var(--size-small); }
+.playlist-row.locked strong { color: var(--muted); font-weight: 400; }
 
 /* Drag to reorder (touch-action: none lets the handle drag while the rest of the page still scrolls) */
 .drag-handle {
@@ -1273,6 +1289,8 @@ body.stage { padding-bottom: 0; }
 .stage-unavailable-hint { font-size: 0.6em; font-weight: 600; opacity: 0.6; }
 
 .badge { display: inline-block; padding: 1px 8px; border: 1px solid transparent; border-radius: var(--radius-ctl); background: var(--raised); color: var(--text); font-size: var(--size-note); font-weight: 500; white-space: nowrap; }
+.badge.new { background: var(--key-bg); color: var(--accent-ink); }
+.badge.plain { padding-inline: 0; background: none; color: var(--muted); }
 /* Something that is missing. */
 .badge.missing { border-color: var(--outline); background: none; color: var(--muted); }
 

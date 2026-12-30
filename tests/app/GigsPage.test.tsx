@@ -48,7 +48,7 @@ async function loadPlaylist() {
   fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
   fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
   fireEvent.click(screen.getByRole("button", { name: "Load" }));
-  await screen.findByText("Yellow — Coldplay");
+  await screen.findByText("Yellow");
 }
 
 beforeEach(() => {
@@ -66,7 +66,7 @@ describe("GigsPage playlist import", () => {
     expect(mocked.listSongs).not.toHaveBeenCalled();
     await loadPlaylist();
     expect(mocked.listSongs).toHaveBeenCalledTimes(1);
-    expect(within(screen.getByText("Wonderwall — Oasis").closest("label")!).getByText("in Songs")).toBeInTheDocument();
+    expect(within(screen.getByText("Wonderwall").closest("label")!).getByText("in Songs")).toBeInTheDocument();
   });
 
   it("uses the songs list the app already has, without asking the server again", async () => {
@@ -74,7 +74,7 @@ describe("GigsPage playlist import", () => {
     await openForm();
     await loadPlaylist();
     expect(mocked.listSongs).toHaveBeenCalledTimes(1);
-    expect(within(screen.getByText("Wonderwall — Oasis").closest("label")!).getByText("in Songs")).toBeInTheDocument();
+    expect(within(screen.getByText("Wonderwall").closest("label")!).getByText("in Songs")).toBeInTheDocument();
   });
 
   it("creates the gig with the playlist as its setlist, in order", async () => {
@@ -92,11 +92,20 @@ describe("GigsPage playlist import", () => {
     });
   });
 
+  it("puts the focus in the link box when Import Playlist makes way for it, but not when the form opens again", async () => {
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    expect(screen.getByLabelText("Spotify playlist")).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "New gig" }));
+    expect(screen.getByLabelText("Spotify playlist")).not.toHaveFocus();
+  });
+
   it("only imports the ticked tracks", async () => {
     mocked.importSongs.mockResolvedValue([song("s2", "Yellow", "Coldplay")]);
     await openForm();
     await loadPlaylist();
-    fireEvent.click(within(screen.getByText("Wonderwall — Oasis").closest("label")!).getByRole("checkbox"));
+    fireEvent.click(within(screen.getByText("Wonderwall").closest("label")!).getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     await screen.findByText("gig page");
     expect(mocked.importSongs).toHaveBeenCalledWith([tracks[1]]);
@@ -134,7 +143,7 @@ describe("GigsPage playlist import", () => {
     expect(await screen.findByText("Server is down")).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("Pub");
     expect(screen.getByLabelText("Date")).toHaveValue("2099-12-31");
-    expect(within(screen.getByText("Yellow — Coldplay").closest("label")!).getByRole("checkbox")).toBeChecked();
+    expect(within(screen.getByText("Yellow").closest("label")!).getByRole("checkbox")).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     expect(await screen.findByText("gig page")).toBeInTheDocument();
     expect(mocked.importSongs).toHaveBeenCalledTimes(2);
@@ -151,9 +160,9 @@ describe("GigsPage playlist import", () => {
     fireEvent.submit(create.closest("form")!);
     expect(mocked.importSongs).not.toHaveBeenCalled();
     expect(mocked.createGig).not.toHaveBeenCalled();
-    expect(screen.getByText("A setlist can hold 100 songs. Untick 1 song to go on.")).toBeInTheDocument();
+    expect(screen.getByText("A setlist can hold 100 songs. Untick 1 to go on.")).toBeInTheDocument();
     expect(create).toBeDisabled();
-    const last = within(screen.getByText("Song 100 — Band").closest("label")!).getByRole("checkbox");
+    const last = within(screen.getByText("Song 100").closest("label")!).getByRole("checkbox");
     expect(last).toBeChecked();
 
     fireEvent.click(last);

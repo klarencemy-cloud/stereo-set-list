@@ -265,6 +265,20 @@ export function SongsSkeleton() {
   );
 }
 
+/** The songs of a playlist, each with its box to tick. */
+export function PlaylistSkeleton() {
+  return (
+    <Skeleton className="list">
+      {TITLES.slice(0, 6).map((w) => (
+        <Row key={w} className="playlist-row">
+          <Bone w={24} h={24} />
+          <TwoLines w={w} />
+        </Row>
+      ))}
+    </Skeleton>
+  );
+}
+
 export function TracksSkeleton() {
   return (
     <Skeleton className="list">
