@@ -480,6 +480,8 @@ export function SongFormSkeleton() {
               </div>
               <p className="chords-hint"><Words w="50%" /></p>
             </div>
+          </div>
+          <div className="chords-link">
             <div className="import-row">
               <div className="grow">
                 <Field />

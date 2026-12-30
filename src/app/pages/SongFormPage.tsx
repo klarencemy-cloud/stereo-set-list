@@ -230,7 +230,8 @@ function SongFormFor({ id }: {
 
   function openTab(key: typeof tab) {
     setTab(key);
-    // The tabs stay in sight, so the next one would open halfway down.
+    // The tabs stay in sight, so the next one would open halfway down. Until the heading over them (60px) has scrolled
+    // away they move with the page, and would go from under the finger.
     if (window.scrollY > 60) window.scrollTo(0, 0);
   }
 
@@ -266,8 +267,8 @@ function SongFormFor({ id }: {
 
   const content = contentOf(form);
 
-  const linkFields = (
-    <div>
+  const link = (
+    <div key="link" className="chords-link">
       <div className="import-row">
         <label className="field grow">
           Link
@@ -288,6 +289,23 @@ function SongFormFor({ id }: {
         )}
       </div>
       {wrongLink && <FieldError id="song-link-error">Paste a web link, or leave this empty.</FieldError>}
+    </div>
+  );
+  const preview = (
+    <div key="preview" className={previewShown ? "chords-preview active" : "chords-preview"}>
+      {content !== "" ? (
+        <>
+          <h2>Preview</h2>
+          {/* A song can be longer than its box: the arrow keys scroll it once it has the focus. */}
+          <div data-testid="preview" className="chords-scroll" tabIndex={0} role="region" aria-label="Preview">
+            <ChordSheet content={content} full={false} />
+          </div>
+        </>
+      ) : (
+        <div className="empty">
+          <p>The preview shows here once there are chords.</p>
+        </div>
+      )}
     </div>
   );
   // On a phone the Preview stands in the text box's place, so the link comes after it, on the page as with the Tab key.
@@ -502,24 +520,10 @@ function SongFormFor({ id }: {
                 <p className="muted chords-hint">Chords on their own line, above the words</p>
               </div>
             )}
-            {!linkAfterPreview && linkFields}
           </div>
-          <div className={previewShown ? "chords-preview active" : "chords-preview"}>
-            {content !== "" ? (
-              <>
-                <h2>Preview</h2>
-                {/* A song can be longer than its box: the arrow keys scroll it once it has the focus. */}
-                <div data-testid="preview" className="chords-scroll" tabIndex={0} role="region" aria-label="Preview">
-                  <ChordSheet content={content} full={false} />
-                </div>
-              </>
-            ) : (
-              <div className="empty">
-                <p>The preview shows here once there are chords.</p>
-              </div>
-            )}
-          </div>
-          {linkAfterPreview && linkFields}
+          {/* Beside each other with a key each, so a window that gets wider moves the link box and doesn't make a new one:
+              it keeps the focus. */}
+          {linkAfterPreview ? [preview, link] : [link, preview]}
         </section>
       </div>
       {question.sheet}

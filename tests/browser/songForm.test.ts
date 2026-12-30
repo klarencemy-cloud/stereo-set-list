@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answers, button, loseSignal, setScreen, settled } from "./chrome";
-import { answerSong, app, barStays, editSetlist, open, page, playRecording, goTo, press, sideways, usePhone } from "./coveredPhone";
+import { answerSong, app, barStays, editSetlist, hasFocus, open, page, playRecording, goTo, press, sideways, usePhone } from "./coveredPhone";
 import { PERSON } from "./server";
 
 // How the song form is laid out: what stays in sight, what is beside what, and how much room the chords have.
@@ -11,6 +11,7 @@ const edit = (n = 0) => `/songs/${app.songIds[n]}/edit`;
 const boxOf = (selector: string) => page.$eval(selector, (el) => el.getBoundingClientRect().toJSON() as DOMRect);
 const CHORDS = "textarea.sheet-input";
 const IMPORT = ".import-row .btn";
+const LINK = '#song-panel-chords [type="url"]';
 
 async function openAt(width: number, height: number, path = edit(), ready = CHORDS) {
   await setScreen(page, width, height);
@@ -35,13 +36,33 @@ describe("the song form on a phone", () => {
     expect([tabs.left, tabs.right]).toEqual([0, width]);
   });
 
-  it("shows no more of the chords box than there is room for between the bars, held sideways", async () => {
-    await openAt(667, 375, edit(), ".form-tabs");
+  it.each([
+    { width: 667, height: 375 },
+    { width: 568, height: 320, plays: true },
+    { width: 568, height: 320, lost: true },
+  ])("shows no more of the chords box than there is room for between the bars, held sideways with unsaved work ($width x $height, playing: $plays, access lost: $lost)", async ({ width, height, plays, lost }) => {
+    if (lost) app.answerMe({ ...PERSON, hqs: [] });
+    await setScreen(page, width, height);
+    if (plays) await playRecording();
+    const path = lost ? "/songs/new" : edit();
+    await (plays ? goTo(path) : open(path));
+    await page.waitForSelector(lost ? ".access-bar" : ".form-tabs");
     await press(button("Chords", "tab"));
+    if (lost) await press(button("Paste chords"));
+    await typeIn(CHORDS, "G");
+    await page.waitForSelector(".save-why");
+    await settled(page);
     await page.$eval(CHORDS, (box) => box.scrollIntoView({ block: "start", behavior: "instant" }));
     const chords = await boxOf(CHORDS);
     expect(chords.top).toBeGreaterThanOrEqual((await boxOf(".form-tabs")).bottom);
-    expect(chords.bottom).toBeLessThanOrEqual((await boxOf(".save-bar")).top);
+    expect(chords.bottom).toBeLessThanOrEqual((await boxOf(plays ? ".now-playing" : ".save-bar")).top);
+  });
+
+  it("has the words about the chords right under their box, and Link in sight after them", async () => {
+    await openAt(390, 844, edit(), ".form-tabs");
+    await press(button("Chords", "tab"));
+    expect((await boxOf(".chords-hint")).top - (await boxOf(CHORDS)).bottom).toBeCloseTo(6, 0);
+    expect((await boxOf(".chords-link")).top + 15).toBeLessThan((await boxOf(".save-bar")).top);
   });
 
   it.each([
@@ -52,18 +73,18 @@ describe("the song form on a phone", () => {
     await press(button("Chords", "tab"));
     await press(button(view));
     // Import is off without a link.
-    await page.locator('#song-panel-chords [type="url"]').fill("https://tabs.ultimate-guitar.com/tab/made-up");
+    await page.locator(LINK).fill("https://tabs.ultimate-guitar.com/tab/made-up");
     await page.focus(button("Bigger editor text"));
-    const at: { name: string; top: number }[] = [];
+    const at: { name: string; bottom: number }[] = [];
     for (const _ of stops) {
       await page.keyboard.press("Tab");
       at.push(await page.evaluate(() => {
         const el = document.activeElement as HTMLInputElement;
-        return { name: el.getAttribute("aria-label") ?? el.labels?.[0]?.textContent ?? el.textContent!, top: el.getBoundingClientRect().bottom + scrollY };
+        return { name: el.getAttribute("aria-label") ?? el.labels?.[0]?.textContent ?? el.textContent!, bottom: el.getBoundingClientRect().bottom + scrollY };
       }));
     }
     expect(at.map(({ name }) => name)).toEqual(stops);
-    expect(at.map(({ top }) => top)).toEqual(at.map(({ top }) => top).sort((a, b) => a - b));
+    expect(at.map(({ bottom }) => bottom)).toEqual(at.map(({ bottom }) => bottom).sort((a, b) => a - b));
   });
 });
 
@@ -97,7 +118,7 @@ describe.each([
     await answers(page, "/import");
     await openAt(width, height, edit(), ".form-tabs");
     await openTab("Chords");
-    await page.locator('#song-panel-chords [type="url"]').fill("https://tabs.ultimate-guitar.com/tab/made-up");
+    await page.locator(LINK).fill("https://tabs.ultimate-guitar.com/tab/made-up");
     for (const time of ["first", "second"]) {
       await page.$eval(IMPORT, (el) => el.scrollIntoView({ block: "end", behavior: "instant" }));
       await press(button("Import"));
@@ -109,7 +130,7 @@ describe.each([
     await answers(page, "/import");
     await openAt(width, height, "/songs/new", ".form-tabs");
     await openTab("Chords");
-    await page.locator('#song-panel-chords [type="url"]').fill("https://tabs.ultimate-guitar.com/tab/made-up");
+    await page.locator(LINK).fill("https://tabs.ultimate-guitar.com/tab/made-up");
     await press(button("Import"));
     expect(await inSight(FAILED)).toBe(true);
   });
@@ -146,6 +167,37 @@ it.each([360, 899, 900, 1280])("a chord line longer than its box scrolls inside 
   expect(await sideways()).toBe(0);
 });
 
+it("the link box keeps the keyboard, and what is typed in it, when a tablet with the Preview open is turned", async () => {
+  await openAt(820, 1180, edit(), ".form-tabs");
+  await press(button("Chords", "tab"));
+  await press(button("Preview"));
+  await page.locator(LINK).fill("https://example.com");
+  await page.focus(LINK);
+  for (const [width, height] of [[1180, 820], [820, 1180]]) {
+    await page.setViewport({ width, height, isMobile: true, hasTouch: true });
+    await settled(page);
+    expect(await hasFocus(LINK), `at ${width} px`).toBe(true);
+    await page.keyboard.type("/x");
+  }
+  expect(await page.$eval(LINK, (box) => (box as HTMLInputElement).value)).toBe("https://example.com/x/x");
+});
+
+it.each([
+  { width: 390, height: 844, next: ".form-tabs", room: 6 },
+  { width: 1280, height: 800, next: ".song-form-grid", room: 16 },
+])("what the song form says stands close under its heading, and the page close under that ($width px)", async ({ width, height, next, room }) => {
+  await answers(page, "/import");
+  await openAt(width, height, edit(), ".form-tabs");
+  const heading = await boxOf(".save-head");
+  if (width >= 900) expect((await boxOf(next)).top).toBe(heading.bottom);
+  else await press(button("Chords", "tab"));
+  await page.locator(LINK).fill("https://tabs.ultimate-guitar.com/tab/made-up");
+  await press(button("Import"));
+  await page.waitForSelector(FAILED);
+  const note = await boxOf(FAILED);
+  expect([note.top - (await boxOf(".save-head")).bottom, (await boxOf(next)).top - note.bottom]).toEqual([0, room]);
+});
+
 describe("the song form on a computer", () => {
   it.each([
     { width: 900, beside: false },
@@ -170,6 +222,7 @@ describe("the song form on a computer", () => {
     if (plays) await playRecording();
     await (plays ? goTo(edit()) : open(edit()));
     await page.waitForSelector(CHORDS);
+    await settled(page);
     const lowest = plays ? (await boxOf(".now-playing")).top : height;
     /** Where the writing starts and Import ends, with the page scrolled this far. */
     const scrolledTo = async (top: number) => {
@@ -192,6 +245,13 @@ describe("the song form on a computer", () => {
       expect(lowest - last.chords.bottom).toBeLessThan(40);
       expect(last.chords.top - last.heading).toBeLessThan(40);
     } else expect(lowest - last.heading).toBeLessThan(500 + 40);
+  });
+
+  it("keeps the link box of a new song in sight while the page scrolls", async () => {
+    await openAt(1280, 800, "/songs/new", LINK);
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    expect(await page.evaluate(() => scrollY), "scrolled").toBeGreaterThan(20);
+    expect((await boxOf(".panel-chords")).top).toBeCloseTo((await boxOf(".save-head")).bottom, 0);
   });
 });
 
