@@ -60,25 +60,25 @@ it("Enter in the link box loads the playlist, and never creates the gig", async 
 });
 
 it.each([
-  { on: "a computer", screen: COMPUTER, focused: true },
-  // It would open the keyboard there.
-  { on: "a phone", screen: PHONE, focused: false },
-])("on $on, Import Playlist in a new gig brings the link box into sight, with the focus in it: $focused", async ({ screen, focused }) => {
+  { on: "a computer", screen: COMPUTER, at: LINK_BOX },
+  // The box would open the keyboard there.
+  { on: "a phone", screen: PHONE, at: ".new-gig" },
+])("on $on, Import Playlist in a new gig brings the link box into sight, with the focus on $at", async ({ screen, at }) => {
   await setScreen(page, screen.width, screen.height);
   await open("/");
   await press(button("New gig"));
   // The button at the screen's very edge: what takes its place is taller.
-  const at = await page.locator(button("Import Playlist")).waitHandle();
-  const { width, height } = await at.evaluate((el) => ({ width: innerWidth, height: Math.ceil(el.getBoundingClientRect().bottom + scrollY) }));
+  const opener = await page.locator(button("Import Playlist")).waitHandle();
+  const { width, height } = await opener.evaluate((el) => ({ width: innerWidth, height: Math.ceil(el.getBoundingClientRect().bottom + scrollY) }));
   await setScreen(page, width, height);
   await page.evaluate(() => scrollTo(0, 0));
-  await at.evaluate((el) => {
+  await opener.evaluate((el) => {
     (el as HTMLElement).focus();
     (el as HTMLElement).click();
   });
   await page.waitForSelector(LINK_BOX);
   await settled(page);
-  expect(await hasFocus(LINK_BOX)).toBe(focused);
+  expect(await hasFocus(at)).toBe(true);
   expect(await page.$eval(LINK_BOX, (box) => box.getBoundingClientRect().bottom - innerHeight)).toBeLessThanOrEqual(0);
 });
 

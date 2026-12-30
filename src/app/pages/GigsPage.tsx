@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { CSSProperties, FormEvent } from "react";
+import type { CSSProperties, FormEvent, RefObject } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
@@ -50,20 +50,22 @@ export default function GigsPage() {
   const { photo, pick, remove, reading, setReading } = usePickedPhoto();
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverError, setCoverError] = useState("");
-  // Import Playlist makes way for the box for the link, which is lower down and can be out of sight.
-  const linkBox = useRef<HTMLInputElement>(null);
-  useFocusOnceGone(!showPlaylist, () => {
-    linkBox.current?.scrollIntoView?.({ block: "nearest" });
-    return linkBox.current;
-  });
   const [showPast, setShowPast] = useState(false);
   const noGigs = gigs !== null && gigs.length === 0;
   // Once it is known that there are none, New gig moves into the box that says so.
   const newGigPlace = useFocusAlong<HTMLButtonElement>(noGigs);
   const form = useRef<HTMLFormElement>(null);
   const nameBox = useRef<HTMLInputElement>(null);
-  // New gig makes way for the form: the focus goes to its first box, or to the form where that would open the keyboard.
-  useFocusOnceGone(!creating, () => (touchScreen() ? form : nameBox).current);
+  const linkBox = useRef<HTMLInputElement>(null);
+  /** Where the focus goes for one of the form's boxes: to the form itself where the box would open the keyboard. */
+  const boxOrForm = (box: RefObject<HTMLElement>) => (touchScreen() ? form : box).current;
+  // New gig makes way for the form.
+  useFocusOnceGone(!creating, () => boxOrForm(nameBox));
+  // Import Playlist makes way for the box for the link, which is lower down and can be out of sight.
+  useFocusOnceGone(!showPlaylist, () => {
+    linkBox.current?.scrollIntoView?.({ block: "nearest" });
+    return boxOrForm(linkBox);
+  });
   // Cancel, at the form's end, takes the form away: back to New gig, which can be out of sight by then.
   useFocusOnceGone(creating, () => {
     newGigPlace.ref.current?.scrollIntoView?.({ block: "nearest" });

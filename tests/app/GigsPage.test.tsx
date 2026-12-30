@@ -207,6 +207,9 @@ describe("GigsPage new gig", () => {
     fakeMedia((query) => ({ matches: query === "(pointer: coarse)" }));
     await openForm();
     expect(screen.getByRole("form", { name: "New gig" })).toHaveFocus();
+    screen.getByRole("button", { name: "Import Playlist" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    expect(screen.getByRole("form", { name: "New gig" })).toHaveFocus();
   });
 
   it("shows an error when creating fails", async () => {
