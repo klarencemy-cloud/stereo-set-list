@@ -998,7 +998,8 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 @media (hover: hover) { .tick-row:not(:has(:disabled)):hover { background: var(--raised); } }
 
 /* Songs from a playlist (PlaylistImport), in a gig's form or on its page. */
-.playlist-import { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 14px 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-medium); background: var(--bg); }
+.playlist-import, .playlist-import > .skeleton { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.playlist-import { margin: 14px 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-medium); background: var(--bg); }
 .playlist-import :is(.field, .note, .list) { margin: 0; }
 .playlist-import > .btn { justify-self: start; }
 /* As wide while it says "Loading...". */

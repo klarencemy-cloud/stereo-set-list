@@ -10,8 +10,10 @@ beforeEach(() => setScreen(page, PHONE.width, PHONE.height));
 const COMPUTER = { width: 1280, height: 800 };
 const LINK_BOX = ".import-row .input";
 const LOAD = ".import-row .btn";
-const ROWS = ".playlist-import .list:not(.skeleton) .playlist-row";
-const UNBROKEN = "MadeUpWordsWithoutAnySpaceInThemWhichGoOnAndOnAndOnAndOnAndO";
+const HEAD = ".playlist-import > .playlist-head";
+const ROWS = ".playlist-import > .list .playlist-row";
+// Longer than a row on a computer.
+const UNBROKEN = "MadeUpWordsWithoutAnySpaceInThemWhichGoOnAndOn".repeat(5);
 
 /** On every page opened from now on, the answer for a playlist waits for `come()`. */
 const holdPlaylist = () =>
@@ -95,24 +97,30 @@ it("a playlist of a hundred songs is a list of its own height, to go through wit
   expect(await page.$eval(".playlist-import .list", (list) => list.scrollHeight - list.clientHeight)).toBe(0);
 });
 
-it.each([PHONE, COMPUTER])("at $width px, nothing jumps when the songs arrive, and Load stays as wide and keeps the focus", async ({ width, height }) => {
+it.each([PHONE, COMPUTER])("at $width px, nothing jumps when a playlist with just a name arrives, and Load stays as wide and keeps the focus", async ({ width, height }) => {
   await setScreen(page, width, height);
   await answerPlaylist(page, 6);
   await holdPlaylist();
   await open("/");
   await typeNewGigPlaylist(page);
-  const placesOf = (part: string) => page.$$eval(part, (parts) => parts.map((el) => el.getBoundingClientRect()).map(({ left, width, height }) => ({ left, width, height })));
+  const placesOf = (part: string) => page.$$eval(part, (parts) => parts.map((el) => el.getBoundingClientRect()).map(({ left, top, width, height }) => ({ left, top, width, height })));
   const load = await placesOf(LOAD);
   await press(button("Load"));
   await page.waitForSelector(".playlist-import .skeleton .playlist-row", { visible: true });
   await settled(page);
   expect(await page.$eval(LOAD, (el) => el.textContent)).toBe("Loading...");
   expect(await placesOf(LOAD)).toEqual(load);
-  const shapes = { rows: await placesOf(".playlist-import .playlist-row"), boxes: await placesOf(".playlist-row > :first-child"), words: (await placesOf(".playlist-row > :nth-child(2)")).map(({ left }) => left) };
+  const parts = async (within: string) => ({
+    head: await placesOf(`${within} > .playlist-head`),
+    rows: await placesOf(`${within} > .list .playlist-row`),
+    boxes: await placesOf(`${within} > .list .playlist-row > :first-child`),
+    words: (await placesOf(`${within} > .list .playlist-row > :nth-child(2)`)).map(({ left }) => left),
+  });
+  const shapes = await parts(".playlist-import > .skeleton");
   await come();
   await page.waitForSelector(ROWS);
   await settled(page);
-  expect({ rows: await placesOf(ROWS), boxes: await placesOf(`${ROWS} > :first-child`), words: (await placesOf(`${ROWS} > :nth-child(2)`)).map(({ left }) => left) }).toEqual(shapes);
+  expect(await parts(".playlist-import")).toEqual(shapes);
   expect(await hasFocus(LOAD)).toBe(true);
 });
 
