@@ -59,11 +59,34 @@ it("Enter in the link box loads the playlist, and never creates the gig", async 
   expect(await page.$(".new-gig")).not.toBeNull();
 });
 
-it("Import Playlist in a new gig, and Paste track list, put the focus in the box they bring", async () => {
+it.each([
+  { on: "a computer", screen: COMPUTER, focused: true },
+  // It would open the keyboard there.
+  { on: "a phone", screen: PHONE, focused: false },
+])("on $on, Import Playlist in a new gig brings the link box into sight, with the focus in it: $focused", async ({ screen, focused }) => {
+  await setScreen(page, screen.width, screen.height);
+  await open("/");
+  await press(button("New gig"));
+  // The button at the screen's very edge: what takes its place is taller.
+  const at = await page.locator(button("Import Playlist")).waitHandle();
+  const { width, height } = await at.evaluate((el) => ({ width: innerWidth, height: Math.ceil(el.getBoundingClientRect().bottom + scrollY) }));
+  await setScreen(page, width, height);
+  await page.evaluate(() => scrollTo(0, 0));
+  await at.evaluate((el) => {
+    (el as HTMLElement).focus();
+    (el as HTMLElement).click();
+  });
+  await page.waitForSelector(LINK_BOX);
+  await settled(page);
+  expect(await hasFocus(LINK_BOX)).toBe(focused);
+  expect(await page.$eval(LINK_BOX, (box) => box.getBoundingClientRect().bottom - innerHeight)).toBeLessThanOrEqual(0);
+});
+
+it.each([PHONE, COMPUTER])("at $width px, Paste track list puts the focus in the box it brings", async ({ width, height }) => {
+  await setScreen(page, width, height);
   await open("/");
   await press(button("New gig"));
   await press(button("Import Playlist"));
-  expect(await hasFocus(LINK_BOX)).toBe(true);
   await press(button("Paste track list"));
   expect(await hasFocus(".playlist-import textarea")).toBe(true);
 });

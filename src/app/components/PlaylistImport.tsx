@@ -82,6 +82,7 @@ export default function PlaylistImport({ songs, setlist, hasPhoto, onTicked, onC
 
   const pasteButton = useRef<HTMLButtonElement>(null);
   const pasteBox = useRef<HTMLTextAreaElement>(null);
+  // For a box that comes by itself while Paste track list has the focus. One that is asked for has it from the start.
   useFocusOnceGone(!pasting, pasteBox);
   useFocusOnceGone(!!pasting, pasteButton);
 
@@ -151,6 +152,7 @@ export default function PlaylistImport({ songs, setlist, hasPhoto, onTicked, onC
               disabled={disabled}
               onChange={(e) => setPasted(e.target.value)}
               placeholder={"One per line: Title - Artist"}
+              // On a touch screen too, though that opens the keyboard: who presses Paste track list asks for a box to type in.
               autoFocus={pasting === "asked"}
             />
           </label>

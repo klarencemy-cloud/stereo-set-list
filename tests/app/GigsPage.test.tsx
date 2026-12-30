@@ -94,6 +94,7 @@ describe("GigsPage playlist import", () => {
 
   it("puts the focus in the link box when Import Playlist makes way for it, but not when the form opens again", async () => {
     await openForm();
+    screen.getByRole("button", { name: "Import Playlist" }).focus();
     fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
     expect(screen.getByLabelText("Spotify playlist")).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

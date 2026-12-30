@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
@@ -50,11 +50,12 @@ export default function GigsPage() {
   const { photo, pick, remove, reading, setReading } = usePickedPhoto();
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverError, setCoverError] = useState("");
-  // Import Playlist makes way for the box for the link.
+  // Import Playlist makes way for the box for the link, which is lower down and can be out of sight.
   const linkBox = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (showPlaylist) linkBox.current?.focus();
-  }, [showPlaylist]);
+  useFocusOnceGone(!showPlaylist, () => {
+    linkBox.current?.scrollIntoView?.({ block: "nearest" });
+    return linkBox.current;
+  });
   const [showPast, setShowPast] = useState(false);
   const noGigs = gigs !== null && gigs.length === 0;
   // Once it is known that there are none, New gig moves into the box that says so.

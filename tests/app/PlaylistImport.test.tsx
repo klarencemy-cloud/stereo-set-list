@@ -188,6 +188,23 @@ describe("PlaylistImport", () => {
   });
 
   it("keeps the list and its ticks when another link can't be loaded, once Spotify's list is back", async () => {
+  it("gives the paste box the focus when it comes by itself in place of Paste track list, which had it", async () => {
+    mocked.readPlaylist.mockRejectedValue(new ApiError(422, "Couldn't read that playlist."));
+    renderIt();
+    typeLink();
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    screen.getByRole("button", { name: "Paste track list" }).focus();
+    expect(await screen.findByLabelText("Paste track list")).toHaveFocus();
+  });
+
+  it("gives Paste track list the focus when a playlist that loads takes the paste box away, which had it", async () => {
+    renderIt();
+    fireEvent.click(screen.getByRole("button", { name: "Paste track list" }));
+    expect(screen.getByLabelText("Paste track list")).toHaveFocus();
+    await load([{ title: "Yellow", artist: "Coldplay" }]);
+    expect(screen.getByRole("button", { name: "Paste track list" })).toHaveFocus();
+  });
+
     renderIt();
     await load([{ title: "Yellow", artist: "Coldplay" }, { title: "Creep", artist: "Radiohead" }]);
     fireEvent.click(within(rowOf("Yellow")).getByRole("checkbox"));
