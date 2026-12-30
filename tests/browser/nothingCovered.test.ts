@@ -1,7 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import type { ElementHandle } from "puppeteer-core";
-import { answers, blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
+import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { ElementHandle, Target } from "puppeteer-core";
+import { answers, blockCopying, button, createHqWithoutItsPhoto, dropFile, logIn, loseSignal, neverSends, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, pickRecording, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
 import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
+import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
@@ -184,6 +188,7 @@ describe("the frame of the site", () => {
     { what: "Original Songs, access lost, on a computer", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 900 },
     { what: "Original Songs, playing, on a computer", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 1280 },
     { what: "Original Songs, playing, on a phone on its side", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 667, height: 375 },
+    { what: "Original Songs, playing, in a low window", path: "/tracks", shows: LAST_RECORDING, opens: playRecording, width: 1280, height: 440 },
     { what: "Original Songs, access lost, on a phone on its side", path: "/tracks", shows: ".access-bar", lost: true, opens: recordingsShown, width: 667, height: 375 },
     { what: "the calendar's list, on a computer", path: "/calendar", shows: button("List"), opens: openList, width: 900 },
     { what: "the calendar's month", path: "/calendar", shows: ".cal-month button.cal-day" },
@@ -203,6 +208,58 @@ describe("the frame of the site", () => {
     expect(await hiddenFromKeyboard()).toEqual([]);
   });
 
+  it.each([
+    { width: 900, height: 700 },
+    { width: 1280, height: 440 },
+  ])("keeps the form for a recording, once the page is scrolled, clear of the top bar and Now playing, with all of it to be reached ($width x $height)", async ({ width, height }) => {
+    await page.setViewport({ width, height });
+    await playRecording();
+    await pickRecording(page);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await settled(page);
+    const form = await box(".upload-form");
+    expect(form.top).toBeGreaterThanOrEqual((await box(".topbar")).bottom);
+    expect(form.bottom).toBeLessThanOrEqual((await box(".now-playing")).top);
+    const outOfSight = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".upload-form :is(input, button)")]
+        .filter((el) => el.checkVisibility())
+        .filter((el) => {
+          el.focus();
+          const { left, top, width, height } = (el.closest("label.file-box") ?? el).getBoundingClientRect();
+          // Its top and its end: one of them alone may be in sight.
+          return ![top + 2, top + height - 2].every((y) => el.closest(".upload-form")!.contains(document.elementFromPoint(left + width / 2, y)));
+        })
+        .map((el) => el.getAttribute("aria-label") ?? el.textContent ?? el.tagName),
+    );
+    expect(outOfSight).toEqual([]);
+  });
+
+  it.each([
+    { what: "downloaded", width: 390, inRow: "[aria-label^='Download']", then: [] },
+    { what: "downloaded", width: 1280, inRow: "[aria-label^='Download']", then: [] },
+    { what: "deleted", width: 390, inRow: "[aria-label^='More for']", then: [".track-more .danger", ".question-sheet .danger"] },
+    { what: "deleted", width: 1280, inRow: ".track-changes .danger", then: [".question-sheet .danger"] },
+  ])("says in sight that the last recording couldn't be $what, also when it says the same again ($width px)", async ({ width, inRow, then }) => {
+    // Lower, and the top bar would scroll away.
+    await page.setViewport({ width, height: 600 });
+    await open("/tracks");
+    await recordingsShown();
+    await loseSignal(page);
+    for (const time of ["first", "second"]) {
+      await page.evaluate(() => {
+        document.querySelector("main .note")?.setAttribute("data-before", "");
+        scrollTo(0, document.documentElement.scrollHeight);
+      });
+      expect(await inSight(".track-card:first-child"), time).toEqual([false]);
+      // Not with a press by Puppeteer, which may scroll first.
+      for (const pressed of [`.track-card:last-child ${inRow}`, ...then]) await (await page.waitForSelector(pressed))!.evaluate((el) => (el as HTMLElement).click());
+      await page.waitForSelector("main .note:not([data-before])");
+      await page.waitForSelector(".sheet-backdrop", { hidden: true });
+      await settled(page);
+      expect(await inSight("main .note"), time).toEqual([true]);
+    }
+  });
+
   it.each([900, 1280])("opens the switcher right under the HQ's name (%d px)", async (width) => {
     await page.setViewport({ width, height: 700 });
     await open("/songs");
@@ -220,6 +277,65 @@ describe("the frame of the site", () => {
     await press(SWITCHER);
     await page.waitForSelector(".hq-list");
     expect((await look(".hq-list")).problems).toEqual([]);
+  });
+});
+
+describe("a file dropped where one is chosen", () => {
+  let folder: string;
+  const made = (name: string, bytes = 7) => {
+    const path = join(folder, name);
+    writeFileSync(path, "made up");
+    truncateSync(path, bytes);
+    return path;
+  };
+  beforeAll(() => void (folder = mkdtempSync(join(tmpdir(), "dropped-"))));
+  afterAll(() => rmSync(folder, { recursive: true, force: true }));
+
+  const BOX = ".upload-form .file-box";
+  const says = (selector: string, words: string) => page.waitForFunction((selector, words) => document.querySelector(selector)?.textContent?.includes(words), { timeout: 5_000 }, selector, words);
+  const openBox = async () => {
+    await open("/tracks");
+    await page.waitForSelector(".track-card");
+    await page.waitForSelector(BOX);
+  };
+
+  it("is picked, and one that can't be uploaded is turned down in the same words", async () => {
+    await page.setViewport({ width: 1280, height: 800 });
+    await openBox();
+    for (const [name, bytes, problem] of [["notes.txt", 7, "Only mp3 files"], ["Long Set.mp3", 25 * 1024 * 1024 + 1, "That file is over 25 MB"]] as const) {
+      await dropFile(page, BOX, made(name, bytes));
+      await says(BOX, name);
+      await press(button(await page.$(".upload-form .note.bad") ? "Retry upload" : "Upload"));
+      await says(".upload-form .note.bad", problem);
+    }
+  });
+
+  it("is left alone while one is being uploaded, and doesn't open beside the app", async () => {
+    await page.setViewport({ width: 1280, height: 800 });
+    await neverSends(page);
+    await openBox();
+    await dropFile(page, BOX, made("First.mp3"));
+    await says(BOX, "First.mp3");
+    await press(button("Upload"));
+    await page.waitForSelector(".upload-progress");
+    const opened: string[] = [];
+    const sees = (target: Target) => void opened.push(target.url());
+    page.browser().on("targetcreated", sees);
+    await dropFile(page, BOX, made("Second.mp3"));
+    // Chrome opens a file that nothing takes in a new tab, which takes it a moment.
+    await new Promise((done) => setTimeout(done, 500));
+    page.browser().off("targetcreated", sees);
+    expect(opened).toEqual([]);
+    expect(await page.$eval(BOX, (box) => box.textContent)).toBe("First.mp3");
+  });
+
+  it("is a photo, on the box that adds one", async () => {
+    const owner = personWithHq({ role: "owner" });
+    app.answerMe(owner);
+    await logIn(page, owner);
+    await open("/hq");
+    await dropFile(page, ".cover-buttons .file-btn", made("notes.txt"));
+    await says("main", COULD_NOT_READ_PHOTO);
   });
 });
 

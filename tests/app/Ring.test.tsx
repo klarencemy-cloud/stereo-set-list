@@ -36,6 +36,15 @@ describe("the ring that fills up", () => {
     expect(dashes).toBe("44 6 44 200");
   });
 
+  it("is full, and says 100, only once it is all done", () => {
+    expect([filled(0.996), filled(1)]).toEqual(["99", "100"]);
+  });
+
+  it("can show how far it is in words of the page's own", () => {
+    render(<Ring label="Upload progress" progress={0.64}>{(percent) => `${percent}%`}</Ring>);
+    expect(screen.getByRole("progressbar", { name: "Upload progress" })).toHaveTextContent(/^64%$/);
+  });
+
   it("stays between empty and full, and is empty when nothing can be worked out", () => {
     expect([filled(-1), filled(1.2), filled(0 / 0)]).toEqual(["0", "100", "0"]);
   });

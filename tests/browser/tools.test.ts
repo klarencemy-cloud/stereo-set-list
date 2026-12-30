@@ -6,6 +6,8 @@ usePhone();
 
 /** F#3, 17 cents too high: a name with a sharp, and the longest advice. */
 const SHARP_NOTE = 185 * 2 ** (17 / 1200);
+/** What the tuner says of it. The reading goes on wobbling by a cent once it has settled. */
+const ABOUT_17_CENTS = expect.stringMatching(/^\+1[678] cents$/);
 /** Lines of words that go past the side of the screen. The page can't be moved sideways, so their end is never seen. */
 const pastTheSide = async () => {
   const width = page.viewport()!.width;
@@ -29,7 +31,7 @@ describe.each([
     await page.waitForFunction(() => document.querySelector(".tuner-cents")!.textContent === "+17 cents");
     const { checked, problems } = await look();
     expect(problems).toEqual([]);
-    expect(checked).toEqual(expect.arrayContaining(["Listening", "F# 3", "+17 cents", "Tune down", "♭ −50", "+50 ♯", "Stop tuner"]));
+    expect(checked).toEqual(expect.arrayContaining(["Listening", "F# 3", ABOUT_17_CENTS, "Tune down", "♭ −50", "+50 ♯", "Stop tuner"]));
     expect(await pastTheSide()).toEqual([]);
   });
 

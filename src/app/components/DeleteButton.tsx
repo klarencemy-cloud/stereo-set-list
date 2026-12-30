@@ -1,3 +1,6 @@
+/** What stands for Delete while it is on its way. */
+export const DELETING = "Deleting...";
+
 interface Props {
   className: string;
   /** What it says while nothing is being deleted. */
@@ -23,7 +26,7 @@ export default function DeleteButton({ className, label, what, deleting, blocked
       aria-label={what && `${deleting ? "Deleting" : label} ${what}`}
       onClick={() => blocked || onAsk()}
     >
-      {deleting ? "Deleting..." : label}
+      {deleting ? DELETING : label}
     </button>
   );
 }

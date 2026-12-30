@@ -255,7 +255,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 
 .hq-page, .account-page { overflow-wrap: anywhere; }
 .hq-page h1, .account-page h1 { margin: 0; }
-.choice.danger, .danger > .text-button { color: var(--error); }
+.choice.danger, .danger > .text-button, .text-button.danger { color: var(--error); }
 
 /* The privacy page: short lists to read, each with its heading over it, or beside it on a wide screen. */
 .page.privacy-page { max-width: 1080px; overflow-wrap: anywhere; }
@@ -291,7 +291,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 @media print { .access-bar, .joined-note { display: none; } }
 
 /* Always there, for screen readers: empty, it takes no room. */
-.offline-note:empty, :is(.form-box, .reference-videos-editor) [role="status"]:empty { position: absolute; }
+.offline-note:empty, :is(.form-box, .reference-videos-editor, .upload-form) [role="status"]:empty { position: absolute; }
 
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
 
@@ -306,7 +306,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
    there is no photo to show. The form's own box steps aside, so that what is in it can stand in either column. The card
    is a box in the page, which keeps the room under it for what floats there. It starts as far down as an HQ's page, as
    Account and Tools do. */
-main.hq-page, main.hq-new-page, main.account-page, main.tools-page, main.songs-page { padding-top: 16px; }
+main.hq-page, main.hq-new-page, main.account-page, main.tools-page, main.songs-page, main.tracks-page { padding-top: 16px; }
 main.hq-new-page { max-width: 560px; }
 .hq-new { --size-title: 30px; --apart: 14px; display: grid; align-content: start; overflow-wrap: anywhere; }
 .hq-new > form { display: contents; }
@@ -411,8 +411,8 @@ main.hq-new-page { max-width: 560px; }
 /* Something to do that looks like a link. */
 .text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-small); background: none; color: var(--accent-ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
 @media (hover: hover) { .text-button:not(:disabled):hover { text-decoration: underline; } }
-.text-button.topbar-end, .scene-form .text-button { padding: 0 10px; border-radius: var(--radius-button); }
-@media (hover: hover) { .text-button.topbar-end:hover, .scene-form .text-button:not(:disabled):hover { background: var(--raised); text-decoration: none; } }
+.text-button.topbar-end, .scene-form .text-button, .track-changes .text-button { padding: 0 10px; border-radius: var(--radius-button); }
+@media (hover: hover) { .text-button.topbar-end:hover, .scene-form .text-button:not(:disabled):hover, .track-changes .text-button:not([aria-disabled="true"]):hover { background: var(--raised); text-decoration: none; } }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 form > .row, .playlist-import > .row, .playlist-panel > .row { margin-top: 12px; }
@@ -580,7 +580,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .hq-head p { margin: 2px 0 0; }
 .hq-photo-buttons small { display: block; margin-top: 4px; font-size: var(--size-small); }
 .hq-columns h2 { margin: 24px 0 10px; }
-:is(.hq-columns, .account-blocks, .songs-page) .list { margin: 0; }
+:is(.hq-columns, .account-blocks, .songs-page, .tracks-page) .list { margin: 0; }
 .member, .account-email { cursor: default; }
 .member .btn { flex: none; min-width: 88px; }
 :is(.member, label.choice) .choice-icon { font-weight: 600; }
@@ -602,8 +602,8 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .invite-other .text-button { padding: 0 4px; color: inherit; text-decoration: underline var(--blue-line); text-underline-offset: 4px; }
 @media (hover: hover) { .invite-other .text-button:not(:disabled):hover { text-decoration-color: currentColor; } }
 @media (min-width: 900px) {
-  :is(main.hq-page, main.account-page, main.tools-page, main.songs-page) { padding: 24px 28px 56px; }
-  main.hq-page, main.tools-page, main.songs-page, main.song-form { max-width: 1240px; }
+  :is(main.hq-page, main.account-page, main.tools-page, main.songs-page, main.tracks-page) { padding: 24px 28px 56px; }
+  main.hq-page, main.tools-page, main.songs-page, main.tracks-page, main.song-form { max-width: 1240px; }
   main.song-form { padding: 0 28px 28px; }
   .hq-columns { display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 36px; }
   .hq-columns > * { min-width: 0; }
@@ -657,9 +657,10 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .ring-track { stroke: var(--border); }
 .ring b { display: block; font-size: calc(var(--ring, 98px) * 0.36); }
 .ring small { font-size: var(--size-tiny); }
-.deep .ring > svg { filter: var(--edge); }
+.deep .ring > svg:not(:has(.ring-fill)) { filter: var(--edge); }
 .deep .ring-line { stroke: var(--brand-yellow); }
-/* Not see-through: the edge would show through it. */
+/* What fills up is dark, without that edge: the rest of its circle would have it too. */
+.deep .ring-fill { stroke: currentColor; }
 .deep .ring-track { stroke: var(--blue-line); }
 @media (prefers-reduced-motion: no-preference) { .ring-fill { transition: stroke-dasharray 0.3s; } }
 
@@ -1270,16 +1271,6 @@ body.stage { padding-bottom: 0; }
 .stage-unavailable p { margin: 0.3em 0; }
 .stage-unavailable-hint { font-size: 0.6em; font-weight: 600; opacity: 0.6; }
 
-.link-button {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
 .badge { display: inline-block; padding: 1px 8px; border: 1px solid transparent; border-radius: var(--radius-ctl); background: var(--raised); color: var(--text); font-size: var(--size-note); font-weight: 500; white-space: nowrap; }
 /* Something that is missing. */
 .badge.missing { border-color: var(--outline); background: none; color: var(--muted); }
@@ -1393,13 +1384,6 @@ body.stage { padding-bottom: 0; }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* Looks like plain text: no link colour, no underline, before or after a visit. */
-.plain-link,
-.plain-link:visited {
-  color: inherit;
-  text-decoration: none;
-}
-
 /* Gig cover photo: a square, cropped to fit (stored uncropped). With no photo, the band's own. */
 .gig-cover { border: 1px solid var(--border); border-radius: var(--radius-small); }
 /* The cover beside the gig's name and date: the gig page's top, and the New gig form. */
@@ -1410,8 +1394,11 @@ body.stage { padding-bottom: 0; }
 .gig-head h1 { margin: 0 0 4px; overflow-wrap: anywhere; }
 .gig-head p { margin: 0; }
 .cover-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-/* "Add photo" is a label around a hidden file picker, styled as a button. */
-.file-btn { cursor: pointer; }
+/* "Add photo" and "Choose file" are labels around a file picker, which lies unseen over all of the label: a label takes
+   no dropped file. */
+.file-btn { position: relative; cursor: pointer; }
+.file-btn > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: hidden; opacity: 0; cursor: inherit; }
+.file-btn > input::file-selector-button { cursor: inherit; }
 .file-btn:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 
 
@@ -1851,42 +1838,58 @@ body.stage { padding-bottom: 0; }
   .song-row .key-chip { min-width: 58px; }
 }
 
-/* Original Songs */
-.upload-card { padding: 4px 16px 16px; margin: 8px 0 16px; border-style: dashed; }
-.upload-progress { width: 100%; height: 6px; accent-color: var(--accent-ink); }
-.track-card { position: relative; flex-wrap: wrap; gap: 8px; padding-right: 6px; }
+/* Original Songs: the recordings, with the form that uploads one over them, or beside them on a wide screen. */
+.tracks-columns section > .note { margin: 0 0 14px; }
+.upload-form { display: grid; gap: 14px; margin-bottom: 16px; padding: 16px; }
+.upload-form > :is(.field, .note) { margin: 0; }
+.upload-form > .upload-head { min-height: 44px; margin: 0; }
+.upload-head h2 { margin: 0; }
+.file-box { display: flex; align-items: center; gap: 10px; }
+.file-box > .icon { flex: none; }
+.file-box > span { min-width: 0; overflow-wrap: anywhere; }
+.upload-progress { --ring: 76px; display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--radius-card); }
+.upload-progress .ring-in { font-weight: 600; font-variant-numeric: tabular-nums; }
+.upload-progress > span { min-width: 0; overflow-wrap: anywhere; }
+.upload-progress :is(b, small) { display: block; }
+.upload-progress b { font-weight: 600; }
+.upload-progress small { font-size: var(--size-small); }
+.track-card { gap: 4px; min-height: 66px; padding: 8px 6px 8px 10px; }
 .track-card.playing { background: var(--key-bg); }
-.track-play {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: var(--raised);
-  color: var(--text);
-  cursor: pointer;
-}
-.track-title { min-width: 0; overflow-wrap: anywhere; }
-.track-card small { display: block; color: var(--muted); font-size: var(--size-note); }
-.track-card > .icon-btn { color: var(--muted); }
-.rename-form { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Always there, so a screen reader says what appears in it; without room of its own while it is empty. */
-.track-card small:empty { position: absolute; }
-.rename-form > .input, .rename-form > small { flex-basis: 100%; }
-.track-menu { display: none; }
-.track-menu.open {
-  display: flex;
-  flex-basis: 100%;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 4px;
+.track-play { background: var(--raised); }
+@media (hover: hover) { .track-play:not(:disabled):hover { background: var(--border); } }
+.track-title { padding: 0 8px; }
+.track-title > :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; line-height: 1.25; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.track-title > button:not(:disabled) { cursor: pointer; }
+@media (hover: hover) { .track-title > :is(a, button:not(:disabled)):hover { text-decoration: underline; } }
+/* The end of a title lies over the line under it, so the row is no higher and all of it can be pressed. */
+.track-title:has(small:not(:empty)) > :is(a, button) { position: relative; margin-bottom: -18px; padding: 10px 0 18px; }
+.track-state { display: flex; gap: 8px; color: var(--muted); font-size: var(--size-note); line-height: 1.35; }
+.track-state small { font-size: inherit; }
+.playing .track-state { color: var(--text); }
+.track-changes { display: none; }
+@media (max-width: 899px) {
+  .tracks-page .page-head { min-height: 0; }
+  .tracks-page .page-head .btn { width: 100%; min-height: 48px; }
 }
 @media (min-width: 900px) {
-  .track-more-btn { display: none; }
-  .track-menu, .track-menu.open { display: flex; flex-basis: auto; padding: 0; gap: 8px; }
+  .tracks-columns { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: start; gap: 28px; }
+  .tracks-columns > section { grid-area: 1 / 1; }
+  /* Once the page is scrolled it stays in sight, clear of Now playing, which at the top of the page can lie over its lower
+     part, as over the list. On a low screen what doesn't fit scrolls in it. */
+  .upload-form {
+    --over: calc(var(--topbar-stays) + var(--under-topbar-h) + 24px);
+    grid-area: 1 / 2;
+    position: sticky;
+    top: var(--over);
+    max-height: calc(100vh - var(--over) - var(--floats-h) - 16px);
+    margin: 0;
+    padding: 20px;
+    overflow: auto;
+  }
+  .upload-head .icon-btn, .track-more-btn { display: none; }
+  .track-card { gap: 6px; min-height: 72px; padding: 10px 12px 10px 14px; }
+  .track-title { padding: 0 10px; font-size: var(--size-large); }
+  .track-changes { display: flex; gap: 6px; }
 }
 /* Audio card: the one look for playing a band recording, inline on its song page or floating as Now playing. */
 .audio-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: var(--radius-card); }
@@ -1919,10 +1922,6 @@ body.stage { padding-bottom: 0; }
 .one-line .note { margin: 0 8px 0 0; }
 .has-player main.page { padding-bottom: var(--floats-h); }
 body.stage .now-playing { display: none; }
-@media (max-width: 899px) { .tracks-page h1 { font-size: 24px; } }
-/* The button goes under the heading only where it doesn't fit beside it, even with the heading on two lines. */
-.tracks-page > .row { flex-wrap: wrap; }
-.tracks-page > .row h1 { flex: 1 1 100px; }
 
 /* A form's heading with its Cancel and Save (SaveBar). Phones: the heading is at the top of the form, the two buttons stay
    at the bottom of the screen, with why Save is off or failed above them. Wide screens: all of it is one bar that stays
@@ -2225,6 +2224,8 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 /* These have the shapes' own grey, or the brand blue. */
 .skeleton .song-bar .bone { background: var(--border); }
 .skeleton.deep .bone { background: var(--on-blue); }
+/* As high as the link or button a title is. */
+.skeleton .track-title { line-height: 44px; }
 .skeleton.deep .words { background: var(--blue-line); }
 .skeleton .tool-scroll::after { content: none; }
 .skeleton .event-main { --kind: var(--raised); }

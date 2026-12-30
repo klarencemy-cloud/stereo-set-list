@@ -103,6 +103,13 @@ export const answers = (page: Page, address: string, body: string | null = null)
       !String(path).endsWith(address) ? real(path, init) : body === null ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(body));
   }, address, body);
 
+/** On every page opened from now on, a change that is sent stays on its way. */
+export const neverSends = (page: Page) =>
+  page.evaluateOnNewDocument(() => {
+    const real = window.fetch;
+    window.fetch = (path, init) => ((init?.method ?? "GET") === "GET" ? real(path, init) : new Promise(() => {}));
+  });
+
 /** Finds a button, or a link, by the name a screen reader says. */
 export const button = (name: string, role: "button" | "link" | "tab" = "button") => `::-p-aria([name="${name}"][role="${role}"])`;
 
@@ -117,6 +124,30 @@ export async function pickPhoto(page: Page, file = "public/logo-192.png") {
   const input = (await page.waitForSelector(PHOTO_BUTTON)) as ElementHandle<HTMLInputElement>;
   await input.focus();
   await input.uploadFile(file);
+}
+
+/** Drops the file at `path` on the middle of `target`, as dragged in from a folder. */
+export async function dropFile(page: Page, target: string, path: string) {
+  const { x, y, width, height } = (await (await page.waitForSelector(target))!.boundingBox())!;
+  const drag = await page.createCDPSession();
+  const data = { items: [], files: [path], dragOperationsMask: 1 };
+  for (const type of ["dragEnter", "dragOver", "drop"] as const) await drag.send("Input.dispatchDragEvent", { type, x: x + width / 2, y: y + height / 2, data });
+  await drag.detach();
+}
+
+/** On Original Songs: picks a made-up recording, which gives it its title too. On a phone it opens the form for it first. */
+export async function pickRecording(page: Page) {
+  await page.waitForSelector(".track-card");
+  const opens = await page.$(button("Upload recording"));
+  await opens?.click();
+  await page.waitForSelector(".upload-form");
+  await page.$eval('.upload-form [type="file"]', (input) => {
+    const picked = new DataTransfer();
+    picked.items.add(new File(["made up"], "Made Up Recording.mp3"));
+    (input as HTMLInputElement).files = picked.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.waitForSelector('.upload-form [type="submit"]:enabled');
 }
 
 /** On Create an HQ: an HQ whose photo the made-up site has nowhere to put, which leaves the page that says it is ready. */

@@ -12,10 +12,10 @@ type After = "lost" | "still off" | "left" | "fine";
 
 /**
  * Presses the `nth` of those with the keyboard. `off`: it was, at some time. `after`: "still off" when it isn't on again
- * within three seconds, "lost" when it was off and nothing has the focus now, "left" when it loaded another page, and
+ * within three seconds, "lost" when it was off, or `makesWay` for something else, and nothing has the focus now, "left" when it loaded another page, and
  * "fine" otherwise.
  */
-export async function pressNth(page: Page, within: string, nth: number): Promise<{ off: boolean; after: After }> {
+export async function pressNth(page: Page, within: string, nth: number, makesWay = false): Promise<{ off: boolean; after: After }> {
   const pressed = await (await buttonsNow(page, within)).evaluateHandle((all, nth) => {
     const button = all[nth];
     const seen = { button, off: false };
@@ -28,7 +28,7 @@ export async function pressNth(page: Page, within: string, nth: number): Promise
   const loaded = new Promise<void>((done) => page.once("domcontentloaded", () => done()));
   page.on("request", sees);
   await page.keyboard.press("Enter");
-  const seen = await pressed.evaluate(async (pressed) => {
+  const seen = await pressed.evaluate(async (pressed, makesWay) => {
     const { button } = pressed;
     const ends = (after: After) => ({ off: pressed.off, after });
     const frames = async (n: number) => {
@@ -39,8 +39,8 @@ export async function pressNth(page: Page, within: string, nth: number): Promise
     for (let waited = 0; waited < 180 && isOff(); waited++) await frames(1);
     await frames(3);
     if (isOff()) return ends("still off");
-    return ends(pressed.off && document.activeElement === document.body ? "lost" : "fine");
-  }).catch((e: unknown) => {
+    return ends((pressed.off || makesWay) && document.activeElement === document.body ? "lost" : "fine");
+  }, makesWay).catch((e: unknown) => {
     if (!leaves) throw e;
     return { off: false, after: "left" as const };
   });

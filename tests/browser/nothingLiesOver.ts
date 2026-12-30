@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
-import { answers, button, openRehearsal, openStageTools, openToday, row, settled } from "./chrome";
+import { answers, button, openRehearsal, openStageTools, openToday, pickRecording, row, settled } from "./chrome";
 import { answerSong, app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, editWhilePlaying, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
 import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME, personWithHq } from "./server";
 
@@ -10,6 +10,11 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
     const phone = width < 900;
     const SHEET_PLACE = phone ? "from the bottom" : "in the middle, 460 px wide";
     beforeEach(() => page.setViewport({ width, height, isMobile: true, hasTouch: true }));
+    /** Rename or Delete of a recording: on a phone in the sheet its More opens, else in its row. */
+    const pressInRecording = async (inSheet: string, inRow: string) => {
+      if (phone) await press("[aria-label^='More for']");
+      await press(phone ? `.track-more ${inSheet}` : `.track-changes ${inRow}`);
+    };
 
     it("a song", async () => {
       await open(`/songs/${app.songIds[0]}`);
@@ -314,8 +319,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         path: "/tracks",
         ready: ".track-card",
         opens: async () => {
-          if (phone) await press("[aria-label^='More for']");
-          await press(".track-menu .danger");
+          await pressInRecording(".danger", ".danger");
         },
         sheet: ".question-sheet",
         shows: ["This also deletes its song page, lyrics and chords.", "Delete", "Cancel"],
@@ -339,6 +343,30 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       ...(phone
         ? [{ what: "a gig's More sheet", path: () => `/gigs/${app.gigId}`, ready: ".gig-primary", opens: () => press(button("More actions")), sheet: ".gig-actions", shows: ["Edit details", "Save stage PDF", "Delete gig", "Cancel"] }]
         : []),
+      ...(phone
+        ? [{ what: "a recording's More", path: "/tracks", ready: ".track-card", opens: () => press("[aria-label^='More for']"), sheet: ".track-more", shows: ["Close", "Rename", "Delete"] }]
+        : []),
+      {
+        what: "renaming a recording",
+        path: "/tracks",
+        ready: ".track-card",
+        opens: async () => {
+          await pressInRecording(".choice", "button");
+        },
+        sheet: ".action-sheet",
+        shows: ["Rename", "Save", "Cancel"],
+      },
+      {
+        what: "a recording that couldn't be uploaded",
+        path: "/tracks",
+        ready: ".track-card",
+        opens: async () => {
+          await pickRecording(page);
+          await press(button("Upload"));
+          await page.waitForSelector(button("Retry upload"));
+        },
+        shows: ["Made Up Recording.mp3", "Title", "Retry upload", "Play Made Up Recording 1"],
+      },
       { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, ready: ".tool-row", opens: () => press(button("Listen")), sheet: ".listen-sheet", shows: ["Close", "Reference video"] },
       { what: "a new gig with its time wheel open", path: "/", ready: ".next-gig", opens: () => press(button("New gig")).then(() => press(".time-field")), shows: ["Start time: 19:00", "Remove time"] },
     ])("$what", async ({ path = "/calendar", ready, opens, sheet, inside = sheet ?? "main", shows }) => {

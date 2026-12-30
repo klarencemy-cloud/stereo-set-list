@@ -17,7 +17,7 @@ import SaveBar from "../components/SaveBar";
 import SaveNotice from "../components/SaveNotice";
 import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
 import DeleteButton from "../components/DeleteButton";
-import { useDeleting } from "../components/useDeleting";
+import { useUnderway } from "../components/useUnderway";
 import { usePrintEditor } from "../components/usePrintEditor";
 import { loadGigAndSongs, loadSong, peekGig, peekGigAndSongs, rememberGig } from "../songCache";
 import { peekList, refreshList } from "../listCache";
@@ -58,7 +58,7 @@ export default function GigPage() {
   const [importing, setImporting] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
-  const { isDeleting, whileDeleting } = useDeleting();
+  const deleting = useUnderway();
   const question = useQuestion(id);
   // The setlist, the details, the cover photo and Import Playlist all save through this one copy.
   const shown = useShownRecord<Gig, Partial<GigInput>>(id, {
@@ -326,7 +326,7 @@ export default function GigPage() {
   }
 
   const removeGig = (gigId: string) =>
-    whileDeleting(gigId, async () => {
+    deleting.during(gigId, async () => {
       try {
         await api.deleteGig(gigId);
         if (!shown.stillOpen(gigId)) return;
@@ -597,7 +597,7 @@ export default function GigPage() {
           </section>
         )}
         <section className="action-group">
-          <DeleteButton className="action danger" label="Delete gig" deleting={isDeleting(gig.id)} onAsk={() => askToDeleteGig(gig)} />
+          <DeleteButton className="action danger" label="Delete gig" deleting={deleting.has(gig.id)} onAsk={() => askToDeleteGig(gig)} />
         </section>
         {menuOpen && (
           <button type="button" className="btn menu-cancel">

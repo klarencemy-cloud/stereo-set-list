@@ -151,8 +151,7 @@ const cutOff: Answer = async () =>
 const webPage: Answer = async () => new Response("<!doctype html><p>Log in to the wifi</p>", { status: 200 });
 
 async function pick(file: File) {
-  await press("Upload recording");
-  fireEvent.change(screen.getByLabelText(/mp3/i), { target: { files: [file] } });
+  fireEvent.change(await screen.findByLabelText(/mp3/i), { target: { files: [file] } });
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New one" } });
   await press("Upload");
 }

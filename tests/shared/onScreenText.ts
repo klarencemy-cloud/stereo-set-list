@@ -58,7 +58,7 @@ function readFile(path: string, root: string): OnScreenText[] {
       if (looksLikeProse(node.text)) add(node, node.text);
     } else if (ts.isTemplateExpression(node)) {
       const parts = [node.head.text, ...node.templateSpans.map((s) => s.literal.text)];
-      // Judge it with a stand-in for each ${…}, so `track-menu-${id}` still reads as code.
+      // Judge it with a stand-in for each ${…}, so `${id}-heading` still reads as code.
       if (looksLikeProse(parts.join("x"))) add(node, parts.join(" … "));
       node.templateSpans.forEach((s) => visit(s.expression));
       return;
