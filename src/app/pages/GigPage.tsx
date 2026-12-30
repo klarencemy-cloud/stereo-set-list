@@ -7,7 +7,7 @@ import { cameFromCalendar } from "../calendarPlace";
 import { LEAVE, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
 import { randomId } from "../device";
 import { formatGigDate } from "../formatDate";
-import { COMPUTER_LAYOUT } from "../media";
+import { PHONE_LAYOUT } from "../media";
 import { NO_NAME_OR_DATE } from "../gigForm";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -127,7 +127,7 @@ export default function GigPage() {
   const menuRef = useRef<HTMLDivElement>(null);
   usePanelFocus(menuRef, menuOpen, () => setMenuOpen(false));
   // A phone turned with More open can be wide enough for the column: no menu then, which would hold the keyboard in it.
-  const besideSetlist = useMedia(COMPUTER_LAYOUT);
+  const besideSetlist = !useMedia(PHONE_LAYOUT);
   useEffect(() => {
     if (!besideSetlist || !menuOpen) return;
     menuRef.current?.focus({ preventScroll: true });
@@ -430,7 +430,7 @@ export default function GigPage() {
         </button>
       </div>
       <OfflineNote />
-      <section className={editingDetails ? "gig-top" : "gig-top gig-head deep"}>
+      <section className={editingDetails ? undefined : "gig-head deep"}>
         {editingDetails ? (
           <form className="card gig-details" onSubmit={saveDetails}>
             <h1 ref={gigHeading} tabIndex={-1}>Edit details</h1>
@@ -572,7 +572,7 @@ export default function GigPage() {
                 n++;
                 return (
                   <li key={`song:${item.songId}`}>
-                    {/* Read as "1. Title — Key: A"; the key shows as a chip. */}
+                    {/* Read as "1. Title No chords yet Note — Key: A". The key, which shows as a chip, comes last, as at the end of the row. */}
                     <Link className="list-row setlist-row" to={songPath(s.id, gig.id)}>
                       <span className="setlist-num">{`${n}.`}</span>{" "}
                       <span className="setlist-text">
