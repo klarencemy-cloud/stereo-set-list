@@ -1,6 +1,8 @@
 import { api } from "./api";
 import { hqAddress } from "./hq";
 
+/** Why the gig itself couldn't be kept, which the report says too. */
+export const NO_STORAGE = "Not enough storage.";
 export const NOT_READY = "Offline mode is still setting up. Reload the page and try again.";
 
 /** Starts the offline service worker. Only in a production build: in dev it would cache Vite's modules. */
@@ -69,7 +71,7 @@ async function saveGigShell(gigId: string): Promise<string[]> {
   // Without it the gig shows the band cover photo or a letter offline, so a failure doesn't count against the save.
   if (gig.cover) await api.getCover(gig.cover).catch(() => {});
   // Without either of these the gig can't open offline, whatever songs are saved.
-  for (const path of [`/gigs/${gigId}`, "/songs"]) if (!(await isKept(path))) throw new Error("Not enough storage.");
+  for (const path of [`/gigs/${gigId}`, "/songs"]) if (!(await isKept(path))) throw new Error(NO_STORAGE);
   const exists = new Set(all.map((s) => s.id));
   return gig.songIds.filter((sid) => exists.has(sid));
 }
@@ -116,7 +118,9 @@ export interface OfflineSaveReport {
 export function offlineSaveReport(outcome: { saved: number; total: number } | { error: unknown }): OfflineSaveReport {
   if ("error" in outcome) {
     const { error } = outcome;
-    return { kind: "bad", text: error instanceof Error && error.message === NOT_READY ? NOT_READY : "Could not save for offline." };
+    const why = error instanceof Error ? error.message : "";
+    if (why === NOT_READY) return { kind: "bad", text: NOT_READY };
+    return { kind: "bad", text: why === NO_STORAGE ? `Could not save for offline. ${NO_STORAGE}` : "Could not save for offline." };
   }
   const { saved, total } = outcome;
   return saved === total
