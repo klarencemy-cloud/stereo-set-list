@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { api } from "../api";
 import { SPOTIFY_PAGE_TRACKS, parseTrackList, songMatchKey, songsByMatchKey, uniqueTracks, type PlaylistResult, type PlaylistTrack } from "../../shared/playlist";
@@ -24,6 +24,8 @@ interface Props {
   /** Called with the playlist's picture while it would become the gig's photo, and with "" while none would. */
   onCover?: (url: string) => void;
   disabled?: boolean;
+  /** The form it is in is hidden for now. Shown again, it still has what was entered, but not what was said about it. */
+  away?: boolean;
   /** The box for the link, for a page that gives it the focus. */
   linkBox?: RefObject<HTMLInputElement>;
 }
@@ -36,9 +38,12 @@ const BADGES: Record<Status, string> = { "in setlist": "badge plain", "in Songs"
  * A Spotify playlist link (or a pasted "Title - Artist" list) shown as a ticked track list.
  * It never clears what was typed or ticked by itself: the parent removes it once its save worked.
  */
-export default function PlaylistImport({ songs, setlist, hasPhoto, onTicked, onCover, disabled = false, linkBox }: Props) {
+export default function PlaylistImport({ songs, setlist, hasPhoto, onTicked, onCover, disabled = false, away = false, linkBox }: Props) {
   const [link, setLink] = useState("");
   const sending = useSend();
+  useLayoutEffect(() => {
+    if (!away) sending.refuse("");
+  }, [away]);
   // Whether the paste box is there: the person asked for it, or it came by itself because the playlist didn't load.
   const [pasting, setPasting] = useState<"asked" | "offered" | null>(null);
   const [pasted, setPasted] = useState("");

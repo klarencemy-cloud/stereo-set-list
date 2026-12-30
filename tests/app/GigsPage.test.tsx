@@ -300,6 +300,27 @@ describe("GigsPage new gig", () => {
     expect(mocked.createGig).not.toHaveBeenCalled();
   });
 
+  it("marks a box only for what is said about that box: not a date in the past for a missing name, nor a missing name for the date", async () => {
+    await openForm();
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const create = () => fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    type("Name", "");
+    type("Date", "2020-01-01");
+    create();
+    expect(screen.getByLabelText("Name")).toHaveAccessibleDescription("Enter a name and a date.");
+    expect(screen.getByLabelText("Date")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByLabelText("Date")).not.toHaveAccessibleDescription();
+    type("Name", "Pub");
+    create();
+    type("Name", "");
+    expect(screen.getByLabelText("Name")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByLabelText("Name")).not.toHaveAccessibleDescription();
+    expect(screen.getByLabelText("Date")).toHaveAccessibleDescription("The date can't be in the past.");
+    // Emptied to enter another one: still the date that is wrong.
+    type("Date", "");
+    expect(screen.getByLabelText("Date")).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("marks no box for a failure that is not about one", async () => {
     mocked.createGig.mockRejectedValue(new ApiError(500, "Server is down"));
     await openForm();
@@ -337,6 +358,32 @@ describe("GigsPage new gig", () => {
     await act(async () => {});
     fireEvent.click(newGig());
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("no longer says after Cancel that the playlist couldn't be loaded, also when that came out later, and keeps the link and the list", async () => {
+    const answer = later();
+    mocked.readPlaylist.mockRejectedValueOnce(new ApiError(400, "That link isn't a Spotify playlist")).mockReturnValueOnce(answer.promise);
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://example.com/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That link isn't a Spotify playlist");
+    fireEvent.change(screen.getByLabelText("Paste track list"), { target: { value: "Creep - Radiohead" } });
+    const cancel = () => fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const reopen = () => {
+      fireEvent.click(newGig());
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByLabelText("Spotify playlist")).toHaveValue("https://example.com/x");
+      expect(screen.getByLabelText("Paste track list")).toHaveValue("Creep - Radiohead");
+      expect(screen.getByRole("checkbox")).toBeChecked();
+    };
+    cancel();
+    reopen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    cancel();
+    await answer.fail(new ApiError(500, "Server is down"));
+    reopen();
   });
 
   it("shows an error when creating fails", async () => {

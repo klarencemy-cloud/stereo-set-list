@@ -85,9 +85,9 @@ export default function GigsPage() {
   const noName = !name.trim();
   // Also while there is none.
   const past = date < today;
-  /** Marks a box that keeps the gig from being created, with what is said about it, until it is put right. */
-  const marked = (wrong: boolean) =>
-    wrong && [NO_NAME_OR_DATE, PAST_DATE].includes(sending.error) ? { "aria-invalid": true, "aria-describedby": problemId } : {};
+  /** Marks a box while what is said is about it, until it is put right. `wrong`: whether it still is, for each such message. */
+  const marked = (wrong: Record<string, boolean>) =>
+    wrong[sending.error] ? { "aria-invalid": true, "aria-describedby": problemId } : {};
 
   function openPlaylist() {
     setShowPlaylist(true);
@@ -101,7 +101,7 @@ export default function GigsPage() {
 
   function openForm() {
     tries.current = { id: randomId(), sent: 0 };
-    // What was entered before Cancel is still there, without what was said about it.
+    // What was entered before Cancel is still there, without what was said about it. The playlist part does the same.
     sending.refuse("");
     picking.refuse("");
     setOpened(true);
@@ -179,11 +179,11 @@ export default function GigsPage() {
           <div className="new-gig-fields">
             <label className="field">
               Name
-              <input ref={nameBox} className="input" {...marked(noName)} value={name} onChange={(e) => setName(e.target.value)} />
+              <input ref={nameBox} className="input" {...marked({ [NO_NAME_OR_DATE]: noName })} value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <label className="field">
               Date
-              <input className="input" type="date" min={today} {...marked(past)} value={date} onChange={(e) => setDate(e.target.value)} />
+              <input className="input" type="date" min={today} {...marked({ [NO_NAME_OR_DATE]: !date, [PAST_DATE]: past })} value={date} onChange={(e) => setDate(e.target.value)} />
             </label>
             {/* Not hidden but gone, so that its wheel is closed: that loses its place, and with it the time, while hidden. */}
             {creating && <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />}
@@ -195,6 +195,7 @@ export default function GigsPage() {
                 onTicked={setTicked}
                 onCover={setPlaylistCover}
                 disabled={sending.busy}
+                away={!creating}
                 linkBox={linkBox}
               />
             ) : (
