@@ -7,7 +7,7 @@ What's new on Stereo Set, newest first.
 ### Changed
 
 - **Add song and Edit song have their new look.** On a phone, Details, Chords and Links stay in sight at the top while you scroll, and the one you tap opens at its start. One that needs fixing has a warning sign. On a computer the details and links are on the left, and the chords have the rest of the page; from 1200 pixels wide the preview stands beside them, and both are as high as the window has room for. A reference video is removed with a trash can.
-- **The song form keeps your place when you use the keyboard**: after you remove a video, add the fifth, import, reload or try again, it goes on from what comes next.
+- **The song form keeps your place when you use the keyboard**: it goes to the next video after you remove one, to the title of the fifth once that is added, to the heading after Reload or Try again, and to **Paste chords** when a new song's import fails.
 - **On a phone held sideways, the song form, the event form and a setlist being changed are as wide as their Cancel and Save.**
 - **When you no longer have access and the blue bar shows, what stays in sight under it stands right against it**, without a gap where the page shone through.
 - **Songs has its new look.** When the four filters don't fit on one line they go onto a second, instead of scrolling sideways. On a computer the page is wider, and each song's title, artist, **No chords yet** and key stand in columns. With no songs yet, **Add song** is in the box that says so.
@@ -24,7 +24,7 @@ What's new on Stereo Set, newest first.
 - **On a phone held sideways the menu is gone while those buttons show**, since there is little room. It is back once you save or cancel.
 - **A recording plays in a blue card**, Now playing as well as the one on a song's page, with a yellow play button. The X and Mute are bigger to tap.
 - **On a phone, Now playing is one line above Cancel and Save**: Pause, the name, the time and the X. The recording plays on, and the position and the volume are back once you save or cancel. If it can't be played, the line says so under it. On a computer the whole card stays.
-- **When saving or deleting a song fails, the page goes to the top**, where it says why, as an event's page did already.
+- **When saving, deleting or importing a song fails, the page goes to the top**, where it says why, as an event's page did already.
 - **The event form's X is now a button that says Cancel, and its tick one that says "Save event".**
 - **Every page where you can change something says so when your phone has no internet**: "Changes need internet." Before, only the calendar and its categories did, and elsewhere you found out when saving failed. The note goes away by itself once the internet is back. It never shows on stage.
 - **Logging in, signing up and what goes with them have their new look**: a stage with lights and a crowd, and the logo's ring in the middle. On a phone it is above the form, on a computer beside it. Forgot your password, Check your email, the pages the links in our emails open, and the one that asks for your name have it too. Logging in itself works as before.

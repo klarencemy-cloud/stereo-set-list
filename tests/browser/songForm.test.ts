@@ -32,7 +32,7 @@ describe("the song form on a phone", () => {
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     const tabs = await boxOf(".form-tabs");
     expect(await page.evaluate(() => scrollY), "scrolled").toBeGreaterThan(60);
-    expect(Math.abs(tabs.top - (lost ? (await boxOf(".access-bar")).bottom : await barStays()))).toBeLessThanOrEqual(1);
+    expect(Math.abs(tabs.top - (lost ? (await boxOf(".access-bar")).bottom : await barStays()))).toBeLessThan(0.1);
     expect([tabs.left, tabs.right]).toEqual([0, width]);
   });
 

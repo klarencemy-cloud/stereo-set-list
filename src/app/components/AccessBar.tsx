@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { takeChosenHq } from "../hqChoice";
 import { LOGGED_OUT, type Loss, applyLoss, useLoss } from "../me";
 import { InfoIcon } from "./Icons";
+import { useRoomFor } from "./useRoomFor";
 import { stageIsOpen } from "./useStageMode";
 
 /**
@@ -45,33 +46,22 @@ export default function AccessBar() {
   const loss = useLoss();
   const navigate = useNavigate();
   const { key } = useLocation();
-  const bar = useRef<HTMLDivElement>(null);
-  const shows = loss !== null;
-  // How high it is depends on how the words wrap, and what stays in sight under it (tabs, a form's heading) starts where it ends.
-  useLayoutEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const root = document.documentElement.style;
-    const measure = () => root.setProperty("--access-bar-h", `${el.getBoundingClientRect().height}px`);
-    measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(el, { box: "border-box" });
-    return () => {
-      observer?.disconnect();
-      root.removeProperty("--access-bar-h");
-    };
-  }, [shows]);
   if (!loss) return null;
   function moveOn() {
     continuedAt = key;
     // Through the router, so a page with unsaved text can still ask first.
     navigate("/");
   }
+  return <Bar words={wordsFor(loss)} onContinue={moveOn} />;
+}
+
+function Bar({ words, onContinue }: { words: string; onContinue: () => void }) {
+  const bar = useRoomFor<HTMLDivElement>("--access-bar-h");
   return (
     <div className="access-bar deep" role="alert" ref={bar}>
       <InfoIcon />
-      <p>{wordsFor(loss)}</p>
-      <button type="button" className="btn primary" onClick={moveOn}>
+      <p>{words}</p>
+      <button type="button" className="btn primary" onClick={onContinue}>
         Continue
       </button>
     </div>
