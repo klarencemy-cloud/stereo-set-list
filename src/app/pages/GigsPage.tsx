@@ -64,6 +64,7 @@ export default function GigsPage() {
   const form = useRef<HTMLFormElement>(null);
   const nameBox = useRef<HTMLInputElement>(null);
   const linkBox = useRef<HTMLInputElement>(null);
+  const formButtons = useRef<HTMLDivElement>(null);
   /** Where the focus goes for one of the form's boxes: to the form itself where the box would open the keyboard. */
   const boxOrForm = (box: RefObject<HTMLElement>) => (touchScreen() ? form : box).current;
   // New gig makes way for the form.
@@ -192,8 +193,8 @@ export default function GigsPage() {
             ) : (
               <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
             )}
-            <Outcome sending={sending} />
-            <div className="row">
+            <Outcome sending={sending} under={formButtons} />
+            <div className="row" ref={formButtons}>
               <button type="button" className="btn" disabled={sending.busy} onClick={cancel}>Cancel</button>
               <button type="submit" className="btn primary" disabled={sending.busy || reading || tooManyTicked}>Create gig</button>
             </div>
