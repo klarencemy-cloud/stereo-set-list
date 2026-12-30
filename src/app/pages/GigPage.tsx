@@ -69,7 +69,10 @@ function IntoSight({ message, times, children }: { message: unknown; times?: num
   return <div ref={box}>{children}</div>;
 }
 
-/** Finds `part` to give it the focus, once the page has moved to it, unless it is in sight already. */
+/**
+ * Finds `part` to give it the focus, once the page has moved to it, unless it is in sight already. For what closes: that
+ * can happen by itself, and then the page may only move if the focus was lost.
+ */
 const inSight = (part: RefObject<HTMLElement>) => () => {
   part.current?.scrollIntoView?.({ block: "nearest" });
   return part.current;
@@ -150,7 +153,7 @@ export default function GigPage() {
   const opens = useRef<RefObject<HTMLElement> | null>(null);
   useEffect(() => {
     if (menuOpen || !opens.current) return;
-    giveFocus(inSight(opens.current)());
+    giveFocus(opens.current.current);
     opens.current = null;
   }, [menuOpen]);
 
@@ -180,10 +183,13 @@ export default function GigPage() {
   useFocusOnceGone(!editing, setlistHeading);
   useFocusOnceGone(unsavedPhoto !== null, setlistHeading);
   const gigHeading = useRef<HTMLHeadingElement>(null);
-  useFocusOnceGone(!editingDetails, inSight(gigHeading));
+  // Safari doesn't focus what is pressed, so the focus isn't always lost: what opens comes into sight without that.
+  useIntoSight([editingDetails], undefined, [gigHeading]);
+  useFocusOnceGone(!editingDetails, gigHeading);
   useFocusOnceGone(editingDetails, inSight(gigHeading));
   const importPanel = useRef<HTMLElement>(null);
-  useFocusOnceGone(!importing, inSight(importPanel));
+  useIntoSight([importing], undefined, [importPanel]);
+  useFocusOnceGone(!importing, importPanel);
   useFocusOnceGone(importing, inSight(setlistHeading));
 
   const fromCalendar = cameFromCalendar(useLocation().state);

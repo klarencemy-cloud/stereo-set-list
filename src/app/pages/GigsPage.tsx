@@ -10,6 +10,7 @@ import { loadList, useList } from "../listCache";
 import { touchScreen } from "../media";
 import { useFocusAlong } from "../components/useFocusAlong";
 import { useFocusOnceGone } from "../components/useFocusOnceGone";
+import { useIntoSight } from "../components/useIntoSight";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useSend } from "../components/useSend";
@@ -69,11 +70,10 @@ export default function GigsPage() {
   const boxOrForm = (box: RefObject<HTMLElement>) => (touchScreen() ? form : box).current;
   // New gig makes way for the form.
   useFocusOnceGone(!creating, () => boxOrForm(nameBox));
-  // Import Playlist makes way for the box for the link, which is lower down and can be out of sight.
-  useFocusOnceGone(!showPlaylist, () => {
-    linkBox.current?.scrollIntoView?.({ block: "nearest" });
-    return boxOrForm(linkBox);
-  });
+  // Import Playlist makes way for the box for the link, which is lower down and can be out of sight. It comes into sight
+  // whatever has the focus: Safari doesn't focus what is pressed, so the focus isn't always lost.
+  useIntoSight([showPlaylist], undefined, [linkBox]);
+  useFocusOnceGone(!showPlaylist, () => boxOrForm(linkBox));
   // Cancel, at the form's end, goes away with it: back to New gig, which can be out of sight by then.
   useFocusOnceGone(creating, () => {
     newGigPlace.ref.current?.scrollIntoView?.({ block: "nearest" });

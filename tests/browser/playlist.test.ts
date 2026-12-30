@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import { answerPlaylist, answers, button, holdAddress, setScreen, settled, typeNewGigPlaylist, wordLines } from "./chrome";
-import { badButtons, hasFocus, open, page, press, sideways, usePhone } from "./coveredPhone";
+import { badButtons, hasFocus, inSight, open, page, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
 import { HQ_ID } from "./server";
 
 usePhone();
@@ -69,6 +69,22 @@ it.each([
   await settled(page);
   expect(await hasFocus(at)).toBe(true);
   expect(await page.$eval(LINK_BOX, (box) => box.getBoundingClientRect().bottom - innerHeight)).toBeLessThanOrEqual(0);
+});
+
+it.each([
+  { width: 390, height: 664 },
+  { width: 390, height: 500 },
+  { width: 844, height: 390 },
+])("pressed in Safari at the end of a screen of $width x $height px, Import Playlist in a new gig brings the link box into sight", async ({ width, height }) => {
+  await setScreen(page, width, height);
+  await open("/");
+  await press(button("New gig"));
+  await page.$eval(button("Import Playlist"), (opener) => opener.scrollIntoView({ block: "end" }));
+  await pressInSafari(button("Import Playlist"));
+  await page.waitForSelector(LINK_BOX);
+  await settled(page);
+  expect(await hasFocus(".new-gig")).toBe(true);
+  expect(await inSight(LINK_BOX)).toEqual([true]);
 });
 
 it.each([PHONE, COMPUTER])("at $width px, Paste track list puts the focus in the box it brings", async ({ width, height }) => {

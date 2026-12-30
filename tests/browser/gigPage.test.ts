@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Gig, SongSummary } from "../../src/shared/types";
 import { answers, button, gone, holdAddress, setScreen, settled, wordLines } from "./chrome";
-import { hasFocus, inSight, open, page, press, sideways, usePhone } from "./coveredPhone";
+import { hasFocus, inSight, open, page, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
 import { changed, fromMenu, gig, noSignalFor, pasteSongs } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
 
@@ -161,6 +161,9 @@ it("More has the focus again when a phone turned with it open is turned back", a
   expect(await hasFocus(button("More actions"))).toBe(true);
 });
 
+/** Moves the page until this button is near its top: still in sight, but what it opens may not be. */
+const nearTheTop = (name: string) => page.$eval(button(name), (pressed) => window.scrollBy(0, pressed.getBoundingClientRect().top - 100));
+
 // More stands just above the details, so on a phone they are always in sight when they open. On a computer, where its
 // actions stand beside the setlist, the page can be further down.
 describe.each([
@@ -171,14 +174,16 @@ describe.each([
   const NAME = ".gig-head h1";
   const PANEL = ".playlist-panel";
   const computer = width >= 900;
-  const choose = (name: string) => (computer ? press(button(name)) : fromMenu(name));
 
   beforeEach(async () => {
     await setScreen(page, width, height);
     await openLong(12);
-    // What is pressed is still in sight, what it opens may not be.
-    await page.$eval(button(computer ? "Edit details" : "More actions"), (pressed) => window.scrollBy(0, pressed.getBoundingClientRect().top - 100));
   });
+
+  async function choose(name: string) {
+    await nearTheTop(computer ? name : "More actions");
+    await (computer ? press(button(name)) : fromMenu(name));
+  }
 
   /** Waits until this has the focus. All of `shows` is in sight then. */
   async function goesTo(part: string, shows = part) {
@@ -204,6 +209,21 @@ describe.each([
     await press(`${PANEL} ${button("Cancel")}`);
     await goesTo(".gig-setlist h2");
   });
+});
+
+it.each([
+  { name: "Edit details", part: ".gig-details h1" },
+  { name: "Import Playlist", part: '.playlist-panel [type="url"]' },
+])("pressed in Safari beside the setlist, $name brings what it opens into sight", async ({ name, part }) => {
+  await setScreen(page, 1280, 800);
+  await openLong(12);
+  await nearTheTop(name);
+  await pressInSafari(button(name));
+  await page.waitForSelector(part);
+  await settled(page);
+  // The focus isn't lost there, so nothing else moves the page.
+  expect(await hasFocus("#gig-actions")).toBe(true);
+  expect(await inSight(part)).toEqual([true]);
 });
 
 it.each([
