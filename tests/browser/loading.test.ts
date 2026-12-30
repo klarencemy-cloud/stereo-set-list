@@ -360,11 +360,12 @@ describe.each([
 ] as const)("on $screen", ({ screen, width, height }) => {
   beforeEach(() => setScreen(page, width, height));
 
-  it.each(PAGES)("nothing jumps when $what arrives", (page) => nothingJumps(screen, page));
+  it.each(PAGES)("nothing jumps when $what arrives", (which) => nothingJumps(screen, which));
 });
 
-// Its buttons fill the row on a phone, and are as wide as their words on a computer.
+// Its buttons fill the row on a phone, under each other on the narrowest, and are as wide as their words on a computer.
 describe.each([
+  { width: 353, height: 800 },
   { width: 360, height: 800 },
   { width: 390, height: 844 },
   { width: 700, height: 900 },
