@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
-import { button, openRehearsal, openStageTools, openToday, row, settled } from "./chrome";
-import { app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, editWhilePlaying, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
+import { answers, button, openRehearsal, openStageTools, openToday, row, settled } from "./chrome";
+import { answerSong, app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, editWhilePlaying, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
 import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME, personWithHq } from "./server";
 
 /** Every page and sheet on one screen size. Each size has a file of its own (nothingCovered.*.test.ts), so they run at the same time. */
@@ -367,12 +367,33 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await pressTab("links");
       await page.locator('::-p-aria([name="YouTube link"])').fill("made up words");
     };
+    /** As many as a song can have, with the longest titles there are, and what YouTube says of the two just added. */
+    const fiveVideos = async () => {
+      const video = (n: number, title: string) => ({ videoId: `madeupvid0${n}`, start: 0, title });
+      await answerSong({ title: UNBROKEN_NAME, referenceVideos: [video(1, UNBROKEN_NAME), video(2, "Made up words ".repeat(12).trim()), video(3, "")] });
+      await answers(page, "/video/madeupvid04", JSON.stringify({ status: "blocked" }));
+      await answers(page, "/video/madeupvid05", JSON.stringify({ status: "missing" }));
+      await open("/songs/s1/edit");
+      await pressTab("links");
+      for (const n of [4, 5]) {
+        await page.locator('::-p-aria([name="YouTube link"])').fill(`https://youtu.be/madeupvid0${n}`);
+        await page.waitForSelector(`::-p-aria([name="Video title ${n}"])`);
+      }
+      await page.waitForFunction(() => document.querySelectorAll(".reference-video-warning").length === 2);
+    };
+    const lookAtChords = async () => {
+      await open(`/songs/${app.songIds[0]}/edit`);
+      await pressTab("chords");
+      if (phone) await press(button("Preview"));
+    };
     /** What Now playing shows with a Save bar: one line on a phone. */
     const PLAYER = ["Pause", "Made Up Recording 1", "Stop and close player", ...(phone ? [] : ["Mute"])];
     it.each<{ what: string; opens: () => Promise<unknown>; lost?: true; shows: string[] }>([
       { what: "a new song", opens: () => open("/songs/new"), shows: ["Add song", "To save, give the song a title.", "Cancel", "Save"] },
       { what: "a new song, with all that stops its saving", opens: () => open("/songs/new").then(typeInLinks), shows: ["Not saved yet", "YouTube link", "Save"] },
       { what: "a song being edited, at its chords", opens: () => open(`/songs/${app.songIds[0]}/edit`).then(() => pressTab("chords")), shows: ["Edit song", "Cancel", "Save", "Chords"] },
+      { what: "a song's chords, as they will look", opens: lookAtChords, shows: ["Made up words for line number 24", "Import", "Save"] },
+      { what: "a song's five videos", opens: fiveVideos, shows: ["Remove video 1", "Remove video 5", "Video title 5", "up to 5 videos", "Save"] },
       { what: "a song form, access lost", opens: () => open("/songs/new"), lost: true, shows: ["Continue", "To save, give the song a title.", "Save"] },
       { what: "a new event", opens: () => open("/calendar/new"), shows: ["New event", "Cancel without saving", "Save event", "Title", "Date", "Location", "Notes"] },
       { what: "a setlist being edited", opens: editGig, shows: ["Edit setlist", "Cancel setlist changes", "Save setlist", "Add songs"] },

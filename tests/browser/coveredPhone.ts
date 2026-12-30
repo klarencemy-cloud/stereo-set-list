@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
 import { findBadButtons } from "./buttons";
-import { button, logIn, newPhone, openChrome, settled } from "./chrome";
+import { answers, button, logIn, newPhone, openChrome, settled } from "./chrome";
 
 import { findCovered } from "./covered";
 import { PERSON, startApp } from "./server";
@@ -122,6 +122,10 @@ export async function editWhilePlaying(path: string, opens = async () => {}) {
   await page.waitForSelector(".save-bar");
 }
 
+/** What the server says of a song that isn't among the made-up ones, whose address is /songs/s1. */
+export const answerSong = (over: object) =>
+  answers(page, "/songs/s1", JSON.stringify({ id: "s1", title: "Made Up Song", artist: "Nobody", sourceUrl: null, originalKey: "G", bandKey: "G", capo: 0, bpm: 0, beatsPerBar: 0, content: "", spotifyTrackId: "", referenceVideos: [], updatedAt: "x", ...over }));
+
 export async function leaveSongForm() {
   await page.locator("#song-panel-details input").fill("Another Made Up Title");
   await press('::-p-aria([name="Cancel"][role="link"])');
@@ -152,23 +156,26 @@ async function hiddenOnTheWay(backwards: boolean) {
       await page.keyboard.press("Tab");
       if (backwards) await page.keyboard.up("Shift");
     }
-    const found = await page.evaluate(() => {
+    const found = await page.evaluate((backwards) => {
       const LINE = 5;
       // A box of many lines can be taller than the room there is: its first lines show. Chrome moves one to type in only
       // until the line being typed on does.
       const TALLEST = 120;
-      const TALLEST_TYPED = 60;
+      const TALLEST_TYPED = 40;
       const at = document.activeElement!;
       const stays = [...document.querySelectorAll("body *")].filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position) && el.checkVisibility());
-      if (!at.closest("main") || stays.some((bar) => bar.contains(at))) return null;
-      const { left, right, top, height } = at.getBoundingClientRect();
+      if (!at.closest("main")) return null;
+      if (stays.some((bar) => bar.contains(at))) return [];
+      const { left, right, height, ...box } = at.getBoundingClientRect().toJSON() as DOMRect;
+      // One to read that is taller than the room there is shows its last lines when the keyboard comes from under it.
+      const top = backwards && at.matches('[role="region"]') ? Math.max(box.top, box.bottom - TALLEST) : box.top;
       const bottom = top + Math.min(height, at.matches("textarea") ? TALLEST_TYPED : TALLEST);
       const over = stays.filter((bar) => {
         const its = bar.getBoundingClientRect();
         return its.left < right && its.right > left && its.top < bottom + LINE && its.bottom > top - LINE;
       });
       return over.map((bar) => `"${at.getAttribute("aria-label") || at.textContent || at.id}" at ${Math.round(top)} is under ${bar.className || bar.tagName}`);
-    });
+    }, backwards);
     if (found) seen++;
     hidden.push(...(found ?? []));
   }

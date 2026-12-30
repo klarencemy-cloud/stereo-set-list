@@ -239,7 +239,7 @@ const PAGES: Case[] = [
     settings: () => ({ [`stereo-set:scroll-speed:${app.songIds[1]}`]: "1.5" }),
     parts: [...SONG_PARTS, ...BAR_PARTS],
   },
-  { what: "Edit song", path: () => `${aSong()}/edit`, parts: ["h1", ".form-panel", ".field", ".danger-zone"], only: { "a phone": [".form-tabs"] } },
+  { what: "Edit song", path: () => `${aSong()}/edit`, parts: ["h1", ".form-panel", ".field", ".danger-zone"], only: { "a phone": [".form-tabs"], "a computer": [".chords-switch", ".sheet-input", ".chords-hint", ".import-row", ".chords-preview"] } },
   {
     what: "Original Songs",
     path: "/tracks",
