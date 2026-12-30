@@ -6,7 +6,9 @@ import { LIMITS, MAX_REFERENCE_VIDEOS, type ReferenceVideo } from "../../shared/
 import { youtubeVideoFrom } from "../../shared/youtube";
 import { dragAnnouncements } from "./dragAnnouncements";
 import FieldError from "./FieldError";
+import { TrashIcon } from "./Icons";
 import SortableRow from "./SortableRow";
+import { useFocusOnceGone } from "./useFocusOnceGone";
 
 const LINK_HELP = "Paste one video's link from YouTube (Share, then Copy link), not a playlist or channel.";
 const BLOCKED = "This video can't play inside the page; it will open on YouTube instead.";
@@ -86,6 +88,15 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
   }
 
   const full = videos.length >= MAX_REFERENCE_VIDEOS;
+  const last = videos.length - 1;
+  // Where the keyboard goes on once its Remove went with the video: the next one's, the one before's, or the link box.
+  const [removed, setRemoved] = useState(0);
+  const afterRemove = useRef<HTMLButtonElement & HTMLInputElement>(null);
+  useFocusOnceGone(videos.length, afterRemove);
+  // The last video there is room for takes the link box away.
+  const lastTitle = useRef<HTMLInputElement>(null);
+  useFocusOnceGone(!full, lastTitle);
+
   return (
     <fieldset className="field reference-videos-editor">
       <legend>Reference videos</legend>
@@ -99,9 +110,10 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
           <SortableContext items={videos.map((v) => v.videoId)} strategy={verticalListSortingStrategy}>
             <ul className="list">
               {videos.map((v, i) => (
-                <SortableRow key={v.videoId} id={v.videoId} dragLabel={`Drag video ${i + 1}`} disabled={false}>
+                <SortableRow key={v.videoId} id={v.videoId} dragLabel={`Drag video ${i + 1}`} disabled={false} className="video-row">
                   <span className="grow">
                     <input
+                      ref={i === last ? lastTitle : undefined}
                       className="input"
                       aria-label={`Video title ${i + 1}`}
                       value={v.title}
@@ -115,11 +127,15 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
                   </span>
                   <button
                     type="button"
-                    className="btn"
+                    ref={i === Math.min(removed, last) ? afterRemove : undefined}
+                    className="icon-btn remove-btn"
                     aria-label={`Remove video ${i + 1}`}
-                    onClick={() => onVideosChange(videos.filter((x) => x !== v))}
+                    onClick={() => {
+                      setRemoved(i);
+                      onVideosChange(videos.filter((x) => x !== v));
+                    }}
                   >
-                    Remove
+                    <TrashIcon />
                   </button>
                 </SortableRow>
               ))}
@@ -130,21 +146,24 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
       {full ? (
         <p className="muted">{`A song can have up to ${MAX_REFERENCE_VIDEOS} videos. Remove one to add another.`}</p>
       ) : (
-        <label className="field">
-          YouTube link
-          <input
-            className="input"
-            type="url"
-            value={draft}
-            placeholder="https://youtu.be/..."
-            aria-invalid={problem !== ""}
-            aria-describedby={problem ? "song-video-error" : undefined}
-            onChange={(e) => changed(e.target.value)}
-          />
-        </label>
+        <div>
+          <label className="field">
+            YouTube link
+            <input
+              ref={videos.length === 0 ? afterRemove : undefined}
+              className="input"
+              type="url"
+              value={draft}
+              placeholder="https://youtu.be/..."
+              aria-invalid={problem !== ""}
+              aria-describedby={problem ? "song-video-error" : undefined}
+              onChange={(e) => changed(e.target.value)}
+            />
+          </label>
+          {problem && <FieldError id="song-video-error">{problem}</FieldError>}
+        </div>
       )}
-      {checking && <p className="muted">Asking YouTube about the video...</p>}
-      {problem && <FieldError id="song-video-error">{problem}</FieldError>}
+      <p className="muted" role="status">{checking && "Asking YouTube about the video..."}</p>
     </fieldset>
   );
 }
