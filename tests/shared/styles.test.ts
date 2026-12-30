@@ -24,6 +24,16 @@ describe("stage's controls", () => {
   });
 });
 
+describe("Original Songs", () => {
+  // TracksPage.tsx takes a phone to have Upload recording, and More for what a row has no room for.
+  it("changes its shape where the page takes itself to be on a phone or not", () => {
+    const wider = PHONE_LAYOUT.replace(/max-width: (\d+)px/, (_, most) => `min-width: ${Number(most) + 1}px`);
+    expect(wider).not.toBe(PHONE_LAYOUT);
+    expect(styleOf(".track-changes", wider).display).toBe("flex");
+    for (const gone of [".upload-head .icon-btn", ".track-more-btn"]) expect(styleOf(gone, wider).display).toBe("none");
+  });
+});
+
 describe("Now playing", () => {
   it("can be one line where the Save bar it lies on is at the bottom", () => {
     expect(styleOf(".save-bar", PHONE_LAYOUT)).toMatchObject({ position: "fixed", bottom: "var(--menu-stays)" });

@@ -10,6 +10,11 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
     const phone = width < 900;
     const SHEET_PLACE = phone ? "from the bottom" : "in the middle, 460 px wide";
     beforeEach(() => page.setViewport({ width, height, isMobile: true, hasTouch: true }));
+    /** Rename or Delete of a recording: on a phone in the sheet its More opens, else in its row. */
+    const pressInRecording = async (inSheet: string, inRow: string) => {
+      if (phone) await press("[aria-label^='More for']");
+      await press(phone ? `.track-more ${inSheet}` : `.track-changes ${inRow}`);
+    };
 
     it("a song", async () => {
       await open(`/songs/${app.songIds[0]}`);
@@ -314,8 +319,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         path: "/tracks",
         ready: ".track-card",
         opens: async () => {
-          if (phone) await press("[aria-label^='More for']");
-          await press(phone ? ".track-more .danger" : ".track-changes .danger");
+          await pressInRecording(".danger", ".danger");
         },
         sheet: ".question-sheet",
         shows: ["This also deletes its song page, lyrics and chords.", "Delete", "Cancel"],
@@ -347,8 +351,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         path: "/tracks",
         ready: ".track-card",
         opens: async () => {
-          if (phone) await press("[aria-label^='More for']");
-          await press(phone ? ".track-more .choice" : ".track-changes button");
+          await pressInRecording(".choice", "button");
         },
         sheet: ".action-sheet",
         shows: ["Rename", "Save", "Cancel"],
