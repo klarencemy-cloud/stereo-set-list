@@ -129,10 +129,10 @@ export const press = async (name: string) => {
 };
 /** What the app makes of any photo that is picked. */
 export const PHOTO = new Blob(["photo"], { type: "image/jpeg" });
-/** Picks a photo with the button named `label`. It is read once `read` is there. */
-export async function pick(label = "Add photo", read?: Promise<unknown>) {
+/** Picks a photo with the button named `label`. It is read once `read` is there. With a `side` of 0 it is no picture. */
+export async function pick(label = "Add photo", read?: Promise<unknown>, side = 10) {
   // Loaded anew with every page load, so it is found by what it is given.
-  vi.stubGlobal("createImageBitmap", async () => (await read, { width: 10, height: 10, close: () => {} }));
+  vi.stubGlobal("createImageBitmap", async () => (await read, { width: side, height: side, close: () => {} }));
   HTMLCanvasElement.prototype.getContext = (() => ({ fillRect() {}, drawImage() {} })) as never;
   HTMLCanvasElement.prototype.toBlob = (done) => done(PHOTO);
   fireEvent.change(screen.getByLabelText(label), { target: { files: [new File(["x"], "band.png", { type: "image/png" })] } });

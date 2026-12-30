@@ -34,6 +34,7 @@ interface ButtonsProps {
   onRemove: () => void;
   /** Called when a picked photo starts being read, and when that is done. */
   onReading?: (reading: boolean) => void;
+  /** Called with what is wrong with a picked file, and with "" once that no longer matters. */
   onError: (message: string) => void;
 }
 
@@ -60,6 +61,12 @@ export function CoverButtons({ hasPhoto, icon, busy = false, onPicked, onRemove,
     }
   }
 
+  function removed() {
+    // What was said is about a file that was picked in place of this photo.
+    onError("");
+    onRemove();
+  }
+
   const disabled = busy || reading;
   // Remove photo goes away with the photo.
   const photoButton = useRef<HTMLInputElement>(null);
@@ -74,7 +81,7 @@ export function CoverButtons({ hasPhoto, icon, busy = false, onPicked, onRemove,
         <input ref={photoButton} type="file" title="" accept="image/*" disabled={disabled} onChange={picked} />
       </label>
       {hasPhoto && (
-        <button type="button" className="btn" disabled={disabled} onClick={onRemove}>
+        <button type="button" className="btn" disabled={disabled} onClick={removed}>
           {removeWords}
         </button>
       )}

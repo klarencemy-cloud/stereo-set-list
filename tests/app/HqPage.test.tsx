@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HqDetails, Me, Role } from "../../src/shared/hq";
+import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import { ALEX, NO_SIGNAL, SERVER_FAILED, beaLogsIn, box, expectScreen, fillStorage, later, loggedOutShown, lossShown, loginSite, pick, press, rememberedHq, settle, title, type, type Answer } from "./loginSite";
 
 const CODE = "K7QM-42XP";
@@ -447,6 +448,15 @@ describe("the band cover photo", () => {
     await pick("Change photo");
     fireEvent.error(banner().querySelector("img")!);
     expect(banner().textContent).toBe("S");
+  });
+
+  it("Remove photo takes away what was said about a file that is no picture", async () => {
+    await openHq(hqAs("admin", { cover: "c0" }));
+    site.answers["PUT /api/hq/h1"] = [200, hqAs("admin")];
+    await pick("Change photo", undefined, 0);
+    expect(problem()).toBe(COULD_NOT_READ_PHOTO);
+    await press("Remove photo");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("a photo that can't be sent leaves the old one, and says so", async () => {
