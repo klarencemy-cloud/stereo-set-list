@@ -59,13 +59,12 @@ import Ring from "../components/Ring";
 import Note from "../components/Note";
 import OfflineNote from "../components/OfflineNote";
 import OfflineReport from "../components/OfflineReport";
+import { useIntoSight } from "../components/useIntoSight";
 
-/** Around a message: each time there is one, the page moves to it, unless it is in sight already. `times` tells the same one again apart. */
+/** Around a message, for the page to move to each time there is one. */
 function IntoSight({ message, times, children }: { message: unknown; times?: number; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (message) box.current?.scrollIntoView?.({ block: "nearest" });
-  }, [message, times]);
+  useIntoSight([message], times, [box]);
   return <div ref={box}>{children}</div>;
 }
 
@@ -112,6 +111,12 @@ export default function GigPage() {
   const [unsavedPhoto, setUnsavedPhoto] = useState<{ photo: Blob; over: string } | null>(null);
   /** The gig whose setlist or details are being saved: not its cover photo. */
   const [savingEditsOf, setSavingEditsOf] = useState("");
+  /** How often the details didn't save. */
+  const [detailsFailed, setDetailsFailed] = useState(0);
+  const saveSaid = useRef<HTMLDivElement>(null);
+  // While the setlist is edited, a failed save is said beside its Save, which can be out of sight below the details. When
+  // it was the setlist that didn't save it is in sight already, and moving to it would make the page jump.
+  useIntoSight([editing ? detailsFailed : shown.error], undefined, [saveSaid]);
   /** The gig whose lyrics are to be printed, while the sheet asks how. */
   const [lyricsOf, setLyricsOf] = useState("");
   const printing = usePrintEditor(id, question);
@@ -361,6 +366,7 @@ export default function GigPage() {
     setError("");
     // The form stays open, with what was typed, until the save went through.
     if (await saveEdits({ name: name.trim(), date, ...timePlace }, "Could not save the gig.")) setEditingDetails(false);
+    else setDetailsFailed((n) => n + 1);
   }
 
   /** Reload after a conflict: the bandmate's gig replaces the form too. */
@@ -396,7 +402,7 @@ export default function GigPage() {
 
   // No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.
   // Nor while a cover photo uploads: it would then be saved over theirs.
-  const saveNotice = <SaveNotice error={shown.error} conflict={shown.conflict} onReload={reload} busy={importBusy || coverBusy} />;
+  const saveNotice = <SaveNotice error={shown.error} conflict={shown.conflict} box={saveSaid} onReload={reload} busy={importBusy || coverBusy} />;
 
   // The page's one yellow button is what is being done; else Stage mode; else Edit setlist, while there are no songs.
   const busyElsewhere = editingDetails || importing;
@@ -482,7 +488,7 @@ export default function GigPage() {
         <IntoSight message={offline.report}>
           <OfflineReport report={offline.report} />
         </IntoSight>
-        {!editing && <IntoSight message={shown.error}>{saveNotice}</IntoSight>}
+        {!editing && saveNotice}
         <IntoSight message={error} times={errors}>
           <Note kind="bad">{error}</Note>
         </IntoSight>

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Gig, SongSummary } from "../../src/shared/types";
 import { answers, button, setScreen, settled, wordLines } from "./chrome";
-import { hasFocus, open, page, press, sideways, usePhone } from "./coveredPhone";
-import { changed, fromMenu, gig } from "./focusPages";
+import { hasFocus, inSight, open, page, press, sideways, usePhone } from "./coveredPhone";
+import { changed, fromMenu, gig, noSignalFor } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
 
 usePhone();
@@ -164,4 +164,49 @@ it("with More or Print lyrics open, only the setlist goes on paper with the brow
   await press(button("Print lyrics"));
   await page.waitForSelector(".print-lyrics-sheet");
   expect(await onPaper()).toEqual(["print-setlist"]);
+});
+
+describe.each([
+  { width: 390, height: 844 },
+  { width: 1280, height: 720 },
+])("a save that fails while the setlist and the details are both edited, at $width x $height px", ({ width, height }) => {
+  const NAME = ".gig-details input";
+  const said = '.save-bar [role="alert"]';
+  /** Not a press by Puppeteer, which may scroll first. */
+  const click = (selector: string) => page.$eval(selector, (el) => (el as HTMLElement).click());
+
+  beforeEach(async () => {
+    await setScreen(page, width, height);
+    await noSignalFor("PUT", /\/gigs\//);
+    await openLong(40);
+    await press(button("Edit setlist"));
+    // A computer has it beside the setlist.
+    await (width < 900 ? fromMenu("Edit details") : press(button("Edit details")));
+    await page.waitForSelector(NAME);
+  });
+
+  it("is said in sight when it was the details, also the second time", async () => {
+    await page.locator(NAME).fill("Another Made Up Gig");
+    for (const time of ["first", "second"]) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await click('.gig-details [type="submit"]');
+      await page.waitForSelector(said);
+      await settled(page);
+      expect(await inSight(said), `the ${time} time`).toEqual([true]);
+    }
+  });
+
+  it("leaves the songs where they are when it was the setlist, whose Save is always in sight", async () => {
+    await click(".add-break");
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await settled(page);
+    // Not how far it is scrolled: a message that pushes the songs down has Chrome scroll along.
+    const lastSong = () => page.$$eval(".gig-setlist .setlist-line", (lines) => Math.round(lines.at(-1)!.getBoundingClientRect().top));
+    const before = await lastSong();
+    await click(button("Save setlist"));
+    await page.waitForSelector(said);
+    await settled(page);
+    expect(await lastSong()).toBe(before);
+    expect(await inSight(".save-bar .note-text")).toEqual([true]);
+  });
 });
