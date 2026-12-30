@@ -82,11 +82,11 @@ export async function sayOnCalendar() {
   await page.waitForSelector(`::-p-text(${STATUS})`);
 }
 
-/** Whether each of `parts` is all in sight, between the bar and the menu. */
+/** Whether each of `parts` is all in sight, between the bar, where that stays, and the menu. */
 export const inSight = (parts: string) =>
   page.evaluate((parts) => {
     const menu = document.querySelector(".bottom-nav")?.getBoundingClientRect();
-    const screen = { top: document.querySelector(".topbar")!.getBoundingClientRect().bottom, bottom: menu?.height && menu.top > innerHeight / 2 ? menu.top : innerHeight };
+    const screen = { top: Math.max(0, document.querySelector(".topbar")!.getBoundingClientRect().bottom), bottom: menu?.height && menu.top > innerHeight / 2 ? menu.top : innerHeight };
     return [...document.querySelectorAll(parts)].map((part) => {
       const { top, bottom, height } = part.getBoundingClientRect();
       return height > 0 && top >= screen.top && bottom <= screen.bottom;
