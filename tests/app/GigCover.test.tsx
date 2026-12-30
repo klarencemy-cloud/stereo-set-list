@@ -49,8 +49,8 @@ const tracks = [{ title: "Yellow", artist: "Coldplay" }];
 const song = { id: "s1", title: "Yellow", artist: "Coldplay", sourceUrl: null, originalKey: "", bandKey: "", capo: 0, content: "", updatedAt: "x" };
 const gig = { id: "g1", name: "Winter Show", date: "2026-12-20", setlist: [], songIds: [], cover: "", updatedAt: "v1" };
 
-/** What a cover shows: a photo's address, or a letter. */
 const PICTURE_LINE = "This playlist's picture becomes the gig's photo.";
+/** What a cover shows: a photo's address, or a letter. */
 const coverShown = (scope: ParentNode = document) =>
   scope.querySelector(".gig-cover img")?.getAttribute("src") ?? scope.querySelector(".gig-cover")?.textContent;
 const theBand = (cover: string, name = "Stereobloc HQ") =>
