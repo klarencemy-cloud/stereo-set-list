@@ -1733,10 +1733,9 @@ body.stage { padding-bottom: 0; }
 .chords-scroll { --line: 1.42; overflow: auto; padding: 16px 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
 .chords-scroll .sheet { overflow: visible; max-width: none; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--size-small); line-height: var(--line); }
 .chords-scroll .chord { background: none; color: var(--accent-ink); }
-/* In a small box the lines are closer, and the first has the box's own room above it. */
+/* The lines are as close as they are written: what is above a section is the blank line before it. */
 .chords-scroll .sheet-line { min-height: calc(1em * var(--line)); }
-.chords-scroll .sheet-section:first-child { margin-top: 0; }
-.chords-scroll .sheet-section { color: var(--muted); font-family: var(--font); font-weight: 600; }
+.chords-scroll .sheet-section { margin-top: 0; color: var(--muted); font-family: var(--font); font-weight: 600; }
 .reference-videos-editor { display: grid; gap: 16px; min-width: 0; padding: 0; border: 0; }
 .reference-videos-editor legend { margin-bottom: 6px; padding: 0; }
 .reference-videos-editor legend:has(+ div) { margin-bottom: 22px; }
@@ -1779,7 +1778,7 @@ body.stage { padding-bottom: 0; }
   /* The 156px are for what is over the text box in the same card, and for the start of the link under it. */
   .chords-write .sheet-input { height: max(420px, 100vh - var(--over) - var(--under) - 156px); resize: none; }
   .chords-preview { min-width: 0; margin-top: 16px; }
-  .chords-preview:has(.empty) { display: grid; padding: 0; border: 0; background: none; }
+  .chords-preview:has(.empty) { display: grid; padding: 0; border: 0; }
   .chords-preview .empty { place-content: center; }
   .panel-chords:not(.writes) .chords-preview { min-height: 320px; }
   .panel-chords:not(.writes) .sheet { font-size: var(--size-text); }

@@ -167,6 +167,35 @@ it.each([360, 899, 900, 1280])("a chord line longer than its box scrolls inside 
   expect(await sideways()).toBe(0);
 });
 
+it.each([
+  { width: 390, ground: "the page's" },
+  { width: 900, ground: "a box's" },
+  { width: 1280, ground: "a box's" },
+])("a preview with no chords yet has $ground colour ($width px)", async ({ width }) => {
+  await answerSong({ content: "" });
+  await openAt(width, 800, "/songs/s1/edit", ".save-bar");
+  if (width < 900) {
+    await press(button("Chords", "tab"));
+    await press(button("Preview"));
+  }
+  await page.waitForSelector(".chords-preview .empty");
+  const colour = (selector: string) => page.$eval(selector, (el) => getComputedStyle(el).backgroundColor);
+  expect(await colour(".chords-preview .empty")).toBe("rgba(0, 0, 0, 0)");
+  expect(await colour(".chords-preview")).toBe(width < 900 ? "rgba(0, 0, 0, 0)" : await colour("#song-panel-details"));
+});
+
+it.each([390, 1280])("in the Preview a section stands right under the line before it, blank or not, as it is written (%d px)", async (width) => {
+  await answerSong({ content: "[Verse]\nMade up words\n\n[Chorus]\nMore of them\n[Bridge]\nThe last" });
+  await openAt(width, 800, "/songs/s1/edit", ".save-bar");
+  if (width < 900) {
+    await press(button("Chords", "tab"));
+    await press(button("Preview"));
+  }
+  const gaps = await page.$$eval(".chords-scroll .sheet-line", (lines) => lines.slice(1).map((line, i) => line.getBoundingClientRect().top - lines[i].getBoundingClientRect().bottom));
+  expect(gaps).toHaveLength(6);
+  for (const gap of gaps) expect(gap).toBeCloseTo(0, 1);
+});
+
 it("the link box keeps the keyboard, and what is typed in it, when a tablet with the Preview open is turned", async () => {
   await openAt(820, 1180, edit(), ".form-tabs");
   await press(button("Chords", "tab"));
