@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { button, setScreen, settled } from "./chrome";
+import { answers, button, loseSignal, setScreen, settled } from "./chrome";
 import { answerSong, app, barStays, editSetlist, open, page, playRecording, goTo, press, sideways, usePhone } from "./coveredPhone";
 import { PERSON } from "./server";
 
@@ -64,6 +64,71 @@ describe("the song form on a phone", () => {
     }
     expect(at.map(({ name }) => name)).toEqual(stops);
     expect(at.map(({ top }) => top)).toEqual(at.map(({ top }) => top).sort((a, b) => a - b));
+  });
+});
+
+/** Whether the whole of it can be read: in the window, and under nothing. */
+const inSight = (selector: string) =>
+  page.waitForSelector(selector).then(() =>
+    page.$eval(selector, (el) => {
+      const { left, top, bottom } = el.getBoundingClientRect();
+      return [top + 2, bottom - 2].every((y) => el.contains(document.elementFromPoint(left + 20, y)));
+    }),
+  );
+const FAILED = ".note.bad";
+const VIDEO = '.reference-videos-editor [type="url"]';
+/** Types in a box with the keyboard: it stands at the end of what is in sight then. */
+async function typeIn(box: string, words: string) {
+  await page.$eval(box, (el) => el.scrollIntoView({ block: "end", behavior: "instant" }));
+  await page.focus(box);
+  await page.keyboard.type(words);
+}
+
+describe.each([
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+  { width: 667, height: 375 },
+  { width: 1000, height: 800 },
+  { width: 1280, height: 440 },
+])("what went wrong on the song form is said in sight ($width x $height)", ({ width, height }) => {
+  const openTab = async (name: string) => void (width < 900 && (await press(button(name, "tab"))));
+
+  it("a failed Import, again when it fails once more", async () => {
+    await answers(page, "/import");
+    await openAt(width, height, edit(), ".form-tabs");
+    await openTab("Chords");
+    await page.locator('#song-panel-chords [type="url"]').fill("https://tabs.ultimate-guitar.com/tab/made-up");
+    for (const time of ["first", "second"]) {
+      await page.$eval(IMPORT, (el) => el.scrollIntoView({ block: "end", behavior: "instant" }));
+      await press(button("Import"));
+      expect(await inSight(FAILED), `the ${time} time`).toBe(true);
+    }
+  });
+
+  it("a failed Import of a new song", async () => {
+    await answers(page, "/import");
+    await openAt(width, height, "/songs/new", ".form-tabs");
+    await openTab("Chords");
+    await page.locator('#song-panel-chords [type="url"]').fill("https://tabs.ultimate-guitar.com/tab/made-up");
+    await press(button("Import"));
+    expect(await inSight(FAILED)).toBe(true);
+  });
+
+  it("a Delete song that failed", async () => {
+    await openAt(width, height, edit(), ".form-tabs");
+    await press(button("Delete song"));
+    await loseSignal(page);
+    // With the key: a press this soon is taken for the second tap of a double tap.
+    await page.focus(".question-sheet .danger");
+    await page.keyboard.press("Enter");
+    expect(await inSight(FAILED)).toBe(true);
+  });
+
+  it("a video link that isn't one", async () => {
+    await openAt(width, height, "/songs/new", ".form-tabs");
+    await openTab("Links");
+    await typeIn(VIDEO, "from Mia");
+    expect(await inSight("#song-video-error")).toBe(true);
   });
 });
 

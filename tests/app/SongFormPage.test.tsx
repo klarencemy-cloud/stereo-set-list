@@ -1127,6 +1127,25 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     expect(router.state.location.pathname).toBe("/tracks");
   });
 
+  it.each([
+    { pressed: "Import", fails: mocked.importSong, left: false },
+    { pressed: "Import", fails: mocked.importSong, left: true },
+    { pressed: "Save", fails: mocked.updateSong, left: false },
+    { pressed: "Save", fails: mocked.updateSong, left: true },
+  ])("moves the page to where it says that $pressed failed, unless it was left meanwhile (left: $left)", async ({ pressed, fails, left }) => {
+    const sent = later();
+    fails.mockReturnValue(sent.promise);
+    const router = await edit();
+    type("Link", "https://example.com");
+    press(pressed);
+    if (left) {
+      await act(() => router.navigate("/tracks"));
+      await answer("Leave without saving");
+    }
+    await sent.fail(new ApiError(500, "It failed"));
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual(left ? [] : [[0, 0]]);
+  });
+
   it("can't be saved while it is being deleted", async () => {
     const deleted = later();
     mocked.deleteSong.mockReturnValue(deleted.promise);

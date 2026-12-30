@@ -44,6 +44,12 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
   const current = useRef(videos);
   current.current = videos;
 
+  // What is wrong with a link is said under its box, which can stand at the end of what is in sight.
+  const linkPart = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (problem && linkPart.current?.contains(document.activeElement)) linkPart.current.scrollIntoView?.({ block: "nearest" });
+  }, [problem, draft]);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -146,7 +152,7 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
       {full ? (
         <p className="muted">{`A song can have up to ${MAX_REFERENCE_VIDEOS} videos. Remove one to add another.`}</p>
       ) : (
-        <div>
+        <div ref={linkPart}>
           <label className="field">
             YouTube link
             <input

@@ -122,6 +122,7 @@ function SongFormFor({ id }: {
         setForm((now) => now && withImport(now, found, form));
       },
       explain: () => {
+        showTop();
         if (!editing) setMode("paste");
         return undefined;
       },
@@ -146,9 +147,13 @@ function SongFormFor({ id }: {
     return "leaving";
   }
 
-  function explain(e: unknown): string | null | undefined {
-    // Said at the top of the form, while Save can be pressed from anywhere in it.
+  /** Failures are said at the top of the form, while Save, Import and Delete song can be pressed from anywhere in it. */
+  function showTop() {
     if (here.current) window.scrollTo(0, 0);
+  }
+
+  function explain(e: unknown): string | null | undefined {
+    showTop();
     const theirs = conflictOf<Song>(e);
     if (!theirs) return id && saysNotFound(e) ? DELETED : undefined;
     // Everything typed stays in the form; Reload is the user's choice.
