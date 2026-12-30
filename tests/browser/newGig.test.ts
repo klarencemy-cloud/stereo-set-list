@@ -92,6 +92,26 @@ it.each([
   expect(outside).toEqual([]);
 });
 
+it.each([900, 1280])("at %i px wide the boxes stand in two columns, the open wheel under its own, and the playlist part, also with the track list to paste, across both", async (width) => {
+  await setScreen(page, width, 800);
+  await open("/");
+  await press(button("New gig"));
+  await press(".time-field");
+  await press(button("Import Playlist"));
+  await press(button("Paste track list"));
+  await page.waitForSelector(".new-gig textarea");
+  const places = await page.evaluate(() => {
+    const at = (part: string) => document.querySelector(`.new-gig ${part}`)!.getBoundingClientRect();
+    const [name, date, time, location, wheel, playlist, row] = [".input", '[type="date"]', ".time-field", '[maxlength="200"]', ".time-wheel", ".playlist-import", ".new-gig-fields > .row"].map(at);
+    const column = ({ left, right }: DOMRect) => [Math.round(left), Math.round(right)];
+    return { left: [name, time, wheel].map(column), right: [date, location].map(column), beside: [name.top - date.top, time.top - location.top].map(Math.round), both: [playlist, row].map(column) };
+  });
+  const [[start, middle]] = places.left;
+  const [[next, end]] = places.right;
+  expect(next).toBeGreaterThan(middle);
+  expect(places).toEqual({ left: Array(3).fill([start, middle]), right: Array(2).fill([next, end]), beside: [0, 0], both: Array(2).fill([start, end]) });
+});
+
 it("the wheel sets the start time by finger, by mouse and by keyboard", async () => {
   // Not setScreen: with isMobile changed the page loads again. This Chrome takes fingers and a mouse.
   await page.setViewport({ width: 1280, height: 800, hasTouch: true });

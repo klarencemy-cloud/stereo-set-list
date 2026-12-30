@@ -12,7 +12,7 @@ export function GigTimePlaceFields({ value, onChange }: { value: TimePlace; onCh
   return (
     <>
       {/* The time and its wheel, together where the fields stand beside each other. */}
-      <div>
+      <div className="start-time">
         <TimePicker
           label="Start time"
           value={value.start}
