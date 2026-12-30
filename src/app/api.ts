@@ -206,10 +206,11 @@ export const api = {
   createSong: (input: SongInput) =>
     changing((s: Song) => ({ songs: [s.id] }), () => hqJson<Song>("/songs", send("POST", input))),
   // Reusing a song can give it its Spotify link, so saved copies of the songs it returns are stale.
-  importSongs: (tracks: PlaylistTrack[]) =>
+  // `form`: a random id that stays the same when a form sends its tracks again, so that no song is made twice.
+  importSongs: (tracks: PlaylistTrack[], form?: string) =>
     changing(
       (songs: Song[]) => ({ songs: songs.map((s) => s.id) }),
-      () => hqJson<Song[]>("/songs/batch", send("POST", { tracks })),
+      () => hqJson<Song[]>("/songs/batch", send("POST", { tracks, form })),
     ),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the song changed since. */
   updateSong: (id: string, patch: Partial<SongInput>, baseVersion?: string) =>

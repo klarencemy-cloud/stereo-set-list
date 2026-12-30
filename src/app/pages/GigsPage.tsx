@@ -119,7 +119,7 @@ export default function GigsPage() {
       work: async () => {
         const tracks = showPlaylist ? ticked : [];
         // Reuses songs that already exist, so trying again after a failed save makes no copies.
-        const songs = tracks.length > 0 ? await api.importSongs(tracks) : [];
+        const songs = tracks.length > 0 ? await api.importSongs(tracks, tries.current.id) : [];
         const setlist = songs.map((s) => ({ type: "song" as const, songId: s.id }));
         const input: NewGigInput = { id: tries.current.id, name: name.trim(), date, ...timePlace, setlist };
         // Uploaded on every try: the server throws away the photo of a save that failed.

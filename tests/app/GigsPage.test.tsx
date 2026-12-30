@@ -83,7 +83,7 @@ describe("GigsPage playlist import", () => {
     await loadPlaylist();
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     expect(await screen.findByText("gig page")).toBeInTheDocument();
-    expect(mocked.importSongs).toHaveBeenCalledWith(tracks);
+    expect(mocked.importSongs).toHaveBeenCalledWith(tracks, mocked.createGig.mock.lastCall![0].id);
     expect(mocked.createGig).toHaveBeenCalledWith({
       id: expect.stringMatching(UUID),
       name: "Pub",
@@ -111,7 +111,7 @@ describe("GigsPage playlist import", () => {
     fireEvent.click(within(screen.getByText("Wonderwall").closest("label")!).getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     await screen.findByText("gig page");
-    expect(mocked.importSongs).toHaveBeenCalledWith([tracks[1]]);
+    expect(mocked.importSongs).toHaveBeenCalledWith([tracks[1]], expect.stringMatching(UUID));
   });
 
   it("creates an empty gig, without the spaces around its name, when no playlist is used", async () => {

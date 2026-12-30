@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { CHUNK_SIZE, COULD_NOT_READ_PHOTO, LIMITS, MAX_AUDIO_BYTES, MAX_CAPO, MAX_COVER_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types.js";
 import type { BaseVersion, Gig, GigInput, NewGigInput, ReferenceVideo, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types.js";
 import { fromSongIds, setlistOf, songIdsOf } from "../../../src/shared/setlist.js";
@@ -274,11 +275,16 @@ function cleanGig(input: unknown, partial: boolean, current: SetlistItem[] = [])
   return out;
 }
 
-/** The id a new gig's form chose, or a random one for a client that sends none. */
-function newGigId(input: unknown): string {
-  const { id = crypto.randomUUID() } = (input ?? {}) as Record<string, unknown>;
+/** The id a form chose for its gig or its import, or a random one for a client that sends none. */
+function formId(id: unknown = crypto.randomUUID()): string {
   if (typeof id !== "string" || !UUID.test(id)) throw new ValidationError("id must be a random id");
   return id;
+}
+
+/** The id of the song that an import makes of a track: the same in every try of one form. */
+function importedSongId(form: string, trackKey: string): string {
+  const hash = createHash("sha256").update(`${form} ${trackKey}`).digest("hex");
+  return hash.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5");
 }
 
 function checkTracks(v: unknown): PlaylistTrack[] {
@@ -562,16 +568,25 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
      * ignoring case and spacing) reuses it; the rest become songs with no key or chords yet.
      * Returns one song per distinct track, in playlist order. Safe to repeat.
      * A reused song with no original recording gets the track's; one it already has is never replaced.
+     * `form`: a UUID that stays the same when a form sends its tracks again, so that no song is
+     * made twice when the first try is still running.
      */
-    async importSongs(input: unknown): Promise<Song[]> {
+    async importSongs(input: unknown, form?: unknown): Promise<Song[]> {
       const tracks = uniqueTracks(checkTracks(input));
+      const importId = formId(form);
       const byKey = songsByMatchKey(await readSongs());
       const songFor = async (t: PlaylistTrack): Promise<Song> => {
-        const found = byKey.get(songMatchKey(t.title, t.artist));
+        const key = songMatchKey(t.title, t.artist);
+        const found = byKey.get(key);
         if (found) return t.spotifyTrackId && !found.spotifyTrackId ? fillSpotifyTrack(found, t.spotifyTrackId) : found;
-        const song = blankSong({ id: crypto.randomUUID(), title: t.title, artist: t.artist, spotifyTrackId: t.spotifyTrackId });
-        await writeJson(kv, `songs/${song.id}`, song);
-        return song;
+        const song = blankSong({ id: importedSongId(importId, key), title: t.title, artist: t.artist, spotifyTrackId: t.spotifyTrackId });
+        if (await kv.setTextIfNew(`songs/${song.id}`, JSON.stringify(song))) return song;
+        // Another try made it since the songs were read. Under a new name it is no longer this track's.
+        const made = await getSong(song.id);
+        if (made && songMatchKey(made.title, made.artist) === key) return made;
+        const second = { ...song, id: crypto.randomUUID() };
+        await writeJson(kv, `songs/${second.id}`, second);
+        return second;
       };
       // Each track is a different song, so several can be saved together: one by one, 100 songs could outlast the function.
       const out: Song[] = [];
@@ -637,7 +652,7 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
      * A form can send its gig more than once, when the answer to a try that did work got lost: see storeNewGig.
      */
     async createGig(input: NewGigInput, fetchFn: typeof fetch = fetch): Promise<Gig> {
-      const id = newGigId(input);
+      const id = formId((input as NewGigInput | null)?.id);
       const added = addedCover(input);
       let fromPlaylist: string | undefined;
       let made: Awaited<ReturnType<typeof storeNewGig>>;

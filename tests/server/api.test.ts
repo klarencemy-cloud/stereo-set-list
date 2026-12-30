@@ -80,6 +80,14 @@ describe("songs batch import API", () => {
     expect(out[0]).toMatchObject({ title: "Yellow", artist: "Coldplay", originalKey: "" });
   });
 
+  it("makes one song when a form sends the same tracks twice at once", async () => {
+    const { songs } = setup();
+    const send = () => songs(jsonReq("POST", "/api/songs/batch", { tracks: [{ title: "Yellow", artist: "Coldplay" }], form: "11111111-2222-4333-8444-555555555555" }));
+    const [a, b] = await Promise.all([send(), send()]);
+    expect(await a.json()).toEqual(await b.json());
+    expect(await (await songs(jsonReq("GET", "/api/songs"))).json()).toHaveLength(1);
+  });
+
   it("rejects a bad body and has no other batch routes", async () => {
     const { songs } = setup();
     expect((await songs(jsonReq("POST", "/api/songs/batch", { tracks: "x" }))).status).toBe(400);
