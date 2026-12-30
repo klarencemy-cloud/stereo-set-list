@@ -39,6 +39,24 @@ export async function newPhone(browser: Browser) {
   return { context, page };
 }
 
+/** A screen of this size. One too narrow to be a computer's is touched, as a phone's or a tablet's is. */
+export const setScreen = (page: Page, width: number, height: number) => page.setViewport({ width, height, isMobile: width < 900, hasTouch: width < 900 });
+
+/**
+ * For each part of the page that `within` finds, its lines of words where they are drawn: words can run out of their
+ * box, which then says nothing about where they are.
+ */
+export const wordLines = (page: Page, within: string) =>
+  page.$$eval(within, (parts) =>
+    parts.map((part) =>
+      [part, ...part.querySelectorAll("*")].flatMap((one) =>
+        [...one.childNodes].flatMap((node) => {
+          if (node.nodeType !== Node.TEXT_NODE || !one.checkVisibility()) return [];
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return [...range.getClientRects()].filter(({ width }) => width > 1).map(({ left, right }) => ({ words: node.textContent!, left, right }));
+        }))));
+
 /** Whether the phone asks for less movement. Setting one thing resets the others, so its look is set again with it. */
 export const setMotion = (page: Page, motion: "no-preference" | "reduce") =>
   page.emulateMediaFeatures([

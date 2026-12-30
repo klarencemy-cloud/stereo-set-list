@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ElementHandle } from "puppeteer-core";
-import { answers, blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, row, setMotion, settled, takeTime } from "./chrome";
+import { answers, blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
 import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
@@ -872,18 +872,17 @@ describe("Continue, after losing access", () => {
 });
 
 describe("the Songs list", () => {
-  const LONG = "AWordThatGoesOnAndOnWithoutAnySpaceInItSoThatItCannotBeBrokenThere";
   const song = (title: string, rest: object) => ({ id: title, title, artist: "", originalKey: "C", bandKey: "C", capo: 0, updatedAt: "x", hasChords: true, ...rest });
   const SONGS = [
     song("A", { artist: "Nobody" }),
     song("B", { trackId: "t1", originalKey: "F#m", bandKey: "F#m", hasChords: false }),
     song("C", {}),
     song("D", { artist: "Somebody With A Longer Name", trackId: "t2", hasChords: false, originalKey: "", bandKey: "" }),
-    song(LONG, { artist: LONG, originalKey: "Ebm", bandKey: "Ebm", hasChords: false }),
+    song(UNBROKEN_NAME, { artist: UNBROKEN_NAME, originalKey: "Ebm", bandKey: "Ebm", hasChords: false }),
   ];
 
   async function openSongs(width: number) {
-    await page.setViewport({ width, height: 800, isMobile: width < 900, hasTouch: width < 900 });
+    await setScreen(page, width, 800);
     await answers(page, "/songs", JSON.stringify(SONGS));
     await open("/songs");
     await page.waitForSelector(".song-row");
@@ -897,15 +896,39 @@ describe("the Songs list", () => {
 
   it.each([360, 899, 900])("keeps long words without a space clear of the key, inside its card (%d px)", async (width) => {
     await openSongs(width);
-    const out = await page.$$eval(".song-row", (rows) =>
+    const keys = await page.$$eval(".song-row .key-chip", (all) => all.map((key) => key.getBoundingClientRect().left));
+    const reaching = (await wordLines(page, ".song-row .song-text")).flatMap((lines, row) => lines.filter(({ right }) => right > keys[row]));
+    expect(reaching.map(({ words }) => words)).toEqual([]);
+    // A badge is a box around its words, and the arrow has none.
+    const boxes = await page.$$eval(".song-row", (rows) =>
       rows.flatMap((row) => {
         const key = row.querySelector(".key-chip")!.getBoundingClientRect();
         const end = row.querySelector(":scope > :last-child")!.getBoundingClientRect().right;
-        const reaching = [...row.querySelectorAll(".song-text *")].filter((el) => el.getBoundingClientRect().right > key.left);
-        return [...reaching.map((el) => el.textContent), ...(end > row.getBoundingClientRect().right ? ["the arrow"] : [])];
+        const badges = [...row.querySelectorAll(".badge")].filter((el) => el.getBoundingClientRect().right > key.left);
+        return [...badges.map((el) => el.textContent), ...(end > row.getBoundingClientRect().right ? ["the arrow"] : [])];
       }),
     );
-    expect(out).toEqual([]);
+    expect(boxes).toEqual([]);
+  });
+
+  it("has its search hint in the muted colour, and titles no heavier than other rows'", async () => {
+    await openSongs(360);
+    const [hint, muted, weight] = await page.evaluate(() => [
+      getComputedStyle(document.querySelector(".search-box input")!, "::placeholder").color,
+      getComputedStyle(document.querySelector(".song-under")!).color,
+      getComputedStyle(document.querySelector(".song-row strong")!).fontWeight,
+    ]);
+    expect([hint, weight]).toEqual([muted, "500"]);
+  });
+
+  it("has a title with nothing under it in the middle of its row", async () => {
+    await openSongs(360);
+    const off = await page.$$eval(".song-row", (rows) => {
+      const alone = rows.find((row) => row.querySelector("strong")!.textContent === "C")!;
+      const middle = (el: Element) => (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2;
+      return middle(alone.querySelector("strong")!) - middle(alone);
+    });
+    expect(Math.abs(off)).toBeLessThan(1);
   });
 });
 
