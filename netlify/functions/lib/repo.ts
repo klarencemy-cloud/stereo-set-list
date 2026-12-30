@@ -1,5 +1,5 @@
 import { CHUNK_SIZE, COULD_NOT_READ_PHOTO, LIMITS, MAX_AUDIO_BYTES, MAX_CAPO, MAX_COVER_BYTES, MAX_REFERENCE_VIDEOS } from "../../../src/shared/types.js";
-import type { BaseVersion, Gig, GigInput, ReferenceVideo, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types.js";
+import type { BaseVersion, Gig, GigInput, NewGigInput, ReferenceVideo, SetlistItem, Song, SongInput, SongSummary, Track } from "../../../src/shared/types.js";
 import { fromSongIds, setlistOf, songIdsOf } from "../../../src/shared/setlist.js";
 import { fillMissingFields, SONG_FIELDS, toSongSummary, withKeys, type LaterFields } from "../../../src/shared/song.js";
 import { isValidKey } from "../../../src/shared/transpose.js";
@@ -272,6 +272,13 @@ function cleanGig(input: unknown, partial: boolean, current: SetlistItem[] = [])
   else if ("songIds" in src) out.setlist = fromSongIds(checkSongIds(src.songIds), current);
   else if (!partial) out.setlist = [];
   return out;
+}
+
+/** The id a new gig's form chose, or a random one for a client that sends none. */
+function newGigId(input: unknown): string {
+  const { id = crypto.randomUUID() } = (input ?? {}) as Record<string, unknown>;
+  if (typeof id !== "string" || !UUID.test(id)) throw new ValidationError("id must be a random id");
+  return id;
 }
 
 function checkTracks(v: unknown): PlaylistTrack[] {
@@ -596,8 +603,10 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
      * `spotifyCover` is copied from Spotify (with `fetchFn`) only when no photo was added. A photo the gig doesn't
      * end up with is deleted, so a failed save leaves nothing behind (the page uploads it again). Each new gig
      * also clears out old photos that no gig uses.
+     * With the `id` of a gig that is there it writes over that one: the form's first try did work, but its answer
+     * got lost.
      */
-    async createGig(input: GigInput, fetchFn: typeof fetch = fetch): Promise<Gig> {
+    async createGig(input: NewGigInput, fetchFn: typeof fetch = fetch): Promise<Gig> {
       const added = addedCover(input);
       let fromPlaylist: string | undefined;
       let stored: StoredGig;
@@ -607,7 +616,7 @@ export function makeRepo(kv: KV, opts: { bandCover?: () => Promise<string | unde
         await assertCoverExists(clean.cover);
         if (url && !coverAfter(clean, "")) fromPlaylist = await copyPlaylistCover(url, fetchFn);
         stored = {
-          id: crypto.randomUUID(),
+          id: newGigId(input),
           name: clean.name!,
           date: clean.date!,
           start: clean.start ?? "",

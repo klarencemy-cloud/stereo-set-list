@@ -209,6 +209,9 @@ describe("gigs", () => {
     for (const over of bad) {
       await expect(repo.createGig({ ...ok, ...over } as never)).rejects.toBeInstanceOf(ValidationError);
     }
+    for (const id of ["", 5, "g1", "../songs/x"]) {
+      await expect(repo.createGig({ ...ok, id } as never)).rejects.toBeInstanceOf(ValidationError);
+    }
     const g = await repo.createGig({ ...ok, extra: 1 } as never);
     expect(g).not.toHaveProperty("extra");
     for (const over of bad) {

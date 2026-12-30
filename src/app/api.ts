@@ -1,7 +1,7 @@
 import type { CalendarEvent, Category, CategoryInput, EventInput, NewEvents } from "../shared/calendar";
 import type { HqDetails, InviteView, Me, Role } from "../shared/hq";
 import type { PlaylistResult, PlaylistTrack } from "../shared/playlist";
-import type { Gig, GigInput, ImportedSong, Song, SongInput, SongSummary, Track } from "../shared/types";
+import type { Gig, GigInput, NewGigInput, ImportedSong, Song, SongInput, SongSummary, Track } from "../shared/types";
 import type { VideoLookup } from "../shared/youtube";
 import { coverUrl } from "./cover";
 import { addressIn, hqAddress } from "./hq";
@@ -220,7 +220,7 @@ export const api = {
 
   listGigs: () => hqJson<Gig[]>("/gigs"),
   getGig: (id: string) => hqJson<Gig>(`/gigs/${id}`),
-  createGig: (input: GigInput) =>
+  createGig: (input: NewGigInput) =>
     changing((g: Gig) => ({ setlists: [g.id] }), () => hqJson<Gig>("/gigs", send("POST", input))),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the gig changed since. */
   updateGig: (id: string, patch: Partial<GigInput>, baseVersion?: string) =>

@@ -1,5 +1,5 @@
 import type { Config } from "@netlify/functions";
-import type { BaseVersion, GigInput } from "../../src/shared/types.js";
+import type { BaseVersion, GigInput, NewGigInput } from "../../src/shared/types.js";
 import { inHq } from "./lib/access.js";
 import { guard, json, methodNotAllowed, noContent, notFound, readBody, routeParts } from "./lib/http.js";
 import type { Repo } from "./lib/repo.js";
@@ -11,7 +11,7 @@ export function makeGigsHandler(repo: Repo, fetchFn: typeof fetch = fetch) {
     if (id === undefined) {
       if (req.method === "GET") return json(await repo.listGigs());
       if (req.method === "POST") {
-        return json(await repo.createGig(await readBody<GigInput>(req), fetchFn), 201);
+        return json(await repo.createGig(await readBody<NewGigInput>(req), fetchFn), 201);
       }
       return methodNotAllowed();
     }

@@ -163,6 +163,22 @@ describe("gig cover photo: changing it", () => {
     expect(await coverBytes(late)).toBeNull();
   });
 
+  it("a form sent a second time writes over the gig its first try made, with the photo it has by then", async () => {
+    const { gigs, upload, createGig, coverBytes } = setup();
+    const id = "11111111-2222-4333-8444-555555555555";
+    const { id: first } = await upload(jpeg(1));
+    expect((await createGig({ id, cover: first })).gig).toMatchObject({ id, cover: first });
+    const { id: second } = await upload(jpeg(2));
+    const { res, gig } = await createGig({ id, cover: second, name: "Club", start: "20:00" });
+    expect(res.status).toBe(201);
+    expect(gig).toMatchObject({ id, cover: second, name: "Club", start: "20:00" });
+    expect(await (await gigs(jsonReq("GET", "/api/gigs"))).json()).toEqual([gig]);
+    expect(await coverBytes(second)).toEqual(jpeg(2));
+    // Another form makes another gig.
+    await createGig();
+    expect(await (await gigs(jsonReq("GET", "/api/gigs"))).json()).toHaveLength(2);
+  });
+
   it("deleting a gig deletes its cover photo", async () => {
     const { gigs, upload, createGig, coverBytes } = setup();
     const { id } = await upload();
