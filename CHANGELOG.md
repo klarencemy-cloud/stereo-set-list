@@ -60,7 +60,7 @@ What's new on Stereo Set, newest first.
 - **New gig and its Cancel keep your place when you use the keyboard**: New gig goes to the name's box, or on a touch screen to the form, so the on-screen keyboard stays closed, and Cancel back to New gig, which comes into sight.
 - **The New gig form has its new look.** It is one card, with its name and the photo at the top. On a computer the photo is large and stands at the left, with Name beside Date and Start time beside Location.
 - **When New gig misses a name or a date, or its date is in the past, the box is marked** until that is put right.
-- **When a gig can't be created, the page goes to where it says why, with Cancel and Create gig in sight under it.** After Cancel, New gig no longer opens with that message still there; what you entered is.
+- **When a gig can't be created, the page goes to where it says why, with Cancel and Create gig in sight under it.** After Cancel, New gig opens without that message, with what you entered still in it.
 - **Songs from a playlist have their new look**, in New gig and in Import Playlist on a gig's page. The playlist's name stands above its songs. While it loads, grey shapes show if no other list is there yet. A long playlist is one long list that moves with the page, instead of a small one you scroll in itself.
 - **The line about too many ticked songs is shorter**: "Untick 4 to go on" instead of "Untick 4 songs to go on". Add songs in Edit setlist says it the same way.
 - **Enter in the box for the playlist's link loads the playlist.** In New gig it used to create the gig.
