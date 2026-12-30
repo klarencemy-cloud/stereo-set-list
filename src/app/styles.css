@@ -170,15 +170,12 @@ html {
 /* With 12px over it. */
 :root:has(.has-player) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px); }
 :root:has(.has-player .has-song-bar) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px + var(--song-bar-h)); }
-:root:has(.access-bar) { --access-bar-h: 128px; }
-@media (min-width: 600px) { :root:has(.access-bar) { --access-bar-h: 90px; } }
 @media (max-width: 899px) {
   :root:has(.save-bar) { --floats-h: var(--save-bar-h); }
   :root:has(.has-player .save-bar) { --floats-h: calc(var(--player-h) + var(--save-bar-h)); }
 }
 @media (min-width: 900px) {
   :root { --player-gap: 20px; }
-  :root:has(.access-bar) { --access-bar-h: 68px; }
   :root:has(.save-bar) { --under-topbar-h: calc(var(--access-bar-h) + var(--save-head-h)); }
 }
 :root:not(:has(.bottom-nav)) { --menu-h: 0px; }
