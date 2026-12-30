@@ -433,7 +433,7 @@ form > .row, .playlist-import > .row, .playlist-panel > .row { margin-top: 12px;
   border-radius: var(--radius-ctl);
 }
 
-.input::placeholder { color: var(--muted); opacity: 1; }
+:is(.input, .search-box input)::placeholder { color: var(--muted); opacity: 1; }
 .input[aria-invalid="true"] { border: 2px solid var(--error); }
 input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent-ink); }
 
@@ -580,7 +580,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .hq-head p { margin: 2px 0 0; }
 .hq-photo-buttons small { display: block; margin-top: 4px; font-size: var(--size-small); }
 .hq-columns h2 { margin: 24px 0 10px; }
-:is(.hq-columns, .account-blocks) .list { margin: 0; }
+:is(.hq-columns, .account-blocks, .songs-page) .list { margin: 0; }
 .member, .account-email { cursor: default; }
 .member .btn { flex: none; min-width: 88px; }
 :is(.member, label.choice) .choice-icon { font-weight: 600; }
@@ -1753,7 +1753,6 @@ body.stage { padding-bottom: 0; }
 
 /* Songs page */
 .song-find { display: grid; gap: 12px; margin-bottom: 16px; }
-.songs-page .list { margin: 0; }
 .search-box {
   display: flex;
   align-items: center;
@@ -1769,12 +1768,15 @@ body.stage { padding-bottom: 0; }
 .search-box input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: none; background: none; color: var(--text); font: inherit; }
 /* The filters fill the line, and take another when their words don't fit it. */
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip-row .chip { flex: 1 1 auto; min-width: max-content; padding: 0 8px; white-space: nowrap; }
+.chip-row .chip { flex: 1 1 auto; min-width: max-content; padding: 0 8px; }
+/* The first says "All", which is narrower than a finger needs. */
 .chip-row .chip:first-child { min-width: 48px; }
 .song-text { overflow-wrap: anywhere; }
-.song-row strong { display: block; font-size: var(--size-large); font-weight: 600; line-height: 1.3; }
+.song-row strong { display: block; font-size: var(--size-large); font-weight: 500; line-height: 1.3; }
 .song-under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; color: var(--muted); font-size: var(--size-small); line-height: 1.35; }
 .song-who { display: contents; }
+/* A title with nothing under it stays in the middle of its row. */
+.song-under:has(> .song-who:empty:only-child) { margin: 0; }
 @media (min-width: 900px) {
   .song-find { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
   .chip-row .chip { flex: none; padding: 0 18px; }

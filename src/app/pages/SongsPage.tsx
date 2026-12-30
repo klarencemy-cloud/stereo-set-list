@@ -10,12 +10,14 @@ import type { SongSummary } from "../../shared/types";
 import Note from "../components/Note";
 import OfflineNote from "../components/OfflineNote";
 
+const noChords = (song: SongSummary) => song.hasChords === false;
+
 const FILTERS = [
   { key: "all", label: "All", keep: () => true },
   // An original song is one with an mp3 on Original Songs; a cover is any other.
   { key: "covers", label: "Covers", keep: (s: SongSummary) => !s.trackId },
   { key: "originals", label: "Originals", keep: (s: SongSummary) => !!s.trackId },
-  { key: "no-chords", label: "No chords", keep: (s: SongSummary) => s.hasChords === false },
+  { key: "no-chords", label: "No chords", keep: noChords },
 ] as const;
 type FilterKey = (typeof FILTERS)[number]["key"];
 
@@ -75,16 +77,14 @@ export default function SongsPage() {
             <Link className="list-row song-row" to={`/songs/${s.id}`}>
               <span className="grow song-text">
                 <strong>{s.title}</strong>
-                {(s.artist || s.trackId || s.hasChords === false) && (
-                  <span className="song-under">
-                    {/* There even when empty: on a computer it holds the artist's column. */}
-                    <span className="song-who">
-                      {s.artist && <span>{s.artist}</span>}
-                      {s.trackId && <span className="badge">Original</span>}
-                    </span>
-                    {s.hasChords === false && <span className="badge missing">No chords yet</span>}
+                <span className="song-under">
+                  {/* There even when empty: on a computer it holds the artist's column. */}
+                  <span className="song-who">
+                    {s.artist && <span>{s.artist}</span>}
+                    {s.trackId && <span className="badge">Original</span>}
                   </span>
-                )}
+                  {noChords(s) && <span className="badge missing">No chords yet</span>}
+                </span>
               </span>
               <KeyChip song={s} />
               <ChevronRightIcon />
