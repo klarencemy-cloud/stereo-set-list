@@ -50,7 +50,7 @@ describe("logging in", () => {
       };
     });
     afterEach(() => void Reflect.deleteProperty(Element.prototype, "scrollIntoView"));
-    const once = () => [sendButton(), { block: "nearest" }];
+    const once = () => [sendButton(), screen.getByRole("alert")].map((part) => [part, { block: "nearest" }]);
 
     it("each time, also when the same comes twice", async () => {
       site.answers["/api/auth/login"] = [400, { message: WRONG, code: "wrong" }];
@@ -58,9 +58,9 @@ describe("logging in", () => {
       typeLogin();
       expect(scrolled).toEqual([]);
       await send();
-      expect(scrolled).toEqual([once()]);
+      expect(scrolled).toEqual(once());
       await send();
-      expect(scrolled).toEqual([once(), once()]);
+      expect(scrolled).toEqual([...once(), ...once()]);
     });
 
     it("also when the same is refused twice, with nothing sent", async () => {
@@ -69,12 +69,12 @@ describe("logging in", () => {
       await send();
       await send();
       expect(site.sent).toEqual([]);
-      expect(scrolled).toEqual([once(), once()]);
+      expect(scrolled).toEqual([...once(), ...once()]);
     });
 
     it("also for an error the page opens with", async () => {
       await site.open("/?login=google-failed");
-      expect(scrolled[0]).toEqual(once());
+      expect(scrolled.slice(0, 2)).toEqual(once());
     });
   });
 

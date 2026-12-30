@@ -6,7 +6,7 @@ interface Props {
   sending: Pick<Sending, "error" | "said" | "times">;
   /** For a form that is described by its error. */
   errorId?: string;
-  /** What stands right under this, to bring into sight instead: the message is then in sight above it. */
+  /** What stands right under this, to bring into sight with it. */
   under?: RefObject<HTMLElement>;
 }
 
@@ -19,7 +19,8 @@ export default function Outcome({ sending: { error, said, times }, errorId, unde
   const success = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!error && !said) return;
-    for (const { current } of under ? [under] : [failure, success]) current?.scrollIntoView?.({ block: "nearest" });
+    // The message last: where there isn't room for both, it is the one to see.
+    for (const { current } of [...(under ? [under] : []), failure, success]) current?.scrollIntoView?.({ block: "nearest" });
   }, [error, said, times, under]);
   return (
     <>

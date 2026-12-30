@@ -6,7 +6,7 @@ import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import { isNextDay } from "../calendarItems";
 import type { CalendarState } from "../calendarPlace";
 import { changesOf, endProblem, firstEnd, formOf, inputOf, lastDate, newForm, withStart, type EventForm } from "../eventForm";
-import { formatDateNear, formatDayMonth, formatShortDate, todayISO } from "../formatDate";
+import { formatDateNear, formatDayMonth, formatShortDate, PAST_DATE, todayISO } from "../formatDate";
 import { changeList, loadFresh, peekList, useList, withRow, withRowIfThere } from "../listCache";
 import { failureOf } from "../noSignal";
 import { colourAs, freeColour } from "../components/CalendarBits";
@@ -320,7 +320,7 @@ function EventFormFor({ id }: {
               />
             </span>
           </div>
-          {inPast && <FieldError id="event-date-problem">The date can't be in the past.</FieldError>}
+          {inPast && <FieldError id="event-date-problem">{PAST_DATE}</FieldError>}
           <div className="event-row">
             <label className="event-switch">
               All day

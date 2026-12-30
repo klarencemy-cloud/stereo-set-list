@@ -258,6 +258,28 @@ describe("New gig cover photo", () => {
     expect(coverShown()).toBe(LETTER);
   });
 
+  it.each([
+    { where: "New gig", open: openForm },
+    {
+      where: "the gig's page",
+      open: async () => {
+        renderAt("/gigs/g1");
+        await screen.findByRole("heading", { name: "Winter Show" });
+      },
+    },
+  ])("Remove photo takes away what was said about a file that is no picture: $where", async ({ open }) => {
+    await open();
+    pickPhoto("Add photo");
+    const remove = await screen.findByRole("button", { name: "Remove photo" });
+    await waitFor(() => expect(remove).toBeEnabled());
+    shrink.mockRejectedValue(new Error(COULD_NOT_READ_PHOTO));
+    pickPhoto("Change photo");
+    expect(await screen.findByText(COULD_NOT_READ_PHOTO)).toBeInTheDocument();
+    fireEvent.click(remove);
+    await screen.findByLabelText("Add photo");
+    expect(screen.queryByText(COULD_NOT_READ_PHOTO)).toBeNull();
+  });
+
   it("keeps the added photo when the gig can't be saved, and uploads it again on retry", async () => {
     mocked.createGig.mockRejectedValueOnce(new ApiError(500, "Server is down"));
     await openForm();

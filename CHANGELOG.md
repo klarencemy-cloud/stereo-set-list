@@ -58,6 +58,9 @@ What's new on Stereo Set, newest first.
 - **On Tools without a login, the box with Sign up has the bolt.**
 - **Gigs has its new look.** The next gig is a large blue card. The logo's ring in it says how many days there are to go, or Today or Tomorrow. Its photo is whole, as before. On a phone the photos of the other gigs are round. On a computer the page is wider, the next gig's photo stands beside its name, and the gigs after it are cards with a wide photo, three beside each other; past gigs keep a round one. With no gigs yet, **New gig** is in the box that says so.
 - **New gig and its Cancel keep your place when you use the keyboard**: New gig goes to the name's box, or on a touch screen to the form, so the on-screen keyboard stays closed, and Cancel back to New gig, which comes into sight.
+- **The New gig form has its new look.** It is one card, with its name and the photo at the top. On a computer the photo is large and stands at the left, with Name beside Date and Start time beside Location.
+- **When New gig misses a name or a date, or its date is in the past, the box is marked** until that is put right.
+- **When a gig can't be created, the page goes to where it says why, with Cancel and Create gig in sight under it.** After Cancel, New gig opens without that message, with what you entered still in it.
 - **Songs from a playlist have their new look**, in New gig and in Import Playlist on a gig's page. The playlist's name stands above its songs. While it loads, grey shapes show if no other list is there yet. A long playlist is one long list that moves with the page, instead of a small one you scroll in itself.
 - **The line about too many ticked songs is shorter**: "Untick 4 to go on" instead of "Untick 4 songs to go on". Add songs in Edit setlist says it the same way.
 - **Enter in the box for the playlist's link loads the playlist.** In New gig it used to create the gig.
@@ -68,6 +71,9 @@ What's new on Stereo Set, newest first.
 
 ### Fixed
 
+- **Pressing Create gig again no longer makes a second gig** when the first one was saved but its answer didn't reach you, on a bad signal for example. It holds while the form stays open. When a bandmate changed that first gig by then, theirs stays as it is and yours becomes a second one; pressing it again after that makes no third.
+- **Songs from a playlist are no longer made twice** when you press Create gig or Add songs again while the first try is still at work.
+- **Remove photo also takes away "Couldn't read that photo"**, in New gig and when creating an HQ. It used to stay after the photo was gone.
 - **Moving through a page with the keyboard no longer stops under a bar**, the song bar or Now playing.
 - **Questions come in a sheet of the site itself**, not in the browser's grey box: before leaving with unsaved changes, before throwing away changes to a setlist, before deleting a gig or a song, and before replacing a gig's cover photo or a song's tempo that a bandmate changed meanwhile. The print editor's own question looks the same now. Escape or pressing beside it means no.
 - **Leaving asks in two more cases**: with a changed sheet open in the print editor, and while a gig's setlist or details are still being saved. If that save, or a song's or an event's, works while it asks, you go on to the link you pressed.

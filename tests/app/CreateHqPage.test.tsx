@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIMITS } from "../../src/shared/types";
+import { COULD_NOT_READ_PHOTO, LIMITS } from "../../src/shared/types";
 import type { HqDetails, Me } from "../../src/shared/hq";
 import { ALEX, NO_SIGNAL, PHOTO, SERVER_FAILED, beaLogsIn, box, expectScreen, fillStorage, keptPerson, later, loggedOutShown, loginSite, loseHq, lossShown, pick, press, rememberedHq, send, sendButton, settle, title, type, type Answer } from "./loginSite";
 import { answer as answerQuestion } from "./question";
@@ -99,6 +99,15 @@ it("the photo can be changed and removed, and none is kept in memory", async () 
   await pick();
   await act(async () => void (await router.navigate("/tools")));
   expect(revoked).toEqual(["blob:1", "blob:2", "blob:3"]);
+});
+
+it("Remove photo takes away what was said about a file that is no picture", async () => {
+  await openPage();
+  await pick();
+  await pick("Change photo", undefined, 0);
+  expect(problem()).toBe(COULD_NOT_READ_PHOTO);
+  await press("Remove photo");
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("waits for a photo that is still being read", async () => {

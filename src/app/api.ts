@@ -1,7 +1,7 @@
 import type { CalendarEvent, Category, CategoryInput, EventInput, NewEvents } from "../shared/calendar";
 import type { HqDetails, InviteView, Me, Role } from "../shared/hq";
 import type { PlaylistResult, PlaylistTrack } from "../shared/playlist";
-import type { Gig, GigInput, ImportedSong, Song, SongInput, SongSummary, Track } from "../shared/types";
+import type { Gig, GigInput, NewGigInput, ImportedSong, Song, SongInput, SongSummary, Track } from "../shared/types";
 import type { VideoLookup } from "../shared/youtube";
 import { coverUrl } from "./cover";
 import { addressIn, hqAddress } from "./hq";
@@ -206,10 +206,11 @@ export const api = {
   createSong: (input: SongInput) =>
     changing((s: Song) => ({ songs: [s.id] }), () => hqJson<Song>("/songs", send("POST", input))),
   // Reusing a song can give it its Spotify link, so saved copies of the songs it returns are stale.
-  importSongs: (tracks: PlaylistTrack[]) =>
+  // `form`: a random id that stays the same when a form sends its tracks again, so that no song is made twice.
+  importSongs: (tracks: PlaylistTrack[], form?: string) =>
     changing(
       (songs: Song[]) => ({ songs: songs.map((s) => s.id) }),
-      () => hqJson<Song[]>("/songs/batch", send("POST", { tracks })),
+      () => hqJson<Song[]>("/songs/batch", send("POST", { tracks, form })),
     ),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the song changed since. */
   updateSong: (id: string, patch: Partial<SongInput>, baseVersion?: string) =>
@@ -220,7 +221,7 @@ export const api = {
 
   listGigs: () => hqJson<Gig[]>("/gigs"),
   getGig: (id: string) => hqJson<Gig>(`/gigs/${id}`),
-  createGig: (input: GigInput) =>
+  createGig: (input: NewGigInput) =>
     changing((g: Gig) => ({ setlists: [g.id] }), () => hqJson<Gig>("/gigs", send("POST", input))),
   /** `baseVersion`: the `updatedAt` this page loaded. The server refuses (409) if the gig changed since. */
   updateGig: (id: string, patch: Partial<GigInput>, baseVersion?: string) =>

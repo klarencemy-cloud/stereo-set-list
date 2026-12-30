@@ -6,7 +6,9 @@ import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
 import { cameFromCalendar } from "../calendarPlace";
 import { LEAVE, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
+import { randomId } from "../device";
 import { formatGigDate } from "../formatDate";
+import { NO_NAME_OR_DATE } from "../gigForm";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
@@ -56,6 +58,8 @@ export default function GigPage() {
   const [date, setDate] = useState("");
   const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
   const [importing, setImporting] = useState(false);
+  /** Names this opening of Import Playlist to the server, the same with every try. */
+  const importId = useRef("");
   const [importBusy, setImportBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
   const deleting = useUnderway();
@@ -205,6 +209,11 @@ export default function GigPage() {
     question.ask({ ...THROW_AWAY_SETLIST, onYes: closeEditor });
   }
 
+  function openImport() {
+    importId.current = randomId();
+    setImporting(true);
+  }
+
   function cancelImport() {
     setImporting(false);
     finishCancel();
@@ -218,7 +227,7 @@ export default function GigPage() {
     try {
       let added: Song[];
       try {
-        added = await api.importSongs(ticked);
+        added = await api.importSongs(ticked, importId.current);
       } catch (e) {
         setError(messageOf(e, "Could not import the playlist."));
         return;
@@ -303,7 +312,7 @@ export default function GigPage() {
     e.preventDefault();
     if (!gig || shown.saving) return;
     if (!name.trim() || !date) {
-      setError("Enter a name and a date.");
+      setError(NO_NAME_OR_DATE);
       return;
     }
     setError("");
@@ -563,7 +572,7 @@ export default function GigPage() {
           <section className="action-group">
             <h2>Setlist</h2>
             {!importing && (
-              <button type="button" className="action" onClick={() => setImporting(true)}>
+              <button type="button" className="action" onClick={openImport}>
                 Import Playlist
               </button>
             )}

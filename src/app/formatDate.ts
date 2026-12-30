@@ -16,6 +16,9 @@ export function todayISO(): string {
   return `${n.getFullYear()}-${twoDigits(n.getMonth() + 1)}-${twoDigits(n.getDate())}`;
 }
 
+/** What a form says about a date before today's. */
+export const PAST_DATE = "The date can't be in the past.";
+
 /** "2027-01-23T09:30:00.000Z" -> its 23 and "January", as the day is on this phone; both "" when it isn't a date. */
 export function dayParts(time: string): { day: string; month: string } {
   const at = new Date(time);

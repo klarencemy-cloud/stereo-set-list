@@ -10,6 +10,8 @@ vi.mock("../../src/app/api", async () => {
   };
 });
 
+import { UUID } from "../../netlify/functions/lib/checks";
+import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import { api, ApiError } from "../../src/app/api";
 import GigsPage from "../../src/app/pages/GigsPage";
 import { clearLists, loadList } from "../../src/app/listCache";
@@ -82,8 +84,10 @@ describe("GigsPage playlist import", () => {
     await loadPlaylist();
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     expect(await screen.findByText("gig page")).toBeInTheDocument();
-    expect(mocked.importSongs).toHaveBeenCalledWith(tracks);
+    expect(mocked.importSongs).toHaveBeenCalledWith(tracks, mocked.createGig.mock.lastCall![0].id);
     expect(mocked.createGig).toHaveBeenCalledWith({
+      id: expect.stringMatching(UUID),
+      attempt: 1,
       name: "Pub",
       date: "2099-12-31",
       start: "",
@@ -102,6 +106,36 @@ describe("GigsPage playlist import", () => {
     expect(screen.getByLabelText("Spotify playlist")).not.toHaveFocus();
   });
 
+  it("keeps the playlist part too after Cancel, out of reach until the form opens again: link, songs, ticks and pasted list", async () => {
+    await openForm();
+    await loadPlaylist();
+    const wonderwall = () => within(screen.getByText("Wonderwall").closest("label")!).getByRole("checkbox");
+    fireEvent.click(wonderwall());
+    const reopen = () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("form")).toBeNull();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "New gig" }));
+    };
+    reopen();
+    expect(screen.getByLabelText("Spotify playlist")).toHaveValue("https://open.spotify.com/playlist/x");
+    expect(wonderwall()).not.toBeChecked();
+    expect(mocked.readPlaylist).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    await screen.findByText("gig page");
+    expect(mocked.importSongs.mock.lastCall![0]).toEqual([tracks[1]]);
+
+    cleanup();
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste track list" }));
+    fireEvent.change(screen.getByLabelText("Paste track list"), { target: { value: "Creep - Radiohead" } });
+    reopen();
+    expect(screen.getByLabelText("Paste track list")).toHaveValue("Creep - Radiohead");
+    expect(screen.getByLabelText("Paste track list")).not.toHaveFocus();
+  });
+
   it("only imports the ticked tracks", async () => {
     mocked.importSongs.mockResolvedValue([song("s2", "Yellow", "Coldplay")]);
     await openForm();
@@ -109,7 +143,7 @@ describe("GigsPage playlist import", () => {
     fireEvent.click(within(screen.getByText("Wonderwall").closest("label")!).getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     await screen.findByText("gig page");
-    expect(mocked.importSongs).toHaveBeenCalledWith([tracks[1]]);
+    expect(mocked.importSongs).toHaveBeenCalledWith([tracks[1]], expect.stringMatching(UUID));
   });
 
   it("creates an empty gig, without the spaces around its name, when no playlist is used", async () => {
@@ -118,7 +152,7 @@ describe("GigsPage playlist import", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     await screen.findByText("gig page");
     expect(mocked.importSongs).not.toHaveBeenCalled();
-    expect(mocked.createGig).toHaveBeenCalledWith({ name: "Pub", date: "2099-12-31", start: "", location: "", setlist: [] });
+    expect(mocked.createGig).toHaveBeenCalledWith({ id: expect.stringMatching(UUID), attempt: 1, name: "Pub", date: "2099-12-31", start: "", location: "", setlist: [] });
   });
 
   it("saves the start time and location, and shows them on the gigs that have them", async () => {
@@ -139,16 +173,44 @@ describe("GigsPage playlist import", () => {
   it("keeps everything when the gig can't be saved, and trying again works", async () => {
     mocked.createGig.mockRejectedValueOnce(new ApiError(500, "Server is down"));
     await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Start time: Not set" }));
+    fireEvent.change(screen.getByLabelText(/^Location/), { target: { value: "Old Town" } });
     await loadPlaylist();
+    const ticks = () => ["Wonderwall", "Yellow"].map((title) => within(screen.getByText(title).closest("label")!).getByRole<HTMLInputElement>("checkbox").checked);
+    fireEvent.click(screen.getByText("Wonderwall"));
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     expect(await screen.findByText("Server is down")).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("Pub");
     expect(screen.getByLabelText("Date")).toHaveValue("2099-12-31");
-    expect(within(screen.getByText("Yellow").closest("label")!).getByRole("checkbox")).toBeChecked();
+    expect(screen.getByRole("button", { name: "Start time: 19:00" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Location/)).toHaveValue("Old Town");
+    expect(screen.getByLabelText("Spotify playlist")).toHaveValue("https://open.spotify.com/playlist/x");
+    expect(ticks()).toEqual([false, true]);
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     expect(await screen.findByText("gig page")).toBeInTheDocument();
     expect(mocked.importSongs).toHaveBeenCalledTimes(2);
     expect(mocked.createGig).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends the same id with every try and the number of the try, and starts anew once the form is opened again", async () => {
+    mocked.createGig.mockRejectedValue(new ApiError(500, "Server is down"));
+    await openForm();
+    const send = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Create gig" })).toBeEnabled());
+      return mocked.createGig.mock.lastCall![0] as { id: string; attempt: number };
+    };
+    const first = await send();
+    expect(first.id).toMatch(UUID);
+    expect(first.attempt).toBe(1);
+    expect(await send()).toEqual({ ...first, attempt: 2 });
+    expect(await send()).toEqual({ ...first, attempt: 3 });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "New gig" }));
+    const reopened = await send();
+    expect(reopened.id).not.toBe(first.id);
+    expect(reopened.attempt).toBe(1);
+    expect(mocked.createGig).toHaveBeenCalledTimes(4);
   });
 
   it("creates nothing while more songs are ticked than a setlist holds, and says how many to untick", async () => {
@@ -212,6 +274,118 @@ describe("GigsPage new gig", () => {
     expect(screen.getByRole("form", { name: "New gig" })).toHaveFocus();
   });
 
+  it("shows its name as a heading", async () => {
+    await openForm();
+    expect(within(screen.getByRole("form", { name: "New gig" })).getByRole("heading", { name: "New gig" })).toBeInTheDocument();
+  });
+
+  it("asks for a name and a date in one line, marks the boxes that are empty until something is in them, and keeps the rest", async () => {
+    await openForm();
+    const boxes = () => ["Name", "Date"].map((label) => screen.getByLabelText(label).getAttribute("aria-invalid"));
+    const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type(/^Location/, "Old Town");
+    type("Name", " ");
+    type("Date", "");
+    expect(boxes()).toEqual([null, null]);
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a name and a date.");
+    expect(boxes()).toEqual(["true", "true"]);
+    for (const label of ["Name", "Date"]) expect(screen.getByLabelText(label)).toHaveAccessibleDescription("Enter a name and a date.");
+    expect(screen.getByLabelText(/^Location/)).toHaveValue("Old Town");
+    type("Name", "Pub");
+    expect(boxes()).toEqual([null, "true"]);
+    expect(screen.getByLabelText("Name")).not.toHaveAccessibleDescription();
+    type("Date", "2099-12-31");
+    expect(boxes()).toEqual([null, null]);
+    expect(mocked.createGig).not.toHaveBeenCalled();
+  });
+
+  it("marks a box only for what is said about that box: not a date in the past for a missing name, nor a missing name for the date", async () => {
+    await openForm();
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const create = () => fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    type("Name", "");
+    type("Date", "2020-01-01");
+    create();
+    expect(screen.getByLabelText("Name")).toHaveAccessibleDescription("Enter a name and a date.");
+    expect(screen.getByLabelText("Date")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByLabelText("Date")).not.toHaveAccessibleDescription();
+    type("Name", "Pub");
+    create();
+    type("Name", "");
+    expect(screen.getByLabelText("Name")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByLabelText("Name")).not.toHaveAccessibleDescription();
+    expect(screen.getByLabelText("Date")).toHaveAccessibleDescription("The date can't be in the past.");
+    // Emptied to enter another one: still the date that is wrong.
+    type("Date", "");
+    expect(screen.getByLabelText("Date")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("marks no box for a failure that is not about one", async () => {
+    mocked.createGig.mockRejectedValue(new ApiError(500, "Server is down"));
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    await screen.findByText("Server is down");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "" } });
+    expect(screen.getByLabelText("Name")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("no longer says after Cancel what was wrong before it", async () => {
+    await openForm();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(newGig());
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("no longer says after Cancel that a photo couldn't be read, also when that came out later", async () => {
+    await openForm();
+    // A file that is no picture: jsdom has no way to read one.
+    const pickBadPhoto = () => fireEvent.change(document.querySelector('.cover-buttons input[type="file"]')!, { target: { files: [new File(["x"], "x.txt")] } });
+    const reopen = () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      fireEvent.click(newGig());
+    };
+    pickBadPhoto();
+    expect(await screen.findByRole("alert")).toHaveTextContent(COULD_NOT_READ_PHOTO);
+    reopen();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    pickBadPhoto();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => {});
+    fireEvent.click(newGig());
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("no longer says after Cancel that the playlist couldn't be loaded, also when that came out later, and keeps the link and the list", async () => {
+    const answer = later();
+    mocked.readPlaylist.mockRejectedValueOnce(new ApiError(400, "That link isn't a Spotify playlist")).mockReturnValueOnce(answer.promise);
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://example.com/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That link isn't a Spotify playlist");
+    fireEvent.change(screen.getByLabelText("Paste track list"), { target: { value: "Creep - Radiohead" } });
+    const cancel = () => fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const reopen = () => {
+      fireEvent.click(newGig());
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByLabelText("Spotify playlist")).toHaveValue("https://example.com/x");
+      expect(screen.getByLabelText("Paste track list")).toHaveValue("Creep - Radiohead");
+      expect(screen.getByRole("checkbox")).toBeChecked();
+    };
+    cancel();
+    reopen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    cancel();
+    await answer.fail(new ApiError(500, "Server is down"));
+    reopen();
+  });
+
   it("shows an error when creating fails", async () => {
     mocked.createGig.mockRejectedValue(new ApiError(400, "bad date"));
     await openForm();
@@ -230,7 +404,12 @@ describe("GigsPage new gig", () => {
       expect(screen.getByLabelText("Date")).toHaveAttribute("min", "2026-12-20");
       fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-19" } });
       fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("past");
+      expect(await screen.findByRole("alert")).toHaveTextContent("The date can't be in the past.");
+      expect(screen.getByLabelText("Date")).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByLabelText("Date")).toHaveAccessibleDescription("The date can't be in the past.");
+      expect(screen.getByLabelText("Name")).not.toHaveAttribute("aria-invalid");
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-20" } });
+      expect(screen.getByLabelText("Date")).not.toHaveAttribute("aria-invalid");
       expect(mocked.createGig).not.toHaveBeenCalled();
     });
 

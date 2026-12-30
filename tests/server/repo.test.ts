@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { memoryKV } from "../../netlify/functions/lib/kv";
-import { ConflictError, NotFoundError, ValidationError } from "../../netlify/functions/lib/checks";
+import { ConflictError, NotFoundError, UUID, ValidationError } from "../../netlify/functions/lib/checks";
 import { makeRepo } from "../../netlify/functions/lib/repo";
 import { LIMITS } from "../../src/shared/types";
 import type { SongInput } from "../../src/shared/types";
@@ -208,6 +208,9 @@ describe("gigs", () => {
     ];
     for (const over of bad) {
       await expect(repo.createGig({ ...ok, ...over } as never)).rejects.toBeInstanceOf(ValidationError);
+    }
+    for (const id of ["", 5, "g1", "../songs/x"]) {
+      await expect(repo.createGig({ ...ok, id } as never)).rejects.toBeInstanceOf(ValidationError);
     }
     const g = await repo.createGig({ ...ok, extra: 1 } as never);
     expect(g).not.toHaveProperty("extra");
@@ -878,6 +881,51 @@ describe("importSongs", () => {
     expect(await repo.listSongs()).toHaveLength(2);
   });
 
+  describe("sent again by the same form", () => {
+    const form = "11111111-2222-4333-8444-555555555555";
+    const tracks = [{ title: "Yellow", artist: "Coldplay" }, { title: "Creep", artist: "Radiohead" }];
+
+    it("makes each song once while the first try is still running, and never writes over one", async () => {
+      const kv = memoryKV();
+      const repo = makeRepo(kv);
+      const edited: string[] = [];
+      // The first try saves a song, which gets its chords, just before the second one gets to it.
+      const second = makeRepo({
+        ...kv,
+        setTextIfNew: async (k, v) => {
+          const [first] = await repo.importSongs(tracks, form);
+          if (edited.push(k) === 1) await repo.updateSong(first.id, { content: "[Am]" });
+          return kv.setTextIfNew(k, v);
+        },
+      });
+      const songs = await second.importSongs(tracks, form);
+      expect(edited).toHaveLength(2);
+      expect(await repo.listSongs()).toHaveLength(2);
+      expect(songs.map((s) => [s.title, s.content])).toEqual([["Yellow", "[Am]"], ["Creep", ""]]);
+      for (const s of songs) expect(await repo.getSong(s.id)).toEqual(s);
+    });
+
+    it("makes a new song for one that was renamed meanwhile, and leaves that one alone", async () => {
+      const repo = makeRepo(memoryKV());
+      const [first] = await repo.importSongs([tracks[0]], form);
+      await repo.updateSong(first.id, { title: "Blue" });
+      const [again] = await repo.importSongs([tracks[0]], form);
+      expect(again.id).not.toBe(first.id);
+      expect((await repo.listSongs()).map((s) => s.title)).toEqual(["Blue", "Yellow"]);
+    });
+
+    it("makes a song for each form, also of the same track, and takes only a random id for a form", async () => {
+      const kv = memoryKV();
+      const repo = makeRepo(kv);
+      const [first] = await repo.importSongs([tracks[0]], form);
+      await repo.deleteSong(first.id);
+      const [other] = await repo.importSongs([tracks[0]], form.replace("1", "2"));
+      expect(other.id).toMatch(UUID);
+      expect(other.id).not.toBe(first.id);
+      await expect(repo.importSongs([tracks[1]], "../x")).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
   it("picks the same copy of a duplicate song as songsByMatchKey, whatever the storage order", async () => {
     const kv = memoryKV();
     const repo = makeRepo(kv);
@@ -1004,6 +1052,31 @@ describe("versions (lost-update protection)", () => {
       ConflictError,
     );
     expect((await setup.getGig(g.id))!.name).toBe("Theirs");
+  });
+
+  it("a bandmate's save that lands while a form writes over its own gig is kept, and the form makes a second gig", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const cover = await setup.saveCover(new Uint8Array([0xff, 0xd8, 0xff]).buffer);
+    const made = { id: crypto.randomUUID(), name: "Mine", date: "2026-01-01", cover };
+    await setup.createGig(made);
+    const kv = interleave(base, `gigs/${made.id}`, () => setup.updateGig(made.id, { name: "Theirs" }));
+    const second = await makeRepo(kv).createGig({ ...made, cover: "", attempt: 2 });
+    expect(second.id).not.toBe(made.id);
+    expect((await setup.listGigs()).map((g) => g.name).sort()).toEqual(["Mine", "Theirs"]);
+    expect(await setup.getCover(cover)).not.toBeNull();
+  });
+
+  it("a song deleted from the setlist of a form's gig is a change too: the form's next try leaves that gig as it is", async () => {
+    const repo = makeRepo(memoryKV());
+    const s = await repo.createSong(song());
+    const made = { id: crypto.randomUUID(), name: "Mine", date: "2026-01-01" };
+    await repo.createGig({ ...made, setlist: [{ type: "song", songId: s.id }, { type: "break", id: "b", label: "Break" }] });
+    await repo.deleteSong(s.id);
+    const first = await repo.getGig(made.id);
+    const second = await repo.createGig({ ...made, attempt: 2 });
+    expect(second.id).not.toBe(made.id);
+    expect(await repo.getGig(made.id)).toEqual(first);
   });
 
   it("deleting a song from setlists doesn't undo a setlist edit made at the same moment", async () => {
@@ -1237,7 +1310,7 @@ describe("importing a long playlist", () => {
     return {
       seen,
       kv,
-      repo: makeRepo({ ...kv, setText: (k, v) => slowly(() => kv.setText(k, v)), setTextIfMatch: (k, v, e) => slowly(() => kv.setTextIfMatch(k, v, e)) }),
+      repo: makeRepo({ ...kv, setText: (k, v) => slowly(() => kv.setText(k, v)), setTextIfNew: (k, v) => slowly(() => kv.setTextIfNew(k, v)), setTextIfMatch: (k, v, e) => slowly(() => kv.setTextIfMatch(k, v, e)) }),
     };
   }
   const tracks = Array.from({ length: 35 }, (_, i) => ({ title: `Song ${i}`, artist: "A" }));

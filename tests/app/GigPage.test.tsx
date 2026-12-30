@@ -32,6 +32,7 @@ vi.mock("../../src/app/offline", async () => {
   return { ...actual, canSaveOffline: vi.fn(() => false), saveGigForOffline: vi.fn() };
 });
 
+import { UUID } from "../../netlify/functions/lib/checks";
 import { api, ApiError } from "../../src/app/api";
 import { NOT_READY, canSaveOffline, saveGigForOffline } from "../../src/app/offline";
 import { FROM_CALENDAR } from "../../src/app/calendarPlace";
@@ -125,7 +126,7 @@ describe("GigPage playlist import", () => {
     expect(within(alpha).getByRole("checkbox")).toBeDisabled();
     fireEvent.click(await screen.findByRole("button", { name: "Add 2 songs" }));
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
-    expect(mocked.importSongs).toHaveBeenCalledWith([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }]);
+    expect(mocked.importSongs).toHaveBeenCalledWith([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }], expect.stringMatching(UUID));
     expect(mocked.updateGig.mock.calls[0][1]).toEqual({ setlist: sl("s1", "s2", "s3", "s9") });
     expect(await screen.findByText(setlistRow("4. Yellow — Key: ?"))).toBeInTheDocument();
     expect(screen.queryByLabelText("Spotify playlist")).not.toBeInTheDocument();
@@ -185,7 +186,7 @@ describe("GigPage playlist import", () => {
     expect(screen.queryByText(/to go on/)).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Add 2 songs" }));
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
-    expect(mocked.importSongs).toHaveBeenCalledWith([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }]);
+    expect(mocked.importSongs.mock.calls[0][0]).toEqual([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }]);
   });
 
   it("keeps the panel when the songs can't be imported", async () => {
@@ -197,6 +198,25 @@ describe("GigPage playlist import", () => {
     expect(screen.getByLabelText("Spotify playlist")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("tells the server which tries are of the same import, and starts anew once the panel is opened again", async () => {
+    mocked.importSongs.mockRejectedValue(new ApiError(500, "Import is down"));
+    const tracks = [{ title: "Yellow", artist: "Coldplay" }];
+    await openAndLoad(tracks);
+    const send = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled());
+      return mocked.importSongs.mock.lastCall![1];
+    };
+    const first = await send();
+    expect(await send()).toBe(first);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
+    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    await screen.findByText("Friday");
+    expect(await send()).not.toBe(first);
   });
 
   it("keeps the setlist from being edited while songs are being added, until the import fails", async () => {

@@ -8,7 +8,8 @@ export function makeSongsHandler(repo: Repo) {
   return guard(async (req) => {
     const [id, extra] = routeParts(req);
     if (id === "batch" && extra === undefined && req.method === "POST") {
-      return json(await repo.importSongs((await readBody<{ tracks?: unknown }>(req))?.tracks));
+      const body = await readBody<{ tracks?: unknown; form?: unknown }>(req);
+      return json(await repo.importSongs(body?.tracks, body?.form));
     }
     if (extra !== undefined) return notFound();
     if (id === undefined) {

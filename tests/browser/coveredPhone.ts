@@ -82,6 +82,36 @@ export async function sayOnCalendar() {
   await page.waitForSelector(`::-p-text(${STATUS})`);
 }
 
+/** Whether each of `parts` is all in sight, between the bar and the menu. */
+export const inSight = (parts: string) =>
+  page.evaluate((parts) => {
+    const menu = document.querySelector(".bottom-nav")?.getBoundingClientRect();
+    const screen = { top: document.querySelector(".topbar")!.getBoundingClientRect().bottom, bottom: menu?.height && menu.top > innerHeight / 2 ? menu.top : innerHeight };
+    return [...document.querySelectorAll(parts)].map((part) => {
+      const { top, bottom, height } = part.getBoundingClientRect();
+      return height > 0 && top >= screen.top && bottom <= screen.bottom;
+    });
+  }, parts);
+
+/** Sends what is in `within` twice, as the same words come back the second time, and checks each time that they and the
+ *  buttons are in sight. `within`: where the message shows, with what is pressed. `press`: the button to press. `buttons`:
+ *  those that must be in sight with the message, by default that one. `things`: how many the message and they are.
+ *  `answer`: what else to wait for, asked for before the press. */
+export async function failsInSight({ within = ".scene-form", press = '[type="submit"]', buttons = press, things = 2, answer }: { within?: string; press?: string; buttons?: string; things?: number; answer?: () => Promise<unknown> } = {}) {
+  for (const time of ["first", "second"]) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const answered = answer?.();
+    // Not with a press by Puppeteer, which may scroll first.
+    await page.$eval(`${within} ${press}`, (submit) => (submit as HTMLElement).click());
+    await answered;
+    await page.waitForSelector(`${within} [role="alert"]`);
+    await page.waitForSelector(`${within} ${press}:not(:disabled)`);
+    await settled(page);
+    const seen = await inSight(`${within} :is([role="alert"], ${buttons})`);
+    expect(seen, `the ${time} time`).toEqual(Array(things).fill(true));
+  }
+}
+
 export const hasFocus = (selector: string) => page.$eval(selector, (el) => el === document.activeElement);
 
 /** The whole photo is what a banner draws over its blurred copy: how it fits it in there, and where. */
