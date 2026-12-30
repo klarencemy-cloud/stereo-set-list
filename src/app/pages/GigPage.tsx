@@ -7,6 +7,7 @@ import { cameFromCalendar } from "../calendarPlace";
 import { LEAVE, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
 import { randomId } from "../device";
 import { formatGigDate } from "../formatDate";
+import { COMPUTER_LAYOUT } from "../media";
 import { NO_NAME_OR_DATE } from "../gigForm";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
@@ -23,6 +24,7 @@ import { usePrintEditor } from "../components/usePrintEditor";
 import { loadGigAndSongs, loadSong, peekGig, peekGigAndSongs, rememberGig } from "../songCache";
 import { peekList, refreshList } from "../listCache";
 import { setlistOf, songIdsOf, songsOver } from "../../shared/setlist";
+import { useMedia } from "../components/useMedia";
 import { usePanelFocus } from "../components/usePanelFocus";
 import { usePageTitle } from "../components/usePageTitle";
 import { useFocusOnceGone } from "../components/useFocusOnceGone";
@@ -119,6 +121,13 @@ export default function GigPage() {
 
   const menuRef = useRef<HTMLDivElement>(null);
   usePanelFocus(menuRef, menuOpen, () => setMenuOpen(false));
+  // A phone turned with More open can be wide enough for the column: no menu then, which would hold the keyboard in it.
+  const besideSetlist = useMedia(COMPUTER_LAYOUT);
+  useEffect(() => {
+    if (!besideSetlist || !menuOpen) return;
+    menuRef.current?.focus({ preventScroll: true });
+    setMenuOpen(false);
+  }, [besideSetlist]);
 
   // The whole setlist, which is what edits start from and what is saved. The page shows only the songs this phone knows;
   // any other is one its songs list hasn't caught up with (the server takes deleted songs out), so it is never dropped.

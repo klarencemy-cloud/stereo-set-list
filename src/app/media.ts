@@ -10,6 +10,8 @@ export function mediaMatches(query: string): boolean {
 
 /** Where pages have their phone layout, as in styles.css: a Save bar is at the bottom, and some forms open from a button. */
 export const PHONE_LAYOUT = "(max-width: 899px)";
+/** Where they have their computer layout. */
+export const COMPUTER_LAYOUT = "(min-width: 900px)";
 
 /** Whether this is a phone or tablet: its main pointer is a finger. A laptop with a touch screen still counts as a laptop. */
 export const touchScreen = () => mediaMatches("(pointer: coarse)");

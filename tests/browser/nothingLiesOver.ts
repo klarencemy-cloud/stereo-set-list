@@ -282,6 +282,14 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         sheet: ".stage-pdf-sheet",
         shows: ["Close", "Every song in the setlist", "Save stage PDF"],
       },
+      {
+        what: "a gig's lyrics to print",
+        path: () => `/gigs/${app.gigId}`,
+        ready: ".gig-primary",
+        opens: () => pressInMore("Print lyrics"),
+        sheet: ".print-lyrics-sheet",
+        shows: ["Close", "Lyrics + chords", "Lyrics only"],
+      },
       { what: "leaving with unsaved changes", path: () => `/songs/${app.songIds[0]}/edit`, ready: ".form-tabs", opens: leaveSongForm, sheet: ".question-sheet", shows: ["You have unsaved changes.", "Keep editing", "Leave without saving"] },
       { what: "deleting a gig", path: () => `/gigs/${app.gigId}`, ready: ".gig-primary", opens: () => pressInMore("Delete gig"), sheet: ".question-sheet", shows: ["This cannot be undone.", "Delete gig", "Cancel"] },
       {
