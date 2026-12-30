@@ -161,18 +161,23 @@ it("More has the focus again when a phone turned with it open is turned back", a
   expect(await hasFocus(button("More actions"))).toBe(true);
 });
 
+// More stands just above the details, so on a phone they are always in sight when they open. On a computer, where its
+// actions stand beside the setlist, the page can be further down.
 describe.each([
-  { width: 390, height: 844 },
+  { width: 390, height: 500 },
   { width: 844, height: 390 },
+  { width: 1280, height: 800 },
 ])("what More opens on the page, at $width x $height px", ({ width, height }) => {
   const NAME = ".gig-head h1";
   const PANEL = ".playlist-panel";
+  const computer = width >= 900;
+  const choose = (name: string) => (computer ? press(button(name)) : fromMenu(name));
 
   beforeEach(async () => {
     await setScreen(page, width, height);
     await openLong(12);
-    // More is still in sight, what it opens may not be.
-    await page.$eval(button("More actions"), (more) => window.scrollBy(0, more.getBoundingClientRect().top - 100));
+    // What is pressed is still in sight, what it opens may not be.
+    await page.$eval(button(computer ? "Edit details" : "More actions"), (pressed) => window.scrollBy(0, pressed.getBoundingClientRect().top - 100));
   });
 
   /** Waits until this has the focus. All of `shows` is in sight then. */
@@ -182,19 +187,19 @@ describe.each([
     expect(await inSight(shows)).toEqual([true]);
   }
 
-  it("Edit details gets the focus, and the gig's name after Cancel and after Save", async () => {
-    await fromMenu("Edit details");
+  it.each(["Cancel", "Save"])("Edit details gets the focus, and the gig's name after %s", async (done) => {
+    await choose("Edit details");
     await goesTo(".gig-details h1");
-    await press(button("Cancel"));
-    await goesTo(NAME);
-    await fromMenu("Edit details");
     await page.locator(".gig-details input").fill("Another Made Up Gig");
-    await press('.gig-details [type="submit"]');
+    // On a phone this low the form's end is only in sight with its start out of sight.
+    await page.$eval(".gig-details > .row", (end) => window.scrollBy(0, end.getBoundingClientRect().bottom - innerHeight + 80));
+    expect(await inSight(".gig-details h1")).toEqual([computer]);
+    await press(button(done));
     await goesTo(NAME);
   });
 
   it("Import Playlist gets the focus, and the setlist after Cancel", async () => {
-    await fromMenu("Import Playlist");
+    await choose("Import Playlist");
     await goesTo(PANEL, `${PANEL} [type="url"]`);
     await press(`${PANEL} ${button("Cancel")}`);
     await goesTo(".gig-setlist h2");
