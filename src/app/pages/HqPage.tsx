@@ -360,7 +360,7 @@ export default function HqPage() {
 
   if (!hq) {
     return (
-      <main className="page hq-page">
+      <main className="page wide-page hq-page">
         <OfflineNote loaded={!reading.error} />
         {known && !reading.error ? (
           <HqSkeleton hq={known} />
@@ -451,7 +451,7 @@ export default function HqPage() {
     });
 
   return (
-    <main className="page hq-page">
+    <main className="page wide-page hq-page">
       <OfflineNote />
       <div className="hq-columns">
         <div>

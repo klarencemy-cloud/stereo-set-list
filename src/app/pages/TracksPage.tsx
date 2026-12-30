@@ -122,7 +122,7 @@ export default function TracksPage() {
   const page = at("page");
 
   return (
-    <main className="page tracks-page">
+    <main className="page wide-page tracks-page">
       <div className="row page-head">
         <h1 ref={heading} tabIndex={-1}>Original Songs</h1>
         {!uploadOpen && (

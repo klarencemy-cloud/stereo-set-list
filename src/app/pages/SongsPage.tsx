@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useList } from "../listCache";
+import { useFocusAlong } from "../components/useFocusAlong";
 import { usePageTitle } from "../components/usePageTitle";
 import KeyChip from "../components/KeyChip";
 import { ChevronRightIcon, PlusIcon, SearchIcon } from "../components/Icons";
@@ -34,13 +35,20 @@ export default function SongsPage() {
     .sort((a, b) => a.title.localeCompare(b.title));
 
   const noSongs = songs !== null && songs.length === 0;
+  const addSongPlace = useFocusAlong<HTMLAnchorElement>(noSongs);
+  const addSong = (
+    <Link {...addSongPlace} className="btn primary" to="/songs/new">
+      <PlusIcon size={18} />
+      Add song
+    </Link>
+  );
 
   return (
-    <main className="page songs-page">
+    <main className="page wide-page songs-page">
       <div className="row page-head">
         <h1>Songs</h1>
         {/* With no songs yet, the one Add song is in the box that says so. */}
-        {!noSongs && <AddSong />}
+        {!noSongs && addSong}
       </div>
       <OfflineNote loaded={!error} />
       <div className="song-find">
@@ -67,7 +75,7 @@ export default function SongsPage() {
       {noSongs && (
         <div className="empty">
           <p>No songs yet. Add the first one.</p>
-          <AddSong />
+          {addSong}
         </div>
       )}
       {!noSongs && songs !== null && shown.length === 0 && <p className="empty muted">No matches.</p>}
@@ -93,14 +101,5 @@ export default function SongsPage() {
         ))}
       </ul>
     </main>
-  );
-}
-
-function AddSong() {
-  return (
-    <Link className="btn primary" to="/songs/new">
-      <PlusIcon size={18} />
-      Add song
-    </Link>
   );
 }

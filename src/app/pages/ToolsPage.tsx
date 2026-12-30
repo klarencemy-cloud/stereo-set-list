@@ -18,7 +18,7 @@ export default function ToolsPage() {
   // Wide screens show both side by side.
   const [tool, setTool] = useState<"tuner" | "metronome">("tuner");
   return (
-    <main className="page tools-page">
+    <main className="page wide-page tools-page">
       <h1>Tools</h1>
       <div className="seg tool-tabs" role="tablist" aria-label="Tool">
         {TOOLS.map((t) => (

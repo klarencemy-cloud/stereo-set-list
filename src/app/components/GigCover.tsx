@@ -9,14 +9,15 @@ import { useFocusOnceGone } from "./useFocusOnceGone";
 export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gig.cover) : "");
 
 /**
- * A gig cover photo as a square of `size` px, cropped to fit, or a banner that tall (`wide`). With no photo, or one that
- * can't load (offline and not saved on this phone), it shows the band's own, then its HQ's first letter. A banner shows
- * the letter while its first photo loads too.
+ * A gig cover photo as a square of `size` px, or as the stylesheet sizes it instead, cropped to fit. Without a size it
+ * is whole, in a banner that the stylesheet sizes. With no photo, or one that can't load (offline and not saved on this phone), it shows the band's own, then its
+ * HQ's first letter. A banner shows the letter while its first photo loads too.
  */
-export function GigCover({ src, size, wide = false }: { src: string; size: number; wide?: boolean }) {
+export function GigCover({ src, size }: { src: string; size?: number }) {
   const hq = useOpenHq();
   const band = hq?.cover ? hqCoverUrl(hq.id, hq.cover) : "";
-  return <PhotoOrLetter photos={[src, band]} name={hq?.name ?? ""} size={size} banner={wide} className={wide ? "gig-cover wide" : "gig-cover"} />;
+  const shown = { photos: [src, band], name: hq?.name ?? "" };
+  return size === undefined ? <PhotoOrLetter {...shown} banner className="gig-cover wide" /> : <PhotoOrLetter {...shown} size={size} className="gig-cover" />;
 }
 
 /** The words on the buttons there are, for a photo that is there or not. */

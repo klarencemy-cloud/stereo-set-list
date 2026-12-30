@@ -13,11 +13,11 @@ type Props = {
   name: string;
   className?: string;
 } & (
-  /** `size`: pixels of the sides. A --photo set in the stylesheet wins over it. */
+  /** `size`: pixels of the sides. A --photo set in the stylesheet wins over it, and a --letter-size over the letter's. */
   | { banner?: false; size: number }
   /** As wide as its place, showing the whole photo over its own blurred copy. A photo stays in sight until the one after
-   *  it has loaded. `size`: pixels of its height, or none where the stylesheet sizes it. */
-  | { banner: true; size?: number }
+   *  it has loaded. The stylesheet says how high it is. */
+  | { banner: true }
 );
 
 export function PhotoOrLetter(props: Props) {
@@ -30,7 +30,7 @@ export function PhotoOrLetter(props: Props) {
   // One that was removed doesn't come back while another loads.
   if (!photo && loaded) setLoaded("");
   const letter = (side: string) => (
-    <span className="hq-tile" style={{ width: side, height: side, fontSize: `calc(${side} * 0.44)` }} aria-hidden="true">
+    <span className="hq-tile" style={{ width: side, height: side, fontSize: `var(--letter-size, calc(${side} * 0.44))` }} aria-hidden="true">
       {firstLetter(name)}
     </span>
   );
@@ -47,9 +47,8 @@ export function PhotoOrLetter(props: Props) {
     />
   );
   if (props.banner) {
-    const background = loaded ? { backgroundImage: `url("${loaded}")` } : undefined;
     return (
-      <span className={`hq-banner ${className}`} style={{ height: props.size, ...background }} data-loaded={!!loaded || undefined}>
+      <span className={`hq-banner ${className}`} style={loaded ? { backgroundImage: `url("${loaded}")` } : undefined} data-loaded={!!loaded || undefined}>
         {image}
         {!loaded && letter("var(--letter, 64px)")}
       </span>
