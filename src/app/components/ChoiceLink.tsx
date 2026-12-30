@@ -23,16 +23,18 @@ export default function ChoiceLink({ to, icon, title, line, end, onClick }: {
 }
 
 /** A row that does something here, or opens the sheet that asks about it. In a More sheet it has an icon, and no arrow. */
-export function ChoiceButton({ icon, title, line, danger, disabled, onClick }: {
+export function ChoiceButton({ icon, title, line, danger, disabled, blocked, onClick }: {
   icon?: ReactNode;
   title: string;
   line?: string;
   danger?: boolean;
   disabled?: boolean;
+  /** Can't be pressed, and still takes the focus, as in DeleteButton. */
+  blocked?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button type="button" className={danger ? "choice danger" : "choice"} disabled={disabled} onClick={onClick}>
+    <button type="button" className={danger ? "choice danger" : "choice"} disabled={disabled} aria-disabled={blocked || undefined} onClick={() => blocked || onClick()}>
       {icon}
       <span className="choice-text">
         <b>{title}</b> {line && <small>{line}</small>}

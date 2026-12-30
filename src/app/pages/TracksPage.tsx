@@ -21,7 +21,7 @@ import { CloseIcon, DiscIcon, DownloadIcon, MoreIcon, NoteIcon, PencilIcon, Play
 import ActionSheet from "../components/ActionSheet";
 import BottomSheet from "../components/BottomSheet";
 import { ChoiceButton } from "../components/ChoiceLink";
-import DeleteButton from "../components/DeleteButton";
+import DeleteButton, { DELETING } from "../components/DeleteButton";
 import OfflineNote from "../components/OfflineNote";
 import Outcome from "../components/Outcome";
 import Ring from "../components/Ring";
@@ -34,25 +34,10 @@ const controlsOf = (row: Element) => [...row.querySelectorAll<HTMLElement>("a, b
 export default function TracksPage() {
   usePageTitle("Original Songs");
   const { list: tracks, error: loadError, reload } = useList("tracks");
-  const { sending, tell, at, sheet, ask, closeSheet, heading } = usePageSend<"page", Sheet>();
-  const [openingId, setOpeningId] = useState("");
-  const downloading = useUnderway();
-  const deleting = useUnderway();
-  const navigate = useNavigate();
-  const here = useHere();
-  const player = useNowPlaying();
-  const question = useQuestion();
-
-  // On a phone the upload form opens from Upload recording. Used on a wide screen, it is still open once that is a phone's.
-  const onPhone = useMedia(PHONE_LAYOUT);
-  const [showUpload, setShowUpload] = useState(false);
-  const uploadOpen = showUpload || !onPhone;
   const openButton = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  useFocusOnceGone(!showUpload, picker);
-  useFocusOnceGone(showUpload, openButton);
-
   // A deleted recording takes the buttons of its row along: the focus goes to the same one of the row that takes its place.
+  // Before usePageSend, which would give the heading the focus of a sheet that closes with its recording.
   const list = useRef<HTMLUListElement>(null);
   const focused = useRef<{ row: Element; nth: number; control: number }>();
   const noteFocus = (e: React.FocusEvent<HTMLUListElement>) => {
@@ -65,6 +50,26 @@ export default function TracksPage() {
     const row = [...(list.current?.children ?? [])].slice(0, had.nth + 1).at(-1);
     return row ? controlsOf(row)[had.control] : (picker.current ?? openButton.current);
   });
+
+  const { sending, tell, at, sheet, ask, closeSheet, heading } = usePageSend<"page", Sheet>({
+    // A bandmate can delete the recording. More has nothing left to ask then; Rename stays, with what was typed.
+    stillAsks: (open) => open.asks !== "more" || !!tracks?.some((t) => t.id === open.track.id),
+  });
+  const [openingId, setOpeningId] = useState("");
+  const downloading = useUnderway();
+  const deleting = useUnderway();
+  const navigate = useNavigate();
+  const here = useHere();
+  const player = useNowPlaying();
+  const question = useQuestion();
+
+  // On a phone the upload form opens from Upload recording. Used on a wide screen, it is still open once that is a phone's.
+  const onPhone = useMedia(PHONE_LAYOUT);
+  const [showUpload, setShowUpload] = useState(false);
+  const uploadOpen = showUpload || !onPhone;
+  // Opening takes Upload recording away, so the focus goes to the file; closing takes the form away, so it goes back.
+  useFocusOnceGone(!showUpload, picker);
+  useFocusOnceGone(showUpload, openButton);
 
   /** Resolves whether `work` worked, and says so when it didn't. Not `send`: a slow download would hold up the rest. */
   const attempt = async (toDo: string, work: () => Promise<void>): Promise<boolean> => {
@@ -125,8 +130,6 @@ export default function TracksPage() {
             ref={openButton}
             type="button"
             className="btn primary"
-            aria-expanded={false}
-            aria-controls="upload-form"
             onClick={() => setShowUpload(true)}
           >
             <UploadIcon size={18} />
@@ -178,7 +181,7 @@ export default function TracksPage() {
                       <span className="track-state">
                         {playing && <small>Now playing</small>}
                         {/* On a computer Delete says it. */}
-                        <small role="status">{onPhone && deleting.has(t.id) ? "Deleting..." : loading && "Loading…"}</small>
+                        <small role="status">{onPhone && deleting.has(t.id) ? DELETING : loading && "Loading…"}</small>
                       </span>
                     </span>
                     <button type="button" className="icon-btn" onClick={() => onDownload(t)} disabled={loading} aria-label={`Download ${t.title}`}>
@@ -212,9 +215,9 @@ export default function TracksPage() {
             <ChoiceButton icon={<PencilIcon size={20} />} title="Rename" onClick={() => ask("page", { asks: "rename", track: sheet.track })} />
             <ChoiceButton
               icon={<TrashIcon size={20} />}
-              title={deleting.has(sheet.track.id) ? "Deleting..." : "Delete"}
+              title={deleting.has(sheet.track.id) ? DELETING : "Delete"}
               danger
-              disabled={deleting.has(sheet.track.id)}
+              blocked={deleting.has(sheet.track.id)}
               onClick={() => {
                 closeSheet();
                 askToDeleteTrack(sheet.track);
@@ -308,7 +311,8 @@ function UploadForm({ open, picker, onUsed, onClose, onUploaded }: {
   const ready = file !== null && title.trim() !== "";
   const id = useId();
 
-  // Upload makes way for the progress and comes back after it. The focus goes along, unless it is elsewhere by then.
+  // Upload makes way for the progress, which takes the focus, and comes back after it: the focus then goes back too,
+  // unless it is elsewhere by then.
   const underway = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -352,7 +356,6 @@ function UploadForm({ open, picker, onUsed, onClose, onUploaded }: {
 
   return (
     <form
-      id="upload-form"
       className="card upload-form"
       aria-labelledby={`${id}-heading`}
       aria-describedby={outcome.error ? `${id}-error` : undefined}

@@ -1271,7 +1271,6 @@ body.stage { padding-bottom: 0; }
 .stage-unavailable p { margin: 0.3em 0; }
 .stage-unavailable-hint { font-size: 0.6em; font-weight: 600; opacity: 0.6; }
 
-
 .badge { display: inline-block; padding: 1px 8px; border: 1px solid transparent; border-radius: var(--radius-ctl); background: var(--raised); color: var(--text); font-size: var(--size-note); font-weight: 500; white-space: nowrap; }
 /* Something that is missing. */
 .badge.missing { border-color: var(--outline); background: none; color: var(--muted); }

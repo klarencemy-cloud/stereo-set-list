@@ -563,10 +563,34 @@ describe("TracksPage redesign", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete Demo Song" }));
     await answer("Delete");
     fireEvent.click(screen.getByRole("button", { name: "More for Demo Song" }));
-    expect(within(sheet("Demo Song")!).getByRole("button", { name: "Deleting..." })).toBeDisabled();
+    const choice = within(sheet("Demo Song")!).getByRole("button", { name: "Deleting..." });
+    // Not `disabled`, or it couldn't have the focus, and a screen reader couldn't say it.
+    expect(choice).toBeEnabled();
+    expect(choice).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(choice);
+    expect(sheet("Demo Song")).not.toBeNull();
+    expect(asked()).toBeNull();
     fireEvent.click(within(sheet("Demo Song")!).getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: "More for Second" }));
-    expect(within(sheet("Second")!).getByRole("button", { name: "Delete" })).toBeEnabled();
+    expect(within(sheet("Second")!).getByRole("button", { name: "Delete" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("closes More once a bandmate has deleted its recording, and goes to the next one's", async () => {
+    mocked.listTracks.mockResolvedValue([{ ...track }, { ...track, id: "t2", title: "Second" }]);
+    renderPage();
+    await screen.findByText("Second");
+    press("More for Demo Song");
+    act(() => changeList("tracks", (rows) => rows!.slice(1)));
+    expect(sheet("Demo Song")).toBeNull();
+    expect(screen.getByRole("button", { name: "More for Second" })).toHaveFocus();
+  });
+
+  it("keeps Rename open with what was typed when a bandmate deletes the recording", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Demo Song" }));
+    fireEvent.change(titleBox(), { target: { value: "Better" } });
+    act(() => changeList("tracks", (rows) => rows!.slice(1)));
+    expect(titleBox()).toHaveValue("Better");
   });
 
   it("says in the row that the recording is being deleted on a phone, where its button is out of sight", async () => {
@@ -646,7 +670,8 @@ describe("TracksPage upload form", () => {
     renderPage();
     await screen.findByText("Demo Song");
     expect(form()).toBeNull();
-    expect(screen.getByRole("button", { name: "Upload recording" })).toHaveAttribute("aria-expanded", "false");
+    // As other buttons that a form takes the place of: nothing to say is closed, or to name.
+    for (const names of ["aria-expanded", "aria-controls"]) expect(screen.getByRole("button", { name: "Upload recording" })).not.toHaveAttribute(names);
     press("Upload recording");
     expect(form()).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Upload recording" })).toBeNull();

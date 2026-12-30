@@ -102,8 +102,8 @@ export function usePageSend<Part extends string, Sheet>({ waiting = false, still
     if (problem) setFailures((all) => [...all, { from: open, part, error: problem, nth }]);
   }
   /**
-   * Says in `part` how something went that isn't sent from here, whatever sheet is open by then: an open one keeps what
-   * it says itself. "" only takes back what the page said.
+   * Says in `part` how something went that isn't sent from here, whatever sheet is open by then. Takes back all the page
+   * said before, in any of its parts, and "" does only that; an open sheet keeps what it says itself.
    */
   function tell(part: Part, problem: string) {
     const nth = ++times.current;
