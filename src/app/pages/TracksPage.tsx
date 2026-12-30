@@ -167,10 +167,12 @@ export default function TracksPage() {
                     </button>
                     <span className="grow track-title">
                       {t.songId ? (
-                        <Link to={`/songs/${t.songId}`}>{t.title}</Link>
+                        <Link to={`/songs/${t.songId}`}>
+                          <span>{t.title}</span>
+                        </Link>
                       ) : (
                         <button type="button" aria-label={`Open ${t.title}`} disabled={openingId === t.id} onClick={() => onOpen(t)}>
-                          {t.title}
+                          <span>{t.title}</span>
                         </button>
                       )}
                       <span className="track-state">

@@ -1859,9 +1859,9 @@ body.stage { padding-bottom: 0; }
 .track-title > :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; line-height: 1.25; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
 .track-title > button:not(:disabled) { cursor: pointer; }
 @media (hover: hover) { .track-title > :is(a, button:not(:disabled)):hover { text-decoration: underline; } }
-/* The line under a title lies over the end of it, so the row is no higher and all of it can be pressed. */
-.track-title:has(small:not(:empty)) > :is(a, button) { margin-bottom: -18px; padding: 10px 0 18px; }
-.track-state { position: relative; display: flex; gap: 8px; pointer-events: none; color: var(--muted); font-size: var(--size-note); line-height: 1.35; }
+/* The end of a title lies over the line under it, so the row is no higher and all of it can be pressed. */
+.track-title:has(small:not(:empty)) > :is(a, button) { position: relative; margin-bottom: -18px; padding: 10px 0 18px; }
+.track-state { display: flex; gap: 8px; color: var(--muted); font-size: var(--size-note); line-height: 1.35; }
 .track-state small { font-size: inherit; }
 .playing .track-state { color: var(--text); }
 .track-changes { display: none; }
