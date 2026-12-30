@@ -61,6 +61,7 @@ What's new on Stereo Set, newest first.
 - **Songs from a playlist have their new look**, in New gig and in Import Playlist on a gig's page. The playlist's name stands above its songs. While it loads, grey shapes show if no other list is there yet. A long playlist is one long list that moves with the page, instead of a small one you scroll in itself.
 - **The line about too many ticked songs is shorter**: "Untick 4 to go on" instead of "Untick 4 songs to go on". Add songs in Edit setlist says it the same way.
 - **Enter in the box for the playlist's link loads the playlist.** In New gig it used to create the gig.
+- **Import Playlist in New gig brings the box for the link into sight** and puts the keyboard's place in it, or on a touch screen on the form, so the on-screen keyboard stays closed.
 - **"This playlist's picture becomes the gig's photo" shows beside the picture** when that is what will happen: not when you chose a photo yourself, and not for a pasted track list.
 - **When a playlist can't be loaded, the page goes to where it says why.** The box to paste the track list still opens under it.
 - **Add song keeps your place when you use the keyboard**: with no songs yet it moves into the box that says so once the page has loaded, and stays the button you are on, as New gig does.
