@@ -8,6 +8,7 @@ import { cameFromCalendar } from "../calendarPlace";
 import { LEAVE, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
 import { randomId } from "../device";
 import { formatGigDate } from "../formatDate";
+import { NO_NAME_OR_DATE } from "../gigForm";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
@@ -311,7 +312,7 @@ export default function GigPage() {
     e.preventDefault();
     if (!gig || shown.saving) return;
     if (!name.trim() || !date) {
-      setError("Enter a name and a date.");
+      setError(NO_NAME_OR_DATE);
       return;
     }
     setError("");

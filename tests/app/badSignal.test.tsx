@@ -139,7 +139,7 @@ describe("Cancel on the New gig form", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Pub");
     expect(screen.getByLabelText("Date")).toHaveValue("2099-12-31");
     fireEvent.click(cancel);
-    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).not.toBeVisible();
   });
 });
 

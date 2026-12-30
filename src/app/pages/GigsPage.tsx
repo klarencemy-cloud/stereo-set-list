@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, RefObject } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { randomId } from "../device";
-import { formatGigDate, todayISO } from "../formatDate";
+import { formatGigDate, PAST_DATE, todayISO } from "../formatDate";
+import { NO_NAME_OR_DATE } from "../gigForm";
 import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
 import { touchScreen } from "../media";
@@ -33,20 +34,19 @@ import Outcome from "../components/Outcome";
 /** What the ticked songs have to fit in: a new gig has nothing in its setlist yet. */
 const EMPTY_SETLIST: SetlistItem[] = [];
 
-/** What the New gig form says about its own boxes. */
-const NO_NAME_OR_DATE = "Enter a name and a date.";
-const PAST_DATE = "The date can't be in the past.";
-
 export default function GigsPage() {
   usePageTitle("Gigs");
   const navigate = useNavigate();
   const here = useHere();
   const { list: gigs, error } = useList("gigs");
   const [creating, setCreating] = useState(false);
+  // From then on the form is there, hidden while it isn't used: what is in its playlist part is kept only there.
+  const [opened, setOpened] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
   const sending = useSend();
+  const problemId = useId();
   /** The id of the gig that this opening of the form makes, with however many tries, and whether one was sent. */
   const tries = useRef({ id: "", sent: false });
   // The optional playlist: null until "Import Playlist" is opened.
@@ -74,7 +74,7 @@ export default function GigsPage() {
     linkBox.current?.scrollIntoView?.({ block: "nearest" });
     return boxOrForm(linkBox);
   });
-  // Cancel, at the form's end, takes the form away: back to New gig, which can be out of sight by then.
+  // Cancel, at the form's end, goes away with it: back to New gig, which can be out of sight by then.
   useFocusOnceGone(creating, () => {
     newGigPlace.ref.current?.scrollIntoView?.({ block: "nearest" });
     return newGigPlace.ref.current;
@@ -85,8 +85,9 @@ export default function GigsPage() {
   const noName = !name.trim();
   // Also while there is none.
   const past = date < today;
-  // Until it is put right.
-  const refused = [NO_NAME_OR_DATE, PAST_DATE].includes(sending.error);
+  /** Marks a box that keeps the gig from being created, with what is said about it, until it is put right. */
+  const marked = (wrong: boolean) =>
+    wrong && [NO_NAME_OR_DATE, PAST_DATE].includes(sending.error) ? { "aria-invalid": true, "aria-describedby": problemId } : {};
 
   function openPlaylist() {
     setShowPlaylist(true);
@@ -100,12 +101,16 @@ export default function GigsPage() {
 
   function openForm() {
     tries.current = { id: randomId(), sent: false };
+    // What was entered before Cancel is still there, without what was said about it.
+    sending.refuse("");
+    picking.refuse("");
+    setOpened(true);
     setCreating(true);
   }
 
   function cancel() {
-    // What was typed stays, for when the form is opened again.
-    sending.refuse("");
+    // What is hidden keeps the focus until the screen is drawn: too late for it to go to New gig.
+    (document.activeElement as HTMLElement | null)?.blur();
     setCreating(false);
   }
 
@@ -156,8 +161,8 @@ export default function GigsPage() {
         {!noGigs && newGig}
       </div>
       <OfflineNote loaded={!error} />
-      {creating && (
-        <form ref={form} className="card new-gig" tabIndex={-1} aria-labelledby="new-gig" onSubmit={create} noValidate>
+      {opened && (
+        <form hidden={!creating} ref={form} className="card new-gig" tabIndex={-1} aria-labelledby="new-gig" onSubmit={create} noValidate>
           <div className="new-gig-photo">
             <h2 id="new-gig">New gig</h2>
             <GigCover src={shownCover} size={84} />
@@ -175,13 +180,14 @@ export default function GigsPage() {
           <div className="new-gig-fields">
             <label className="field">
               Name
-              <input ref={nameBox} className="input" aria-invalid={(refused && noName) || undefined} value={name} onChange={(e) => setName(e.target.value)} />
+              <input ref={nameBox} className="input" {...marked(noName)} value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <label className="field">
               Date
-              <input className="input" type="date" min={today} aria-invalid={(refused && past) || undefined} value={date} onChange={(e) => setDate(e.target.value)} />
+              <input className="input" type="date" min={today} {...marked(past)} value={date} onChange={(e) => setDate(e.target.value)} />
             </label>
-            <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />
+            {/* Not hidden but gone, so that its wheel is closed: that loses its place, and with it the time, while hidden. */}
+            {creating && <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />}
             {showPlaylist ? (
               <PlaylistImport
                 songs={allSongs ?? []}
@@ -195,7 +201,7 @@ export default function GigsPage() {
             ) : (
               <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
             )}
-            <Outcome sending={sending} under={formButtons} />
+            <Outcome sending={sending} errorId={problemId} under={formButtons} />
             <div className="row" ref={formButtons}>
               <button type="button" className="btn" disabled={sending.busy} onClick={cancel}>Cancel</button>
               <button type="submit" className="btn primary" disabled={sending.busy || reading || tooManyTicked}>Create gig</button>

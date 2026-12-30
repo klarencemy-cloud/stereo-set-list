@@ -1423,6 +1423,7 @@ body.stage { padding-bottom: 0; }
 /* Gigs page */
 .new-gig, .new-gig-photo, .new-gig-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
 .new-gig { margin-bottom: 24px; padding: 16px; }
+.new-gig[hidden] { display: none; }
 .new-gig :is(h2, .field, .note, .playlist-import) { margin: 0; }
 /* The picture beside the heading and the buttons, which stay together in the middle. */
 .new-gig-photo { --photo: 84px; --letter-size: 40px; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; }

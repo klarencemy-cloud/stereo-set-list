@@ -64,6 +64,30 @@ it.each([{ width: 568, height: 320 }, { width: 1280, height: 440 }])("at $width 
   }
 });
 
+it("after Cancel the form is gone from the page and the focus is on New gig; opened again it has everything still in it, with its wheel closed", async () => {
+  await setScreen(page, 1280, 800);
+  await answerPlaylist(page, 3);
+  await open("/");
+  await typeNewGigPlaylist(page);
+  await press(button("Load"));
+  await press(".playlist-import > .list .playlist-row");
+  await press(".time-field");
+  await page.waitForSelector(".time-wheel");
+  const link = '.new-gig [type="url"]';
+  const holds = () => page.$$eval(`.new-gig .time-field, ${link}, .playlist-row input`, (parts) => parts.map((el) => (el instanceof HTMLInputElement ? (el.type === "checkbox" ? el.checked : el.value) : el.textContent)));
+  const before = await holds();
+  expect(before).toEqual(["19:00", expect.stringContaining("spotify"), false, true, true]);
+  await press(".new-gig-fields > .row .btn:not(.primary)");
+  await page.waitForFunction(() => !document.querySelector(".new-gig")!.checkVisibility());
+  expect(await page.$eval(button("New gig"), (el) => el === document.activeElement)).toBe(true);
+  await press(button("New gig"));
+  await page.waitForFunction(() => document.querySelector(".new-gig")!.checkVisibility());
+  await settled(page);
+  expect(await hasFocus(NAME)).toBe(true);
+  expect(await holds()).toEqual(before);
+  expect(await page.$(".time-wheel")).toBeNull();
+});
+
 it.each([
   { width: 360, height: 640 },
   { width: 500, height: 800 },
