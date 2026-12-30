@@ -141,7 +141,7 @@ describe("a skeleton has a shape for every part of the real page's rows, so noth
     { part: "setlist row", path: "/gigs/g1", call: "getGig", answer: gigWithSong, row: ".setlist-line" },
     { part: "Edit song Details panel", path: "/songs/s1/edit", call: "getSong", answer: song, row: ".panel-details" },
     { part: "Edit song link row", path: "/songs/s1/edit", call: "getSong", answer: song, row: ".import-row" },
-    { part: "Edit song chords tools", path: "/songs/s1/edit", call: "getSong", answer: song, row: ".chords-tools" },
+    { part: "Edit song chords box and its hint", path: "/songs/s1/edit", call: "getSong", answer: song, row: ".chords-write" },
   ])("$part", async ({ path, call, answer, row }) => {
     const server = pendingCall(call);
     renderAt(path);

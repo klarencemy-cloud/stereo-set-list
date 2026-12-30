@@ -447,43 +447,51 @@ export function SongFormSkeleton() {
         ))}
       </div>
       <div className="song-form-grid">
-        <div className="form-panel panel-details active">
-          <Field />
-          <Field />
-          <FieldRow />
-          <FieldRow />
-          <p className="danger-zone">
-            <Bone w={118} h={44} />
+        <div className="song-left">
+          <div className="form-panel panel-details active">
+            <h2><Words w={64} /></h2>
+            <Field />
+            <Field />
+            <FieldRow />
+            <FieldRow />
+          </div>
+          <div className="form-panel panel-links">
+            <h2><Words w={50} /></h2>
+            <Field />
+            <fieldset className="field reference-videos-editor">
+              <legend><Words w={118} /></legend>
+              <Field />
+            </fieldset>
+          </div>
+          <p className="form-panel danger-zone active">
+            <Bone className="btn" like="Delete song" />
           </p>
         </div>
-        <div className="form-panel panel-links">
-          <Field />
-          <div className="field reference-videos-editor">
-            <Words w={118} />
-            <Field />
+        {/* Only what a wide screen shows of it: a phone starts at the details. */}
+        <div className="form-panel panel-chords writes">
+          <div className="chords-work">
+            <div className="chords-switch">
+              <h2><Words w={68} /></h2>
+              <Bone w={98} h={48} />
+            </div>
+            <div className="chords-write">
+              <div className="field">
+                <Bone className="sheet-input" />
+              </div>
+              <p className="chords-hint"><Words w="50%" /></p>
+            </div>
           </div>
-        </div>
-        <div className="form-panel panel-chords">
-          <div className="chords-tools">
+          <div className="chords-link">
             <div className="import-row">
               <div className="grow">
                 <Field />
               </div>
               <Bone className="btn" like="Import" />
             </div>
-            {/* Only the text size buttons: this panel shows on wide screens, where Write / Preview is hidden. */}
-            <div className="chords-switch">
-              <Bone w={90} h={46} />
-            </div>
-          </div>
-          <div className="chords-write active">
-            {/* The text box, with the room its line leaves under it. */}
-            <Field h="calc(var(--write-h) + 6px)" />
-            <p className="chords-hint"><Words w="50%" /></p>
           </div>
           <div className="chords-preview">
-            <h2><Words w={60} /></h2>
-            <Bone h="var(--preview-h)" className="sheet" />
+            <h2><Words w={74} /></h2>
+            <Bone h="60vh" />
           </div>
         </div>
       </div>

@@ -140,6 +140,8 @@ export const GIGS_AND_SONGS: PageCase[] = [
   { what: "a song on stage", path: song, opens: openStage, off: [] },
   { what: "stage's Save panel", path: () => `${song()}?gig=${app.gigId}`, before: withOffline, opens: () => openStage().then(() => press(button("Save"))), within: ".stage-panel", off: ["Save for offline"] },
   { what: "Songs", path: "/songs", off: [] },
+  { what: "a song's chords in the form", path: () => `${song()}/edit`, opens: () => press(button("Chords", "tab")), within: "#song-panel-chords", off: [] },
+  { what: "a song's videos in the form", path: () => `/songs/${app.songIds[1]}/edit`, opens: () => press(button("Links", "tab")), within: "#song-panel-links", off: [] },
   { what: "a song's details", path: () => `${song()}/edit`, opens: changeSong, off: ["Save", "Import"] },
 ];
 

@@ -96,7 +96,7 @@
   /* How much of the screen the top bar takes while the page scrolls: what else stays in sight stops there. */
   --topbar-stays: var(--topbar-h);
   --topbar-side: 14px;
-  /* The bar that says access was lost, while it shows: room for a band's longest name at each width. */
+  /* How high the bar is that says access was lost: AccessBar measures it, while it shows. */
   --access-bar-h: 0px;
   /* What a page has under the top bar that stays too, and the room it keeps at its end for what floats there. */
   --under-topbar-h: var(--access-bar-h);
@@ -115,6 +115,8 @@
      take more lines. */
   --save-bar-h: 65px;
   --save-head-h: 76px;
+  /* The song form's tabs on a phone, without the line under them. */
+  --form-tabs-h: 50px;
   /* The colours of the calendar's categories. */
   --cat-green: #1a7a50;
   --cat-orange: #b34612;
@@ -170,15 +172,13 @@ html {
 /* With 12px over it. */
 :root:has(.has-player) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px); }
 :root:has(.has-player .has-song-bar) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px + var(--song-bar-h)); }
-:root:has(.access-bar) { --access-bar-h: 128px; }
-@media (min-width: 600px) { :root:has(.access-bar) { --access-bar-h: 90px; } }
 @media (max-width: 899px) {
   :root:has(.save-bar) { --floats-h: var(--save-bar-h); }
   :root:has(.has-player .save-bar) { --floats-h: calc(var(--player-h) + var(--save-bar-h)); }
+  :root:has(.form-tabs) { --under-topbar-h: calc(var(--access-bar-h) + var(--form-tabs-h) + 1px); }
 }
 @media (min-width: 900px) {
   :root { --player-gap: 20px; }
-  :root:has(.access-bar) { --access-bar-h: 68px; }
   :root:has(.save-bar) { --under-topbar-h: calc(var(--access-bar-h) + var(--save-head-h)); }
 }
 :root:not(:has(.bottom-nav)) { --menu-h: 0px; }
@@ -291,7 +291,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 @media print { .access-bar, .joined-note { display: none; } }
 
 /* Always there, for screen readers: empty, it takes no room. */
-.offline-note:empty, .form-box [role="status"]:empty { position: absolute; }
+.offline-note:empty, :is(.form-box, .reference-videos-editor) [role="status"]:empty { position: absolute; }
 
 .page { max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; }
 
@@ -550,7 +550,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 .list > * + * { border-top: 1px solid var(--border); }
 /* A row being dragged may reach past the card, which cuts off everything else. */
 .list:has(> .dragging) { overflow: visible; }
-.list > .dragging { background: var(--surface); }
+.list > .dragging { position: relative; z-index: 1; background: var(--surface); opacity: 0.6; }
 button.list-row:not(:disabled) { cursor: pointer; }
 .list-row > .icon { flex: none; color: var(--muted); }
 /* The card cuts off what reaches past it. */
@@ -603,7 +603,8 @@ button.list-row:not(:disabled) { cursor: pointer; }
 @media (hover: hover) { .invite-other .text-button:not(:disabled):hover { text-decoration-color: currentColor; } }
 @media (min-width: 900px) {
   :is(main.hq-page, main.account-page, main.tools-page, main.songs-page) { padding: 24px 28px 56px; }
-  main.hq-page, main.tools-page, main.songs-page { max-width: 1240px; }
+  main.hq-page, main.tools-page, main.songs-page, main.song-form { max-width: 1240px; }
+  main.song-form { padding: 0 28px 28px; }
   .hq-columns { display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 36px; }
   .hq-columns > * { min-width: 0; }
   .hq-columns > :last-child > :first-child h2 { margin-top: 0; }
@@ -855,10 +856,6 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .reference-videos iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: var(--radius-ctl); margin-top: 8px; }
 /* Straight under the player, like "Open in Spotify" under the original recording. */
 .reference-videos > a { display: inline-block; }
-.reference-videos-editor { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
-.reference-videos-editor legend { padding: 0; font-weight: 500; }
-.reference-video-warning { display: block; margin-top: 4px; font-size: 0.9em; }
-.danger-zone { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); }
 .sheet {
   position: relative;
   overflow-x: auto; max-width: 100%;
@@ -882,7 +879,6 @@ button.list-row:not(:disabled) { cursor: pointer; }
 @media (min-width: 720px) { .song-title { font-size: 40px; } }
 
 .list-row.editing { flex-wrap: wrap; }
-.list-row.editing .grow { flex-basis: 100%; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 
@@ -1396,9 +1392,6 @@ body.stage { padding-bottom: 0; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-/* Two short fields side by side (song form: tempo and beats per bar). */
-.field-row { display: flex; flex-wrap: wrap; gap: 0 16px; }
-.field-row .field { flex: 1 1 140px; }
 
 /* Looks like plain text: no link colour, no underline, before or after a visit. */
 .plain-link,
@@ -1569,14 +1562,12 @@ body.stage { padding-bottom: 0; }
 /* Setlist editing */
 .edit-hint { margin: 8px 4px; font-size: var(--size-note); }
 .list-row.editing { gap: 6px; padding: 6px; }
-.list-row.editing .setlist-line { flex: 1 1 0; flex-basis: 0; min-width: 0; }
 .list-row.editing .setlist-note-edit { padding-left: 50px; padding-bottom: 6px; }
 .list-row.editing .setlist-note-edit .input { min-height: 44px; padding-block: 8px; background: var(--bg); }
 .list-row.editing.setlist-break .input { font-weight: 600; color: var(--accent-ink); }
 .remove-btn { color: var(--muted); flex: none; }
 .add-break { width: 100%; margin-top: 16px; border-style: dashed; border-color: var(--accent-ink); background: transparent; color: var(--accent-ink); font-weight: 600; }
 .list-row.editing .drag-handle { width: 36px; }
-.list-row.editing.setlist-break .grow { flex: 1 1 0; }
 
 /* Song page */
 .song-bar-top { position: relative; }
@@ -1695,52 +1686,122 @@ body.stage { padding-bottom: 0; }
 .listen-sheet { display: none; }
 .listen-sheet.bottom-sheet { display: block; }
 
-/* Song form: one form, one Save. Phones: tabs (all mounted, one showing). Wide screens: three columns. */
-.form-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 -16px 8px; border-bottom: 1px solid var(--raised); }
-.form-tabs button, .skeleton .form-tabs { min-height: 46px; }
+/* Song form: one form, one Save. Phones: tabs (all mounted, one showing) that stay under the top bar. Wide screens: a box
+   for each part, the words beside their preview once there is room for both. */
+/* What the page says stands close under the heading, whose line has room of its own. */
+:is(.song-form, .song-form > .offline-note) > .note { margin-top: 0; }
+.form-tabs { position: sticky; z-index: 11; top: calc(var(--topbar-stays) + var(--access-bar-h)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: -6px -16px 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+.form-tabs button, .skeleton .form-tabs { min-height: var(--form-tabs-h); }
 .form-tabs button {
-  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
   border: 0;
-  border-bottom: 3px solid transparent;
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: var(--size-small);
   font-weight: 500;
   cursor: pointer;
 }
-.form-tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent-ink); }
-.tab-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--error); vertical-align: middle; }
-.form-panel { display: none; }
-.form-panel.active { display: block; }
-.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.import-row { display: flex; align-items: flex-end; gap: 8px; }
-.import-row .field { margin-bottom: 0; }
-.import-row .btn { flex: none; margin-bottom: 0; }
-.chords-switch { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 4px; }
+.form-tabs button:focus-visible { outline-offset: -3px; }
+.form-tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; box-shadow: inset 0 -3px var(--text); }
+.form-tabs .icon { flex: none; color: var(--error); }
+.form-panel { display: none; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.form-panel.active { display: grid; }
+.form-panel :is(.field, .seg, .list) { margin: 0; }
+.form-panel .error { margin: 6px 0 0; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
+.danger-zone { justify-items: start; margin: 28px 0 0; padding-top: 20px; border-top: 1px solid var(--border); }
+.chords-work { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.chords-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chords-switch .seg { flex: 1; min-width: 0; }
+.editor-size { flex: none; display: flex; border: 1px solid var(--outline); border-radius: var(--radius-sheet); background: var(--surface); }
+.editor-size .step { width: 48px; min-height: 46px; border: 0; border-radius: 0 var(--radius-sheet) var(--radius-sheet) 0; font-size: var(--size-text); font-weight: 600; }
+.editor-size .step:first-child { border-right: 1px solid var(--border); border-radius: var(--radius-sheet) 0 0 var(--radius-sheet); }
 .chords-write, .chords-preview { display: none; }
 .chords-write.active, .chords-preview.active { display: block; }
-.chords-write textarea { min-height: 55vh; white-space: pre; overflow: auto; line-height: 1.6; resize: vertical; }
-.chords-write textarea:focus { border-color: var(--accent-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-ink) 15%, transparent); outline: none; }
-.chords-hint { margin: 4px 0 0; font-size: var(--size-tiny); }
-.chords-preview h2 { font-size: var(--size-control); font-weight: 600; }
+.chords-write .sheet-input { display: block; white-space: pre; overflow: auto; line-height: 1.5; }
+.chords-hint { margin: 6px 0 0; font-size: var(--size-small); line-height: 1.4; }
+.import-row { display: flex; align-items: flex-end; gap: 8px; }
+.import-row .btn { flex: none; min-height: 48px; }
+.form-panel h2 { margin: 0; }
+.form-panel .chords-preview h2 { margin-bottom: 12px; }
+.chords-preview .empty { padding: 28px 20px; color: var(--muted); }
+/* The box scrolls, not the sheet in it: it is what the keyboard can reach. */
+.chords-scroll { --line: 1.42; overflow: auto; padding: 16px 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.chords-scroll .sheet { overflow: visible; max-width: none; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--size-small); line-height: var(--line); }
+.chords-scroll .chord { background: none; color: var(--accent-ink); }
+/* The lines are as close as they are written: what is above a section is the blank line before it. */
+.chords-scroll .sheet-line { min-height: calc(1em * var(--line)); }
+.chords-scroll .sheet-section { margin-top: 0; color: var(--muted); font-family: var(--font); font-weight: 600; }
+.reference-videos-editor { display: grid; gap: 16px; min-width: 0; padding: 0; border: 0; }
+.reference-videos-editor legend { margin-bottom: 6px; padding: 0; }
+.reference-videos-editor legend:has(+ div) { margin-bottom: 22px; }
+.reference-videos-editor > p { margin: 0; font-size: var(--size-small); font-weight: 400; line-height: 1.4; }
+.reference-video-warning { display: block; margin-top: 4px; font-size: var(--size-small); font-weight: 400; line-height: 1.4; }
+.list-row.video-row { align-items: flex-start; gap: 4px; padding: 8px 8px 8px 0; }
+.video-row .input { margin: 0; }
+.video-row :is(.drag-handle, .remove-btn) { height: 48px; }
+.list > .dragging:has(.video-row) { background: var(--raised); opacity: 1; }
 
+@media (max-width: 899px) {
+  .form-panel > h2, .chords-switch h2 { display: none; }
+  .panel-chords.active { gap: 14px; }
+  /* Never taller than the room between the bars, or there is no place where all of it is seen. The 36px are what the
+     page's scroll-padding keeps free next to them. Where next to nothing is left it still has two lines. */
+  .chords-write .sheet-input {
+    --room: max(64px, 100vh - var(--topbar-stays) - var(--under-topbar-h) - var(--menu-stays) - var(--floats-h) - 36px);
+    min-height: min(46vh, var(--room));
+    max-height: var(--room);
+    resize: vertical;
+  }
+}
 @media (min-width: 900px) {
-  .song-form { max-width: 1280px; }
-  .form-tabs { display: none; }
-  .song-form-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 20px; align-items: start; }
-  .form-panel, .form-panel.active { display: block; }
-  .panel-details { grid-column: 1; grid-row: 1; }
-  .panel-links { grid-column: 1; grid-row: 2; border-top: 1px solid var(--raised); padding-top: 4px; }
-  .panel-chords { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 20px; align-items: start; }
-  .panel-chords .chords-tools { grid-column: 1 / -1; }
-  .chords-switch .seg { display: none; }
-  .chords-write, .chords-write.active, .chords-preview, .chords-preview.active { display: block; }
-  .chords-preview { grid-column: 1 / -1; }
-  .chords-write + .chords-preview { grid-column: 2; }
-  .song-form { --write-h: 60vh; --preview-h: 70vh; }
-  .chords-write textarea { min-height: var(--write-h); }
-  .chords-preview .sheet { max-height: var(--preview-h); overflow: auto; font-size: 11px; }
+  /* The room for the bars over the chords, and for what is under them: what floats, and the page's own 28px. */
+  .song-form { --over: calc(var(--topbar-stays) + var(--under-topbar-h)); --under: calc(var(--floats-h) + 28px); }
+  .form-tabs, .chords-switch .seg, .chords-write label span { display: none; }
+  .song-form > .save-head { margin-bottom: 0; }
+  :is(.song-form, .song-form > .offline-note) > .note { margin-bottom: 16px; }
+  .song-form-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: 16px; }
+  .song-left { display: grid; gap: 16px; min-width: 0; }
+  .form-panel { display: grid; }
+  .panel-details, .panel-links, .chords-work, .chords-link, .chords-preview { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+  .danger-zone { margin: 0; padding: 0; border: 0; }
+  /* The chords and their link are one box. */
+  .panel-chords { row-gap: 0; }
+  .chords-work { padding-bottom: 14px; border-bottom: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+  .chords-link { padding-top: 0; border-top: 0; border-radius: 0 0 var(--radius-card) var(--radius-card); }
+  .chords-write, .chords-preview { display: block; }
+  .chords-write .field .input { margin: 0; }
+  /* The 156px are for what is over the text box in the same card, and for the start of the link under it. */
+  .chords-write .sheet-input { height: max(420px, 100vh - var(--over) - var(--under) - 156px); resize: none; }
+  .chords-preview { min-width: 0; margin-top: 16px; }
+  .chords-preview:has(.empty) { display: grid; padding: 0; border: 0; }
+  .chords-preview .empty { place-content: center; }
+  .panel-chords:not(.writes) .chords-preview { min-height: 320px; }
+  .panel-chords:not(.writes) .sheet { font-size: var(--size-text); }
+  .chords-scroll { margin: 0 -16px -16px; padding: 0 16px 16px; border: 0; border-radius: 0 0 var(--radius-card) var(--radius-card); }
+  /* In a box of their own the rows need no card, and stand out to its sides. */
+  .reference-videos-editor .list { margin-inline: -12px -10px; border: 0; border-radius: 0; background: none; }
+  .list-row.video-row { gap: 0; }
+  .video-row .input { padding-inline: 10px; }
+}
+/* As high as the window leaves room for. In a window lower than that, the end comes in sight before they stop scrolling. */
+@media (min-width: 1200px) {
+  .panel-chords { position: sticky; top: var(--over); }
+  .panel-chords.writes {
+    --chords-h: max(500px, 100vh - var(--over) - var(--under));
+    top: calc(100vh - var(--under) - var(--chords-h));
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 376px;
+    height: var(--chords-h);
+  }
+  .writes .chords-write { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+  .writes .chords-write .sheet-input { height: 100%; }
+  .writes .chords-preview { display: flex; flex-direction: column; grid-area: 1 / 2 / span 2; min-height: 0; margin: 0; }
+  .writes .chords-preview > * { flex: none; }
+  .writes .chords-preview > :last-child { flex: 1; min-height: 0; }
 }
 
 /* A page's title and what adds to it, which share a line while there is room. As high without the button as with it. */
@@ -1877,7 +1938,8 @@ body.stage .now-playing { display: none; }
 @media (max-width: 899px) {
   .save-bar { position: fixed; z-index: 12; left: 0; right: 0; bottom: var(--menu-stays); display: grid; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--bg); }
   .save-why { text-align: center; }
-  main.page:has(.save-bar) { padding-bottom: calc(var(--floats-h) + 16px); }
+  /* As wide as the bar, also where a page is narrower than the screen. */
+  main.page:has(.save-bar) { max-width: none; padding-bottom: calc(var(--floats-h) + 16px); }
 }
 /* Held sideways there is no room for the menu too: Cancel is the way to it. */
 @media (max-width: 899px) and (max-height: 500px) and (orientation: landscape) {
@@ -2165,8 +2227,6 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 .skeleton.deep .bone { background: var(--on-blue); }
 .skeleton.deep .words { background: var(--blue-line); }
 .skeleton .tool-scroll::after { content: none; }
-/* As the fieldset it stands in for does, it keeps the room under its last box to itself. */
-.skeleton .reference-videos-editor { display: flow-root; }
 .skeleton .event-main { --kind: var(--raised); }
 @media (min-width: 900px) {
   /* Its two halves are the gig page's two columns. */

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { markupFromPlainText } from "../../src/shared/sheet";
 
@@ -18,6 +18,7 @@ import SongFormPage from "../../src/app/pages/SongFormPage";
 import { clearSongCache } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { later } from "./later";
+import { fakeMedia } from "./media";
 import { answer, asked, waysToSayNo } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -83,9 +84,14 @@ describe("SongFormPage", () => {
     renderForm();
     const link = "https://tabs.ultimate-guitar.com/tab/x/y-chords-9";
     fireEvent.change(screen.getByLabelText("Link"), { target: { value: link } });
-    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    const importButton = screen.getByRole("button", { name: "Import" });
+    importButton.focus();
+    fireEvent.click(importButton);
     expect(await screen.findByText("Couldn't read that page. Paste the chords instead.")).toBeInTheDocument();
     expect(screen.getByLabelText("Chords")).toBeVisible();
+    // Import went away: it isn't there for chords that are pasted.
+    expect(importButton).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Paste chords" })).toHaveFocus();
     expect(screen.getByLabelText("Link")).toHaveValue(link);
 
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "T" } });
@@ -359,9 +365,12 @@ describe("SongFormPage when a bandmate edits the song at the same time", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("My title");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    const reload = screen.getByRole("button", { name: "Reload" });
+    reload.focus();
+    fireEvent.click(reload);
     expect(screen.getByLabelText("Title")).toHaveValue("Their title");
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Edit song" })).toHaveFocus();
 
     // Saving again sends the version it reloaded.
     mocked.updateSong.mockResolvedValue({ ...theirs, title: "Again" });
@@ -579,6 +588,9 @@ describe("SongFormPage chords link", () => {
 describe("SongFormPage reference videos", () => {
   const A = "dQw4w9WgXcQ";
   const B = "9bZkp7q19f0";
+  const FIVE = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd", "eeeeeeeeeee"].map((videoId) => ({
+    videoId, start: 0, title: videoId,
+  }));
   const SAVE_HINT = "To save, clear the YouTube link box, or fix the link so its video is added.";
 
   async function edit(over: Record<string, unknown> = {}) {
@@ -683,14 +695,52 @@ describe("SongFormPage reference videos", () => {
   });
 
   it("stops offering the link box at 5 videos", async () => {
-    const five = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd", "eeeeeeeeeee"].map((videoId) => ({
-      videoId, start: 0, title: videoId,
-    }));
-    await edit({ referenceVideos: five });
+    await edit({ referenceVideos: FIVE });
     expect(screen.queryByLabelText("YouTube link")).not.toBeInTheDocument();
     expect(screen.getByText(/up to 5 videos/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove video 5" }));
     expect(screen.getByLabelText("YouTube link")).toBeInTheDocument();
+  });
+
+  it.each([
+    { there: 3, removes: 1, goesTo: () => screen.getByRole("button", { name: "Remove video 1" }), what: "the next video" },
+    { there: 3, removes: 3, goesTo: () => screen.getByRole("button", { name: "Remove video 2" }), what: "the one before, after the last" },
+    { there: 5, removes: 5, goesTo: () => screen.getByRole("button", { name: "Remove video 4" }), what: "the one before, when the link box comes back" },
+    { there: 1, removes: 1, goesTo: () => screen.getByLabelText("YouTube link"), what: "the link box, after the only one" },
+  ])("moves the keyboard from Remove to $what", async ({ there, removes, goesTo }) => {
+    await edit({ referenceVideos: FIVE.slice(0, there) });
+    const remove = screen.getByRole("button", { name: `Remove video ${removes}` });
+    remove.focus();
+    fireEvent.click(remove);
+    expect(titles()).toHaveLength(there - 1);
+    expect(goesTo()).toHaveFocus();
+  });
+
+  it("doesn't open a touch screen's keyboard when the only video is removed", async () => {
+    fakeMedia((query) => ({ matches: query === "(pointer: coarse)" }));
+    await edit({ referenceVideos: FIVE.slice(0, 1) });
+    const remove = screen.getByRole("button", { name: "Remove video 1" });
+    remove.focus();
+    fireEvent.click(remove);
+    expect(screen.getByLabelText("YouTube link")).not.toHaveFocus();
+  });
+
+  it("moves the keyboard to the fifth video's title, which takes the link box away", async () => {
+    mocked.lookupVideo.mockResolvedValue({ status: "ok", title: "Live" });
+    await edit({ referenceVideos: FIVE.slice(0, 4) });
+    screen.getByLabelText("YouTube link").focus();
+    paste(`https://youtu.be/${A}`);
+    await waitFor(() => expect(screen.getByLabelText("Video title 5")).toHaveFocus());
+    expect(screen.queryByLabelText("YouTube link")).not.toBeInTheDocument();
+  });
+
+  it("tells a screen reader that YouTube is being asked", async () => {
+    mocked.lookupVideo.mockReturnValue(new Promise(() => {}));
+    await edit();
+    const says = within(screen.getByRole("group", { name: "Reference videos" })).getByRole("status");
+    expect(says).toBeEmptyDOMElement();
+    paste(`https://youtu.be/${A}`);
+    await waitFor(() => expect(says).toHaveTextContent("Asking YouTube about the video..."));
   });
 
   it("removes a video and saves the rest in their order", async () => {
@@ -745,6 +795,17 @@ describe("SongFormPage redesign", () => {
     expect(tab(/^Links$/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Spotify link"), { target: { value: "nonsense" } });
     expect(tab(/^Links, needs fixing$/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Link"), { target: { value: "nonsense" } });
+    expect(tab(/^Chords, needs fixing$/)).toBeInTheDocument();
+  });
+
+  it("opens a tab at the top of the form when it was scrolled down", () => {
+    renderForm();
+    fireEvent.click(tab("Links"));
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(300);
+    fireEvent.click(tab("Chords"));
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
   it("has a Write / Preview switch for pasted chords, and bigger or smaller editor text", async () => {
@@ -767,6 +828,30 @@ describe("SongFormPage redesign", () => {
     expect(parseFloat(box.style.fontSize)).toBeGreaterThan(before);
     fireEvent.click(screen.getByRole("button", { name: "Smaller editor text" }));
     expect(parseFloat(box.style.fontSize)).toBe(before);
+  });
+
+  it.each([
+    ["Smaller", "10px"],
+    ["Bigger", "26px"],
+  ])("keeps the keyboard on %s editor text where it stops, at %s", (step, size) => {
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: "Paste chords" }));
+    const button = screen.getByRole("button", { name: `${step} editor text` });
+    button.focus();
+    expect(button).not.toHaveAttribute("aria-disabled");
+    for (let press = 0; press < 9; press++) fireEvent.click(button);
+    expect(screen.getByLabelText("Chords")).toHaveStyle({ fontSize: size });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveFocus();
+  });
+
+  it("has a preview the keyboard can reach once there are chords, and says so until then", () => {
+    renderForm();
+    expect(screen.getByText("The preview shows here once there are chords.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Paste chords" }));
+    fireEvent.change(screen.getByLabelText("Chords"), { target: { value: "G  C" } });
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveAttribute("tabindex", "0");
+    expect(screen.queryByText("The preview shows here once there are chords.")).not.toBeInTheDocument();
   });
 
   it("says Not saved yet once something changed, and Cancel goes back", async () => {
@@ -817,9 +902,13 @@ describe("SongFormPage before the song has loaded", () => {
     expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     mocked.getSong.mockResolvedValue(stored);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const again = screen.getByRole("button", { name: "Try again" });
+    again.focus();
+    fireEvent.click(again);
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // The button went away with what it was for.
+    expect(screen.getByRole("heading", { name: "Edit song" })).toHaveFocus();
     expect(mocked.updateSong).not.toHaveBeenCalled();
   });
 });
@@ -974,10 +1063,10 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
   const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
   const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const theirs = { ...stored, title: "Their title", updatedAt: "y" };
-  const conflict = () => new ApiError(409, "Someone else changed this song. Reload to see their changes.", theirs);
+  const conflict = (over = {}) => new ApiError(409, "Someone else changed this song. Reload to see their changes.", { ...theirs, ...over });
 
-  async function edit() {
-    mocked.getSong.mockImplementation(async (id: string) => ({ ...stored, id, title: id === "s1" ? "Stored" : "Second" }));
+  async function edit(over = {}) {
+    mocked.getSong.mockImplementation(async (id: string) => ({ ...stored, ...over, id, title: id === "s1" ? "Stored" : "Second" }));
     const router = renderEdit();
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
     return router;
@@ -1046,6 +1135,25 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     await act(() => router.navigate("/tracks"));
     await deleted.answer(undefined);
     expect(router.state.location.pathname).toBe("/tracks");
+  });
+
+  it.each([
+    { pressed: "Import", fails: mocked.importSong, left: false },
+    { pressed: "Import", fails: mocked.importSong, left: true },
+    { pressed: "Save", fails: mocked.updateSong, left: false },
+    { pressed: "Save", fails: mocked.updateSong, left: true },
+  ])("moves the page to where it says that $pressed failed, unless it was left meanwhile (left: $left)", async ({ pressed, fails, left }) => {
+    const sent = later();
+    fails.mockReturnValue(sent.promise);
+    const router = await edit();
+    type("Link", "https://example.com");
+    press(pressed);
+    if (left) {
+      await act(() => router.navigate("/tracks"));
+      await answer("Leave without saving");
+    }
+    await sent.fail(new ApiError(500, "It failed"));
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual(left ? [] : [[0, 0]]);
   });
 
   it("can't be saved while it is being deleted", async () => {
@@ -1119,6 +1227,24 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     press("Reload");
     expect(screen.getByLabelText("Title")).toHaveValue("Their title");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  const videos = (...ids: string[]) => ({ referenceVideos: ids.map((videoId) => ({ videoId, start: 0, title: videoId })) });
+  it.each([
+    { theirs: "fewer videos", stored: videos("aaaaaaaaaaa") },
+    { theirs: "more videos", stored: videos("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc") },
+    { theirs: "as many as there is room for", stored: videos("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd", "eeeeeeeeeee") },
+    { theirs: "no videos", stored: videos() },
+  ])("goes on from the heading after Reload when their version has $theirs", async ({ stored: theirs }) => {
+    mocked.updateSong.mockRejectedValue(conflict(theirs));
+    await edit(videos("aaaaaaaaaaa", "bbbbbbbbbbb"));
+    type("Title", "Mine");
+    press("Save");
+    const reload = await screen.findByRole("button", { name: "Reload" });
+    reload.focus();
+    fireEvent.click(reload);
+    expect(screen.queryAllByLabelText(/^Video title/)).toHaveLength(theirs.referenceVideos.length);
+    expect(screen.getByRole("heading", { name: "Edit song" })).toHaveFocus();
   });
 
   it("holds Reload back while an import is on its way, and Save not", async () => {

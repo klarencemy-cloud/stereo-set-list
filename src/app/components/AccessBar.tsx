@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { takeChosenHq } from "../hqChoice";
 import { LOGGED_OUT, type Loss, applyLoss, useLoss } from "../me";
 import { InfoIcon } from "./Icons";
+import { useRoomFor } from "./useRoomFor";
 import { stageIsOpen } from "./useStageMode";
 
 /**
@@ -51,11 +52,16 @@ export default function AccessBar() {
     // Through the router, so a page with unsaved text can still ask first.
     navigate("/");
   }
+  return <Bar words={wordsFor(loss)} onContinue={moveOn} />;
+}
+
+function Bar({ words, onContinue }: { words: string; onContinue: () => void }) {
+  const bar = useRoomFor<HTMLDivElement>("--access-bar-h");
   return (
-    <div className="access-bar deep" role="alert">
+    <div className="access-bar deep" role="alert" ref={bar}>
       <InfoIcon />
-      <p>{wordsFor(loss)}</p>
-      <button type="button" className="btn primary" onClick={moveOn}>
+      <p>{words}</p>
+      <button type="button" className="btn primary" onClick={onContinue}>
         Continue
       </button>
     </div>

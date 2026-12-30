@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import { failureOf } from "../noSignal";
@@ -14,12 +14,17 @@ import { useSend } from "../components/useSend";
 import { useQuestion } from "../components/useQuestion";
 import { askToDelete } from "../questions";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
+import { useFocusOnceGone } from "../components/useFocusOnceGone";
+import { useMedia } from "../components/useMedia";
 import { KEYS } from "../../shared/transpose";
 import ChordSheet from "../components/ChordSheet";
 import DeleteButton from "../components/DeleteButton";
 import ConflictNotice from "../components/ConflictNotice";
 import FieldError from "../components/FieldError";
+import { WarnIcon } from "../components/Icons";
+import { SAVE_BAR_AT_BOTTOM } from "../components/NowPlaying";
 import SaveBar from "../components/SaveBar";
+import StepButton from "../components/StepButton";
 import ReferenceVideosEditor from "../components/ReferenceVideosEditor";
 import { SongFormSkeleton } from "../components/Skeleton";
 import { MAX_CAPO, type Song } from "../../shared/types";
@@ -35,6 +40,9 @@ const SPOTIFY_LINK_HELP = "Paste one song's link from Spotify (Share, then Copy 
 const SPOTIFY_SHORT_LINK_HELP =
   "Short spotify.link links can't be read here. Open the song on open.spotify.com or in Spotify on a computer, " +
   "then Share, then Copy Song Link, and paste that.";
+
+/** The chords box's text size, in px. It starts at 16: under that, an iPhone zooms in on the box. */
+const EDITOR_SIZE = { start: 16, min: 10, max: 26, step: 2 };
 
 const DELETED = "This song was deleted.";
 // Not "deleted" for sure: a link to a song in an HQ they aren't in gets the same answer.
@@ -64,17 +72,20 @@ function SongFormFor({ id }: {
   const sending = useSend();
   const importing = useSend();
   const [deleting, setDeleting] = useState(false);
-  // Phones show one tab of the form at a time (all stay mounted); wide screens show all three columns.
+  // Phones show one tab of the form at a time (all stay mounted); wide screens show all of it.
   const [tab, setTab] = useState<"details" | "chords" | "links">("details");
   const [chordsView, setChordsView] = useState<"write" | "preview">("write");
-  // The chords box's text size, for this visit only. It starts at 16: under that, an iPhone zooms in on the box.
-  const [editorSize, setEditorSize] = useState(16);
+  // For this visit only.
+  const [editorSize, setEditorSize] = useState(EDITOR_SIZE.start);
+  const onPhone = useMedia(SAVE_BAR_AT_BOTTOM);
   // A bandmate saved the song first: `theirs` is what is stored now, loaded into the form on Reload.
   const [conflict, setConflict] = useState<{ message: string; theirs: Song } | null>(null);
   // Raised by Try again, to load the song once more.
   const [attempt, setAttempt] = useState(0);
   const elsewhere = useOtherHq("songs");
   const here = useHere();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const pasteButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -111,6 +122,7 @@ function SongFormFor({ id }: {
         setForm((now) => now && withImport(now, found, form));
       },
       explain: () => {
+        showTop();
         if (!editing) setMode("paste");
         return undefined;
       },
@@ -135,9 +147,13 @@ function SongFormFor({ id }: {
     return "leaving";
   }
 
-  function explain(e: unknown): string | null | undefined {
-    // Said at the top of the form, while Save can be pressed from anywhere in it.
+  /** Failures are said at the top of the form, while Save, Import and Delete song can be pressed from anywhere in it. */
+  function showTop() {
     if (here.current) window.scrollTo(0, 0);
+  }
+
+  function explain(e: unknown): string | null | undefined {
+    showTop();
     const theirs = conflictOf<Song>(e);
     if (!theirs) return id && saysNotFound(e) ? DELETED : undefined;
     // Everything typed stays in the form; Reload is the user's choice.
@@ -204,10 +220,24 @@ function SongFormFor({ id }: {
   // Pasted chords can be written or previewed; an imported sheet only has the preview.
   const showsWrite = mode === "paste";
   const previewShown = !showsWrite || chordsView === "preview";
+  const canImport = editing || mode === "link";
+  const resize = (by: number) => setEditorSize((n) => Math.min(EDITOR_SIZE.max, Math.max(EDITOR_SIZE.min, n + by)));
+
+  // These go with the button that was pressed: Reload, Try again, and Import once a new song's has failed.
+  useFocusOnceGone(conflict !== null, heading);
+  useFocusOnceGone(loadError !== "", heading);
+  useFocusOnceGone(canImport, pasteButton);
+
+  function openTab(key: typeof tab) {
+    setTab(key);
+    // The tabs stay in sight, so the next one would open halfway down. Until the heading over them (60px) has scrolled
+    // away they move with the page, and would go from under the finger.
+    if (window.scrollY > 60) window.scrollTo(0, 0);
+  }
 
   const formBar = (
     <SaveBar
-      heading={<h1>{editing ? "Edit song" : "Add song"}</h1>}
+      heading={<h1 ref={heading} tabIndex={-1}>{editing ? "Edit song" : "Add song"}</h1>}
       cancel={{ to: id ? songPath(id, gigId) : "/songs" }}
       save={{ onPress: save, disabled: !canSave }}
       unsaved={dirty}
@@ -236,6 +266,50 @@ function SongFormFor({ id }: {
   }
 
   const content = contentOf(form);
+
+  const link = (
+    <div key="link" className="chords-link">
+      <div className="import-row">
+        <label className="field grow">
+          Link
+          <input
+            className="input"
+            type="url"
+            value={form.link}
+            aria-invalid={wrongLink}
+            aria-describedby={wrongLink ? "song-link-error" : undefined}
+            onChange={(e) => change({ link: e.target.value })}
+            placeholder="https://tabs.ultimate-guitar.com/..."
+          />
+        </label>
+        {canImport && (
+          <button type="button" className="btn" onClick={doImport} disabled={!form.link.trim() || importing.busy}>
+            {importing.busy ? "Importing..." : "Import"}
+          </button>
+        )}
+      </div>
+      {wrongLink && <FieldError id="song-link-error">Paste a web link, or leave this empty.</FieldError>}
+    </div>
+  );
+  const preview = (
+    <div key="preview" className={previewShown ? "chords-preview active" : "chords-preview"}>
+      {content !== "" ? (
+        <>
+          <h2>Preview</h2>
+          {/* A song can be longer than its box: the arrow keys scroll it once it has the focus. */}
+          <div data-testid="preview" className="chords-scroll" tabIndex={0} role="region" aria-label="Preview">
+            <ChordSheet content={content} full={false} />
+          </div>
+        </>
+      ) : (
+        <div className="empty">
+          <p>The preview shows here once there are chords.</p>
+        </div>
+      )}
+    </div>
+  );
+  // On a phone the Preview stands in the text box's place, so the link comes after it, on the page as with the Tab key.
+  const linkAfterPreview = onPhone && showsWrite && previewShown;
 
   return (
     <main className="page song-form">
@@ -266,153 +340,146 @@ function SongFormFor({ id }: {
             id={`song-tab-${t.key}`}
             aria-selected={tab === t.key}
             aria-controls={`song-panel-${t.key}`}
-            className={t.needsFix ? "needs-fix" : ""}
             aria-label={t.needsFix ? `${t.label}, needs fixing` : undefined}
-            onClick={() => setTab(t.key)}
+            onClick={() => openTab(t.key)}
           >
             {t.label}
-            {t.needsFix && <span className="tab-dot" aria-hidden="true" />}
+            {t.needsFix && <WarnIcon size={16} />}
           </button>
         ))}
       </div>
 
       <div className="song-form-grid">
-        <section id="song-panel-details" role="tabpanel" aria-label="Details fields" className={panelClass("details", "panel-details")}>
-          <label className="field">
-            Title
-            <input className="input" value={form.title} onChange={(e) => change({ title: e.target.value })} />
-          </label>
-          <label className="field">
-            Artist
-            <input className="input" value={form.artist} onChange={(e) => change({ artist: e.target.value })} />
-          </label>
-          <div className="field-row">
+        <div className="song-left">
+          <section id="song-panel-details" role="tabpanel" aria-label="Details fields" className={panelClass("details", "panel-details")}>
+            <h2>Details</h2>
             <label className="field">
-              Original key
-              <select
-                className="input"
-                value={form.originalKey}
-                onChange={(e) => {
-                  const key = e.target.value;
-                  setForm((now) => now && withOriginalKey(now, key));
-                }}
-              >
-                <option value="">Choose...</option>
-                {ALL_KEYS.map((k) => (
-                  <option key={k} value={k}>{k}</option>
-                ))}
-                {form.originalKey && !ALL_KEYS.includes(form.originalKey) && (
-                  <option value={form.originalKey}>{form.originalKey}</option>
-                )}
-              </select>
+              Title
+              <input className="input" value={form.title} onChange={(e) => change({ title: e.target.value })} />
             </label>
             <label className="field">
-              Capo
-              <input
-                className="input"
-                type="number"
-                min={0}
-                max={MAX_CAPO}
-                value={form.capo}
-                onChange={(e) => change({ capo: Math.max(0, Math.min(MAX_CAPO, Number(e.target.value) || 0)) })}
-              />
+              Artist
+              <input className="input" value={form.artist} onChange={(e) => change({ artist: e.target.value })} />
             </label>
-          </div>
-          <div className="field-row">
-            <label className="field">
-              Tempo (BPM)
-              <input
-                className="input"
-                type="number"
-                inputMode="numeric"
-                min={MIN_BPM}
-                max={MAX_BPM}
-                step={1}
-                value={form.bpm}
-                placeholder="Not set"
-                aria-invalid={wrongTempo}
-                aria-describedby={wrongTempo ? "song-tempo-error" : undefined}
-                onChange={(e) => change({ bpm: e.target.value })}
-              />
-            </label>
-            <label className="field">
-              Beats per bar
-              <select className="input" value={form.beatsPerBar} onChange={(e) => change({ beatsPerBar: e.target.value })}>
-                <option value="">{"—"}</option>
-                {BEATS_PER_BAR.map((n) => (
-                  <option key={n} value={String(n)}>{n}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {wrongTempo && (
-            <FieldError id="song-tempo-error">{`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM}.`}</FieldError>
-          )}
+            <div className="field-row">
+              <label className="field">
+                Original key
+                <select
+                  className="input"
+                  value={form.originalKey}
+                  onChange={(e) => {
+                    const key = e.target.value;
+                    setForm((now) => now && withOriginalKey(now, key));
+                  }}
+                >
+                  <option value="">Choose...</option>
+                  {ALL_KEYS.map((k) => (
+                    <option key={k} value={k}>{k}</option>
+                  ))}
+                  {form.originalKey && !ALL_KEYS.includes(form.originalKey) && (
+                    <option value={form.originalKey}>{form.originalKey}</option>
+                  )}
+                </select>
+              </label>
+              <label className="field">
+                Capo
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  max={MAX_CAPO}
+                  value={form.capo}
+                  onChange={(e) => change({ capo: Math.max(0, Math.min(MAX_CAPO, Number(e.target.value) || 0)) })}
+                />
+              </label>
+            </div>
+            <div>
+              <div className="field-row">
+                <label className="field">
+                  Tempo (BPM)
+                  <input
+                    className="input"
+                    type="number"
+                    inputMode="numeric"
+                    min={MIN_BPM}
+                    max={MAX_BPM}
+                    step={1}
+                    value={form.bpm}
+                    placeholder="Not set"
+                    aria-invalid={wrongTempo}
+                    aria-describedby={wrongTempo ? "song-tempo-error" : undefined}
+                    onChange={(e) => change({ bpm: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  Beats per bar
+                  <select className="input" value={form.beatsPerBar} onChange={(e) => change({ beatsPerBar: e.target.value })}>
+                    <option value="">{"—"}</option>
+                    {BEATS_PER_BAR.map((n) => (
+                      <option key={n} value={String(n)}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {wrongTempo && (
+                <FieldError id="song-tempo-error">{`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM}.`}</FieldError>
+              )}
+            </div>
+          </section>
+
+          <section id="song-panel-links" role="tabpanel" aria-label="Links fields" className={panelClass("links", "panel-links")}>
+            <h2>Links</h2>
+            <div>
+              <label className="field">
+                Spotify link
+                <input
+                  className="input"
+                  type="url"
+                  value={form.spotify}
+                  placeholder="https://open.spotify.com/track/..."
+                  aria-invalid={wrongSpotify}
+                  aria-describedby={wrongSpotify ? "song-spotify-error" : undefined}
+                  onChange={(e) => change({ spotify: e.target.value })}
+                />
+              </label>
+              {wrongSpotify && (
+                <FieldError id="song-spotify-error">
+                  {isSpotifyShortLink(form.spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}
+                </FieldError>
+              )}
+            </div>
+            <ReferenceVideosEditor
+              videos={form.videos}
+              onVideosChange={(videos) => change({ videos })}
+              draft={form.videoLink}
+              onDraftChange={(videoLink) => change({ videoLink })}
+            />
+          </section>
+
           {editing && (
-            <p className="danger-zone">
+            <p className={panelClass("details", "danger-zone")}>
               <DeleteButton className="btn danger" label="Delete song" deleting={deleting} blocked={sending.busy} onAsk={askToDeleteSong} />
             </p>
           )}
-        </section>
+        </div>
 
-        <section id="song-panel-links" role="tabpanel" aria-label="Links fields" className={panelClass("links", "panel-links")}>
-          <label className="field">
-            Spotify link
-            <input
-              className="input"
-              type="url"
-              value={form.spotify}
-              placeholder="https://open.spotify.com/track/..."
-              aria-invalid={wrongSpotify}
-              aria-describedby={wrongSpotify ? "song-spotify-error" : undefined}
-              onChange={(e) => change({ spotify: e.target.value })}
-            />
-          </label>
-          {wrongSpotify && (
-            <FieldError id="song-spotify-error">
-              {isSpotifyShortLink(form.spotify) ? SPOTIFY_SHORT_LINK_HELP : SPOTIFY_LINK_HELP}
-            </FieldError>
-          )}
-          <ReferenceVideosEditor
-            videos={form.videos}
-            onVideosChange={(videos) => change({ videos })}
-            draft={form.videoLink}
-            onDraftChange={(videoLink) => change({ videoLink })}
-          />
-        </section>
-
-        <section id="song-panel-chords" role="tabpanel" aria-label="Chords fields" className={panelClass("chords", "panel-chords")}>
-          <div className="chords-tools">
+        <section
+          id="song-panel-chords"
+          role="tabpanel"
+          aria-label="Chords fields"
+          className={panelClass("chords", showsWrite ? "panel-chords writes" : "panel-chords")}
+        >
+          <div className="chords-work">
             {!editing && (
               <div className="seg" role="group" aria-label="How to add">
                 <button type="button" aria-pressed={mode === "link"} onClick={() => setMode("link")}>
                   Import from link
                 </button>
-                <button type="button" aria-pressed={mode === "paste"} onClick={() => setMode("paste")}>
+                <button ref={pasteButton} type="button" aria-pressed={mode === "paste"} onClick={() => setMode("paste")}>
                   Paste chords
                 </button>
               </div>
             )}
-            <div className="import-row">
-              <label className="field grow">
-                Link
-                <input
-                  className="input"
-                  type="url"
-                  value={form.link}
-                  aria-invalid={wrongLink}
-                  aria-describedby={wrongLink ? "song-link-error" : undefined}
-                  onChange={(e) => change({ link: e.target.value })}
-                  placeholder="https://tabs.ultimate-guitar.com/..."
-                />
-              </label>
-              {(mode === "link" || editing) && (
-                <button type="button" className="btn" onClick={doImport} disabled={!form.link.trim() || importing.busy}>
-                  {importing.busy ? "Importing..." : "Import"}
-                </button>
-              )}
-            </div>
-            {wrongLink && <FieldError id="song-link-error">Paste a web link, or leave this empty.</FieldError>}
             {showsWrite && (
               <div className="chords-switch">
                 <div className="seg" role="group" aria-label="Chords view">
@@ -423,56 +490,40 @@ function SongFormFor({ id }: {
                     Preview
                   </button>
                 </div>
-                <div className="tool-group" role="group" aria-label="Editor text size">
-                  <button
-                    type="button"
-                    aria-label="Smaller editor text"
-                    disabled={editorSize <= 10}
-                    onClick={() => setEditorSize((n) => Math.max(10, n - 2))}
-                  >
+                <h2>Chords</h2>
+                <div className="editor-size" role="group" aria-label="Editor text size">
+                  <StepButton label="Smaller editor text" atLimit={editorSize <= EDITOR_SIZE.min} onStep={() => resize(-EDITOR_SIZE.step)}>
                     {"A−"}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Bigger editor text"
-                    disabled={editorSize >= 26}
-                    onClick={() => setEditorSize((n) => Math.min(26, n + 2))}
-                  >
+                  </StepButton>
+                  <StepButton label="Bigger editor text" atLimit={editorSize >= EDITOR_SIZE.max} onStep={() => resize(EDITOR_SIZE.step)}>
                     A+
-                  </button>
+                  </StepButton>
                 </div>
               </div>
             )}
-          </div>
-          {showsWrite && (
-            <div className={chordsView === "write" ? "chords-write active" : "chords-write"}>
-              <label className="field">
-                Chords
-                <textarea
-                  className="input sheet-input"
-                  rows={12}
-                  wrap="off"
-                  style={{ fontSize: `${editorSize}px` }}
-                  value={form.chords}
-                  onChange={(e) => change({ chords: e.target.value })}
-                  placeholder={editing ? "Fix chords here. Leave empty to keep the current chords" : "Paste chords above the lyrics"}
-                />
-              </label>
-              <p className="muted chords-hint">Chords on their own line, above the words</p>
-            </div>
-          )}
-          <div className={previewShown ? "chords-preview active" : "chords-preview"}>
-            {content !== "" ? (
-              <section>
-                <h2>Preview</h2>
-                <div data-testid="preview">
-                  <ChordSheet content={content} full={false} />
-                </div>
-              </section>
-            ) : (
-              <p className="muted">The preview shows here once there are chords.</p>
+            {showsWrite && (
+              <div className={chordsView === "write" ? "chords-write active" : "chords-write"}>
+                <label className="field">
+                  <span>Chords</span>
+                  <textarea
+                    className="input sheet-input"
+                    // A wide screen has the heading instead of the words above the box.
+                    aria-label="Chords"
+                    rows={12}
+                    wrap="off"
+                    style={{ fontSize: `${editorSize}px` }}
+                    value={form.chords}
+                    onChange={(e) => change({ chords: e.target.value })}
+                    placeholder={editing ? "Fix chords here. Leave empty to keep the current chords" : "Paste chords above the lyrics"}
+                  />
+                </label>
+                <p className="muted chords-hint">Chords on their own line, above the words</p>
+              </div>
             )}
           </div>
+          {/* Beside each other with a key each, so a window that gets wider moves the link box and doesn't make a new one:
+              it keeps the focus. */}
+          {linkAfterPreview ? [preview, link] : [link, preview]}
         </section>
       </div>
       {question.sheet}

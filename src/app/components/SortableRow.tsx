@@ -24,7 +24,7 @@ export default function SortableRow({
     id,
     disabled,
   });
-  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 };
+  const style = { transform: CSS.Transform.toString(transform), transition };
   return (
     <li ref={setNodeRef} className={isDragging ? "dragging" : undefined} style={style}>
       <div className={`list-row editing ${className}`}>

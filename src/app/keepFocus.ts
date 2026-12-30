@@ -37,10 +37,10 @@ export function giveFocusBack(): void {
   }
 }
 
-/** Moves the focus to `next` if what had it went away: the focus is nowhere then. */
+/** Moves the focus to `next` if what had it went away: the focus is nowhere then. Not where that opens a touch screen's keyboard. */
 export function focusIfLost(next: HTMLElement | null): void {
   giveFocusBack();
-  if (document.activeElement === document.body) giveFocus(next);
+  if (document.activeElement === document.body && !(next && opensKeyboard(next))) giveFocus(next);
 }
 
 /**
