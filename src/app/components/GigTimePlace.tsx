@@ -11,24 +11,27 @@ export function GigTimePlaceFields({ value, onChange }: { value: TimePlace; onCh
   const [open, setOpen] = useState(false);
   return (
     <>
-      <TimePicker
-        label="Start time"
-        value={value.start}
-        onChange={(start) => onChange({ ...value, start })}
-        first={FIRST_START}
-        none="Remove time"
-        unset="Not set"
-        icon={<ClockIcon size={20} />}
-        open={open}
-        onOpen={setOpen}
-        buttonClass="input time-field"
-        row={(button) => (
-          <div className="field">
-            <span aria-hidden="true">Start time <span className="optional">(optional)</span></span>
-            {button}
-          </div>
-        )}
-      />
+      {/* The time and its wheel, together where the fields stand beside each other. */}
+      <div>
+        <TimePicker
+          label="Start time"
+          value={value.start}
+          onChange={(start) => onChange({ ...value, start })}
+          first={FIRST_START}
+          none="Remove time"
+          unset="Not set"
+          icon={<ClockIcon size={20} />}
+          open={open}
+          onOpen={setOpen}
+          buttonClass="input time-field"
+          row={(button) => (
+            <div className="field">
+              <span aria-hidden="true">Start time <span className="optional">(optional)</span></span>
+              {button}
+            </div>
+          )}
+        />
+      </div>
       <label className="field">
         <span>Location <span className="optional">(optional)</span></span>
         <input className="input" maxLength={LIMITS.location} autoComplete="off" value={value.location} onChange={(e) => onChange({ ...value, location: e.target.value })} />

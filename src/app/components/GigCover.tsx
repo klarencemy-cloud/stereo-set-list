@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { COULD_NOT_READ_PHOTO } from "../../shared/types";
 import { coverUrl, hqCoverUrl, shrinkPhoto } from "../cover";
 import { useOpenHq } from "../me";
@@ -26,6 +26,8 @@ export const photoButtons = (hasPhoto: boolean) => (hasPhoto ? ["Change photo", 
 interface ButtonsProps {
   /** Whether there is a photo to change or remove (otherwise it offers only Add photo). */
   hasPhoto: boolean;
+  /** Stands before the words of the first one. */
+  icon?: ReactNode;
   busy?: boolean;
   /** Called with the photo, already shrunk for upload. */
   onPicked: (photo: Blob) => void;
@@ -36,7 +38,7 @@ interface ButtonsProps {
 }
 
 /** Add photo (or Change photo) and Remove photo. Any picture the browser can open, at any size, is accepted. */
-export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onReading, onError }: ButtonsProps) {
+export function CoverButtons({ hasPhoto, icon, busy = false, onPicked, onRemove, onReading, onError }: ButtonsProps) {
   const [reading, setReading] = useState(false);
 
   async function picked(e: ChangeEvent<HTMLInputElement>) {
@@ -67,6 +69,7 @@ export function CoverButtons({ hasPhoto, busy = false, onPicked, onRemove, onRea
   return (
     <div className="cover-buttons">
       <label className={disabled ? "btn file-btn disabled" : "btn file-btn"}>
+        {icon}
         {pickWords}
         <input ref={photoButton} type="file" title="" accept="image/*" disabled={disabled} onChange={picked} />
       </label>

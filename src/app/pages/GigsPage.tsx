@@ -2,15 +2,16 @@ import { useRef, useState } from "react";
 import type { CSSProperties, FormEvent, RefObject } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { randomId } from "../device";
 import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
 import { touchScreen } from "../media";
-import { failureOf } from "../noSignal";
 import { useFocusAlong } from "../components/useFocusAlong";
 import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
+import { useSend } from "../components/useSend";
 import PlaylistImport from "../components/PlaylistImport";
 import { GigsSkeleton } from "../components/Skeleton";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
@@ -19,17 +20,22 @@ import { NO_TIME_PLACE } from "../timePlace";
 import { usePickedPhoto } from "../components/usePickedPhoto";
 import { gigSongIds, songCountText } from "../components/gigSongs";
 import { stageEntry } from "../components/songInGig";
-import { BoltIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, MonitorIcon, PlusIcon } from "../components/Icons";
+import { BoltIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, ImageIcon, MonitorIcon, PlusIcon } from "../components/Icons";
 import Ring from "../components/Ring";
 import { daysBetween } from "../../shared/calendar";
 import type { PlaylistTrack } from "../../shared/playlist";
 import { songsOver } from "../../shared/setlist";
-import type { Gig, GigInput, SetlistItem, SongSummary } from "../../shared/types";
+import type { Gig, NewGigInput, SetlistItem, SongSummary } from "../../shared/types";
 import Note from "../components/Note";
 import OfflineNote from "../components/OfflineNote";
+import Outcome from "../components/Outcome";
 
 /** What the ticked songs have to fit in: a new gig has nothing in its setlist yet. */
 const EMPTY_SETLIST: SetlistItem[] = [];
+
+/** What the New gig form says about its own boxes. */
+const NO_NAME_OR_DATE = "Enter a name and a date.";
+const PAST_DATE = "The date can't be in the past.";
 
 export default function GigsPage() {
   usePageTitle("Gigs");
@@ -40,8 +46,9 @@ export default function GigsPage() {
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState("");
+  const sending = useSend();
+  /** The gig that this opening of the form makes, with however many tries. */
+  const gigId = useRef("");
   // The optional playlist: null until "Import Playlist" is opened.
   const [allSongs, setAllSongs] = useState<SongSummary[] | null>(null);
   const [showPlaylist, setShowPlaylist] = useState(false);
@@ -49,7 +56,7 @@ export default function GigsPage() {
   // The gig cover photo: a photo added here wins over the loaded playlist's cover.
   const { photo, pick, remove, reading, setReading } = usePickedPhoto();
   const [playlistCover, setPlaylistCover] = useState("");
-  const [coverError, setCoverError] = useState("");
+  const picking = useSend();
   const [showPast, setShowPast] = useState(false);
   const noGigs = gigs !== null && gigs.length === 0;
   // Once it is known that there are none, New gig moves into the box that says so.
@@ -73,6 +80,12 @@ export default function GigsPage() {
   });
   const tooManyTicked = showPlaylist && songsOver(ticked.length, EMPTY_SETLIST) > 0;
   const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
+  const today = todayISO();
+  const noName = !name.trim();
+  // Also while there is none.
+  const past = date < today;
+  // Until it is put right.
+  const refused = [NO_NAME_OR_DATE, PAST_DATE].includes(sending.error);
 
   function openPlaylist() {
     setShowPlaylist(true);
@@ -84,37 +97,40 @@ export default function GigsPage() {
     }
   }
 
-  async function create(e: FormEvent) {
-    e.preventDefault();
-    if (saving || reading || tooManyTicked) return;
-    if (!name.trim() || !date) {
-      setFormError("Enter a name and a date.");
-      return;
-    }
-    if (date < todayISO()) {
-      setFormError("The date can't be in the past.");
-      return;
-    }
-    setFormError("");
-    setSaving(true);
-    try {
-      const tracks = showPlaylist ? ticked : [];
-      // Reuses songs that already exist, so trying again after a failed save makes no copies.
-      const songs = tracks.length > 0 ? await api.importSongs(tracks) : [];
-      const setlist = songs.map((s) => ({ type: "song" as const, songId: s.id }));
-      const input: GigInput = { name: name.trim(), date, ...timePlace, setlist };
-      // Uploaded on every try: the server throws away the photo of a save that failed.
-      if (photo) input.cover = await api.uploadCover(photo.blob);
-      if (showPlaylist && playlistCover) input.spotifyCover = playlistCover;
-      const gig = await api.createGig(input);
-      if (here.current) navigate(`/gigs/${gig.id}`);
-    } catch (err) {
-      setFormError(failureOf(err, "create a gig"));
-      setSaving(false);
-    }
+  function openForm() {
+    gigId.current = randomId();
+    setCreating(true);
   }
 
-  const today = todayISO();
+  function cancel() {
+    // What was typed stays, for when the form is opened again.
+    sending.refuse("");
+    setCreating(false);
+  }
+
+  function create(e: FormEvent) {
+    e.preventDefault();
+    if (sending.busy || reading || tooManyTicked) return;
+    if (noName || !date) return sending.refuse(NO_NAME_OR_DATE);
+    if (past) return sending.refuse(PAST_DATE);
+    void sending.send({
+      toDo: "create a gig",
+      work: async () => {
+        const tracks = showPlaylist ? ticked : [];
+        // Reuses songs that already exist, so trying again after a failed save makes no copies.
+        const songs = tracks.length > 0 ? await api.importSongs(tracks) : [];
+        const setlist = songs.map((s) => ({ type: "song" as const, songId: s.id }));
+        const input: NewGigInput = { id: gigId.current, name: name.trim(), date, ...timePlace, setlist };
+        // Uploaded on every try: the server throws away the photo of a save that failed.
+        if (photo) input.cover = await api.uploadCover(photo.blob);
+        if (showPlaylist && playlistCover) input.spotifyCover = playlistCover;
+        const gig = await api.createGig(input);
+        if (here.current) navigate(`/gigs/${gig.id}`);
+        return "leaving";
+      },
+    });
+  }
+
   const sections = splitGigs(gigs ?? [], today);
   const [next, ...later] = sections.upcoming;
   const loading = gigs === null && !error;
@@ -123,7 +139,7 @@ export default function GigsPage() {
       {...newGigPlace}
       type="button"
       className={next || loading ? "btn" : "btn primary"}
-      onClick={() => setCreating(true)}
+      onClick={openForm}
     >
       <PlusIcon size={18} />
       New gig
@@ -138,45 +154,49 @@ export default function GigsPage() {
       </div>
       <OfflineNote loaded={!error} />
       {creating && (
-        <form ref={form} className="new-gig" tabIndex={-1} aria-label="New gig" onSubmit={create} noValidate>
-          <div className="gig-head">
-            <GigCover src={shownCover} size={120} />
+        <form ref={form} className="card new-gig" tabIndex={-1} aria-labelledby="new-gig" onSubmit={create} noValidate>
+          <div className="new-gig-photo">
+            <h2 id="new-gig">New gig</h2>
+            <GigCover src={shownCover} size={84} />
             <CoverButtons
               hasPhoto={!!photo}
-              busy={saving || reading}
+              icon={<ImageIcon size={18} />}
+              busy={sending.busy || reading}
               onPicked={pick}
               onRemove={remove}
               onReading={setReading}
-              onError={setCoverError}
+              onError={picking.refuse}
             />
+            <Outcome sending={picking} />
           </div>
-          <Note kind="bad">{coverError}</Note>
-          <label className="field">
-            Name
-            <input ref={nameBox} className="input" value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="field">
-            Date
-            <input className="input" type="date" min={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-          <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />
-          {showPlaylist ? (
-            <PlaylistImport
-              songs={allSongs ?? []}
-              setlist={EMPTY_SETLIST}
-              hasPhoto={!!photo}
-              onTicked={setTicked}
-              onCover={setPlaylistCover}
-              disabled={saving}
-              linkBox={linkBox}
-            />
-          ) : (
-            <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
-          )}
-          <Note kind="bad">{formError}</Note>
-          <div className="row">
-            <button type="button" className="btn" disabled={saving} onClick={() => setCreating(false)}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={saving || reading || tooManyTicked}>Create gig</button>
+          <div className="new-gig-fields">
+            <label className="field">
+              Name
+              <input ref={nameBox} className="input" aria-invalid={(refused && noName) || undefined} value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="field">
+              Date
+              <input className="input" type="date" min={today} aria-invalid={(refused && past) || undefined} value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+            <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />
+            {showPlaylist ? (
+              <PlaylistImport
+                songs={allSongs ?? []}
+                setlist={EMPTY_SETLIST}
+                hasPhoto={!!photo}
+                onTicked={setTicked}
+                onCover={setPlaylistCover}
+                disabled={sending.busy}
+                linkBox={linkBox}
+              />
+            ) : (
+              <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
+            )}
+            <Outcome sending={sending} />
+            <div className="row">
+              <button type="button" className="btn" disabled={sending.busy} onClick={cancel}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={sending.busy || reading || tooManyTicked}>Create gig</button>
+            </div>
           </div>
         </form>
       )}
