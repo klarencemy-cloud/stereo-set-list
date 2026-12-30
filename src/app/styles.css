@@ -306,7 +306,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
    there is no photo to show. The form's own box steps aside, so that what is in it can stand in either column. The card
    is a box in the page, which keeps the room under it for what floats there. It starts as far down as an HQ's page, as
    Account and Tools do. */
-main.hq-page, main.hq-new-page, main.account-page, main.tools-page { padding-top: 16px; }
+main.hq-page, main.hq-new-page, main.account-page, main.tools-page, main.songs-page { padding-top: 16px; }
 main.hq-new-page { max-width: 560px; }
 .hq-new { --size-title: 30px; --apart: 14px; display: grid; align-content: start; overflow-wrap: anywhere; }
 .hq-new > form { display: contents; }
@@ -433,7 +433,7 @@ form > .row, .playlist-import > .row, .playlist-panel > .row { margin-top: 12px;
   border-radius: var(--radius-ctl);
 }
 
-.input::placeholder { color: var(--muted); opacity: 1; }
+:is(.input, .search-box input)::placeholder { color: var(--muted); opacity: 1; }
 .input[aria-invalid="true"] { border: 2px solid var(--error); }
 input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent-ink); }
 
@@ -580,7 +580,7 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .hq-head p { margin: 2px 0 0; }
 .hq-photo-buttons small { display: block; margin-top: 4px; font-size: var(--size-small); }
 .hq-columns h2 { margin: 24px 0 10px; }
-:is(.hq-columns, .account-blocks) .list { margin: 0; }
+:is(.hq-columns, .account-blocks, .songs-page) .list { margin: 0; }
 .member, .account-email { cursor: default; }
 .member .btn { flex: none; min-width: 88px; }
 :is(.member, label.choice) .choice-icon { font-weight: 600; }
@@ -602,8 +602,8 @@ button.list-row:not(:disabled) { cursor: pointer; }
 .invite-other .text-button { padding: 0 4px; color: inherit; text-decoration: underline var(--blue-line); text-underline-offset: 4px; }
 @media (hover: hover) { .invite-other .text-button:not(:disabled):hover { text-decoration-color: currentColor; } }
 @media (min-width: 900px) {
-  :is(main.hq-page, main.account-page, main.tools-page) { padding: 24px 28px 56px; }
-  main.hq-page, main.tools-page { max-width: 1240px; }
+  :is(main.hq-page, main.account-page, main.tools-page, main.songs-page) { padding: 24px 28px 56px; }
+  main.hq-page, main.tools-page, main.songs-page { max-width: 1240px; }
   .hq-columns { display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 36px; }
   .hq-columns > * { min-width: 0; }
   .hq-columns > :last-child > :first-child h2 { margin-top: 0; }
@@ -1286,7 +1286,7 @@ body.stage { padding-bottom: 0; }
 
 .badge { display: inline-block; padding: 1px 8px; border: 1px solid transparent; border-radius: var(--radius-ctl); background: var(--raised); color: var(--text); font-size: var(--size-note); font-weight: 500; white-space: nowrap; }
 /* Something that is missing. */
-.badge.missing { border-color: var(--outline); background: none; }
+.badge.missing { border-color: var(--outline); background: none; color: var(--muted); }
 
 /* Tools: each is a card whose blue part shows, in a ring, the note that is heard or the beat. */
 .tool { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 12px; }
@@ -1743,14 +1743,22 @@ body.stage { padding-bottom: 0; }
   .chords-preview .sheet { max-height: var(--preview-h); overflow: auto; font-size: 11px; }
 }
 
+/* A page's title and what adds to it, which share a line while there is room. As high without the button as with it. */
+.page-head { flex-wrap: wrap; gap: 8px 12px; min-height: 44px; margin-bottom: 14px; }
+.page-head h1 { margin: 0; }
+
+/* A dashed box that says there is nothing to show. */
+.empty { display: grid; justify-items: center; gap: 12px; margin: 0; padding: 36px 20px; border: 2px dashed var(--border); border-radius: var(--radius-card); text-align: center; }
+.empty p { margin: 0; }
+
 /* Songs page */
+.song-find { display: grid; gap: 12px; margin-bottom: 16px; }
 .search-box {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-height: 48px;
-  margin-top: 12px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: var(--radius-sheet);
   background: var(--surface);
   border: 1px solid var(--outline);
@@ -1758,10 +1766,29 @@ body.stage { padding-bottom: 0; }
 }
 .search-box:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 .search-box input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: none; background: none; color: var(--text); font: inherit; }
-.chip-row { display: flex; gap: 8px; margin: 12px 0 4px; overflow-x: auto; scrollbar-width: none; }
-.chip-row .chip { flex: none; }
-.song-row strong { display: block; }
-.song-row .badge { margin: 4px 6px 0 0; }
+/* The filters fill the line, and take another when their words don't fit it. */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-row .chip { flex: 1 1 auto; min-width: max-content; padding: 0 8px; }
+/* The first says "All", which is narrower than a finger needs. */
+.chip-row .chip:first-child { min-width: 48px; }
+.song-text { overflow-wrap: anywhere; }
+.song-row strong { display: block; font-size: var(--size-large); font-weight: 500; line-height: 1.3; }
+.song-under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; color: var(--muted); font-size: var(--size-small); line-height: 1.35; }
+.song-who { display: contents; }
+/* A title with nothing under it stays in the middle of its row. */
+.song-under:has(> .song-who:empty:only-child) { margin: 0; }
+@media (min-width: 900px) {
+  .song-find { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
+  .chip-row .chip { flex: none; padding: 0 18px; }
+  /* A row is one line of columns, which line up from row to row whatever a song has. */
+  .song-row { gap: 20px; min-height: 54px; padding-inline: 20px 16px; }
+  .song-text { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 20px; }
+  .song-under { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 12px; margin: 0; font-size: var(--size-text); }
+  .song-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+  .song-under > .badge { justify-self: start; }
+  /* As wide whatever the key, the loading shape's too. */
+  .song-row .key-chip { min-width: 58px; }
+}
 
 /* Original Songs */
 .upload-card { padding: 4px 16px 16px; margin: 8px 0 16px; border-style: dashed; }

@@ -67,7 +67,8 @@ describe("SongsPage original songs", () => {
   it("does not render an empty artist line", async () => {
     renderPage();
     const row = (await screen.findByText("My Demo")).closest("a")!;
-    expect(row.querySelectorAll(".muted")).toHaveLength(0);
+    // Only its badge: nothing stands where an artist would.
+    expect(row.querySelector(".song-who")!.children).toHaveLength(1);
   });
 });
 
@@ -151,5 +152,23 @@ describe("SongsPage filter chips", () => {
     fireEvent.change(screen.getByLabelText("Search songs"), { target: { value: "demo" } });
     expect(screen.getByText("No matches.")).toBeInTheDocument();
     expect(mocked.listSongs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SongsPage with nothing to show", () => {
+  it("has one Add song, in the box that says there are no songs yet", async () => {
+    mocked.listSongs.mockResolvedValue([]);
+    renderPage();
+    const box = (await screen.findByText("No songs yet. Add the first one.")).parentElement!;
+    expect(screen.getAllByRole("link", { name: "Add song" })).toEqual([within(box).getByRole("link")]);
+  });
+
+  it("keeps Add song at the top when the search finds nothing", async () => {
+    renderPage();
+    await screen.findByText("Wonderwall");
+    fireEvent.change(screen.getByLabelText("Search songs"), { target: { value: "zzz" } });
+    const none = screen.getByText("No matches.");
+    expect(screen.getByRole("link", { name: "Add song" }).closest(".page-head")).not.toBeNull();
+    expect(none).toHaveClass("empty");
   });
 });

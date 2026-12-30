@@ -6,6 +6,7 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
+- **Songs has its new look.** When the four filters don't fit on one line they go onto a second, instead of scrolling sideways. On a computer the page is wider, and each song's title, artist, **No chords yet** and key stand in columns. With no songs yet, **Add song** is in the box that says so.
 - **Stage's controls stand in one blue block at the bottom.** On a phone it has the slide number, Notes, **Stage tools** and Exit. Tap Stage tools for Lyrics/Both/Chords, columns, text size, Colours and Save. On a wide screen they are all in one bar. The slides themselves are the same as before, except while Notes is on: they get the room the block leaves.
 - **The controls no longer hide while you're using them.** They still go after 3 seconds, but not while Stage tools, a panel or Notes is open, while the mouse is on a button, or while you're on one you reached with the Tab key. A tap on the slide number no longer turns the slide: it belongs to the controls now.
 - **In Colours, a tick shows the colour you picked.**

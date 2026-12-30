@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { blockCopying, button, createHqWithoutItsPhoto, failToStartTuner, hearTone, holdAnswers, logIn, loseSignal, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, refuseMicrophone, row, settled, startTuner } from "./chrome";
+import { answers, blockCopying, button, createHqWithoutItsPhoto, failToStartTuner, hearTone, holdAnswers, logIn, loseSignal, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, refuseMicrophone, row, settled, startTuner } from "./chrome";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
@@ -81,6 +81,11 @@ async function saveNameWithoutSignal() {
   await page.waitForSelector('.account-name [role="alert"]');
 }
 
+async function searchForNothing() {
+  await page.locator(".search-box input").fill("zzz");
+  await page.waitForSelector(".songs-page .empty");
+}
+
 async function askForPasswordLink() {
   await pressRow("Change password");
   await page.waitForSelector('[role="status"] .note');
@@ -104,14 +109,6 @@ const LATER = ".cal-weeks, .song-bar";
 const OTHER_HQ = { ...PERSON.hqs[0], id: "h2", name: "Another Made Up Band With A Very Long Name HQ" };
 const TAKEN_OUT = { ...PERSON, hqs: [OTHER_HQ] };
 const DELETED = { ...PERSON, hqs: [...deletedPerson(true).hqs, OTHER_HQ] };
-
-/** From now on, a request to an address that ends in `address` gets `body` instead, or without one finds no signal. */
-const answers = (address: string, body?: string) =>
-  page.evaluateOnNewDocument((address, body) => {
-    const real = window.fetch;
-    window.fetch = (path, init) =>
-      !String(path).endsWith(address) ? real(path, init) : body === null ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(body));
-  }, address, body ?? null);
 
 /** Logged in on this phone with this about their HQ. */
 const inHqAs = (hq: Partial<HqSummary>) => {
@@ -162,6 +159,9 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "an event being edited", path: () => `/calendar/events/${app.eventId}`, shows: "Save event" },
   { what: "Categories", path: () => "/calendar/categories", shows: "Add a category" },
   { what: "Songs", path: () => "/songs", shows: "No chords" },
+  { what: "Songs, with none yet", path: () => "/songs", before: () => answers(page, "/songs", "[]"), opens: async () => void (await page.waitForSelector(".songs-page .empty")), shows: "Add song", role: "link" },
+  { what: "Songs, where the search finds nothing", path: () => "/songs", opens: searchForNothing, shows: "No chords" },
+  { what: "Songs, without signal", path: () => "/songs", before: () => answers(page, "/songs"), opens: async () => void (await page.waitForSelector('.songs-page [role="alert"]')), shows: "Add song", role: "link" },
   { what: "a new song's details", path: () => "/songs/new", shows: "Save" },
   { what: "a song's details", path: () => `${song()}/edit`, shows: "Delete song" },
   { what: "a song's chords in the form", path: () => `${song()}/edit`, opens: () => pressTab("Chords"), shows: "Import" },
@@ -213,7 +213,7 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "the HQ page, for an admin, with a photo", ...ADMIN, shows: "Remove photo" },
   { what: "the HQ page without an invite", path: () => "/hq", hq: { invite: null }, shows: "Create an invite" },
   { what: "the HQ page, where copying is blocked", path: () => "/hq", before: () => blockCopying(page), opens: copyBlocked, shows: "Copy code" },
-  { what: "the HQ page that couldn't load", path: () => "/hq", before: () => answers(`/hq/${HQ_ID}`), shows: "Try again" },
+  { what: "the HQ page that couldn't load", path: () => "/hq", before: () => answers(page, `/hq/${HQ_ID}`), shows: "Try again" },
   { what: "making a new invite", ...OWNER, opens: () => press("New invite"), shows: "Make a new invite" },
   { what: "managing a member", ...OWNER, opens: () => press("Manage Jo"), shows: "Remove from HQ" },
   { what: "removing a member", ...OWNER, opens: () => press("Manage Jo").then(() => press("Remove from HQ")), shows: "Remove Jo" },
@@ -231,11 +231,11 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "an HQ they are no longer in", path: () => "/", me: TAKEN_OUT, before: () => logIn(page, TAKEN_OUT), shows: "Go to another HQ" },
   { what: "an HQ they are no longer in, with no other", path: () => "/", me: { ...PERSON, hqs: [] }, before: () => logIn(page, { ...PERSON, hqs: [] }), shows: "Join with a code", role: "link" },
   { what: "a deleted HQ", path: () => "/", me: DELETED, before: () => logIn(page, DELETED), shows: "Bring it back" },
-  { what: "a deleted HQ that couldn't be brought back", path: () => "/", me: DELETED, before: () => logIn(page, DELETED).then(() => answers("/restore")), opens: failToBringBack, shows: "Bring it back" },
+  { what: "a deleted HQ that couldn't be brought back", path: () => "/", me: DELETED, before: () => logIn(page, DELETED).then(() => answers(page, "/restore")), opens: failToBringBack, shows: "Bring it back" },
   { what: "a deleted HQ that only others can bring back, with no other", path: () => "/", me: deletedPerson(false), before: () => logIn(page, deletedPerson(false)), shows: "Join with a code", role: "link" },
   { what: "an address with no page", path: () => "/nowhere", shows: "All gigs", role: "link" },
-  { what: "Can't reach the site", path: () => "/", me: null, before: () => answers("/api/me"), shows: "Try again" },
-  { what: "a page that went wrong", path: () => "/songs", before: () => answers("/songs", "[null]"), shows: "Reload" },
+  { what: "Can't reach the site", path: () => "/", me: null, before: () => answers(page, "/api/me"), shows: "Try again" },
+  { what: "a page that went wrong", path: () => "/songs", before: () => answers(page, "/songs", "[null]"), shows: "Reload" },
   { what: "Privacy", path: () => "/privacy", me: null, shows: "Log in", role: "link" },
 ])("every button holds its icon and words on a phone, on $what", async ({ path, before, opens, me = PERSON, hq = {}, shows, role = "button" as const }) => {
   app.answerMe(me);

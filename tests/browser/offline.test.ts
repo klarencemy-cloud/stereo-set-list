@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { logIn } from "./chrome";
+import { logIn, setScreen } from "./chrome";
 import { app, look, open, page, type Path, press, usePhone } from "./coveredPhone";
 import { addressesLeftOut, pagesLeftOut } from "./pagesWith";
 import { PERSON, personWithHq } from "./server";
@@ -50,7 +50,7 @@ describe.each([
   { screen: "a phone", width: 360, height: 740 },
   { screen: "a computer", width: 1280, height: 800 },
 ])("on $screen without internet", ({ width, height }) => {
-  beforeEach(() => page.setViewport({ width, height, isMobile: width < 900, hasTouch: width < 900 }));
+  beforeEach(() => setScreen(page, width, height));
 
   it.each(PAGES)("$what says that changes need it, until it is back", async ({ path, shows, form = false, me }) => {
     if (me) {

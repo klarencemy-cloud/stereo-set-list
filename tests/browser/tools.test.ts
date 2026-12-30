@@ -1,21 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { button, failToStartTuner, hearTone, refuseMicrophone, setMotion, startTuner } from "./chrome";
+import { button, failToStartTuner, hearTone, refuseMicrophone, setMotion, setScreen, startTuner, wordLines } from "./chrome";
 import { badButtons, look, open, page, press, usePhone } from "./coveredPhone";
 
 usePhone();
 
 /** F#3, 17 cents too high: a name with a sharp, and the longest advice. */
 const SHARP_NOTE = 185 * 2 ** (17 / 1200);
-const setSize = (width: number, height: number) => page.setViewport({ width, height, isMobile: width < 900, hasTouch: width < 900 });
 /** Lines of words that go past the side of the screen. The page can't be moved sideways, so their end is never seen. */
-const pastTheSide = () =>
-  page.$$eval("main *", (all) =>
-    all.flatMap((one) => [...one.childNodes]).flatMap((words) => {
-      if (words.nodeType !== Node.TEXT_NODE || !words.parentElement!.checkVisibility()) return [];
-      const range = document.createRange();
-      range.selectNodeContents(words);
-      return [...range.getClientRects()].some(({ left, right, width }) => width > 1 && (left < 0 || right > innerWidth)) ? [words.textContent!] : [];
-    }));
+const pastTheSide = async () => {
+  const width = page.viewport()!.width;
+  return (await wordLines(page, "main")).flat().filter(({ left, right }) => left < 0 || right > width).map(({ words }) => words);
+};
 const openMetronome = () => press(button("Metronome", "tab"));
 
 describe.each([
@@ -27,10 +22,11 @@ describe.each([
   { width: 1280, height: 440, side: true },
 ])("Tools at $width x $height", ({ width, height, side }) => {
   it("shows a note, how far off it is and which way to turn, with nothing over anything", async () => {
-    await setSize(width, height);
+    await setScreen(page, width, height);
     await hearTone(page, SHARP_NOTE);
     await open("/tools");
     await startTuner(page);
+    await page.waitForFunction(() => document.querySelector(".tuner-cents")!.textContent === "+17 cents");
     const { checked, problems } = await look();
     expect(problems).toEqual([]);
     expect(checked).toEqual(expect.arrayContaining(["Listening", "F# 3", "+17 cents", "Tune down", "♭ −50", "+50 ♯", "Stop tuner"]));
@@ -38,7 +34,7 @@ describe.each([
   });
 
   it(`shows ${side ? "both tools beside each other" : "one tool at a time, and the other keeps going"}`, async () => {
-    await setSize(width, height);
+    await setScreen(page, width, height);
     await hearTone(page, SHARP_NOTE);
     await open("/tools");
     await startTuner(page);
@@ -73,7 +69,7 @@ it.each([
   { what: "the site isn't open over https", before: withoutHttps, says: "This browser can't use the microphone here." },
   { what: "the browser has no way to analyse sound", before: withoutAudio, says: "This browser can't analyse sound." },
 ])("says on a small phone why the tuner can't use the microphone: $what", async ({ before, says }) => {
-  await setSize(360, 640);
+  await setScreen(page, 360, 640);
   await before();
   await open("/tools");
   await failToStartTuner(page);
@@ -85,7 +81,7 @@ it.each([
 });
 
 it("turns the needle without laying the page out again", async () => {
-  await setSize(360, 640);
+  await setScreen(page, 360, 640);
   await hearTone(page, SHARP_NOTE);
   await open("/tools");
   await startTuner(page);
@@ -115,7 +111,7 @@ it.each([
   { motion: "no-preference", moves: true },
 ] as const)("the beat and Listening show, and move only on a phone that allows it: $motion", async ({ motion, moves }) => {
   await setMotion(page, motion);
-  await setSize(1280, 800);
+  await setScreen(page, 1280, 800);
   await hearTone(page, SHARP_NOTE);
   await open("/tools");
   await startTuner(page);

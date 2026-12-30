@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../../src/shared/calendar";
 import type { HqDetails, Role } from "../../src/shared/hq";
 import type { Gig, Song, SongSummary } from "../../src/shared/types";
-import { holdAnswers, logIn, openRehearsal, setMotion, settled } from "./chrome";
+import { holdAnswers, logIn, openRehearsal, setMotion, setScreen, settled } from "./chrome";
 import { app, open, page, type Path, press, usePhone } from "./coveredPhone";
 import { pagesLeftOut } from "./pagesWith";
 import { INVITE_CODE, INVITED_HQ, UNBROKEN_NAME, personWithHq } from "./server";
@@ -172,11 +172,12 @@ const PAGES: Case[] = [
   },
   { what: "a gig without songs, opened from Gigs,", path: aGig, from: FROM_GIGS, answers: ofTheGig(empty), parts: GIG_PARTS.filter((part) => part !== ".gig-primary"), only: ACTIONS },
   { what: "Songs", path: "/songs", answers: { songs: (all) => all.filter(({ trackId }) => !trackId) }, parts: ["h1", ".search-box", ".chip-row", ".song-row"], known: [howMany(".song-row", "songs")] },
+  { what: "Songs, with none yet,", path: "/songs", answers: { songs: () => [] }, parts: ["h1", ".page-head", ".search-box", ".chip-row"] },
   {
     what: "Songs, with originals,",
     path: "/songs",
     parts: ["h1", ".search-box", ".chip-row", ".song-row"],
-    known: [howMany(".song-row", "songs"), { jump: /^\.song-row \d+: (top|height)/, why: "which songs are originals, with a badge under the title, isn't known" }],
+    known: [howMany(".song-row", "songs"), { jump: /^\.song-row \d+: (top|height)/, why: "which songs are originals, with a badge under the title, isn't known", on: "a phone" }],
   },
   {
     what: "Gigs, with a next one without songs,",
@@ -297,7 +298,7 @@ describe.each([
   { screen: "a phone", width: 390, height: 844 },
   { screen: "a computer", width: 1280, height: 800 },
 ] as const)("on $screen", ({ screen, width, height }) => {
-  beforeEach(() => page.setViewport({ width, height, isMobile: width < 900, hasTouch: width < 900 }));
+  beforeEach(() => setScreen(page, width, height));
 
   it.each(PAGES)("nothing jumps when $what arrives", async ({ path, from, settings = () => ({}), role = "member", hq = {}, answers = {}, parts: all, only = {}, known = [] }) => {
     const me = personWithHq({ role, cover: hq.cover ?? "" });
