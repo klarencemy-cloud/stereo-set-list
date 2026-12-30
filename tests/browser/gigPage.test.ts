@@ -210,3 +210,30 @@ describe.each([
     expect(await inSight(".save-bar .note-text")).toEqual([true]);
   });
 });
+
+it.each([
+  { choice: "Lyrics + chords", chords: ["G", "Am", "D7"] },
+  { choice: "Lyrics only", chords: [] },
+])("$choice puts only the gig's lyrics on paper, with chords or without as asked", async ({ choice, chords }) => {
+  await setScreen(page, 390, 844);
+  await open(gig);
+  await fromMenu("Print lyrics");
+  await press(button(choice));
+  await page.waitForSelector(".print-editor");
+  await page.emulateMediaType("print");
+  const paper = await page.evaluate(() => {
+    const written: Element[] = [];
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) if (/\S/.test(text.textContent!) && text.parentElement!.checkVisibility()) written.push(text.parentElement!);
+    const words = (part: string) => written.filter((el) => el.matches(`.pe-song ${part}`)).map((el) => el.textContent!.trim());
+    return {
+      titles: words(".print-song-title"),
+      chords: [...new Set(words(".chord"))],
+      // The end of each song's last line.
+      lastLines: words("*").filter((words) => /(^| )24$/.test(words)).length,
+      besides: written.filter((el) => !el.closest(".pe-song")).map((el) => el.textContent),
+    };
+  });
+  await page.emulateMediaType("screen");
+  expect(paper).toEqual({ titles: [1, 2, 3].map((n) => `Made Up Song With A Long Title ${n}`), chords, lastLines: 3, besides: [] });
+});
