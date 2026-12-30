@@ -73,7 +73,8 @@ it.each([
   await setScreen(page, width, height);
   await page.evaluate(() => scrollTo(0, 0));
   await opener.evaluate((el) => {
-    (el as HTMLElement).focus();
+    // Focusing it may not scroll: that alone would bring what takes its place into sight.
+    (el as HTMLElement).focus({ preventScroll: true });
     (el as HTMLElement).click();
   });
   await page.waitForSelector(LINK_BOX);
