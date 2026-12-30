@@ -458,10 +458,10 @@ export function SongFormSkeleton() {
           <div className="form-panel panel-links">
             <h2><Words w={50} /></h2>
             <Field />
-            <div className="field reference-videos-editor">
-              <Words w={118} />
+            <fieldset className="field reference-videos-editor">
+              <legend><Words w={118} /></legend>
               <Field />
-            </div>
+            </fieldset>
           </div>
           <p className="form-panel danger-zone active">
             <Bone className="btn" like="Delete song" />
