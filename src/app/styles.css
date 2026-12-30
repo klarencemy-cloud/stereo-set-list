@@ -1002,7 +1002,7 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 .playlist-import :is(.field, .note, .list) { margin: 0; }
 .playlist-import > .btn { justify-self: start; }
 /* As wide while it says "Loading...". */
-.playlist-import .import-row .btn { min-width: 104px; border-radius: var(--radius-ctl); }
+.playlist-import .import-row .btn { min-width: 7em; border-radius: var(--radius-ctl); }
 .playlist-head { display: flex; align-items: center; gap: 12px; }
 .playlist-head .gig-cover { flex: none; border-radius: var(--radius-ctl); }
 .playlist-head h3 { margin: 0; font-size: var(--size-heading); line-height: 1.25; overflow-wrap: anywhere; }

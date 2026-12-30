@@ -1,6 +1,7 @@
 import puppeteer, { type Browser, type ElementHandle, type Page } from "puppeteer-core";
 import { inject } from "vitest";
 import type { Me } from "../../src/shared/hq";
+import type { PlaylistResult } from "../../src/shared/playlist";
 import { HQ_ID, PERSON } from "./server";
 
 declare module "vitest" {
@@ -108,6 +109,19 @@ export const answers = (page: Page, address: string, body: string | null = null)
     window.fetch = (path, init) =>
       !String(path).endsWith(address) ? real(path, init) : body === null ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(body));
   }, address, body);
+
+/** On every page opened from now on, a Spotify link gets a playlist of `count` songs, or with more of `over`. */
+export const answerPlaylist = (page: Page, count: number, over: Partial<PlaylistResult> = {}) => {
+  const tracks = Array.from({ length: count }, (_, i) => ({ title: `Made Up Song ${i + 1}`, artist: "Somebody" }));
+  return answers(page, "/playlist", JSON.stringify({ name: "Made Up Playlist", tracks, truncated: false, ...over }));
+};
+
+/** In the form for a new gig: the songs from a playlist, with a link typed. */
+export async function typeNewGigPlaylist(page: Page) {
+  await page.locator(button("New gig")).click();
+  await page.locator(button("Import Playlist")).click();
+  await page.locator(".playlist-import .input").fill("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M");
+}
 
 /** On every page opened from now on, a change that is sent stays on its way. */
 export const neverSends = (page: Page) =>
