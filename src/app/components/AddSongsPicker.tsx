@@ -49,7 +49,7 @@ export default function AddSongsPicker({ songs, setlist, busy, onAdd }: Props) {
       <ul className="list add-songs-list">
         {shown.map((s) => (
           <li key={s.id}>
-            <label className="list-row add-songs-row">
+            <label className="list-row tick-row">
               <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
               <span className="grow">{s.title}</span>
               <KeyChip song={s} />

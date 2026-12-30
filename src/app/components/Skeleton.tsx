@@ -33,7 +33,8 @@ function Shapes({ className = "", ...rest }: HTMLAttributes<HTMLDivElement>) {
 /**
  * Shapes laid out like the page that is loading, with "Loading..." for screen readers. The page takes it away as soon as
  * its content (or an error) is there. The shapes use the page's own elements and classes, with a Bone or Words where the
- * content goes, so nothing jumps when it comes: tests/browser/loading.test.ts compares the two.
+ * content goes, so nothing jumps when it comes: tests/browser/loading.test.ts compares the two, and
+ * playlist.test.ts there those of a playlist.
  */
 export function Skeleton({ className, children }: { className?: string; children: ReactNode }) {
   const waited = useWaitedLong();
@@ -261,6 +262,27 @@ export function SongsSkeleton() {
           <Chevron />
         </Row>
       ))}
+    </Skeleton>
+  );
+}
+
+/** A playlist's name, and its songs, each with its box to tick. Whether a picture comes with it isn't known yet. */
+export function PlaylistSkeleton() {
+  return (
+    <Skeleton>
+      <div className="playlist-head">
+        <div className="grow">
+          <h3><Words w="45%" /></h3>
+        </div>
+      </div>
+      <div className="list">
+        {TITLES.slice(0, 6).map((w) => (
+          <Row key={w} className="playlist-row">
+            <Bone w={24} h={24} />
+            <TwoLines w={w} />
+          </Row>
+        ))}
+      </div>
     </Skeleton>
   );
 }

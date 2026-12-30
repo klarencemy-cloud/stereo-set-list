@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { CSSProperties, FormEvent } from "react";
+import type { CSSProperties, FormEvent, RefObject } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
@@ -56,8 +56,16 @@ export default function GigsPage() {
   const newGigPlace = useFocusAlong<HTMLButtonElement>(noGigs);
   const form = useRef<HTMLFormElement>(null);
   const nameBox = useRef<HTMLInputElement>(null);
-  // New gig makes way for the form: the focus goes to its first box, or to the form where that would open the keyboard.
-  useFocusOnceGone(!creating, () => (touchScreen() ? form : nameBox).current);
+  const linkBox = useRef<HTMLInputElement>(null);
+  /** Where the focus goes for one of the form's boxes: to the form itself where the box would open the keyboard. */
+  const boxOrForm = (box: RefObject<HTMLElement>) => (touchScreen() ? form : box).current;
+  // New gig makes way for the form.
+  useFocusOnceGone(!creating, () => boxOrForm(nameBox));
+  // Import Playlist makes way for the box for the link, which is lower down and can be out of sight.
+  useFocusOnceGone(!showPlaylist, () => {
+    linkBox.current?.scrollIntoView?.({ block: "nearest" });
+    return boxOrForm(linkBox);
+  });
   // Cancel, at the form's end, takes the form away: back to New gig, which can be out of sight by then.
   useFocusOnceGone(creating, () => {
     newGigPlace.ref.current?.scrollIntoView?.({ block: "nearest" });
@@ -97,7 +105,6 @@ export default function GigsPage() {
       const input: GigInput = { name: name.trim(), date, ...timePlace, setlist };
       // Uploaded on every try: the server throws away the photo of a save that failed.
       if (photo) input.cover = await api.uploadCover(photo.blob);
-      // The server uses it only when no photo was added.
       if (showPlaylist && playlistCover) input.spotifyCover = playlistCover;
       const gig = await api.createGig(input);
       if (here.current) navigate(`/gigs/${gig.id}`);
@@ -154,7 +161,15 @@ export default function GigsPage() {
           </label>
           <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />
           {showPlaylist ? (
-            <PlaylistImport songs={allSongs ?? []} setlist={EMPTY_SETLIST} onTicked={setTicked} onCover={setPlaylistCover} disabled={saving} />
+            <PlaylistImport
+              songs={allSongs ?? []}
+              setlist={EMPTY_SETLIST}
+              hasPhoto={!!photo}
+              onTicked={setTicked}
+              onCover={setPlaylistCover}
+              disabled={saving}
+              linkBox={linkBox}
+            />
           ) : (
             <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
           )}

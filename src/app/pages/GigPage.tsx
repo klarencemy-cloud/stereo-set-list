@@ -231,7 +231,7 @@ export default function GigPage() {
       const fresh = added.filter((s) => !present.includes(s.id));
       const next: SetlistItem[] = [...setlist, ...fresh.map((s) => ({ type: "song" as const, songId: s.id }))];
       setError("");
-      // The server uses the playlist's cover only for a gig that has none; it never replaces one.
+      // The server uses it only if the gig still has no photo by then.
       const offer = playlistCover ? { spotifyCover: playlistCover } : {};
       if (await shown.save({ setlist: next, ...offer }, "Could not save the setlist.")) {
         setImporting(false);
@@ -439,6 +439,7 @@ export default function GigPage() {
           <PlaylistImport
             songs={songs}
             setlist={setlist}
+            hasPhoto={!!gig.cover}
             onTicked={setTicked}
             onCover={setPlaylistCover}
             disabled={importBusy || shown.saving}

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { button, createHqWithoutItsPhoto, holdAnswers, logIn, openStageTools, pickRecording, row, settled, takeTime } from "./chrome";
+import { button, createHqWithoutItsPhoto, holdAnswers, logIn, openStageTools, pickRecording, row, settled, takeTime, typeNewGigPlaylist } from "./chrome";
 import { app, open, openList, type Path, page, press } from "./coveredPhone";
 import { buttonsIn, pressNth } from "./pressed";
 import { deletedPerson, HQ_ID, INVITE_CODE, PERSON, personWithHq } from "./server";
@@ -124,6 +124,7 @@ interface PageCase {
 export const GIGS_AND_SONGS: PageCase[] = [
   { what: "Gigs", path: "/", off: [] },
   { what: "a new gig", path: "/", opens: fillInGig, within: FORM, off: ["Create gig"] },
+  { what: "a new gig's playlist", path: "/", opens: () => typeNewGigPlaylist(page), within: ".playlist-import", off: ["Load"] },
   { what: "a gig", path: gig, before: withOffline, off: ["Save for offline"] },
   { what: "a gig's details", path: gig, opens: () => fromMenu("Edit details"), within: FORM, off: ["Save"] },
   { what: "a gig's playlist", path: gig, opens: typePlaylist, within: ".playlist-panel", off: ["Load"] },

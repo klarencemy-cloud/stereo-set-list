@@ -43,7 +43,7 @@ function open(at: string) {
     { path: "/songs/:id", element: <p>a song page</p> },
     { path: "/form", element: <UnsavedPage><p>a half-filled form</p></UnsavedPage> },
     { path: "/player", element: <TrackPlayer trackId="t1" /> },
-    { path: "/import", element: <PlaylistImport onTicked={() => {}} songs={[]} setlist={[]} /> },
+    { path: "/import", element: <PlaylistImport onTicked={() => {}} songs={[]} hasPhoto={false} setlist={[]} /> },
   ];
   const router = createMemoryRouter([{ element: layout, children }], { initialEntries: [at] });
   render(<RouterProvider router={router} />);

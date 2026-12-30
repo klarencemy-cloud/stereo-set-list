@@ -65,7 +65,7 @@ describe("AddSongsPicker", () => {
   it("adds nothing while the ticked songs don't fit in the setlist, and says how many to untick", () => {
     const { onAdd } = setup({ setlist: setlistOfSongs(98) });
     for (const name of ["Alpha — Key: A", "Delta — Key: A", "Gamma — Key: A"]) fireEvent.click(screen.getByRole("checkbox", { name }));
-    expect(screen.getByRole("status")).toHaveTextContent("Only 2 more songs fit in this setlist. Untick 1 song to go on.");
+    expect(screen.getByRole("status")).toHaveTextContent("Only 2 more songs fit in this setlist. Untick 1 to go on.");
     expect(screen.getByRole("button", { name: "Add 3 songs" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "Alpha — Key: A" })).toBeChecked();
 

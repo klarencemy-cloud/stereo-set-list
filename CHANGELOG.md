@@ -58,6 +58,12 @@ What's new on Stereo Set, newest first.
 - **On Tools without a login, the box with Sign up has the bolt.**
 - **Gigs has its new look.** The next gig is a large blue card. The logo's ring in it says how many days there are to go, or Today or Tomorrow. Its photo is whole, as before. On a phone the photos of the other gigs are round. On a computer the page is wider, the next gig's photo stands beside its name, and the gigs after it are cards with a wide photo, three beside each other; past gigs keep a round one. With no gigs yet, **New gig** is in the box that says so.
 - **New gig and its Cancel keep your place when you use the keyboard**: New gig goes to the name's box, or on a touch screen to the form, so the on-screen keyboard stays closed, and Cancel back to New gig, which comes into sight.
+- **Songs from a playlist have their new look**, in New gig and in Import Playlist on a gig's page. The playlist's name stands above its songs. While it loads, grey shapes show if no other list is there yet. A long playlist is one long list that moves with the page, instead of a small one you scroll in itself.
+- **The line about too many ticked songs is shorter**: "Untick 4 to go on" instead of "Untick 4 songs to go on". Add songs in Edit setlist says it the same way.
+- **Enter in the box for the playlist's link loads the playlist.** In New gig it used to create the gig.
+- **Import Playlist in New gig brings the box for the link into sight** and puts the keyboard's place in it, or on a touch screen on the form, so the on-screen keyboard stays closed.
+- **"This playlist's picture becomes the gig's photo" shows beside the picture** when that is what will happen: not when you chose a photo yourself, and not for a pasted track list.
+- **When a playlist can't be loaded, the page goes to where it says why.** The box to paste the track list still opens under it.
 - **Add song keeps your place when you use the keyboard**: with no songs yet it moves into the box that says so once the page has loaded, and stays the button you are on, as New gig does.
 
 ### Fixed

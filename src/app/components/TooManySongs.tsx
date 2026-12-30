@@ -13,7 +13,7 @@ function tooManyText(tickedCount: number, setlist: SetlistItem[]): string {
     setlist.length === 0
       ? `A setlist can hold ${songCountText(room)}.`
       : `Only ${room} more ${room === 1 ? "song fits" : "songs fit"} in this setlist.`;
-  return `${fits} Untick ${songCountText(over)} to go on.`;
+  return `${fits} Untick ${over} to go on.`;
 }
 
 interface Props {

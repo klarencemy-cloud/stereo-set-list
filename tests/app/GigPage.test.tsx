@@ -120,7 +120,7 @@ describe("GigPage playlist import", () => {
       { title: "Gamma", artist: "A" },
       { title: "Yellow", artist: "Coldplay" },
     ]);
-    const alpha = screen.getByText("Alpha — A").closest("label")!;
+    const alpha = within(screen.getByRole("region", { name: "Import Playlist" })).getByText("Alpha").closest("label")!;
     expect(within(alpha).getByText("in setlist")).toBeInTheDocument();
     expect(within(alpha).getByRole("checkbox")).toBeDisabled();
     fireEvent.click(await screen.findByRole("button", { name: "Add 2 songs" }));
@@ -142,7 +142,7 @@ describe("GigPage playlist import", () => {
     await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
     fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
     expect(await screen.findByText("a setlist can hold at most 100 songs")).toBeInTheDocument();
-    expect(within(screen.getByText("Yellow — Coldplay").closest("label")!).getByRole("checkbox")).toBeChecked();
+    expect(within(screen.getByText("Yellow").closest("label")!).getByRole("checkbox")).toBeChecked();
     expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled();
   });
 
@@ -177,11 +177,11 @@ describe("GigPage playlist import", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add 3 songs" }));
     expect(mocked.importSongs).not.toHaveBeenCalled();
     expect(mocked.updateGig).not.toHaveBeenCalled();
-    expect(screen.getByText("Only 2 more songs fit in this setlist. Untick 1 song to go on.")).toBeInTheDocument();
+    expect(screen.getByText("Only 2 more songs fit in this setlist. Untick 1 to go on.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add 3 songs" })).toBeDisabled();
-    for (const text of ["Gamma — A", "Yellow — Coldplay", "Clocks — Coldplay"]) expect(box(text)).toBeChecked();
+    for (const text of ["Gamma", "Yellow", "Clocks"]) expect(box(text)).toBeChecked();
 
-    fireEvent.click(box("Clocks — Coldplay"));
+    fireEvent.click(box("Clocks"));
     expect(screen.queryByText(/to go on/)).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Add 2 songs" }));
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
@@ -225,7 +225,7 @@ describe("GigPage playlist import", () => {
     await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
     fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
     expect(await screen.findByRole("button", { name: "Reload" })).toBeInTheDocument();
-    expect(within(screen.getByText("Yellow — Coldplay").closest("label")!).getByRole("checkbox")).toBeChecked();
+    expect(within(screen.getByText("Yellow").closest("label")!).getByRole("checkbox")).toBeChecked();
     expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
