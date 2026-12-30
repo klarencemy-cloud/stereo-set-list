@@ -47,8 +47,8 @@ export default function GigsPage() {
   const [date, setDate] = useState("");
   const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
   const sending = useSend();
-  /** The gig that this opening of the form makes, with however many tries. */
-  const gigId = useRef("");
+  /** The id of the gig that this opening of the form makes, with however many tries, and whether one was sent. */
+  const tries = useRef({ id: "", sent: false });
   // The optional playlist: null until "Import Playlist" is opened.
   const [allSongs, setAllSongs] = useState<SongSummary[] | null>(null);
   const [showPlaylist, setShowPlaylist] = useState(false);
@@ -99,7 +99,7 @@ export default function GigsPage() {
   }
 
   function openForm() {
-    gigId.current = randomId();
+    tries.current = { id: randomId(), sent: false };
     setCreating(true);
   }
 
@@ -121,10 +121,12 @@ export default function GigsPage() {
         // Reuses songs that already exist, so trying again after a failed save makes no copies.
         const songs = tracks.length > 0 ? await api.importSongs(tracks) : [];
         const setlist = songs.map((s) => ({ type: "song" as const, songId: s.id }));
-        const input: NewGigInput = { id: gigId.current, name: name.trim(), date, ...timePlace, setlist };
+        const input: NewGigInput = { id: tries.current.id, name: name.trim(), date, ...timePlace, setlist };
         // Uploaded on every try: the server throws away the photo of a save that failed.
         if (photo) input.cover = await api.uploadCover(photo.blob);
         if (showPlaylist && playlistCover) input.spotifyCover = playlistCover;
+        if (tries.current.sent) input.again = true;
+        tries.current.sent = true;
         const gig = await api.createGig(input);
         if (here.current) navigate(`/gigs/${gig.id}`);
         return "leaving";

@@ -77,9 +77,11 @@ export interface GigInput {
    */
   spotifyCover?: string;
 }
-/** `id`: a UUID that a form keeps for all its tries, so that sending it again makes no second gig. */
 export interface NewGigInput extends GigInput {
+  /** A UUID that a form keeps for all its tries, so that sending it again makes no second gig. */
   id?: string;
+  /** Sent before with this `id`: that try can have made the gig already. */
+  again?: boolean;
 }
 
 /** Largest gig cover photo the server keeps, after the phone has shrunk it. */

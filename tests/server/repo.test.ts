@@ -1009,6 +1009,19 @@ describe("versions (lost-update protection)", () => {
     expect((await setup.getGig(g.id))!.name).toBe("Theirs");
   });
 
+  it("a bandmate's save that lands while a form writes over its own gig is kept, and the form makes a second gig", async () => {
+    const base = memoryKV();
+    const setup = makeRepo(base);
+    const cover = await setup.saveCover(new Uint8Array([0xff, 0xd8, 0xff]).buffer);
+    const made = { id: crypto.randomUUID(), name: "Mine", date: "2026-01-01", cover };
+    await setup.createGig(made);
+    const kv = interleave(base, `gigs/${made.id}`, () => setup.updateGig(made.id, { name: "Theirs" }));
+    const second = await makeRepo(kv).createGig({ ...made, cover: "", again: true });
+    expect(second.id).not.toBe(made.id);
+    expect((await setup.listGigs()).map((g) => g.name).sort()).toEqual(["Mine", "Theirs"]);
+    expect(await setup.getCover(cover)).not.toBeNull();
+  });
+
   it("deleting a song from setlists doesn't undo a setlist edit made at the same moment", async () => {
     const base = memoryKV();
     const setup = makeRepo(base);

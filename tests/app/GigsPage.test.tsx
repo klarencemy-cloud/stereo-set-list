@@ -160,20 +160,23 @@ describe("GigsPage playlist import", () => {
     expect(mocked.createGig).toHaveBeenCalledTimes(2);
   });
 
-  it("sends the same id with every try, so that one gig comes of them, and another once the form is opened again", async () => {
+  it("sends the same id with every try, says from the second one that it is not the first, and starts anew once the form is opened again", async () => {
     mocked.createGig.mockRejectedValue(new ApiError(500, "Server is down"));
     await openForm();
     const send = async () => {
       fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
       await waitFor(() => expect(screen.getByRole("button", { name: "Create gig" })).toBeEnabled());
-      return (mocked.createGig.mock.lastCall![0] as { id: string }).id;
+      return mocked.createGig.mock.lastCall![0] as { id: string; again?: boolean };
     };
-    const id = await send();
-    expect(id).toMatch(UUID);
-    expect(await send()).toBe(id);
+    const first = await send();
+    expect(first.id).toMatch(UUID);
+    expect(first.again).toBeUndefined();
+    expect(await send()).toEqual({ ...first, again: true });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "New gig" }));
-    expect(await send()).not.toBe(id);
+    const reopened = await send();
+    expect(reopened.id).not.toBe(first.id);
+    expect(reopened.again).toBeUndefined();
     expect(mocked.createGig).toHaveBeenCalledTimes(3);
   });
 
