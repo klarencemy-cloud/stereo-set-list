@@ -108,7 +108,7 @@ const FROM_GIG = { path: aGig, link: ".setlist-row", waitsFor: "song" } as const
 const FROM_SONGS = { path: "/songs", link: ".song-row", waitsFor: "song" } as const;
 const FROM_CALENDAR = { path: "/calendar", link: ".cal-buttons a", waitsFor: "events", first: () => openRehearsal(page) } as const;
 
-const GIGS_PARTS = ["h1", "h2", ".next-gig", ".next-gig .gig-cover", ".next-gig-text", ".next-gig-actions", ".list-row"];
+const GIGS_PARTS = ["h1", "h2", ".next-gig", ".next-gig .gig-cover", ".next-gig .ring", ".next-gig-text", ".next-gig-actions", ".list-row"];
 const GIG_PARTS = [".back-link", ".gig-head", "h1", ".gig-cover", ".gig-primary", ".setlist-head", ".setlist-head > *"];
 const ACTIONS = { "a computer": [".action-group", ".action-group > h2"] };
 const SONG_PARTS = [".back-link", "h1", ".song-info", ".song-info > *", ".tool-row", ".tool-row > *", ".transpose-note"];
@@ -159,7 +159,7 @@ const PAGES: Case[] = [
     path: "/",
     answers: { gigs: onlyPast },
     parts: [...GIGS_PARTS, ".show-past"],
-    known: [{ jump: /: \d+ shapes, then \d+$/, why: "whether a gig is to come isn't known" }],
+    known: [{ jump: /: \d+ shapes, then \d+$|^h2 1: /, why: "whether a gig is to come isn't known, and the first heading is Next up only then" }],
   },
   { what: "a gig", path: aGig, parts: [...GIG_PARTS, ".setlist-row"], only: ACTIONS, known: [howMany(".setlist-row", "songs")] },
   { what: "a gig opened from Gigs", path: aGig, from: FROM_GIGS, parts: [...GIG_PARTS, ".setlist-row"], only: ACTIONS },

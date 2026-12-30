@@ -147,6 +147,9 @@ async function failToBringBack() {
 // in how its requests are answered. `hq`: what the HQ page shows of the HQ instead.
 it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; opens?: () => Promise<void>; me?: Me | null; hq?: Partial<HqDetails>; shows: string; role?: "link" }>([
   { what: "Gigs", path: () => "/", shows: "Show past gigs" },
+  { what: "Gigs, with none yet", path: () => "/", before: () => answers(page, "/gigs", "[]"), opens: async () => void (await page.waitForSelector(".gigs-page .empty")), shows: "New gig" },
+  { what: "Gigs, without signal", path: () => "/", before: () => answers(page, "/gigs"), opens: async () => void (await page.waitForSelector('.gigs-page [role="alert"]')), shows: "New gig" },
+  { what: "the first gig", path: () => "/", before: () => answers(page, "/gigs", "[]"), opens: () => page.waitForSelector(".gigs-page .empty").then(() => press("New gig")), shows: "Create gig" },
   { what: "a new gig", path: () => "/", opens: () => press("New gig"), shows: "Create gig" },
   { what: "a gig", path: gig, shows: "Save for offline" },
   { what: "a gig's menu", path: gig, opens: () => press("More actions"), shows: "Delete gig" },

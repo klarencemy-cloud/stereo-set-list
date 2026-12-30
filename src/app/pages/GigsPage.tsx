@@ -1,11 +1,13 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useRef, useState } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { formatGigDate, todayISO } from "../formatDate";
 import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
+import { touchScreen } from "../media";
 import { failureOf } from "../noSignal";
+import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import PlaylistImport from "../components/PlaylistImport";
@@ -16,7 +18,9 @@ import { NO_TIME_PLACE } from "../timePlace";
 import { usePickedPhoto } from "../components/usePickedPhoto";
 import { gigSongIds, songCountText } from "../components/gigSongs";
 import { stageEntry } from "../components/songInGig";
-import { ChevronRightIcon, MonitorIcon, PlusIcon } from "../components/Icons";
+import { BoltIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, MonitorIcon, PlusIcon } from "../components/Icons";
+import Ring from "../components/Ring";
+import { daysBetween } from "../../shared/calendar";
 import type { PlaylistTrack } from "../../shared/playlist";
 import { songsOver } from "../../shared/setlist";
 import type { Gig, GigInput, SetlistItem, SongSummary } from "../../shared/types";
@@ -46,6 +50,16 @@ export default function GigsPage() {
   const [playlistCover, setPlaylistCover] = useState("");
   const [coverError, setCoverError] = useState("");
   const [showPast, setShowPast] = useState(false);
+  const newGigButton = useRef<HTMLButtonElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const nameBox = useRef<HTMLInputElement>(null);
+  // New gig makes way for the form: the focus goes to its first box, or to the form where that would open the keyboard.
+  useFocusOnceGone(!creating, () => (touchScreen() ? form : nameBox).current);
+  // Cancel, at the form's end, takes the form away: back to New gig, which can be out of sight by then.
+  useFocusOnceGone(creating, () => {
+    newGigButton.current?.scrollIntoView?.({ block: "nearest" });
+    return newGigButton.current;
+  });
   const tooManyTicked = showPlaylist && songsOver(ticked.length, EMPTY_SETLIST) > 0;
   const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
 
@@ -95,20 +109,33 @@ export default function GigsPage() {
   const [next, ...later] = sections.upcoming;
   const loading = gigs === null && !error;
 
+  const noGigs = gigs !== null && gigs.length === 0;
+  // Once it is known that there are none, New gig moves into the box that says so, with the focus if it had that.
+  const newGigFocused = useRef(false);
+  useFocusOnceGone(!noGigs, () => (newGigFocused.current ? newGigButton.current : null));
+  const newGig = !creating && (
+    <button
+      ref={newGigButton}
+      type="button"
+      className={next || loading ? "btn" : "btn primary"}
+      onFocus={() => (newGigFocused.current = true)}
+      onBlur={() => (newGigFocused.current = false)}
+      onClick={() => setCreating(true)}
+    >
+      <PlusIcon size={18} />
+      New gig
+    </button>
+  );
+
   return (
     <main className="page gigs-page">
-      <div className="row">
+      <div className="row page-head">
         <h1>Gigs</h1>
-        {!creating && (
-          <button type="button" className={next || loading ? "btn" : "btn primary"} onClick={() => setCreating(true)}>
-            <PlusIcon size={18} />
-            New gig
-          </button>
-        )}
+        {!noGigs && newGig}
       </div>
       <OfflineNote loaded={!error} />
       {creating && (
-        <form onSubmit={create} noValidate>
+        <form ref={form} className="new-gig" tabIndex={-1} aria-label="New gig" onSubmit={create} noValidate>
           <div className="gig-head">
             <GigCover src={shownCover} size={120} />
             <CoverButtons
@@ -123,7 +150,7 @@ export default function GigsPage() {
           <Note kind="bad">{coverError}</Note>
           <label className="field">
             Name
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+            <input ref={nameBox} className="input" value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field">
             Date
@@ -144,19 +171,20 @@ export default function GigsPage() {
       )}
       <Note kind="bad">{error}</Note>
       {gigs === null && !error && <GigsSkeleton />}
-      {gigs !== null && gigs.length === 0 && <p className="muted">No gigs yet. Add the first one.</p>}
-      {gigs !== null && gigs.length > 0 && (
+      {noGigs && (
+        <div className="empty">
+          <Ring><BoltIcon /></Ring>
+          <p>No gigs yet. Add the first one.</p>
+          {newGig}
+        </div>
+      )}
+      {!!gigs?.length && (
         <>
-          {next && (
-            <section className="gigs-section" aria-labelledby="gigs-next">
-              <h2 id="gigs-next" className="section-label">Next up</h2>
-              <NextGigCard gig={next} today={today} primary={!creating} />
-            </section>
-          )}
+          {next && <NextGig gig={next} today={today} primary={!creating} />}
           {(!next || later.length > 0) && (
             <section className="gigs-section" aria-labelledby="gigs-upcoming">
-              <h2 id="gigs-upcoming" className="section-label">Upcoming</h2>
-              {next ? <GigRows gigs={later} /> : <p className="muted">No upcoming gigs.</p>}
+              <h2 id="gigs-upcoming">Upcoming</h2>
+              {next ? <GigRows gigs={later} cards /> : <p className="muted">No upcoming gigs.</p>}
             </section>
           )}
           {sections.past.length > 0 && (
@@ -168,11 +196,12 @@ export default function GigsPage() {
                 aria-controls="gigs-past-section"
                 onClick={() => setShowPast((v) => !v)}
               >
+                {showPast ? <ChevronUpIcon size={18} /> : <ChevronDownIcon size={18} />}
                 {showPast ? "Hide past gigs" : "Show past gigs"}
               </button>
               {showPast && (
                 <section id="gigs-past-section" className="gigs-section" aria-labelledby="gigs-past">
-                  <h2 id="gigs-past" className="section-label">Past</h2>
+                  <h2 id="gigs-past">Past</h2>
                   <GigRows gigs={sections.past} />
                 </section>
               )}
@@ -186,27 +215,36 @@ export default function GigsPage() {
 
 const songCount = (gig: Gig) => songCountText(gigSongIds(gig).length);
 
-/** "Today", "Tomorrow" or "In N days", from two "YYYY-MM-DD" dates (whole calendar days, any timezone). */
-function whenLabel(date: string, today: string): string {
-  const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-  const days = Math.round((day(date) - day(today)) / 86_400_000);
-  return days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
+/** In the ring: "Today", "Tomorrow", or how many days it is until then. */
+function DaysToGo({ date, today }: { date: string; today: string }) {
+  const days = daysBetween(today, date);
+  const word = ["Today", "Tomorrow"][days];
+  const big = word ?? String(days);
+  return (
+    <Ring label={word ?? `${days} days to go`}>
+      <b className={word && "word"} style={{ "--letters": big.length } as CSSProperties}>{big}</b>
+      {!word && <small>days to go</small>}
+    </Ring>
+  );
 }
 
 /** `primary` unless the page's main action is somewhere else. */
-function NextGigCard({ gig, today, primary }: { gig: Gig; today: string; primary: boolean }) {
+function NextGig({ gig, today, primary }: { gig: Gig; today: string; primary: boolean }) {
   const stage = stageEntry(gig);
   return (
-    <article className="card next-gig">
-      <Link className="next-gig-main" to={`/gigs/${gig.id}`}>
-        <GigCover key={gig.id} src={gigCoverSrc(gig)} size={140} wide />
-        <span className="next-gig-text">
-          <span className="badge">{whenLabel(gig.date, today)}</span>
-          <h3>{gig.name}</h3>
-          <span className="muted">{formatGigDate(gig.date)} · {songCount(gig)}</span>
+    <section className="next-gig deep" aria-labelledby="gigs-next">
+      <GigCover key={gig.id} src={gigCoverSrc(gig)} />
+      <div className="next-gig-text">
+        <div className="next-gig-name">
+          <h2 id="gigs-next">Next up</h2>
+          <h3><Link to={`/gigs/${gig.id}`}>{gig.name}</Link></h3>
+        </div>
+        <DaysToGo date={gig.date} today={today} />
+        <div className="next-gig-when">
+          {formatGigDate(gig.date)} · {songCount(gig)}
           <GigTimePlaceLine gig={gig} />
-        </span>
-      </Link>
+        </div>
+      </div>
       <div className="next-gig-actions">
         <Link className={primary ? "btn primary" : "btn"} to={`/gigs/${gig.id}`}>Open setlist</Link>
         {stage && (
@@ -216,13 +254,14 @@ function NextGigCard({ gig, today, primary }: { gig: Gig; today: string; primary
           </Link>
         )}
       </div>
-    </article>
+    </section>
   );
 }
 
-function GigRows({ gigs }: { gigs: Gig[] }) {
+/** `cards`: on a wide screen each has its photo large, over its name. */
+function GigRows({ gigs, cards = false }: { gigs: Gig[]; cards?: boolean }) {
   return (
-    <ul className="list">
+    <ul className={cards ? "list gig-list cards" : "list gig-list"}>
       {gigs.map((g) => (
         <li key={g.id}>
           <Link className="list-row" to={`/gigs/${g.id}`}>

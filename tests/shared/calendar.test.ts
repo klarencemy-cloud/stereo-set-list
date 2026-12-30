@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { addDays, categoryNameProblem, categoryOf, FIRST_CATEGORIES, isDate, isTime, timesProblem, weeklyDates } from "../../src/shared/calendar";
+import { addDays, categoryNameProblem, categoryOf, daysBetween, FIRST_CATEGORIES, isDate, isTime, timesProblem, weeklyDates } from "../../src/shared/calendar";
+
+it.each([
+  ["2026-12-25", "2026-12-25", 0],
+  ["2026-12-31", "2027-01-01", 1],
+  // Over the night the clocks change in many countries.
+  ["2027-03-27", "2027-03-29", 2],
+  ["2028-02-28", "2028-03-01", 2],
+])("from %s to %s is %i days", (from, to, days) => {
+  expect(daysBetween(from, to)).toBe(days);
+});
 
 describe("dates and times", () => {
   it("moves a date over the end of a month, a year and a leap day", () => {

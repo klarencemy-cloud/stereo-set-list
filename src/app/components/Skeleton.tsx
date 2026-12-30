@@ -118,29 +118,27 @@ function FieldRow() {
 export function GigsSkeleton() {
   return (
     <Skeleton>
-      <div className="gigs-section">
-        <h2 className="section-label"><Words w={76} /></h2>
-        <div className="card next-gig">
-          <div className="next-gig-main">
-            <Bone w="100%" h={140} className="gig-cover wide" />
-            <span className="next-gig-text">
-              <Bone w={76} h={24} />
-              <h3><Words w={200} /></h3>
-              <span><Words w={150} /></span>
-            </span>
+      <div className="next-gig">
+        <Bone className="gig-cover wide" />
+        <div className="next-gig-text">
+          <div className="next-gig-name">
+            <h2><Words w={64} /></h2>
+            <h3><Words w="80%" /></h3>
           </div>
-          <div className="next-gig-actions">
-            <Bone w="100%" h={44} />
-            <Bone w="100%" h={44} />
-          </div>
+          <Bone className="ring" />
+          <div className="next-gig-when"><Words w={180} /></div>
+        </div>
+        <div className="next-gig-actions">
+          <Bone className="btn" like="Open setlist" />
+          <Bone className="btn" like="Stage mode" beside={26} />
         </div>
       </div>
       <div className="gigs-section">
-        <h2 className="section-label"><Words w={96} /></h2>
-        <div className="list">
+        <h2><Words w={96} /></h2>
+        <div className="list gig-list cards">
           {TITLES.slice(0, 3).map((w) => (
             <Row key={w}>
-              <Bone w={56} h={56} className="gig-cover" />
+              <Bone w="var(--photo, 56px)" h="var(--photo, 56px)" className="gig-cover" />
               <TwoLines w={w} />
               <Chevron />
             </Row>

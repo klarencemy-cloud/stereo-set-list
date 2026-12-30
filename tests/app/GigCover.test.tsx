@@ -90,6 +90,8 @@ function renderAt(path: string) {
 
 async function openForm() {
   renderAt("/");
+  // With no gigs yet, New gig moves into the box that says so once the list is there.
+  await act(async () => {});
   fireEvent.click(await screen.findByRole("button", { name: "New gig" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pub" } });
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-12-31" } });
@@ -113,7 +115,7 @@ describe("Gigs list cover photos", () => {
       { ...gig, id: "c", name: "Old copy", date: "2099-01-01", cover: undefined },
     ]);
     renderAt("/");
-    const row = (name: string) => screen.getByText(name).closest("a")!;
+    const row = (name: string) => screen.getByText(name).closest("li, section")!;
     await screen.findByText("With photo");
     expect(coverShown(row("With photo"))).toBe(`/api/hq/h1/covers/${ID}`);
     expect(coverShown(row("Without"))).toBe(LETTER);

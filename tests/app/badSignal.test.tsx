@@ -80,6 +80,8 @@ async function deleteRecording() {
 }
 
 async function createGig() {
+  // New gig moves into the box that says so.
+  await screen.findByText("No gigs yet. Add the first one.");
   await press("New gig");
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pub" } });
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-12-31" } });

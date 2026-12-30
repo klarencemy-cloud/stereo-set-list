@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 
 vi.mock("../../src/app/api", async () => {
@@ -13,6 +13,7 @@ vi.mock("../../src/app/api", async () => {
 import { api, ApiError } from "../../src/app/api";
 import GigsPage from "../../src/app/pages/GigsPage";
 import { clearLists, loadList } from "../../src/app/listCache";
+import { later } from "./later";
 
 beforeEach(() => clearLists());
 
@@ -35,6 +36,8 @@ function renderList() {
 
 async function openForm() {
   renderList();
+  // With no gigs yet, New gig moves into the box that says so once the list is there.
+  await act(async () => {});
   fireEvent.click(await screen.findByRole("button", { name: "New gig" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pub" } });
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-12-31" } });
@@ -172,6 +175,34 @@ describe("GigsPage playlist import", () => {
 });
 
 describe("GigsPage new gig", () => {
+  const newGig = () => screen.getByRole("button", { name: "New gig" });
+  const name = () => screen.getByLabelText("Name");
+
+  it.each([
+    { what: "no gigs yet", gigs: [] },
+    { what: "a next gig", gigs: [{ id: "g1", name: "Next", date: "2099-01-01", setlist: [] }] },
+  ])("puts the keyboard in the form, and back on New gig after Cancel, which keeps what was typed: $what", async ({ gigs }) => {
+    mocked.listGigs.mockResolvedValue(gigs);
+    await openForm();
+    expect(name()).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "New gig" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(newGig()).toHaveFocus();
+    fireEvent.click(newGig());
+    expect(name()).toHaveValue("Pub");
+  });
+
+  it("puts the focus on the form itself on a phone, where a box would open the keyboard", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...real?.(query), matches: query === "(pointer: coarse)", addEventListener() {}, removeEventListener() {} })) as typeof window.matchMedia;
+    try {
+      await openForm();
+      expect(screen.getByRole("form", { name: "New gig" })).toHaveFocus();
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
   it("shows an error when creating fails", async () => {
     mocked.createGig.mockRejectedValue(new ApiError(400, "bad date"));
     await openForm();
@@ -214,6 +245,24 @@ describe("GigsPage next gig and past gigs", () => {
     expect(screen.getByRole("button", { name: "New gig" })).toHaveClass("primary");
   });
 
+  it.each([true, false])("New gig keeps the focus, if it had that (%s), when it moves into the box that says there are none", async (had) => {
+    const list = later();
+    mocked.listGigs.mockReturnValue(list.promise);
+    renderList();
+    if (had) screen.getByRole("button", { name: "New gig" }).focus();
+    await list.answer([]);
+    expect(screen.getByText(/No gigs yet/).parentElement).toContainElement(screen.getByRole("button", { name: "New gig" }));
+    expect(document.activeElement).toBe(had ? screen.getByRole("button", { name: "New gig" }) : document.body);
+  });
+
+  it("says why when the gigs can't be loaded, and still offers New gig", async () => {
+    mocked.listGigs.mockRejectedValue(new ApiError(0, "Failed to fetch"));
+    renderList();
+    expect(await screen.findByRole("alert")).toHaveTextContent("You need a connection to see the gigs.");
+    expect(screen.getByRole("button", { name: "New gig" })).toHaveClass("primary");
+    expect(screen.queryByText(/No gigs yet/)).toBeNull();
+  });
+
   const g = (id: string, name: string, date: string, songs: string[] = []) => ({
     id, name, date, setlist: songs.map((songId) => ({ type: "song" as const, songId })), songIds: songs, cover: "",
   });
@@ -254,7 +303,7 @@ describe("GigsPage next gig and past gigs", () => {
     renderList();
     const next = await screen.findByRole("region", { name: "Next up" });
     expect(within(next).getByRole("heading", { name: "Soon" })).toBeInTheDocument();
-    expect(next).toHaveTextContent("In 3 days");
+    expect(within(next).getByRole("img", { name: "3 days to go" })).toHaveTextContent("3days to go");
     expect(next).toHaveTextContent("Sun, 20 Dec 2026 · 2 songs");
     expect(within(next).getByRole("link", { name: "Open setlist" })).toHaveAttribute("href", "/gigs/a");
     const upcoming = screen.getByRole("region", { name: "Upcoming" });
@@ -269,13 +318,13 @@ describe("GigsPage next gig and past gigs", () => {
     mocked.listGigs.mockResolvedValue([g("a", "Tonight", "2026-12-17", ["s1"])]);
     renderList();
     const next = await screen.findByRole("region", { name: "Next up" });
-    expect(next).toHaveTextContent("Today");
+    expect(within(next).getByRole("img", { name: "Today" })).toHaveTextContent(/^Today$/);
     expect(next).toHaveTextContent("1 song");
     expect(screen.queryByRole("region", { name: "Upcoming" })).not.toBeInTheDocument();
     cleanupList();
     mocked.listGigs.mockResolvedValue([g("a", "Tomorrow gig", "2026-12-18")]);
     renderList();
-    expect(await screen.findByRole("region", { name: "Next up" })).toHaveTextContent("Tomorrow");
+    expect(within(await screen.findByRole("region", { name: "Next up" })).getByRole("img", { name: "Tomorrow" })).toHaveTextContent(/^Tomorrow$/);
   });
 
   it("opens the gig's first song in stage mode from Stage mode, and offers no Stage mode without songs", async () => {
