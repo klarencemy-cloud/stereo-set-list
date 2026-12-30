@@ -126,6 +126,15 @@ export async function pickPhoto(page: Page, file = "public/logo-192.png") {
   await input.uploadFile(file);
 }
 
+/** Drops the file at `path` on the middle of `target`, as dragged in from a folder. */
+export async function dropFile(page: Page, target: string, path: string) {
+  const { x, y, width, height } = (await (await page.waitForSelector(target))!.boundingBox())!;
+  const drag = await page.createCDPSession();
+  const data = { items: [], files: [path], dragOperationsMask: 1 };
+  for (const type of ["dragEnter", "dragOver", "drop"] as const) await drag.send("Input.dispatchDragEvent", { type, x: x + width / 2, y: y + height / 2, data });
+  await drag.detach();
+}
+
 /** On Original Songs: picks a made-up recording, which gives it its title too. On a phone it opens the form for it first. */
 export async function pickRecording(page: Page) {
   await page.waitForSelector(".track-card");

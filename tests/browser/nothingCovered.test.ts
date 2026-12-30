@@ -1,7 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import type { ElementHandle } from "puppeteer-core";
-import { answers, blockCopying, button, createHqWithoutItsPhoto, logIn, loseSignal, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, pickRecording, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
+import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { ElementHandle, Target } from "puppeteer-core";
+import { answers, blockCopying, button, createHqWithoutItsPhoto, dropFile, logIn, loseSignal, neverSends, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, pickRecording, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
 import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone } from "./coveredPhone";
+import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
 
 // The other tests run in a pretend browser that lays nothing out, so they can't see one thing lying over another. This
@@ -273,6 +277,65 @@ describe("the frame of the site", () => {
     await press(SWITCHER);
     await page.waitForSelector(".hq-list");
     expect((await look(".hq-list")).problems).toEqual([]);
+  });
+});
+
+describe("a file dropped where one is chosen", () => {
+  let folder: string;
+  const made = (name: string, bytes = 7) => {
+    const path = join(folder, name);
+    writeFileSync(path, "made up");
+    truncateSync(path, bytes);
+    return path;
+  };
+  beforeAll(() => void (folder = mkdtempSync(join(tmpdir(), "dropped-"))));
+  afterAll(() => rmSync(folder, { recursive: true, force: true }));
+
+  const BOX = ".upload-form .file-box";
+  const says = (selector: string, words: string) => page.waitForFunction((selector, words) => document.querySelector(selector)?.textContent?.includes(words), { timeout: 5_000 }, selector, words);
+  const openBox = async () => {
+    await open("/tracks");
+    await page.waitForSelector(".track-card");
+    await page.waitForSelector(BOX);
+  };
+
+  it("is picked, and one that can't be uploaded is turned down in the same words", async () => {
+    await page.setViewport({ width: 1280, height: 800 });
+    await openBox();
+    for (const [name, bytes, problem] of [["notes.txt", 7, "Only mp3 files"], ["Long Set.mp3", 25 * 1024 * 1024 + 1, "That file is over 25 MB"]] as const) {
+      await dropFile(page, BOX, made(name, bytes));
+      await says(BOX, name);
+      await press(button(await page.$(".upload-form .note.bad") ? "Retry upload" : "Upload"));
+      await says(".upload-form .note.bad", problem);
+    }
+  });
+
+  it("is left alone while one is being uploaded, and doesn't open beside the app", async () => {
+    await page.setViewport({ width: 1280, height: 800 });
+    await neverSends(page);
+    await openBox();
+    await dropFile(page, BOX, made("First.mp3"));
+    await says(BOX, "First.mp3");
+    await press(button("Upload"));
+    await page.waitForSelector(".upload-progress");
+    const opened: string[] = [];
+    const sees = (target: Target) => void opened.push(target.url());
+    page.browser().on("targetcreated", sees);
+    await dropFile(page, BOX, made("Second.mp3"));
+    // Chrome opens a file that nothing takes in a new tab, which takes it a moment.
+    await new Promise((done) => setTimeout(done, 500));
+    page.browser().off("targetcreated", sees);
+    expect(opened).toEqual([]);
+    expect(await page.$eval(BOX, (box) => box.textContent)).toBe("First.mp3");
+  });
+
+  it("is a photo, on the box that adds one", async () => {
+    const owner = personWithHq({ role: "owner" });
+    app.answerMe(owner);
+    await logIn(page, owner);
+    await open("/hq");
+    await dropFile(page, ".cover-buttons .file-btn", made("notes.txt"));
+    await says("main", COULD_NOT_READ_PHOTO);
   });
 });
 

@@ -381,8 +381,9 @@ function UploadForm({ open, picker, onUsed, onClose, onUploaded }: {
           <span id={`${id}-name`}>{file ? file.name : "Choose file"}</span>
           <input
             ref={picker}
-            className="sr-only"
             type="file"
+            // Or Chrome says "No file chosen" over the box, which says what was chosen.
+            title=""
             accept="audio/mpeg,.mp3"
             aria-labelledby={`${id}-file ${id}-name`}
             disabled={uploading}
