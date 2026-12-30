@@ -5,6 +5,7 @@ dist/
 .superpowers/
 .claude/*
 !.claude/skills
+!.claude/rules
 !.claude/settings.json
 .env
 .vscode/
