@@ -150,6 +150,33 @@ it("More is no menu any more once its actions stand beside the setlist: Tab goes
   expect(await opened()).toEqual({ open: [], focusInIt: false });
 });
 
+it.each([
+  { where: "on the gig's page", path: gig },
+  { where: "on Gigs", path: "/" },
+])("the pin stands beside the first line of a place that takes more lines, $where", async ({ path }) => {
+  await setScreen(page, 390, 844);
+  const location = "The Hall Of A Made Up Village In The Hills, up the stairs behind the bakery and then left at the fountain";
+  const moved = (one: Gig) => ({ ...one, location });
+  await changed((path, json) => {
+    if (path.endsWith("/gigs")) return JSON.stringify((JSON.parse(json) as Gig[]).map(moved));
+    return path.endsWith(gig()) ? JSON.stringify(moved(JSON.parse(json) as Gig)) : json;
+  });
+  await open(path);
+  await page.waitForSelector(".gig-facts");
+  await settled(page);
+  const places = await page.$$eval(".gig-facts > span:last-child", (places) =>
+    places.map((place) => {
+      const words = document.createRange();
+      words.selectNodeContents(place.lastChild!);
+      const lines = [...words.getClientRects()];
+      const pin = place.querySelector("svg")!.getBoundingClientRect();
+      return { lines: lines.length > 1, fromFirst: Math.abs((pin.top + pin.bottom - lines[0].top - lines[0].bottom) / 2) <= 1 };
+    }),
+  );
+  expect(places.length).toBeGreaterThan(0);
+  expect(places).toEqual(places.map(() => ({ lines: true, fromFirst: true })));
+});
+
 it("with More or Print lyrics open, only the setlist goes on paper with the browser's own Print", async () => {
   await setScreen(page, 390, 844);
   await open(gig);
