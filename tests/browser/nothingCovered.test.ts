@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ElementHandle, Target } from "puppeteer-core";
-import { answers, blockCopying, button, createHqWithoutItsPhoto, dropFile, logIn, loseSignal, neverSends, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, pickRecording, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
+import { answers, blockCopying, button, createHqWithoutItsPhoto, dropFile, gone, logIn, loseSignal, neverSends, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, pickRecording, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
 import { app, badButtons, barStays, editSetlist, goTo, hasFocus, hiddenFromKeyboard, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone, wholePhoto } from "./coveredPhone";
 import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
@@ -826,8 +826,7 @@ describe("the HQ page", () => {
     photo.hold();
     await openHq(width);
     photo.answer(false);
-    await page.waitForSelector(".hq-banner img", { hidden: true });
-    expect(await page.$(".hq-banner img")).toBeNull();
+    await gone(page, ".hq-banner img");
     expect(await letter(), "without the photo").toBe(true);
   });
 });

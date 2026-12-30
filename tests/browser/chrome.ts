@@ -250,6 +250,12 @@ export async function openRehearsal(page: Page) {
 }
 
 /**
+ * Waits until the page has nothing that the CSS `selector` finds. Not Puppeteer's `hidden: true`, which is content with
+ * something that is still there but has no box of its own, such as an image that is never drawn.
+ */
+export const gone = (page: Page, selector: string) => page.waitForFunction((selector) => !document.querySelector(selector), {}, selector);
+
+/**
  * Waits until nothing on the page has moved for a few frames: sizes are measured and used after things are drawn. All but
  * the parts of the tuner's dial that turn with the needle, which follows every reading.
  */

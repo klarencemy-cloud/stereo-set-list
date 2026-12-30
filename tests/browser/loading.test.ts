@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../../src/shared/calendar";
 import type { HqDetails, Role } from "../../src/shared/hq";
 import type { Gig, Song, SongSummary, Track } from "../../src/shared/types";
-import { holdAnswers, logIn, openRehearsal, setMotion, setScreen, settled } from "./chrome";
+import { gone, holdAnswers, logIn, openRehearsal, setMotion, setScreen, settled } from "./chrome";
 import { app, open, page, type Path, press, usePhone } from "./coveredPhone";
 import { pagesLeftOut } from "./pagesWith";
 import { INVITE_CODE, INVITED_HQ, UNBROKEN_NAME, personWithHq } from "./server";
@@ -337,7 +337,7 @@ describe.each([
       "shapes in the colour of what they lie on",
     ).toEqual([]);
     come();
-    await page.waitForSelector(SHAPES, { hidden: true });
+    await gone(page, SHAPES);
     await settled(page);
     const jumps = jumpsBetween(shapes, await placesOf(parts));
     expect(unexpected(jumps, known.filter(({ on = screen }) => on === screen)).join("\n")).toBe("");
