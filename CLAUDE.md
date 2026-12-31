@@ -42,11 +42,11 @@ The details are in `.claude/rules/`. Each file loads by itself once you read a f
 ## Conventions (learned from past bugs)
 
 - Relative imports in `api/`, `netlify/functions/` and `src/shared/` end in `.js` (`./repo.js` for `repo.ts`). Without it everything builds and every request on Vercel crashes.
-- Give each rule one home. Before writing a check, a condition or a small calculation, search for one that already does it (`src/shared/` first) and call it. When a second place needs logic you just wrote, move it into one named helper. Past reviews found the same "sharps unless flats" check in four files.
+- Give each rule one home. Before writing a check, a condition or a small calculation, search for one that already does it (`src/shared/` first) and call it. When a second place needs logic you just wrote, and both must always change together, move it into one named helper. Past reviews found the same "sharps unless flats" check in four files.
 - When the same resource can be read more than one way (`getGig` and `listGigs`), every way goes through the same normalising helper.
 - If a value isn't known, store it empty and show it as unknown: an original song with no key has `originalKey: ""`, shown as `?` or nothing, never a made-up `C`. When a field can be empty, check every place that shows or transposes it (Songs list, gig view and edit, AddSongsPicker, SongPage, TransposeControl).
 - Never clear what the user entered (typed text, ticked songs, search) until the save resolved `true`; a failed save leaves it in place to retry.
-- Things of the same kind behave the same way across the site. When you change one, bring the others in line, or say why they differ.
+- Things of the same kind behave the same way across the site. When you change one, bring the others within the ticket in line, or say why they differ; report the ones outside it.
 - On-screen words follow `GLOSSARY.md`. When `tests/shared/glossary.test.ts` fails, use the glossary's term, or, when the word means something else there, add that exact text to the test's `ALLOWED` list with the reason.
 - Comment only what the code can't show.
 - Reproduce a code-review finding before fixing it (a throwaway test is fine): several described a bug that couldn't happen.
