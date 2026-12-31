@@ -116,7 +116,7 @@ export async function failsInSight({ within = ".scene-form", press = '[type="sub
     await page.$eval(`${within} ${press}`, (submit) => (submit as HTMLElement).click());
     await answered;
     await page.waitForSelector(`${within} [role="alert"]`);
-    await page.waitForSelector(`${within} ${press}:not(:disabled)`);
+    await page.waitForSelector(`${within} ${press}:not(:disabled, [aria-disabled="true"])`);
     await settled(page);
     const seen = await inSight(`${within} :is([role="alert"], ${buttons})`);
     expect(seen, `the ${time} time`).toEqual(Array(things).fill(true));

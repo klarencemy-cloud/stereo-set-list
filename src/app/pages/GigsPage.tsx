@@ -1,10 +1,10 @@
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { CSSProperties, FormEvent, RefObject } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { randomId } from "../device";
-import { formatGigDate, PAST_DATE, todayISO } from "../formatDate";
-import { NO_NAME_OR_DATE } from "../gigForm";
+import { formatGigDate, todayISO } from "../formatDate";
+import { NO_DETAILS, wrongDetails } from "../gigForm";
 import { splitGigs } from "../gigList";
 import { loadList, useList } from "../listCache";
 import { touchScreen } from "../media";
@@ -17,8 +17,8 @@ import { useSend } from "../components/useSend";
 import PlaylistImport from "../components/PlaylistImport";
 import { GigsSkeleton } from "../components/Skeleton";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
-import { GigTimePlaceFields, GigTimePlaceLine } from "../components/GigTimePlace";
-import { NO_TIME_PLACE } from "../timePlace";
+import GigFields from "../components/GigFields";
+import { GigTimePlaceLine } from "../components/GigTimePlace";
 import { usePickedPhoto } from "../components/usePickedPhoto";
 import { gigSongIds, songCountText } from "../components/gigSongs";
 import { stageEntry } from "../components/songInGig";
@@ -43,11 +43,8 @@ export default function GigsPage() {
   const [creating, setCreating] = useState(false);
   // From then on the form is there, hidden while it isn't used: what is in its playlist part is kept only there.
   const [opened, setOpened] = useState(false);
-  const [name, setName] = useState("");
-  const [date, setDate] = useState("");
-  const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
+  const [details, setDetails] = useState(NO_DETAILS);
   const sending = useSend();
-  const problemId = useId();
   /** The id of the gig that this opening of the form makes, with however many tries, and how many were sent. */
   const tries = useRef({ id: "", sent: 0 });
   // The optional playlist: null until "Import Playlist" is opened.
@@ -65,7 +62,6 @@ export default function GigsPage() {
   const form = useRef<HTMLFormElement>(null);
   const nameBox = useRef<HTMLInputElement>(null);
   const linkBox = useRef<HTMLInputElement>(null);
-  const formButtons = useRef<HTMLDivElement>(null);
   /** Where the focus goes for one of the form's boxes: to the form itself where the box would open the keyboard. */
   const boxOrForm = (box: RefObject<HTMLElement>) => (touchScreen() ? form : box).current;
   // New gig makes way for the form.
@@ -82,12 +78,6 @@ export default function GigsPage() {
   const tooManyTicked = showPlaylist && songsOver(ticked.length, EMPTY_SETLIST) > 0;
   const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
   const today = todayISO();
-  const noName = !name.trim();
-  // Also while there is none.
-  const past = date < today;
-  /** Marks a box while what is said is about it, until it is put right. `wrong`: whether it still is, for each such message. */
-  const marked = (wrong: Record<string, boolean>) =>
-    wrong[sending.error] ? { "aria-invalid": true, "aria-describedby": problemId } : {};
 
   function openPlaylist() {
     setShowPlaylist(true);
@@ -117,8 +107,8 @@ export default function GigsPage() {
   function create(e: FormEvent) {
     e.preventDefault();
     if (sending.busy || reading || tooManyTicked) return;
-    if (noName || !date) return sending.refuse(NO_NAME_OR_DATE);
-    if (past) return sending.refuse(PAST_DATE);
+    const wrong = wrongDetails(details, today);
+    if (wrong) return sending.refuse(wrong);
     void sending.send({
       toDo: "create a gig",
       work: async () => {
@@ -126,7 +116,7 @@ export default function GigsPage() {
         // Reuses songs that already exist, so trying again after a failed save makes no copies.
         const songs = tracks.length > 0 ? await api.importSongs(tracks, tries.current.id) : [];
         const setlist = songs.map((s) => ({ type: "song" as const, songId: s.id }));
-        const input: NewGigInput = { id: tries.current.id, name: name.trim(), date, ...timePlace, setlist };
+        const input: NewGigInput = { id: tries.current.id, ...details, name: details.name.trim(), setlist };
         // Uploaded on every try: the server throws away the photo of a save that failed.
         if (photo) input.cover = await api.uploadCover(photo.blob);
         if (showPlaylist && playlistCover) input.spotifyCover = playlistCover;
@@ -176,17 +166,18 @@ export default function GigsPage() {
             />
             <Outcome sending={picking} />
           </div>
-          <div className="new-gig-fields">
-            <label className="field">
-              Name
-              <input ref={nameBox} className="input" {...marked({ [NO_NAME_OR_DATE]: noName })} value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label className="field">
-              Date
-              <input className="input" type="date" min={today} {...marked({ [NO_NAME_OR_DATE]: !date, [PAST_DATE]: past })} value={date} onChange={(e) => setDate(e.target.value)} />
-            </label>
-            {/* Not hidden but gone, so that its wheel is closed: that loses its place, and with it the time, while hidden. */}
-            {creating && <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />}
+          <GigFields
+            value={details}
+            onChange={setDetails}
+            from={today}
+            nameBox={nameBox}
+            away={!creating}
+            problem={sending}
+            save="Create gig"
+            saveOff={sending.busy || reading || tooManyTicked}
+            cancelOff={sending.busy}
+            onCancel={cancel}
+          >
             {showPlaylist ? (
               <PlaylistImport
                 songs={allSongs ?? []}
@@ -201,12 +192,7 @@ export default function GigsPage() {
             ) : (
               <button type="button" className="btn" onClick={openPlaylist}>Import Playlist</button>
             )}
-            <Outcome sending={sending} errorId={problemId} under={formButtons} />
-            <div className="row" ref={formButtons}>
-              <button type="button" className="btn" disabled={sending.busy} onClick={cancel}>Cancel</button>
-              <button type="submit" className="btn primary" disabled={sending.busy || reading || tooManyTicked}>Create gig</button>
-            </div>
-          </div>
+          </GigFields>
         </form>
       )}
       <Note kind="bad">{error}</Note>

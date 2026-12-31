@@ -224,7 +224,7 @@ describe("GigsPage playlist import", () => {
     expect(mocked.importSongs).not.toHaveBeenCalled();
     expect(mocked.createGig).not.toHaveBeenCalled();
     expect(screen.getByText("A setlist can hold 100 songs. Untick 1 to go on.")).toBeInTheDocument();
-    expect(create).toBeDisabled();
+    expect(create).toHaveAttribute("aria-disabled", "true");
     const last = within(screen.getByText("Song 100").closest("label")!).getByRole("checkbox");
     expect(last).toBeChecked();
 

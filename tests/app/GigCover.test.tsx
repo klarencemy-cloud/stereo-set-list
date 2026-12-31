@@ -239,7 +239,7 @@ describe("New gig cover photo", () => {
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
         fireEvent.click(screen.getByRole("button", { name: "New gig" }));
       }
-      expect(screen.getByRole("button", { name: "Create gig" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Create gig" })).toHaveAttribute("aria-disabled", "true");
       expect(screen.getByLabelText("Add photo")).toBeDisabled();
       fireEvent.submit(document.querySelector("form")!);
       await act(async () => {});
@@ -550,9 +550,9 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
     let uploaded = () => {};
     mocked.uploadCover.mockReturnValue(new Promise((resolve) => (uploaded = () => resolve(ID))));
     tryAgain();
-    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reload" })).toHaveAttribute("aria-disabled", "true");
     await act(async () => uploaded());
     expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v1");
-    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
   });
 });

@@ -4,17 +4,18 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
 import { cameFromCalendar } from "../calendarPlace";
-import { LEAVE, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
+import { pressUnless } from "../off";
+import { LEAVE, THROW_AWAY_DETAILS, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
 import { randomId } from "../device";
 import { formatGigDate } from "../formatDate";
 import { PHONE_LAYOUT } from "../media";
 import { giveFocus, leavePanel } from "../keepFocus";
-import { NO_NAME_OR_DATE } from "../gigForm";
+import { NO_DETAILS, detailsOf, sameDetails, wrongDetails } from "../gigForm";
 import SetlistEditor from "../components/SetlistEditor";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
-import { GigTimePlaceFields, GigTimePlaceLine } from "../components/GigTimePlace";
-import { NO_TIME_PLACE, sameTimePlace, timePlaceOf } from "../timePlace";
+import GigFields from "../components/GigFields";
+import { GigTimePlaceLine } from "../components/GigTimePlace";
 import { GigSkeleton } from "../components/Skeleton";
 import SaveBar from "../components/SaveBar";
 import SaveNotice from "../components/SaveNotice";
@@ -81,16 +82,14 @@ const inSight = (part: RefObject<HTMLElement>) => () => {
 export default function GigPage() {
   const { id = "" } = useParams();
   const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
-  // Importing, deleting, or a details form left blank. Load and save errors (and any conflict) are shown's own.
-  const [{ error, times: errors }, setProblem] = useState({ error: "", times: 0 });
-  const setError = (said: string) => setProblem(({ times }) => ({ error: said, times: times + 1 }));
+  // Importing, deleting, or a details form left blank (`inForm`). Load and save errors (and any conflict) are shown's own.
+  const [{ error, times: errors, inForm }, setProblem] = useState({ error: "", times: 0, inForm: false });
+  const setError = (said: string, inForm = false) => setProblem(({ times }) => ({ error: said, times: times + 1, inForm }));
   const [editing, setEditing] = useState(false);
   // While editing the setlist: the changes not saved yet (null = none, the editor shows the gig's setlist).
   const [draft, setDraft] = useState<SetlistItem[] | null>(null);
   const [editingDetails, setEditingDetails] = useState(false);
-  const [name, setName] = useState("");
-  const [date, setDate] = useState("");
-  const [timePlace, setTimePlace] = useState(NO_TIME_PLACE);
+  const [details, setDetails] = useState(NO_DETAILS);
   const [importing, setImporting] = useState(false);
   /** Names this opening of Import Playlist to the server, the same with every try. */
   const importId = useRef("");
@@ -121,12 +120,12 @@ export default function GigPage() {
   const [unsavedPhoto, setUnsavedPhoto] = useState<{ photo: Blob; over: string } | null>(null);
   /** The gig whose setlist or details are being saved: not its cover photo. */
   const [savingEditsOf, setSavingEditsOf] = useState("");
-  /** How often the details didn't save. */
-  const [detailsFailed, setDetailsFailed] = useState(0);
+  /** Whether the last save was the details': the form says it when that failed. */
+  const [savedDetails, setSavedDetails] = useState(false);
+  const failedInForm = editingDetails && savedDetails;
   const saveSaid = useRef<HTMLDivElement>(null);
-  // While the setlist is edited, a failed save is said beside its Save, which can be out of sight below the details. When
-  // it was the setlist that didn't save it is in sight already, and moving to it would make the page jump.
-  useIntoSight([editing ? detailsFailed : shown.error], undefined, [saveSaid]);
+  // When the setlist didn't save, that is said beside its Save, in sight already: moving to it would make the page jump.
+  useIntoSight([!editing && !failedInForm && shown.error], undefined, [saveSaid]);
   /** The gig whose lyrics are to be printed, while the sheet asks how. */
   const [lyricsOf, setLyricsOf] = useState("");
   const printing = usePrintEditor(id, question);
@@ -167,10 +166,7 @@ export default function GigPage() {
     if (unknownSongs) refreshSongs();
   }, [gig?.updatedAt]);
   const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(setlist);
-  const detailsChanged =
-    editingDetails &&
-    gig !== null &&
-    (name !== gig.name || date !== gig.date || !sameTimePlace(timePlace, timePlaceOf(gig)));
+  const detailsChanged = editingDetails && gig !== null && !sameDetails(details, detailsOf(gig));
   // A save shows its change at once, so nothing seems changed until it fails.
   const editsUnsaved = setlistChanged || detailsChanged || savingEditsOf === id;
   const { leaveAnyway } = useUnsavedChanges(
@@ -255,10 +251,16 @@ export default function GigPage() {
     finishCancel();
   }
 
-  async function saveEdits(patch: Partial<GigInput>, failMessage: string): Promise<boolean> {
+  /** Every save of the gig. `ofDetails`: the form says it when it fails. */
+  function saveGig(patch: Partial<GigInput>, failMessage: string, ofDetails = false): Promise<boolean> {
+    setSavedDetails(ofDetails);
+    return shown.save(patch, failMessage);
+  }
+
+  async function saveEdits(...save: Parameters<typeof saveGig>): Promise<boolean> {
     setSavingEditsOf(id);
     try {
-      return await shown.save(patch, failMessage);
+      return await saveGig(...save);
     } finally {
       setSavingEditsOf((now) => (now === id ? "" : now));
     }
@@ -317,7 +319,7 @@ export default function GigPage() {
       setError("");
       // The server uses it only if the gig still has no photo by then.
       const offer = playlistCover ? { spotifyCover: playlistCover } : {};
-      if (await shown.save({ setlist: next, ...offer }, "Could not save the setlist.")) {
+      if (await saveGig({ setlist: next, ...offer }, "Could not save the setlist.")) {
         setImporting(false);
         setTicked([]);
       }
@@ -349,7 +351,7 @@ export default function GigPage() {
           return;
         }
       }
-      const saved = await shown.save({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.");
+      const saved = await saveGig({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.");
       if (!saved && photo) setUnsavedPhoto({ photo, over });
     } finally {
       setCoverBusy(false);
@@ -371,30 +373,30 @@ export default function GigPage() {
 
   function startEditDetails() {
     if (!gig) return;
-    setName(gig.name);
-    setDate(gig.date);
-    setTimePlace(timePlaceOf(gig));
+    setDetails(detailsOf(gig));
     setError("");
     if (menuOpen) opens.current = gigHeading;
     setEditingDetails(true);
   }
 
-  function cancelDetails() {
+  function closeDetails() {
     setEditingDetails(false);
     finishCancel();
+  }
+
+  function cancelDetails() {
+    if (!detailsChanged) return closeDetails();
+    question.ask({ ...THROW_AWAY_DETAILS, onYes: closeDetails });
   }
 
   async function saveDetails(e: FormEvent) {
     e.preventDefault();
     if (!gig || shown.saving) return;
-    if (!name.trim() || !date) {
-      setError(NO_NAME_OR_DATE);
-      return;
-    }
+    const wrong = wrongDetails(details);
+    if (wrong) return setError(wrong, true);
     setError("");
     // The form stays open, with what was typed, until the save went through.
-    if (await saveEdits({ name: name.trim(), date, ...timePlace }, "Could not save the gig.")) setEditingDetails(false);
-    else setDetailsFailed((n) => n + 1);
+    if (await saveEdits({ ...details, name: details.name.trim() }, "Could not save the gig.", true)) setEditingDetails(false);
   }
 
   /** Reload after a conflict: the bandmate's gig replaces the form too. */
@@ -430,7 +432,10 @@ export default function GigPage() {
 
   // No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.
   // Nor while a cover photo uploads: it would then be saved over theirs.
-  const saveNotice = <SaveNotice error={shown.error} conflict={shown.conflict} box={saveSaid} onReload={reload} busy={importBusy || coverBusy} />;
+  const reloadOff = importBusy || coverBusy;
+  const saveNotice = !failedInForm && (
+    <SaveNotice error={shown.error} conflict={shown.conflict} box={saveSaid} onReload={reload} busy={reloadOff} />
+  );
 
   // The page's one yellow button is what is being done; else Stage mode; else Edit setlist, while there are no songs.
   const busyElsewhere = editingDetails || importing;
@@ -463,23 +468,20 @@ export default function GigPage() {
       <OfflineNote />
       <section className={editingDetails ? undefined : "gig-head deep"}>
         {editingDetails ? (
-          <form className="card gig-details" onSubmit={saveDetails}>
+          <form className="card gig-details" onSubmit={saveDetails} noValidate>
             <h1 ref={gigHeading} tabIndex={-1}>Edit details</h1>
-            <label className="field">
-              Name
-              <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label className="field">
-              Date
-              <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </label>
-            <GigTimePlaceFields value={timePlace} onChange={setTimePlace} />
-            <div className="row">
-              <button type="button" className="btn" disabled={shown.saving} onClick={cancelDetails}>
-                Cancel
-              </button>
-              <button type="submit" className="btn primary" disabled={shown.saving}>Save</button>
-            </div>
+            <GigFields
+              value={details}
+              onChange={setDetails}
+              problem={inForm ? { error, times: errors } : { error: failedInForm ? shown.error : "", times: 0 }}
+              conflict={!inForm && shown.conflict}
+              onReload={reload}
+              reloadOff={reloadOff}
+              save="Save"
+              saveOff={shown.saving}
+              cancelOff={shown.saving}
+              onCancel={cancelDetails}
+            />
           </form>
         ) : (
           <>
@@ -506,7 +508,7 @@ export default function GigPage() {
               </Link>
             )}
             {offline.available && (
-              <button type="button" className="btn" disabled={offline.saving} onClick={offline.save}>
+              <button type="button" className="btn" {...pressUnless(offline.saving, offline.save)}>
                 <DownloadIcon size={18} />
                 {offline.saving ? "Saving…" : "Save for offline"}
               </button>
@@ -524,14 +526,14 @@ export default function GigPage() {
         <IntoSight message={deletingHere}>
           <Said kind="plain">{deletingHere && DELETING}</Said>
         </IntoSight>
-        <IntoSight message={error} times={errors}>
-          <Note kind="bad">{error}</Note>
+        <IntoSight message={!inForm && error} times={errors}>
+          <Note kind="bad">{!inForm && error}</Note>
         </IntoSight>
         <IntoSight message={unsavedPhoto}>
           {unsavedPhoto && (
             <Note
               action={
-                <button type="button" className="btn" disabled={coverBusy || shown.saving} onClick={tryCoverAgain}>
+                <button type="button" className="btn" {...pressUnless(coverBusy || shown.saving, tryCoverAgain)}>
                   Try again
                 </button>
               }

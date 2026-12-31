@@ -19,15 +19,15 @@ it.each(SCREENS)("at $width x $height, what keeps a gig with a long playlist fro
   await press(button("Load"));
   await page.waitForSelector(".playlist-import > .list .playlist-row");
   const says = () => page.$$eval('.new-gig [role="alert"]', (notes) => notes.map((note) => note.textContent));
-  const fails = () => failsInSight({ within: ".new-gig", buttons: ".new-gig-fields > .row .btn", things: 3 });
+  const fails = () => failsInSight({ within: ".new-gig", buttons: ".gig-fields > .row .btn", things: 3 });
   await fails();
   expect(await says()).toEqual(["Enter a name and a date."]);
 
   // From further down too, with the buttons right under the top bar: the message is above them.
-  await page.$eval(".new-gig-fields > .row", (row) => scrollBy({ top: row.getBoundingClientRect().top - document.querySelector(".topbar")!.getBoundingClientRect().bottom - 2, behavior: "instant" }));
+  await page.$eval(".gig-fields > .row", (row) => scrollBy({ top: row.getBoundingClientRect().top - document.querySelector(".topbar")!.getBoundingClientRect().bottom - 2, behavior: "instant" }));
   await page.$eval('.new-gig [type="submit"]', (submit) => (submit as HTMLElement).click());
   await settled(page);
-  expect(await inSight('.new-gig-fields > :is([role="alert"], .row)')).toEqual([true, true]);
+  expect(await inSight('.gig-fields > :is([role="alert"], .row)')).toEqual([true, true]);
 
   await page.locator(NAME).fill("Another Made Up Gig");
   // Day and month alike, whichever this Chrome has first.
@@ -77,7 +77,7 @@ it("after Cancel the form is gone from the page and the focus is on New gig; ope
   const holds = () => page.$$eval(`.new-gig .time-field, ${link}, .playlist-row input`, (parts) => parts.map((el) => (el instanceof HTMLInputElement ? (el.type === "checkbox" ? el.checked : el.value) : el.textContent)));
   const before = await holds();
   expect(before).toEqual(["19:00", expect.stringContaining("spotify"), false, true, true]);
-  await press(".new-gig-fields > .row .btn:not(.primary)");
+  await press(".gig-fields > .row .btn:not(.primary)");
   await page.waitForFunction(() => !document.querySelector(".new-gig")!.checkVisibility());
   expect(await page.$eval(button("New gig"), (el) => el === document.activeElement)).toBe(true);
   await press(button("New gig"));
@@ -126,7 +126,7 @@ it.each([900, 1280])("at %i px wide the boxes stand in two columns, the open whe
   await page.waitForSelector(".new-gig textarea");
   const places = await page.evaluate(() => {
     const at = (part: string) => document.querySelector(`.new-gig ${part}`)!.getBoundingClientRect();
-    const [name, date, time, location, wheel, playlist, row] = [".input", '[type="date"]', ".time-field", '[maxlength="200"]', ".time-wheel", ".playlist-import", ".new-gig-fields > .row"].map(at);
+    const [name, date, time, location, wheel, playlist, row] = [".input", '[type="date"]', ".time-field", '[maxlength="200"]', ".time-wheel", ".playlist-import", ".gig-fields > .row"].map(at);
     const column = ({ left, right }: DOMRect) => [Math.round(left), Math.round(right)];
     return { left: [name, time, wheel].map(column), right: [date, location].map(column), beside: [name.top - date.top, time.top - location.top].map(Math.round), both: [playlist, row].map(column) };
   });
