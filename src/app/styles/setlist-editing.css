@@ -27,7 +27,11 @@
 .setlist-edit .fresh { animation: fresh 1.6s ease-out; }
 @keyframes fresh { from { background: var(--key-bg); } }
 /* Without movement the added rows stay tinted, until the next add or drag. */
-@media (prefers-reduced-motion: reduce) { .setlist-edit .fresh { animation: none; background: var(--key-bg); } }
+@media (prefers-reduced-motion: reduce) {
+  /* As specific as the break's own ground, which it has to beat. */
+  .setlist-edit .list-row.fresh { animation: none; background: var(--key-bg); }
+  .setlist-edit .fresh .key-chip { background: var(--surface); }
+}
 @media (max-width: 340px) {
   .setlist-edit .list-row { grid-template-columns: 44px minmax(24px, max-content) minmax(0, 1fr) minmax(44px, auto); grid-template-areas: "g n t x" "g o o k"; }
   .setlist-edit .list-row:not(.setlist-break, :has(.setlist-note-edit)) { grid-template-areas: "g n t x"; }

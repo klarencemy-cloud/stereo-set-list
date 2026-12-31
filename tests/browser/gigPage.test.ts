@@ -564,8 +564,8 @@ describe.each([
 });
 
 /** Edit setlist on a computer: `length` songs in the setlist of the hundred and more that are in Songs. */
-async function editAmongMany(length: number, { playing = false } = {}) {
-  const songs = Array.from({ length: length + 100 }, (_, i) => ({ id: `s${i}`, title: `Made Up Song ${i + 1}`, artist: "", originalKey: "F#m", bandKey: "", hasChords: true }));
+async function editAmongMany(length: number, { playing = false, bandKey = "" } = {}) {
+  const songs = Array.from({ length: length + 100 }, (_, i) => ({ id: `s${i}`, title: `Made Up Song ${i + 1}`, artist: "", originalKey: "F#m", bandKey, hasChords: true }));
   // Before any answer is rewritten: that would read the recording as text.
   if (playing) await playRecording();
   await changed((path, json) => {
@@ -688,10 +688,11 @@ it("Tab keeps each box above Add songs where the card has so little room that it
 });
 
 // The tint that fades out of a row just added is movement: on a phone set to less of it, the tint stays.
-it("marks the songs just added where less movement is asked for", async () => {
+it("marks the songs and set breaks just added where less movement is asked for", async () => {
   await setScreen(page, 1280, 800);
   await setMotion(page, "reduce");
-  await editAmongMany(3);
+  // With a key the band plays in, whose chip is the colour of the tint.
+  await editAmongMany(3, { bandKey: "F#m" });
   await press(".add-side .tick-row");
   await press(".add-side .add-songs-foot button");
   await page.waitForSelector(".setlist-edit .fresh");
@@ -703,8 +704,15 @@ it("marks the songs just added where less movement is asked for", async () => {
       while (getComputedStyle(at).backgroundColor === "rgba(0, 0, 0, 0)") at = at.parentElement!;
       return getComputedStyle(at).backgroundColor;
     }));
+  const chip = await page.$eval(".setlist-edit .fresh .key-chip", (el) => getComputedStyle(el).backgroundColor);
+  await press(".add-break");
+  await page.waitForSelector(".setlist-edit .setlist-break.fresh");
+  await settled(page);
+  const addedBreak = await page.$eval(".setlist-edit .setlist-break.fresh", (el) => getComputedStyle(el).backgroundColor);
   await setMotion(page, "no-preference");
   expect(grounds).toHaveLength(4);
   expect(new Set(grounds.slice(0, 3)).size).toBe(1);
   expect(grounds[3]).not.toBe(grounds[0]);
+  expect(chip, "the key's chip on the tinted row").not.toBe(grounds[3]);
+  expect(addedBreak, "a set break just added").toBe(grounds[3]);
 });
