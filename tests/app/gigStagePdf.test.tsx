@@ -95,6 +95,30 @@ describe("a gig's Stage PDF sheet", () => {
     expect(await sheet.findByText("PDF saved. Gig also saved for offline.")).toBeInTheDocument();
   });
 
+  it("goes on from half full after Make PDF: the ring never goes back", async () => {
+    const page = later();
+    serveGig(mocked);
+    withoutLyrics("sC");
+    vi.mocked(pictureOf).mockReturnValueOnce(page.promise as Promise<string>);
+    const sheet = await openSheet();
+    const seen: number[] = [];
+    const ring = new MutationObserver(() => {
+      const now = document.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow");
+      if (now) seen.push(Number(now));
+    });
+    ring.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-valuenow"] });
+    makePdf(sheet);
+    await sheet.findByRole("button", { name: "Make PDF" });
+    press(sheet, "Make PDF");
+    expect(percent(sheet)).toBe("50");
+    expect(sheet.getByText("Making PDF… 0 / 3 songs")).toBeInTheDocument();
+    await page.answer("a page");
+    await sheet.findByText("PDF saved. Gig also saved for offline.");
+    ring.disconnect();
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen).toContain(50);
+  });
+
   it("says which songs couldn't load, until it is tried again", async () => {
     serveGig(mocked);
     let asked = 0;

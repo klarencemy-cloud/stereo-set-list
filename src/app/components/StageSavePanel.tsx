@@ -89,7 +89,8 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
                 kind: "confirm",
                 titles,
                 answer: (yes) => {
-                  setPdf(yes ? { kind: "working", progress: null } : { kind: "idle" });
+                  // Every song has loaded by now.
+                  setPdf(yes ? { kind: "working", progress: { phase: "drawing", done: 0, total: job.songs.length } } : { kind: "idle" });
                   resolve(yes);
                 },
               }),
