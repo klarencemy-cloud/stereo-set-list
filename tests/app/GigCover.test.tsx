@@ -589,6 +589,27 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
     expect(asked()).toBeNull();
   });
 
+  it.each([
+    { first: "a photo wasn't saved", stored: gig, start: () => pickPhoto("Add photo"), again: tryAgain },
+    {
+      first: "a photo wasn't removed",
+      stored: { ...gig, cover: THEIRS },
+      start: () => fireEvent.click(screen.getByRole("button", { name: "Remove photo" })),
+      again: () => pickPhoto("Change photo"),
+    },
+  ])("says only why the last try failed, after $first", async ({ stored, start, again }) => {
+    mocked.getGig.mockResolvedValue(stored);
+    mocked.updateGig.mockRejectedValueOnce(new ApiError(500, "The server is down."));
+    await openGig();
+    start();
+    await screen.findByText("The server is down.");
+    mocked.uploadCover.mockRejectedValueOnce(noSignal());
+    again();
+    await screen.findByText(/Can't reach the server/);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByText("Your new cover photo isn't saved.")).toBeInTheDocument();
+  });
+
   it("Try again doesn't ask when a bandmate changed something else", async () => {
     mocked.updateGig.mockRejectedValueOnce(new ApiError(409, "Someone else changed this gig.", { ...gig, name: "Their name", updatedAt: "v2" }));
     await openGig();

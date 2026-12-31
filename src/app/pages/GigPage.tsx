@@ -133,8 +133,10 @@ export default function GigPage() {
   // Each is said beside what didn't save.
   const { details: detailsFailed, cover } = shown.failures;
   const coverFailed = cover?.conflict || coverToRetry ? cover : undefined;
-  /** With the details form closed, theirs is one that also waits for the setlist's Cancel. */
-  const setlistFailed = shown.failures.setlist ?? (editingDetails ? undefined : detailsFailed);
+  // A bandmate's change that the details met is said here when their form doesn't: it is closed, or says that a box is
+  // blank. It goes before the setlist's own failure, as it has Reload.
+  const saidInForm = editingDetails && !(blank.error && detailsFailed?.conflict);
+  const setlistFailed = (saidInForm ? undefined : detailsFailed) ?? shown.failures.setlist;
   const saveSaid = useRef<HTMLDivElement>(null);
   // When the setlist didn't save, that is said beside its Save, in sight already: moving to it would make the page jump.
   useIntoSight([!editing && setlistFailed?.error], setlistFailed?.times, [saveSaid]);
@@ -246,9 +248,10 @@ export default function GigPage() {
   }
 
   /**
-   * What every Cancel ends with: any message goes, and a bandmate's version takes over if there is one. Cancel is off
-   * while a save runs: a failure answering after it would bring the message, and the old gig, back. A cover photo's save
-   * can have begun while Cancel asked: its failure is still to be said.
+   * What every Cancel ends with: the message of what it cancels goes, and that of an import, an upload or Delete, and a
+   * bandmate's version takes over if there is one. Cancel is off while a save runs: a failure answering after it would
+   * bring the message, and the old gig, back. A cover photo's save can have begun while Cancel asked: its failure is
+   * still to be said.
    */
   function finishCancel(what: "setlist" | "details") {
     setError("");
@@ -307,6 +310,7 @@ export default function GigPage() {
     if (!canAddTicked || importBusy || shown.saving) return;
     setImportBusy(true);
     setError("");
+    shown.retry("setlist");
     try {
       let added: Song[];
       try {
@@ -346,6 +350,7 @@ export default function GigPage() {
     setUnsavedCover(null);
     setCoverToCome("");
     setError("");
+    shown.retry("cover");
     try {
       let cover = "";
       if (photo) {

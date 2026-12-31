@@ -186,5 +186,10 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     setCancelled(what);
   }
 
-  return { record, loadError, saving, failures, error, conflict, save, reload, dismiss, stillOpen };
+  /** For a new try of what no form holds that has more to do before it saves: why the last one failed goes, unless it is a conflict. */
+  function retry(what: string) {
+    setFailures((all) => only(all, (failure, of) => of !== what || failure.inForm || failure.conflict !== null));
+  }
+
+  return { record, loadError, saving, failures, error, conflict, save, reload, dismiss, retry, stillOpen };
 }

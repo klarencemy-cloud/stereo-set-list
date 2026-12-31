@@ -249,6 +249,17 @@ describe("GigPage playlist import", () => {
     expect(screen.queryByText("Import is down")).toBeNull();
   });
 
+  it("says only why the last try to add the songs failed", async () => {
+    mocked.importSongs.mockResolvedValueOnce([newSong]).mockRejectedValueOnce(new ApiError(500, "Import is down"));
+    mocked.updateGig.mockRejectedValueOnce(new ApiError(500, "The server is down."));
+    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    await screen.findByText("The server is down.");
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    await screen.findByText("Import is down");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
   it("says why the songs weren't added only until something else is saved, and keeps their ticks", async () => {
     mocked.importSongs.mockResolvedValue([newSong]);
     mocked.updateGig.mockRejectedValueOnce(new ApiError(500, "The server is down."));
@@ -2484,16 +2495,28 @@ describe("GigPage: more than one thing not saved", () => {
     expect(screen.queryByText("The cover photo isn't removed.")).toBeNull();
   });
 
-  it("says no more why a photo wasn't removed once a bandmate's version without it is there", async () => {
+  it("says no more why a photo wasn't removed once a bandmate's version with another is there", async () => {
     rememberGig({ ...gig, cover: COVER } as Gig);
     await open();
     await fails("Remove photo", NO_SIGNAL);
-    act(() => rememberGig({ ...theirGig, cover: "" } as Gig));
+    act(() => rememberGig({ ...theirGig, cover: "22222222-2222-4222-8222-222222222222" } as Gig));
     // Opened and closed, the form shows the newest copy.
     press("Edit details");
+    screen.getByRole("button", { name: "Try again" }).focus();
     press("Cancel");
     expect(screen.queryByText("The cover photo isn't removed.")).toBeNull();
     expect(says()).toEqual([]);
+    expect(screen.getAllByRole("heading", { name: "Setlist" })[0]).toHaveFocus();
+  });
+
+  it("a bandmate's change to the details stays said, with Reload, when they are then sent blank", async () => {
+    await open("Edit details");
+    typeName("Winter Ball");
+    await fails("Save", conflict({ ...theirGig, cover: COVER }));
+    typeName(" ");
+    press("Save");
+    expect(says()).toEqual(["Enter a name and a date.", expect.stringMatching(/^Someone else changed this gig/)]);
+    expect(screen.getAllByRole("button", { name: "Reload" })).toHaveLength(1);
   });
 
   describe("Cancel in one form leaves what the other says", () => {
@@ -2517,6 +2540,20 @@ describe("GigPage: more than one thing not saved", () => {
       press(cancel === "Cancel" ? "Cancel setlist changes" : "Cancel");
       await answer("Throw away");
       expect(says()).toEqual([]);
+    });
+
+    it("but a bandmate's change is said, once, whatever else failed before it", async () => {
+      await open("Edit setlist", "Edit details");
+      takeAlphaOut();
+      typeName("Winter Ball");
+      await fails("Save setlist", new ApiError(500, "The setlist's server is down."));
+      await fails("Save", conflict({ ...theirGig, cover: COVER }));
+      press("Cancel");
+      await answer("Throw away");
+      expect(says()).toEqual([expect.stringMatching(/^Someone else changed this gig/)]);
+      press("Reload");
+      expect(says()).toEqual([]);
+      expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
     });
 
     it("also a box left blank", async () => {
