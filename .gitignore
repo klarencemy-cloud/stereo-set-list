@@ -7,5 +7,6 @@ dist/
 !.claude/skills
 !.claude/rules
 !.claude/settings.json
+!.claude/hooks
 .env
 .vscode/
