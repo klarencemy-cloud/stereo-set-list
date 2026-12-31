@@ -74,7 +74,10 @@
   .add-side { --above: calc(var(--topbar-stays) + var(--access-bar-h) + var(--save-head-h)); position: sticky; top: calc(var(--above) + 12px); display: flex; flex-direction: column; gap: 12px; max-height: calc(100dvh - var(--above) - var(--floats-h) - 112px); padding: 16px; }
   /* The setlist starts close under the page's bar, so that the button under a short one is in sight. */
   .editing-setlist .gig-setlist { margin-top: 0; }
-  .editing-setlist .save-head { margin-bottom: 0; padding: 8px 0 16px; }
+  /* Clear of the links above it: its ground would cover their focus ring. */
+  .editing-setlist .save-head { margin: 4px 0 0; }
+  /* As specific as the Save bar's own padding, which it has to beat. */
+  .editing-setlist .save-head:has(> .save-bar) { padding: 8px 0 12px; }
   .edit-hint { margin: 0 0 8px; }
   .save-head .edit-lead { flex-basis: 320px; }
   .save-head .edit-lead h1 { font-size: 36px; }
