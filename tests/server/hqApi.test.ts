@@ -11,7 +11,7 @@ import { memoryKV, type KV } from "../../netlify/functions/lib/kv.js";
 import { makeRepo } from "../../netlify/functions/lib/repo.js";
 import { hqDataPrefix, scopedKV } from "../../netlify/functions/lib/scopedKV.js";
 import { INVITE_MS, RESTORE_MS, type HqDetails, type Me } from "../../src/shared/hq.js";
-import { fakeLogins } from "./fakeLogins.js";
+import { fakeLogins, nobodyIsGone } from "./fakeLogins.js";
 
 // Only for the handler as the hosts run it: where the live site opens its storage is replaced.
 vi.mock("../../netlify/functions/lib/store.js", async () => {
@@ -90,7 +90,7 @@ const silent = () => vi.spyOn(console, "error").mockImplementation(() => {});
 async function someone(displayName = "Sam"): Promise<Someone> {
   const id = crypto.randomUUID();
   const email = `${id}@example.com`;
-  await site.people.ensure({ id, email, displayName, suggestedName: `${displayName} Lee` });
+  await site.people.ensure({ id, email, displayName, suggestedName: `${displayName} Lee` }, nobodyIsGone);
   return { id, email, cookie: await site.people.startSession(id) };
 }
 
@@ -228,6 +228,17 @@ describe("deleting an account", () => {
     expect((await ask(`${address}/songs/${songId}`, { as: owner })).status).toBe(200);
     const { members } = (await (await ask(address, { as: owner })).json()) as HqDetails;
     expect(members.map((m) => m.name)).toEqual(["Olive", "Ada", "Abe", "Moe"]);
+  });
+
+  it("deletes the login they have now, when the first one was lost", async () => {
+    const { email, id } = await someone();
+    const supabaseId = crypto.randomUUID();
+    await site.people.ensure({ id: supabaseId, email }, async () => true);
+    const remove = vi.spyOn(site.logins, "remove");
+    const sam = { id, email, cookie: await site.people.startSession(id) };
+    expect((await ask("/api/me", { as: sam, method: "DELETE" })).status).toBe(204);
+    expect(remove.mock.calls).toEqual([[supabaseId]]);
+    expect(await site.people.get(id)).toBeNull();
   });
 
   it("a failed login deletion can be tried again", async () => {

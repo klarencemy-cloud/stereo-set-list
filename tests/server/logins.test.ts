@@ -65,6 +65,7 @@ const ALL: Record<Exclude<keyof Logins, "googleStart">, (l: Logins) => Promise<u
   sendReset: (l) => l.sendReset(VISITOR, EMAIL),
   resetPassword: (l) => l.resetPassword(VISITOR, TOKEN_HASH, PASSWORD),
   googleFinish: (l) => l.googleFinish(VISITOR, CODE, VERIFIER),
+  isGone: (l) => l.isGone(USER.id),
   remove: (l) => l.remove(USER.id),
 };
 const SECRETS = [EMAIL, PASSWORD, TOKEN_HASH, ACCESS_TOKEN, REFRESH_TOKEN, CODE, VERIFIER, ENV.SUPABASE_SECRET_KEY, "Supabase says"];
@@ -100,8 +101,8 @@ describe("supabaseLogins", () => {
       await call(logins);
       expect(calls.length).toBeGreaterThan(0);
       for (const { path, headers } of calls) {
-        // Deleting an account is the only one not done for a visitor.
-        expect([name, path, headers.get("Sb-Forwarded-For")]).toEqual([name, path, name === "remove" ? null : VISITOR.ip]);
+        // These two name an account by its id, on the site's own behalf: no visitor to count tries for.
+        expect([name, path, headers.get("Sb-Forwarded-For")]).toEqual([name, path, ["isGone", "remove"].includes(name) ? null : VISITOR.ip]);
         expect([name, path, headers.get("apikey")]).toEqual([name, path, ENV.SUPABASE_SECRET_KEY]);
       }
     }
@@ -203,6 +204,16 @@ describe("supabaseLogins", () => {
     expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: `/admin/users/${USER.id}` });
     await fakeAuth({ "/admin": { status: 404, code: "user_not_found" } }).logins.remove(USER.id);
     await expect(fakeAuth({ "/admin": { status: 503 } }).logins.remove(USER.id)).rejects.toThrow("503");
+  });
+
+  it("an account is gone only when Supabase says so", async () => {
+    const { calls, logins } = fakeAuth();
+    expect(await logins.isGone(USER.id)).toBe(false);
+    expect(calls).toMatchObject([{ method: "GET", path: `/admin/users/${USER.id}` }]);
+    expect(await fakeAuth({ "/admin": { status: 404, code: "user_not_found" } }).logins.isGone(USER.id)).toBe(true);
+    for (const answer of [{ status: 503 }, { status: 401 }, { status: 404 }, new Error("no answer")]) {
+      await expect(fakeAuth({ "/admin": answer }).logins.isGone(USER.id)).rejects.toThrow("failed to look for an account");
+    }
   });
 
   it.each([

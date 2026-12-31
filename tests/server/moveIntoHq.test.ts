@@ -8,7 +8,7 @@ import { makeSongsHandler } from "../../netlify/functions/songs";
 import { makeTracksHandler } from "../../netlify/functions/tracks";
 import { moveIntoHq } from "../../scripts/lib/moveIntoHq";
 import type { Gig, Song, SongSummary, Track } from "../../src/shared/types";
-import { fakeLogins } from "./fakeLogins";
+import { fakeLogins, nobodyIsGone } from "./fakeLogins";
 
 const HQ_NAME = "Made Up HQ";
 const SONG = { title: "Made Up Song", artist: "Nobody", sourceUrl: null, originalKey: "G", bandKey: "A", capo: 0, content: "[ch]G[/ch] la", bpm: null, beatsPerBar: null };
@@ -41,7 +41,7 @@ beforeEach(async () => {
   kv = memoryKV();
   site = siteOver(kv, fakeLogins().logins);
   ownerId = crypto.randomUUID();
-  await site.people.ensure({ id: ownerId, email: "nobody@example.com", displayName: "Nobody" });
+  await site.people.ensure({ id: ownerId, email: "nobody@example.com", displayName: "Nobody" }, nobodyIsGone);
   cookie = await site.people.startSession(ownerId);
   hqId = (await site.hqs.create(ownerId, HQ_NAME)).id;
 });

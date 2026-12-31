@@ -2,6 +2,7 @@ import { memoryKV, type KV } from "../../netlify/functions/lib/kv.js";
 import { makePeople, SESSION_MS, type People } from "../../netlify/functions/lib/people.js";
 import { NotFoundError, ValidationError } from "../../netlify/functions/lib/checks.js";
 import { LIMITS } from "../../src/shared/types.js";
+import { nobodyIsGone } from "./fakeLogins";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_ID = "22222222-2222-4222-8222-222222222222";
@@ -20,7 +21,7 @@ beforeEach(() => {
 
 describe("a person", () => {
   it("is created on the first login", async () => {
-    const person = await people.ensure({ ...PROOF, displayName: "  Sam ", suggestedName: " Sam Lee " });
+    const person = await people.ensure({ ...PROOF, displayName: "  Sam ", suggestedName: " Sam Lee " }, nobodyIsGone);
     expect(person).toEqual({ id: ID, email: "sam@example.com", displayName: "Sam", suggestedName: "Sam Lee", hqIds: [] });
     expect(await people.get(ID)).toEqual(person);
   });
@@ -30,22 +31,95 @@ describe("a person", () => {
   });
 
   it.each([undefined, "", "   ", "a".repeat(LIMITS.displayName + 1)])("has no name when the proof says %j", async (name) => {
-    const person = await people.ensure({ id: ID, email: PROOF.email, displayName: name, suggestedName: name });
+    const person = await people.ensure({ id: ID, email: PROOF.email, displayName: name, suggestedName: name }, nobodyIsGone);
     expect(person.displayName).toBe("");
     expect(person.suggestedName).toBe("");
   });
 
   it("logging in again keeps the chosen display name", async () => {
-    await people.ensure(PROOF);
+    await people.ensure(PROOF, nobodyIsGone);
     await people.addHq(ID, "hq1");
-    const again = await people.ensure({ id: ID, email: "new@example.com", displayName: "Other", suggestedName: "Google Sam" });
+    const again = await people.ensure({ id: ID, email: "new@example.com", displayName: "Other", suggestedName: "Google Sam" }, nobodyIsGone);
     const expected = { id: ID, email: "new@example.com", displayName: "Sam", suggestedName: "", hqIds: ["hq1"] };
     expect(again).toEqual(expected);
     expect(await people.get(ID)).toEqual(expected);
   });
 
+  describe("whose login has a new id", () => {
+    const NEW = { ...PROOF, id: OTHER_ID, displayName: "Google Sam" };
+    const gone = async () => true;
+
+    it("is the same person when the login service no longer has the old one", async () => {
+      await people.ensure(PROOF, nobodyIsGone);
+      await people.addHq(ID, "hq1");
+      const oldLogin = await people.startSession(ID);
+      const asked: string[] = [];
+      const again = await people.ensure(NEW, async (supabaseId) => (asked.push(supabaseId), true));
+      expect(again).toEqual({ id: ID, email: PROOF.email, displayName: "Sam", suggestedName: "", hqIds: ["hq1"], supabaseId: OTHER_ID });
+      expect(asked).toEqual([ID]);
+      expect(await people.get(ID)).toEqual(again);
+      expect(await people.get(OTHER_ID)).toBeNull();
+      expect(await people.findSession(oldLogin)).toBeNull();
+    });
+
+    it("is found by the new id from then on, without asking, and stays logged in", async () => {
+      await people.ensure(PROOF, nobodyIsGone);
+      await people.ensure(NEW, gone);
+      const login = await people.startSession(ID);
+      const never = () => Promise.reject(new Error("asked"));
+      expect(await people.ensure({ ...NEW, email: "new@example.com" }, never)).toMatchObject({ id: ID, email: "new@example.com", supabaseId: OTHER_ID });
+      expect(await people.findSession(login)).not.toBeNull();
+    });
+
+    it("can get a new id more than once", async () => {
+      const third = "33333333-3333-4333-8333-333333333333";
+      await people.ensure(PROOF, nobodyIsGone);
+      await people.ensure(NEW, gone);
+      const asked: string[] = [];
+      expect(await people.ensure({ ...NEW, id: third }, async (supabaseId) => (asked.push(supabaseId), true))).toMatchObject({ id: ID, supabaseId: third });
+      expect(asked).toEqual([OTHER_ID]);
+    });
+
+    it("is someone new while the old login is still there, or the email is another", async () => {
+      const first = await people.ensure(PROOF, nobodyIsGone);
+      expect(await people.ensure(NEW, async () => false)).toMatchObject({ id: OTHER_ID, displayName: "Google Sam", hqIds: [] });
+      const third = { ...NEW, id: "33333333-3333-4333-8333-333333333333", email: "kit@example.com" };
+      expect(await people.ensure(third, gone)).toMatchObject({ id: third.id });
+      expect(await people.get(ID)).toEqual(first);
+    });
+
+    it("is the one with the most HQs, when two accounts with the same email are gone", async () => {
+      const ids = ["11111111-1111-4111-8111-111111111110", ID, "11111111-1111-4111-8111-111111111112"];
+      for (const id of ids) await people.ensure({ ...PROOF, id }, nobodyIsGone);
+      await people.addHq(ID, "hq1");
+      expect(await people.ensure(NEW, gone)).toMatchObject({ id: ID, hqIds: ["hq1"], supabaseId: OTHER_ID });
+    });
+
+    it("keeps the login that was started while another was still asking", async () => {
+      await people.ensure(PROOF, nobodyIsGone);
+      const old = await people.startSession(ID);
+      let first = "";
+      await people.ensure(NEW, async () => {
+        await people.ensure(NEW, gone);
+        first = await people.startSession(ID);
+        return true;
+      });
+      expect(await people.findSession(old)).toBeNull();
+      expect(await people.findSession(first)).not.toBeNull();
+    });
+
+    it("changes nothing when the login service can't say, so the next try can still find them", async () => {
+      const first = await people.ensure(PROOF, nobodyIsGone);
+      const login = await people.startSession(ID);
+      await expect(people.ensure(NEW, () => Promise.reject(new Error("no answer")))).rejects.toThrow("no answer");
+      expect(await people.get(ID)).toEqual(first);
+      expect(await people.get(OTHER_ID)).toBeNull();
+      expect(await people.findSession(login)).not.toBeNull();
+    });
+  });
+
   it("can change their display name, trimmed, up to the limit", async () => {
-    await people.ensure(PROOF);
+    await people.ensure(PROOF, nobodyIsGone);
     const longest = "a".repeat(LIMITS.displayName);
     expect((await people.setDisplayName(ID, `  ${longest}  `)).displayName).toBe(longest);
     expect((await people.get(ID))?.displayName).toBe(longest);
@@ -53,13 +127,13 @@ describe("a person", () => {
   });
 
   it.each(["", "   ", "a".repeat(LIMITS.displayName + 1), 5, null, undefined])("refuses the display name %j", async (name) => {
-    await people.ensure(PROOF);
+    await people.ensure(PROOF, nobodyIsGone);
     await expect(people.setDisplayName(ID, name)).rejects.toThrow(ValidationError);
     expect((await people.get(ID))?.displayName).toBe("Sam");
   });
 
   it("keeps each HQ once, and can leave it", async () => {
-    await people.ensure(PROOF);
+    await people.ensure(PROOF, nobodyIsGone);
     await people.addHq(ID, "hq1");
     await people.addHq(ID, "hq2");
     await people.addHq(ID, "hq1");
@@ -70,7 +144,7 @@ describe("a person", () => {
   });
 
   it("keeps both of two changes made at once", async () => {
-    await people.ensure(PROOF);
+    await people.ensure(PROOF, nobodyIsGone);
     await Promise.all([people.addHq(ID, "hq1"), people.addHq(ID, "hq2"), people.setDisplayName(ID, "Sammy")]);
     const person = await people.get(ID);
     expect([...person!.hqIds].sort()).toEqual(["hq1", "hq2"]);
@@ -85,8 +159,8 @@ describe("a person", () => {
   });
 
   it("is removed along with their logins, leaving other people's", async () => {
-    await people.ensure(PROOF);
-    await people.ensure({ id: OTHER_ID, email: "kit@example.com" });
+    await people.ensure(PROOF, nobodyIsGone);
+    await people.ensure({ id: OTHER_ID, email: "kit@example.com" }, nobodyIsGone);
     const mine = await people.startSession(ID);
     const theirs = await people.startSession(OTHER_ID);
     await people.remove(ID);

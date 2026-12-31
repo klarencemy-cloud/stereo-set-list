@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { canBePassword, PASSWORD_PROBLEM } from "../../../src/shared/password.js";
 import { HttpError } from "./http.js";
-import type { LoginProof } from "./people.js";
+import type { IsGone, LoginProof } from "./people.js";
 import { setting, type Env } from "./settings.js";
 
 const MESSAGES = {
@@ -43,7 +43,8 @@ export interface Logins {
   /** Where to send the browser, and the secret it must bring back for googleFinish. */
   googleStart(v: Visitor): Promise<{ url: string; verifier: string }>;
   googleFinish(v: Visitor, code: string, verifier: string): Promise<LoginProof>;
-  remove(personId: string): Promise<void>;
+  isGone: IsGone;
+  remove(supabaseId: string): Promise<void>;
 }
 
 export function checkPassword(password: string): void {
@@ -122,6 +123,15 @@ async function askQuietly(doing: string, asking: Promise<Failed>): Promise<void>
   if (Object.hasOwn(SEND_EMAIL, code)) throw new LoginError(SEND_EMAIL[code]);
   if (sameForAll(status)) throw error;
   console.error(error);
+}
+
+/** Whether Supabase's answer about one account is that there is none. Any other failure throws. */
+async function isMissing(doing: string, asking: Promise<Failed>): Promise<boolean> {
+  const { error: caught } = await asking;
+  if (!caught) return false;
+  const { code, error } = failure(doing, caught);
+  if (code !== "user_not_found") throw error;
+  return true;
 }
 
 /** Who Supabase says it is. The names are what they typed when signing up, or their Google account's. */
@@ -229,11 +239,10 @@ export function supabaseLogins(env: Env = process.env, fetchFn: typeof fetch = f
       return briefly(db, async () => proofOf((await ask("finish Google", GOOGLE, db.auth.exchangeCodeForSession(code))).user));
     },
 
-    async remove(personId) {
-      const { error: caught } = await client("").auth.admin.deleteUser(personId);
-      if (!caught) return;
-      const { code, error } = failure("remove an account", caught);
-      if (code !== "user_not_found") throw error; // already gone, so a second try can finish
+    isGone: (supabaseId) => isMissing("look for an account", client("").auth.admin.getUserById(supabaseId)),
+
+    async remove(supabaseId) {
+      await isMissing("remove an account", client("").auth.admin.deleteUser(supabaseId)); // already gone is fine: a second try can finish
     },
   };
 }

@@ -261,6 +261,40 @@ describe("logging out", () => {
 describe("Google", () => {
   const PROOF = { id: "11111111-1111-4111-8111-111111111111", email: EMAIL, suggestedName: "Sam Google" };
 
+  it("someone whose account the login service lost is still the owner of their HQ", async () => {
+    const { account, logins, get, googleCode, site } = setup();
+    const before = (await whoIs(site, await account()))!;
+    const hq = await site.hqs.create(before.id, "Made Up HQ");
+    await logins.remove(before.id); // as when it is deleted in Supabase, or on a preview
+
+    const { cookie, verifier } = await start(get);
+    const back = await get(`callback?code=${googleCode(verifier, PROOF)}`, { cookie });
+    const after = (await whoIs(site, pairOf(back, LOGIN_COOKIE)))!;
+    expect(after).toMatchObject({ id: before.id, displayName: "Sam", supabaseId: PROOF.id });
+    expect(await site.hqs.listFor(after)).toMatchObject([{ id: hq.id, role: "owner" }]);
+  });
+
+  it("coming back with Google stays the same person", async () => {
+    const { get, googleCode, logins, site } = setup();
+    for (let i = 0; i < 2; i++) {
+      const { cookie, verifier } = await start(get);
+      const back = await get(`callback?code=${googleCode(verifier, PROOF)}`, { cookie });
+      expect((await whoIs(site, pairOf(back, LOGIN_COOKIE)))!.id).toBe(PROOF.id);
+    }
+    expect(await logins.isGone(PROOF.id)).toBe(false);
+  });
+
+  it("when the login service can't say whether the old account is gone, nobody is logged in and nothing is made", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { account, logins, get, googleCode, site } = setup();
+    await account();
+    vi.spyOn(logins, "isGone").mockRejectedValueOnce(new Error("no answer"));
+    const { cookie, verifier } = await start(get);
+    const back = await get(`callback?code=${googleCode(verifier, PROOF)}`, { cookie });
+    expect([back.headers.get("Location"), setCookie(back, LOGIN_COOKIE)]).toEqual([FAILED, ""]);
+    expect(await site.people.get(PROOF.id)).toBeNull();
+  });
+
   /** Starts in one browser: what it holds afterwards. */
   async function start(get: ReturnType<typeof setup>["get"], query = "") {
     const res = await get(`google${query}`);

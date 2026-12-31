@@ -6,13 +6,16 @@ import {
   type Logins,
   type Visitor,
 } from "../../netlify/functions/lib/logins.js";
-import type { LoginProof } from "../../netlify/functions/lib/people.js";
+import type { IsGone, LoginProof } from "../../netlify/functions/lib/people.js";
 
 interface Account {
   proof: LoginProof;
   password: string;
   confirmed: boolean;
 }
+
+/** For tests about something else: the login service still has everyone. */
+export const nobodyIsGone: IsGone = async () => false;
 
 /**
  * A stand-in for Supabase Auth, in memory: accounts, the emails it would send, and Google. It answers by the rules of
@@ -88,10 +91,15 @@ export function fakeLogins() {
       const given = codes.get(code);
       if (given?.verifier !== verifier) throw new LoginError("link-ended");
       codes.delete(code);
-      return given.proof;
+      const { proof } = given;
+      if (!accounts.has(proof.email)) accounts.set(proof.email, { proof, password: crypto.randomUUID(), confirmed: true });
+      return proof;
     },
-    async remove(personId) {
-      for (const [email, { proof }] of accounts) if (proof.id === personId) accounts.delete(email);
+    async isGone(supabaseId) {
+      return ![...accounts.values()].some(({ proof }) => proof.id === supabaseId);
+    },
+    async remove(supabaseId) {
+      for (const [email, { proof }] of accounts) if (proof.id === supabaseId) accounts.delete(email);
     },
   };
 

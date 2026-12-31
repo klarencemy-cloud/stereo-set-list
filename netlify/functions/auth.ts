@@ -54,8 +54,8 @@ function redirect(to: string, cookies: string[]): Response {
   return res;
 }
 
-async function startLogin({ people }: Site, proof: LoginProof, req: Request, { endOthers = false } = {}): Promise<string> {
-  const { id } = await people.ensure(proof);
+async function startLogin({ people, logins }: Site, proof: LoginProof, req: Request, { endOthers = false } = {}): Promise<string> {
+  const { id } = await people.ensure(proof, logins.isGone);
   // Tried twice: the password has changed by now and the link is used up, so the person can't simply do it again.
   if (endOthers) await people.endAllSessions(id).catch(() => people.endAllSessions(id));
   return loginCookie(await people.startSession(id), req);
