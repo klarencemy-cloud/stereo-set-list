@@ -28,11 +28,13 @@ export default function CalendarList({ list, today, days, showPast, onShowPast, 
         {months.map((month) => (
           <section key={month} data-month={month}>
             <h2>{formatMonth(month)}</h2>
-            {shown
-              .filter((date) => monthStart(date) === month)
-              .map((date) => (
-                <ListDay key={date} date={date} today={today} items={days.get(date) ?? []} onEvent={onEvent} />
-              ))}
+            <div className="list">
+              {shown
+                .filter((date) => monthStart(date) === month)
+                .map((date) => (
+                  <ListDay key={date} date={date} today={today} items={days.get(date) ?? []} onEvent={onEvent} />
+                ))}
+            </div>
           </section>
         ))}
       </div>

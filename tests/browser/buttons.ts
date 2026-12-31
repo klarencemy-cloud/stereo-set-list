@@ -39,7 +39,7 @@ export function findSmall(not: string): string[] {
   const size = (part: Element) => parseFloat(getComputedStyle(part).fontSize);
   const all = (selector: string) => [...document.querySelectorAll(selector)].filter(seen);
 
-  const pressed = all("button, .btn, .account-link, .bottom-nav a, .choice, .list-row:is(a), .cal-item, select, input:not([type=file])");
+  const pressed = all("button, .btn, .account-link, .bottom-nav a, .choice, .list-row:is(a), select, input:not([type=file])");
   const typed = all("select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file])");
   const written = all("body *").filter((part) => [...part.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()));
   return [

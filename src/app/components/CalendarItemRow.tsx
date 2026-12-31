@@ -5,13 +5,12 @@ import { coloursOf, ItemFace } from "./CalendarBits";
 import { ChevronRightIcon } from "./Icons";
 
 /** One gig, which opens its page, or one event, which opens its details. */
-export default function CalendarItemRow({ item, more, className = "cal-item", onEvent }: {
+export default function CalendarItemRow({ item, more, onEvent }: {
   item: CalendarItem;
   more?: string;
-  className?: string;
   onEvent: (id: string) => void;
 }) {
-  const looks = { className, ...coloursOf(item) };
+  const looks = { className: "list-row", ...coloursOf(item) };
   const face = (
     <>
       <ItemFace item={item} more={more} />

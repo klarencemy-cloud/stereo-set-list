@@ -75,32 +75,23 @@ export default function CalendarPage() {
   }
 
   return (
-    <main className="page calendar-page">
-      <div className="row">
-        <h1 ref={heading} tabIndex={-1}>Calendar</h1>
-        <ChangeLink to="/calendar/new" primary>
-          <PlusIcon size={18} />
-          New event
-        </ChangeLink>
-      </div>
+    <main className="page wide-page calendar-page">
+      <h1 ref={heading} tabIndex={-1}>Calendar</h1>
+      <ChangeLink to="/calendar/new" primary>
+        <PlusIcon size={18} />
+        New event
+      </ChangeLink>
       <Status said={status} />
       <OfflineNote loaded={!loadError} />
       <Note kind="bad">{error}</Note>
       {!items && !error && <CalendarSkeleton month={monthOf(asked?.show, today)} />}
       {items && categories && (
-        <>
-          {items.length === 0 && (
-            <Note icon={<CalendarIcon />}>
-              <b>Nothing planned yet</b>
-              <br />
-              Add your first event with New event. Your gigs appear here by themselves.
-            </Note>
-          )}
+        <div className="cal-views">
           <Views days={days} today={today} show={asked?.show} onDay={(date) => open({ asks: "day", date })} onEvent={openEvent} />
           <div className="cal-legend">
             <ul aria-label="What the colours mean">
               <li>
-                <span className="cal-ticket"><TicketIcon size={14} /></span>
+                <span className="cal-ticket"><TicketIcon size={15} /></span>
                 Gig
               </li>
               {categories.map((c) => (
@@ -112,7 +103,7 @@ export default function CalendarPage() {
             </ul>
             <ChangeLink to="/calendar/categories">Edit categories</ChangeLink>
           </div>
-        </>
+        </div>
       )}
       {sheet?.asks === "day" && <DaySheet key={sheet.date} date={sheet.date} today={today} items={days.get(sheet.date) ?? []} onEvent={openEvent} onClose={closeSheet} />}
       {event && sheet?.asks === "event" && <EventSheet key="event" event={event} onDelete={() => open({ asks: "delete", id: event.id })} onClose={closeSheet} />}
@@ -176,7 +167,7 @@ function Views({ days, today, show, onDay, onEvent }: {
   function switchTo(next: typeof view) {
     if (next === view) return;
     const stick = stickPoint(before.current!, bar.current!);
-    const stuck = window.scrollY > stick;
+    const stuck = stick !== null && window.scrollY > stick;
     let at = month;
     if (list.current && days.size) {
       // Left where it opened, the list still shows the month it was opened for.
@@ -208,7 +199,7 @@ function Views({ days, today, show, onDay, onEvent }: {
   ] as const;
   return (
     <>
-      <div ref={before} />
+      <div className="cal-before" ref={before} />
       <div className="cal-tools" ref={bar}>
         <div className="seg cal-switch" role="group" aria-label="Show as">
           {views.map(({ is, name, Icon }) => (
@@ -231,6 +222,13 @@ function Views({ days, today, show, onDay, onEvent }: {
           </div>
         )}
       </div>
+      {days.size === 0 && (
+        <Note icon={<CalendarIcon />}>
+          <b>Nothing planned yet</b>
+          <br />
+          Add your first event with New event. Your gigs appear here by themselves.
+        </Note>
+      )}
       {view === "month" ? (
         <CalendarMonth month={month} today={today} days={days} onDay={onDay} />
       ) : (

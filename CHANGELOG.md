@@ -6,6 +6,8 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
+- **The calendar has its new look.** On a phone the month is lighter: a block has its time in the middle with the title under it, a long word is split with a hyphen, and a week with more in it is higher than the others instead of making them all higher. The list has each month's days together in one box. On a computer the page is wider, and everything above the days is on one line with the title.
+- **The buttons above the calendar scroll away with the page**, which leaves more room for the days. Only above the list on a phone do they stay in sight, except on one held sideways.
 - **Edit setlist has its new look.** It begins with the gig's photo, name and date. Each song has its note under its title, or beside it where there is room, and a set break stands out from the songs. When you add a song or a break, the page goes to it. Removing one keeps the keyboard in the list.
 - **Add songs is a sheet on a phone, and stays beside the setlist on a computer.** The songs you have ticked stay ticked if you close the sheet, and on a phone the button says how many there are. **Save setlist** asks first while ticked songs aren't added yet. On a computer, **Edit details** and the rest of the gig's actions are behind More while you change the setlist.
 - **A note you are still typing counts as a change**, so closing the tab asks before it is lost.
