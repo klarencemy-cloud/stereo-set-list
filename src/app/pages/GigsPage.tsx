@@ -176,7 +176,7 @@ export default function GigsPage() {
             problem={sending}
             save="Create gig"
             saveOff={cantCreate}
-            cancelOff={sending.busy}
+            saving={sending.busy}
             onCancel={cancel}
           >
             {showPlaylist ? (

@@ -2,7 +2,7 @@ import type { ElementHandle } from "puppeteer-core";
 import { expect, it } from "vitest";
 import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import { answerPlaylist, button, PHOTO_BUTTON, pickPhoto, setScreen, settled, typeNewGigPlaylist } from "./chrome";
-import { badButtons, failsInSight, hasFocus, inSight, look, open, page, press, sideways, usePhone } from "./coveredPhone";
+import { badButtons, failsInSight, hasFocus, inSight, look, open, page, press, sideways, staysUnderTheFinger, usePhone } from "./coveredPhone";
 import { UNBROKEN_NAME } from "./server";
 
 usePhone();
@@ -11,7 +11,7 @@ const SCREENS = [{ width: 360, height: 640 }, { width: 844, height: 390 }, { wid
 const NAME = ".new-gig .input";
 const DATE = '.new-gig [type="date"]';
 
-it.each(SCREENS)("at $width x $height, what keeps a gig with a long playlist from being created is in sight with the buttons, also the second time", async ({ width, height }) => {
+it.each(SCREENS)("at $width x $height, what keeps a gig with a long playlist from being created is in sight with the buttons, also the second time, and Create gig stays where it is when pressed again", async ({ width, height }) => {
   await setScreen(page, width, height);
   await answerPlaylist(page, 100);
   await open("/");
@@ -41,6 +41,8 @@ it.each(SCREENS)("at $width x $height, what keeps a gig with a long playlist fro
   await page.setOfflineMode(true);
   await fails();
   expect(await says()).toEqual(["You need a connection to create a gig."]);
+  await page.setOfflineMode(false);
+  await staysUnderTheFinger('.new-gig [type="submit"]', "You need a connection to create a gig.");
 });
 
 // Only where the screen is this low can the message be out of sight.

@@ -2432,6 +2432,40 @@ describe("GigPage: what went right or wrong", () => {
     expect(scrolled.mock.calls).toEqual([["CancelSave"], ["The server is down."]]);
   });
 
+  it("stays until the details' next answer is there, then is said and in sight again, also with the same words", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    await detailsFail();
+    const first = screen.getByRole("alert");
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValue(promise);
+    scrolled.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("alert")).toBe(first);
+    expect(scrolled).not.toHaveBeenCalled();
+    await fail(new ApiError(500, "The server is down."));
+    // A new one: a screen reader says it again.
+    expect(screen.getByRole("alert")).toHaveTextContent("The server is down.");
+    expect(screen.getByRole("alert")).not.toBe(first);
+    expect(scrolled.mock.calls).toEqual([["CancelSave"], ["The server is down."]]);
+  });
+
+  it("keeps Reload off while the details are sent again", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    mocked.updateGig.mockRejectedValueOnce(conflict(theirGig));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValue(promise);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("button", { name: "Reload" })).toHaveAttribute("aria-disabled", "true");
+    await fail(new ApiError(500, "The server is down."));
+    expect(screen.getByRole("alert")).toHaveTextContent("The server is down.");
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+  });
+
   it("comes into sight each time the details don't save while the setlist is edited too", async () => {
     renderGig();
     fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));

@@ -393,6 +393,22 @@ describe("GigsPage new gig", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("bad date");
   });
 
+  it("says what went wrong until the next answer is there, and then anew, also with the same words", async () => {
+    mocked.createGig.mockRejectedValueOnce(new ApiError(400, "bad date"));
+    await openForm();
+    const create = screen.getByRole("button", { name: "Create gig" });
+    fireEvent.click(create);
+    const first = await screen.findByRole("alert");
+    const answer = later();
+    mocked.createGig.mockReturnValue(answer.promise);
+    fireEvent.click(create);
+    expect(create).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("alert")).toBe(first);
+    await answer.fail(new ApiError(400, "bad date"));
+    expect(screen.getByRole("alert")).toHaveTextContent("bad date");
+    expect(screen.getByRole("alert")).not.toBe(first);
+  });
+
   describe("past dates", () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 20, 15, 0) });

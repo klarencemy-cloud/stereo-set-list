@@ -487,7 +487,7 @@ export default function GigPage() {
               reloadOff={reloadOff}
               save="Save"
               saveOff={shown.saving}
-              cancelOff={shown.saving}
+              saving={shown.saving}
               onCancel={cancelDetails}
             />
           </form>

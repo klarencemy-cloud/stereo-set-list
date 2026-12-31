@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { button, setScreen } from "./chrome";
-import { badButtons, bandmateSaved, failsInSight, hasFocus, look, open, page, press, sideways, usePhone } from "./coveredPhone";
+import { badButtons, bandmateSaved, failsInSight, hasFocus, look, open, page, press, sideways, staysUnderTheFinger, usePhone } from "./coveredPhone";
 import { fromMenu, gig, noSignalFor } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
 
@@ -17,7 +17,7 @@ async function openDetails(width: number, height: number) {
 }
 
 it.each([{ width: 360, height: 640 }, { width: 844, height: 390 }, { width: 1280, height: 440 }])(
-  "at $width x $height, what keeps the details from being saved is in sight with the buttons, also the second time",
+  "at $width x $height, what keeps the details from being saved is in sight with the buttons, also the second time, and Save stays where it is when pressed again",
   async ({ width, height }) => {
     await noSignalFor("PUT", /\/gigs\//);
     await openDetails(width, height);
@@ -32,6 +32,7 @@ it.each([{ width: 360, height: 640 }, { width: 844, height: 390 }, { width: 1280
     await fails();
     expect(await says()).toEqual(["Can't reach the server. Check your connection."]);
     expect(await page.$eval(NAME, (box) => (box as HTMLInputElement).value)).toBe("Another Made Up Gig");
+    await staysUnderTheFinger(`${FORM} [type="submit"]`, "Can't reach the server. Check your connection.");
   },
 );
 
