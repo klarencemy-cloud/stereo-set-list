@@ -537,6 +537,9 @@ describe.each([
       await page.focus(GRIP);
       await page.keyboard.press("Space");
       await hears(/^Picked up .+, 1 of \d+\.$/);
+      // That is said before the drag library listens for arrows, and an arrow sent sooner is lost. It starts listening in a
+      // timer of no length, set during that Space. Timers go off in the order they are set, so this one goes off later.
+      await page.evaluate(() => new Promise((next) => setTimeout(next)));
       await page.keyboard.press("ArrowDown");
       await hears(/, 2 of \d+\.$/);
       await page.keyboard.press("Space");
