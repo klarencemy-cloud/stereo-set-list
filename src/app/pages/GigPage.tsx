@@ -5,7 +5,7 @@ import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
 import { cameFromCalendar } from "../calendarPlace";
 import { pressUnless } from "../off";
-import { LEAVE, THROW_AWAY_DETAILS, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking, saveWithoutTicked } from "../questions";
+import { LEAVE, THROW_AWAY_DETAILS, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
 import { randomId } from "../device";
 import { formatGigDate } from "../formatDate";
 import { PHONE_LAYOUT } from "../media";
@@ -96,6 +96,8 @@ export default function GigPage() {
   const [editing, setEditing] = useState(false);
   // While editing the setlist: the changes not saved yet (null = none, the editor shows the gig's setlist).
   const [draft, setDraft] = useState<SetlistItem[] | null>(null);
+  /** Save setlist was answered "Save without adding", and nothing is sent yet. */
+  const [saveWanted, setSaveWanted] = useState(false);
   const [editingDetails, setEditingDetails] = useState(false);
   const [details, setDetails] = useState(NO_DETAILS);
   const [importing, setImporting] = useState(false);
@@ -227,6 +229,13 @@ export default function GigPage() {
     </Link>
   );
 
+  // The answer may come while another save of the gig runs, a cover photo's say: it is saved once that one is through.
+  useEffect(() => {
+    if (!saveWanted || shown.saving) return;
+    setSaveWanted(false);
+    if (editing) void saveDraft();
+  }, [saveWanted, shown.saving]);
+
   if (!gig) {
     return (
       <main className="page wide-page gig-page">
@@ -268,6 +277,7 @@ export default function GigPage() {
 
   function startEditing() {
     songTicks[1]({ query: "", picked: [] });
+    setSaveWanted(false);
     setDraft(null);
     setEditing(true);
   }
@@ -308,8 +318,9 @@ export default function GigPage() {
   /** Saves the edited setlist; the editor (and the draft) stay until the save went through. */
   async function saveSetlist() {
     if (shown.saving) return;
-    if (tickedLeft) question.ask({ ...saveWithoutTicked(tickedLeft), onYes: () => void saveDraft() });
-    else await saveDraft();
+    if (!tickedLeft) return saveDraft();
+    const text = tickedLeft === 1 ? "1 ticked song hasn't been added to the setlist." : `${tickedLeft} ticked songs haven't been added to the setlist.`;
+    question.ask({ kind: "replace", title: "Save without the ticked songs?", text, yes: "Save without adding", onYes: () => setSaveWanted(true) });
   }
 
   async function saveDraft() {
@@ -451,6 +462,9 @@ export default function GigPage() {
 
   /** Reload after a conflict: the bandmate's gig replaces the form too. */
   function reload() {
+    // A ticked song that is in the setlist taken here is added: taken out again, it isn't ticked.
+    const theirs = songIdsOf(shown.conflict?.setlist ?? []);
+    songTicks[1](({ query, picked }) => ({ query, picked: picked.filter((id) => !theirs.includes(id)) }));
     shown.reload();
     setError("");
     setBlank("");

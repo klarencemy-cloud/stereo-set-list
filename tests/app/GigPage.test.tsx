@@ -1291,6 +1291,21 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: [] }, "v2"));
   });
 
+  it("forgets the tick on a song that the reloaded setlist holds", async () => {
+    const theirs = { ...gig, updatedAt: "v2", setlist: sl("s1", "s2", "s3") };
+    mocked.updateGig.mockRejectedValue(conflict(theirs));
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: E" }));
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove Alpha" }));
+    saveSetlist();
+    fireEvent.click(await screen.findByRole("button", { name: "Save without adding" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    fireEvent.click(within(rowOf("Drag Gamma")).getByRole("button", { name: "Remove Gamma" }));
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: E" })).not.toBeChecked();
+  });
+
   /** Opens the gig, changes its name in the details form, and saves into a conflict with `theirs`. */
   async function conflictFromDetails(theirs: object) {
     mocked.updateGig.mockRejectedValue(conflict(theirs));
@@ -2946,6 +2961,24 @@ describe("GigPage: editing the setlist", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
     expect(closingAsks()).toBe(false);
+  });
+
+  it("saves after a cover photo that began to save while it asked", async () => {
+    const [upload, cover] = [later<string>(), later()];
+    mocked.uploadCover.mockReturnValue(upload.promise);
+    mocked.updateGig.mockReturnValueOnce(cover.promise);
+    mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v3" }));
+    await edit();
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    press("Remove Beta");
+    tick("Gamma — Key: E");
+    press("Save setlist");
+    await upload.answer("c1");
+    await answer("Save without adding");
+    expect(mocked.updateGig).toHaveBeenCalledTimes(1);
+    await cover.answer({ ...gig, cover: "c1", updatedAt: "v2" });
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s1") }, "v2"));
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
   });
 
   it("asks the same of a Save with nothing else changed, and then only shuts the editor", async () => {
