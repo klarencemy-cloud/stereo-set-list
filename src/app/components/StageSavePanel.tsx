@@ -132,7 +132,7 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
       <OfflineReport report={saved} />
       {onGigPage && pdf.kind === "working" && (
         <Ring label="Stage PDF progress" progress={progressMade(pdf.progress)}>
-          {() => <BoltIcon />}
+          {() => <BoltIcon size={42} />}
         </Ring>
       )}
       <div role="status">{pdf.kind === "working" && <p>{pdf.progress ? progressText(pdf.progress) : "Getting ready…"}</p>}</div>

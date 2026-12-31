@@ -1618,12 +1618,12 @@ main.gig-page { padding-top: 8px; }
 .gig-actions.bottom-sheet > .menu-cancel { margin-top: 6px; }
 .gig-actions .cover-buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
 .action.danger { color: var(--error); font-weight: 500; }
-.stage-pdf-sheet { --ring: 72px; }
+.stage-pdf-sheet { --ring: 88px; }
 .stage-pdf-sheet .stage-panel, .stage-pdf-sheet .stage-panel p { padding: 0; }
 /* One under the other, except the two answers to its question. */
 .stage-pdf-sheet .stage-save { gap: 12px; }
 .stage-pdf-sheet .stage-save > .btn:not(p ~ .btn) { flex-basis: 100%; }
-.stage-pdf-sheet .stage-save > .ring { flex: none; margin-right: 4px; }
+.stage-pdf-sheet .stage-save > .ring { flex: none; margin-right: 4px; color: var(--accent-ink); }
 .stage-pdf-sheet .stage-save > .ring + div { flex-basis: calc(100% - var(--ring) - 16px); }
 
 @media (min-width: 900px) {
