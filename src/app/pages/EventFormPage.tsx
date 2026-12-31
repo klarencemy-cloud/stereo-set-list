@@ -16,6 +16,7 @@ import FieldError from "../components/FieldError";
 import { CloseIcon, ListIcon, PinIcon } from "../components/Icons";
 import SaveBar from "../components/SaveBar";
 import SaveNotice from "../components/SaveNotice";
+import { useLastSaid } from "../components/useLastSaid";
 import { EventFormSkeleton } from "../components/Skeleton";
 import { TimePicker } from "../components/TimePicker";
 import { useFocusOnceGone } from "../components/useFocusOnceGone";
@@ -104,6 +105,8 @@ function EventFormFor({ id }: {
     navigate(...toCalendar(state));
   }
 
+  // Said once the answer is in whole: the conflict comes a render before the count that a new notice goes by.
+  const said = useLastSaid({ error: conflict?.message ?? sending.error, conflict, times: sending.times }, !sending.busy, sending.busy);
   const heading = <h1 ref={headingRef} tabIndex={-1}>{title}</h1>;
   const missing = loadError || (categories ? "" : categoriesError);
   const hasForm = !!form && !!categories && !missing;
@@ -241,10 +244,13 @@ function EventFormFor({ id }: {
         big
       />
       <OfflineNote loaded={false} />
+      {/* A new one each time, or a screen reader wouldn't say the same words again. */}
       <SaveNotice
-        error={conflict?.message ?? sending.error}
-        conflict={conflict}
-        onReload={() => conflict && takeTheirs(conflict.theirs)}
+        key={said.times}
+        error={said.error}
+        conflict={said.conflict}
+        busy={sending.busy}
+        onReload={() => said.conflict && takeTheirs(said.conflict.theirs)}
       />
       <div className="event-main" {...colourAs(category.colour)}>
         <div className="event-card" data-box="title">

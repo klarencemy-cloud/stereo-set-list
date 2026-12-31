@@ -206,7 +206,7 @@ describe("Edit song", () => {
     expect(screen.getByRole("heading", { name: "Edit song" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Title")).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     await server.answer(song);
     expect(screen.getByLabelText("Title")).toHaveValue("Alpha");
   });

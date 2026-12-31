@@ -195,7 +195,7 @@ describe("a new event", () => {
     save();
     expect(await screen.findByText("The server had a problem.")).toBeVisible();
     expect(await title()).toHaveValue("Vocals");
-    expect(screen.getByRole("button", { name: "Save event" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save event" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("asks before what was typed is left", async () => {
@@ -392,6 +392,21 @@ describe("editing an event", () => {
     expect(mocked.updateEvent).toHaveBeenLastCalledWith("e1", { title: "My set" }, "e1-v2");
   });
 
+  it("leaves why where it is until the answer, so Save doesn't move, and says it anew", async () => {
+    mocked.updateEvent.mockRejectedValueOnce(new ApiError(500, "The server is down."));
+    await edit();
+    await type("My set");
+    save();
+    const first = await screen.findByRole("alert");
+    const { promise, fail } = later();
+    mocked.updateEvent.mockReturnValue(promise as never);
+    save();
+    expect(screen.getByRole("alert")).toBe(first);
+    await fail(new ApiError(500, "The server is down."));
+    expect(screen.getByRole("alert")).toHaveTextContent("The server is down.");
+    expect(screen.getByRole("alert")).not.toBe(first);
+  });
+
   it("keeps one event's answers off another event's form", async () => {
     mocked.listEvents.mockResolvedValue([anEvent(), anEvent({ id: "e2", title: "Second", updatedAt: "e2-v1" })]);
     const saved = later();
@@ -402,7 +417,7 @@ describe("editing an event", () => {
     await act(() => router.navigate("/calendar/events/e2"));
     await answer("Leave without saving");
     await waitFor(async () => expect(await title()).toHaveValue("Second"));
-    expect(screen.getByRole("button", { name: "Save event" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save event" })).not.toHaveAttribute("aria-disabled");
     await saved.fail(new ApiError(409, "Someone else changed this event.", anEvent({ title: "Their set", updatedAt: "e1-v2" })));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(await title()).toHaveValue("Second");

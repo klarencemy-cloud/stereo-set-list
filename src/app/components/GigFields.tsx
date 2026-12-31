@@ -4,6 +4,7 @@ import { pressUnless } from "../off";
 import { GigTimePlaceFields } from "./GigTimePlace";
 import SaveNotice from "./SaveNotice";
 import { useIntoSight } from "./useIntoSight";
+import { useLastSaid } from "./useLastSaid";
 
 interface Props {
   value: GigDetails;
@@ -37,10 +38,7 @@ export default function GigFields({ value, onChange, from, nameBox, away, childr
   const problemId = useId();
   const notice = useRef<HTMLDivElement>(null);
   const buttons = useRef<HTMLDivElement>(null);
-  // What went wrong last stays until the next answer: gone at a press, it would move the buttons from under the finger.
-  const last = useRef({ problem, conflict });
-  if (problem.error || !saving) last.current = { problem, conflict };
-  const said = last.current;
+  const said = useLastSaid({ problem, conflict }, problem.error, saving);
   const { error, times } = said.problem;
   useIntoSight([error], times, [buttons, notice]);
   const wrong = wrongBoxes(error, value, from);

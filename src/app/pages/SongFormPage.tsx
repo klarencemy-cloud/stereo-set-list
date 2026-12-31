@@ -14,6 +14,7 @@ import { useOtherHq } from "../components/useOtherHq";
 import { useSend } from "../components/useSend";
 import { useQuestion } from "../components/useQuestion";
 import { askToDelete } from "../questions";
+import { useLastSaid } from "../components/useLastSaid";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useMedia } from "../components/useMedia";
@@ -140,6 +141,9 @@ function SongFormFor({ id }: {
   const videoLinkLeft = problems.includes("videoLink");
   const canSave = form !== null && problems.length === 0 && !sending.busy;
 
+  // Said once the answer is in whole: the conflict comes a render before the count that a new notice goes by.
+  const said = useLastSaid({ error: sending.error, conflict, times: sending.times }, !sending.busy, sending.busy);
+
   /** Goes on to the song, unless the form was left meanwhile. */
   function goToSong(songId: string): "leaving" | void {
     if (!here.current) return;
@@ -224,7 +228,7 @@ function SongFormFor({ id }: {
   const resize = (by: number) => setEditorSize((n) => Math.min(EDITOR_SIZE.max, Math.max(EDITOR_SIZE.min, n + by)));
 
   // These go with the button that was pressed: Reload, Try again, and Import once a new song's has failed.
-  useFocusOnceGone(conflict !== null, heading);
+  useFocusOnceGone(said.conflict !== null, heading);
   useFocusOnceGone(loadError !== "", heading);
   useFocusOnceGone(canImport, pasteButton);
 
@@ -315,20 +319,22 @@ function SongFormFor({ id }: {
     <main className="page song-form">
       {formBar}
       <OfflineNote loaded={false} />
-      {conflict && (
+      {said.conflict && (
         <ConflictNotice
-          message={`${conflict.message} Reloading replaces what you typed here.`}
+          key={`conflict-${said.times}`}
+          message={`${said.conflict.message} Reloading replaces what you typed here.`}
           // An import would land on their version.
           busy={sending.busy || importing.busy}
           onReload={() => {
-            setForm(formOf(conflict.theirs));
+            setForm(formOf(said.conflict!.theirs));
             setConflict(null);
             sending.refuse("");
             importing.refuse("");
           }}
         />
       )}
-      <Note kind="bad">{sending.error}</Note>
+      {/* A new one each time, or a screen reader wouldn't say the same words again. */}
+      <Note key={`error-${said.times}`} kind="bad">{said.error}</Note>
       <Note kind="bad">{importing.error}</Note>
 
       <div className="form-tabs" role="tablist" aria-label="Song sections">
