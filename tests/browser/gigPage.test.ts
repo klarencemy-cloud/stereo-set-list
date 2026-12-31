@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Gig, SongSummary } from "../../src/shared/types";
-import { answers, button, gone, holdAddress, setScreen, settled, wordLines } from "./chrome";
+import type { ElementHandle } from "puppeteer-core";
+import { answers, button, gone, holdAddress, neverSends, PHOTO_BUTTON, setScreen, settled, wordLines } from "./chrome";
 import { failsInSight, hasFocus, inSight, open, page, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
 import { changed, fromMenu, gig, noSignalFor, pasteSongs } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
@@ -359,4 +360,49 @@ it.each([
   });
   await page.emulateMediaType("screen");
   expect(paper).toEqual({ titles: [1, 2, 3].map((n) => `Made Up Song With A Long Title ${n}`), chords, lastLines: 3, besides: [] });
+});
+
+describe.each([
+  { width: 360, height: 640 },
+  { width: 844, height: 390 },
+  { width: 1280, height: 440 },
+])("a photo chosen far down the page, at $width x $height px", ({ width, height }) => {
+  const NOTES = ".gig-notes .note";
+  const said = () => page.$$eval(NOTES, (notes) => notes.map((note) => note.querySelector(".note-text")!.textContent));
+
+  async function choosePhoto() {
+    await setScreen(page, width, height);
+    await openLong(12);
+    if (width < 900) {
+      await nearTheTop("More actions");
+      await press(button("More actions"));
+    }
+    const input = await page.waitForSelector(PHOTO_BUTTON);
+    // On a computer it stands beside the setlist, which can be further down than what is said.
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await (input as ElementHandle<HTMLInputElement>).uploadFile("public/logo-192.png");
+  }
+
+  it("says that it is being saved in sight", async () => {
+    await neverSends(page);
+    await choosePhoto();
+    await page.waitForSelector(NOTES);
+    await settled(page);
+    expect(await said()).toEqual(["Saving the photo…"]);
+    expect(await inSight(NOTES)).toEqual([true]);
+  });
+
+  it("says that it isn't saved in sight, also when Try again fails too", async () => {
+    await noSignalFor("POST", /\/covers$/);
+    await choosePhoto();
+    for (const time of ["first", "second"]) {
+      await expect.poll(() => said(), { message: `the ${time} time` }).toEqual(["Can't reach the server. Check your connection.", "Your new cover photo isn't saved."]);
+      await settled(page);
+      await expect.poll(() => inSight(NOTES), { message: `the ${time} time` }).toEqual([true, true]);
+      expect(await sideways()).toBe(0);
+      const again = await page.waitForSelector(`.gig-notes ${button("Try again")}`);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await again!.evaluate((again) => (again as HTMLElement).click());
+    }
+  });
 });
