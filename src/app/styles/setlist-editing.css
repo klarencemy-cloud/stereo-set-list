@@ -19,11 +19,11 @@
 .setlist-edit .input { min-height: 44px; padding-block: 8px; background: var(--bg); }
 .setlist-edit .setlist-break .input { font-weight: 600; background: var(--surface); border-color: var(--outline); }
 /* A row's own colour keeps to the card's corners, also while a drag lets rows reach past it. */
-.setlist-edit .list > :first-child > .list-row { border-radius: var(--radius-card) var(--radius-card) 0 0; }
-.setlist-edit .list > :last-child > .list-row { border-radius: 0 0 var(--radius-card) var(--radius-card); }
-.setlist-edit .list > :only-child > .list-row { border-radius: var(--radius-card); }
-.setlist-edit .list > .dragging { z-index: 5; opacity: 1; border-top-color: transparent; border-radius: var(--radius-card); box-shadow: 0 0 0 2px var(--accent-ink), var(--shadow-float); }
-.setlist-edit .list > .dragging > .list-row { border-radius: var(--radius-card); }
+.list.setlist-edit > :first-child > .list-row { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.list.setlist-edit > :last-child > .list-row { border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.list.setlist-edit > :only-child > .list-row { border-radius: var(--radius-card); }
+.list.setlist-edit > .dragging { z-index: 5; opacity: 1; border-top-color: transparent; border-radius: var(--radius-card); box-shadow: 0 0 0 2px var(--accent-ink), var(--shadow-float); }
+.list.setlist-edit > .dragging > .list-row { border-radius: var(--radius-card); }
 .setlist-edit .fresh { animation: fresh 1.6s ease-out; }
 @keyframes fresh { from { background: var(--key-bg); } }
 @media (prefers-reduced-motion: reduce) { .setlist-edit .fresh { animation: none; } }

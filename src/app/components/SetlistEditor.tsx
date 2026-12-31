@@ -131,7 +131,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
 
   let songNumber = 0;
   return (
-    <div className="setlist-edit">
+    <>
       <h3 className="add-songs-heading">Add songs</h3>
       <AddSongsPicker
         songs={available}
@@ -151,7 +151,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
               <p>No songs in the setlist yet.</p>
             </div>
           )}
-          <ul className="list" ref={list}>
+          <ul className="list setlist-edit" ref={list}>
             {items.map((item, i) => {
               const buttons = (
                 <button
@@ -234,6 +234,6 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
         <PlusIcon size={18} />
         Add set break
       </button>
-    </div>
+    </>
   );
 }
