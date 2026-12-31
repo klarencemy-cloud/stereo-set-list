@@ -58,10 +58,14 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
   useEffect(() => () => stop.current?.abort(), []);
   /** The button that comes in the place of the one just pressed. */
   const nextButton = useRef<HTMLButtonElement>(null);
+  /** The question, or how it went. */
+  const words = useRef<HTMLDivElement & HTMLParagraphElement>(null);
   const was = useRef(pdf.kind);
   useEffect(() => {
     // Not `focusIfLost`, which doesn't move the page: in a window zoomed in far, a long message pushes the button out of sight.
     if (was.current !== pdf.kind && !hidden && document.activeElement === document.body) nextButton.current?.focus();
+    // With a long setlist they can be higher than the sheet: they are read from their start.
+    if (was.current !== pdf.kind && onGigPage) words.current?.scrollIntoView?.({ block: "start" });
     was.current = pdf.kind;
   }, [pdf.kind]);
 
@@ -123,8 +127,8 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
   );
   return (
     <div className="stage-panel stage-save" role="region" aria-label="Save" hidden={hidden}>
-      <Said>{pdf.kind === "done" && pdf.text}</Said>
-      <Note kind="bad">{pdf.kind === "failed" && pdf.text}</Note>
+      <Said box={words}>{pdf.kind === "done" && pdf.text}</Said>
+      <Note kind="bad" box={words}>{pdf.kind === "failed" && pdf.text}</Note>
       <OfflineReport report={saved} />
       {onGigPage && pdf.kind === "working" && (
         <Ring label="Stage PDF progress" progress={progressMade(pdf.progress)}>
@@ -138,7 +142,7 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
         </button>
       ) : pdf.kind === "confirm" ? (
         <>
-          <p id={question}>{`${titleList(pdf.titles)} ${pdf.titles.length === 1 ? "has" : "have"} no lyrics or chords yet. Make the PDF anyway?`}</p>
+          <p id={question} ref={words}>{`${titleList(pdf.titles)} ${pdf.titles.length === 1 ? "has" : "have"} no lyrics or chords yet. Make the PDF anyway?`}</p>
           <button type="button" ref={nextButton} className="btn" aria-describedby={question} onClick={() => pdf.answer(false)}>
             Cancel
           </button>
