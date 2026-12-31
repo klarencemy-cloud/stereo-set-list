@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { printableSong } from "../../shared/print";
 import type { PrintableSong, PrintSource } from "../../shared/print";
+import BottomSheet from "./BottomSheet";
+import Note from "./Note";
 import { readSpelling } from "./useSpelling";
 
 /** Loads the songs for lyric sheets, laid out with or without their chords, for the print editor to open. */
@@ -41,5 +43,38 @@ export function PrintLyricsChoice({ busy, onPick }: { busy: boolean; onPick: (wi
       </button>
       {busy && <span className="muted">Preparing…</span>}
     </div>
+  );
+}
+
+/** The same question in a sheet, which also says why the lyrics couldn't load. Closing it lets go of what is still loading. */
+export function PrintLyricsSheet({ songs, onLoaded, onClose }: {
+  songs: () => Promise<PrintSource[]>;
+  /** With the sheet still open: whoever opens the print editor closes it. */
+  onLoaded: (songs: PrintableSong[], withChords: boolean) => void;
+  onClose: () => void;
+}) {
+  const { busy, error, load } = usePrintLyrics();
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => void (open.current = false);
+  }, []);
+
+  async function pick(withChords: boolean) {
+    const loaded = await load(songs, withChords);
+    if (loaded && open.current) onLoaded(loaded, withChords);
+  }
+
+  return (
+    <BottomSheet title="Print lyrics" className="action-sheet print-lyrics-sheet" onClose={onClose}>
+      <button type="button" className="btn primary" disabled={busy} onClick={() => void pick(true)}>
+        Lyrics + chords
+      </button>
+      <button type="button" className="btn" disabled={busy} onClick={() => void pick(false)}>
+        Lyrics only
+      </button>
+      <p className="muted" role="status">{busy && "Preparing…"}</p>
+      <Note kind="bad">{error}</Note>
+    </BottomSheet>
   );
 }

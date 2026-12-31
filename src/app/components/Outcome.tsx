@@ -1,5 +1,6 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import Note, { Said } from "./Note";
+import { useIntoSight } from "./useIntoSight";
 import type { Sending } from "./useSend";
 
 interface Props {
@@ -10,18 +11,11 @@ interface Props {
   under?: RefObject<HTMLElement>;
 }
 
-/**
- * How the last thing done in a part of a page went. What was pressed can be far from here, so each time something is said
- * the page moves to it, unless it is in sight already. The focus stays where it is.
- */
+/** How the last thing done in a part of a page went. The page moves to it each time. */
 export default function Outcome({ sending: { error, said, times }, errorId, under }: Props) {
   const failure = useRef<HTMLDivElement>(null);
   const success = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!error && !said) return;
-    // The message last: where there isn't room for both, it is the one to see.
-    for (const { current } of [...(under ? [under] : []), failure, success]) current?.scrollIntoView?.({ block: "nearest" });
-  }, [error, said, times, under]);
+  useIntoSight([error, said], times, [under, failure, success]);
   return (
     <>
       <Note kind="bad" id={errorId} box={failure}>{error}</Note>

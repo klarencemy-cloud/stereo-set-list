@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 
@@ -34,12 +34,16 @@ vi.mock("../../src/app/offline", async () => {
 
 import { UUID } from "../../netlify/functions/lib/checks";
 import { api, ApiError } from "../../src/app/api";
-import { NOT_READY, canSaveOffline, saveGigForOffline } from "../../src/app/offline";
+import { shrinkPhoto } from "../../src/app/cover";
+import { NO_STORAGE, NOT_READY, canSaveOffline, saveGigForOffline } from "../../src/app/offline";
 import { FROM_CALENDAR } from "../../src/app/calendarPlace";
 import GigPage from "../../src/app/pages/GigPage";
 import { clearLists, loadList, peekList } from "../../src/app/listCache";
 import { loadGigAndSongs, clearSongCache } from "../../src/app/songCache";
+import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
+import { PHONE_LAYOUT } from "../../src/app/media";
 import { later } from "./later";
+import { fakeSwitch } from "./media";
 import { answer, asked, pressEscape, waysToSayNo } from "./question";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -58,13 +62,19 @@ const conflict = (current: object) =>
 /** The gig as a bandmate saved it: other songs, one of them (s9) not on this phone yet. */
 const theirGig = { ...gig, setlist: sl("s3", "s9"), songIds: ["s3", "s9"], updatedAt: "v2" };
 
+/** What a setlist row reads as, without its note and its "No chords yet". */
+function rowReads(row: Element) {
+  const copy = row.cloneNode(true) as Element;
+  for (const aside of copy.querySelectorAll(".badge, .setlist-note")) aside.remove();
+  return (copy.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
 /**
- * A setlist row by what it reads as ("1. Alpha — Key: A"). In view mode the number, title and key chip are
- * separate elements, so this matches the whole line's text there.
+ * A setlist row by its number, title and key ("1. Alpha — Key: A"). They are separate elements, so this matches
+ * the whole row's text.
  */
 const setlistRow = (text: string) => (own: string, el: Element | null) =>
-  own.trim() === text ||
-  (!!el?.classList.contains("setlist-line") && (el.textContent ?? "").replace(/\s+/g, " ").trim() === text);
+  own.trim() === text || (!!el?.matches(".setlist-row, .setlist-line") && rowReads(el) === text);
 
 const saveSetlist = () => fireEvent.click(screen.getByRole("button", { name: "Save setlist" }));
 
@@ -266,6 +276,14 @@ describe("GigPage no-chords tag", () => {
     expect(within(row).getByText("No chords yet")).toBeInTheDocument();
     expect(screen.getAllByText("No chords yet")).toHaveLength(1);
   });
+
+  it("is read after the title, then the note, and the key last, as at the end of the row", async () => {
+    mocked.listSongs.mockResolvedValue([{ ...songs[0], hasChords: false }]);
+    mocked.getGig.mockResolvedValue({ ...gig, setlist: [{ type: "song", songId: "s1", note: "Slow start" }] });
+    renderGig();
+    const row = (await screen.findByText(setlistRow("1. Alpha — Key: A"))).closest("a")!;
+    expect(row.textContent!.replace(/\s+/g, " ")).toBe("1. Alpha No chords yet Slow start — Key: A");
+  });
 });
 
 describe("GigPage offline saving", () => {
@@ -327,6 +345,22 @@ describe("GigPage offline saving", () => {
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Save for offline" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not save for offline.");
+  });
+
+  it("keeps saying that the storage is full while More opens and closes, and after editing the setlist", async () => {
+    save.mockRejectedValue(new Error(NO_STORAGE));
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Save for offline" }));
+    const full = "Could not save for offline. Not enough storage.";
+    expect((await screen.findByRole("alert")).textContent).toBe(full);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(within(document.getElementById("gig-actions")!).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("alert").textContent).toBe(full);
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    expect(screen.getByRole("alert").textContent).toBe(full);
   });
 });
 
@@ -576,13 +610,43 @@ describe("GigPage print lyrics", () => {
     expect(screen.queryByRole("button", { name: "Lyrics only" })).not.toBeInTheDocument();
   });
 
-  it("has no Cancel: pressing Print lyrics again closes the choice", async () => {
+  const choice = () => screen.queryByRole("dialog", { name: "Print lyrics" });
+
+  it.each([
+    ["its X", () => fireEvent.click(within(choice()!).getByRole("button", { name: "Close" }))],
+    ["Escape", () => fireEvent.keyDown(document, { key: "Escape" })],
+    ["a press beside it", () => fireEvent.click(document.querySelector(".sheet-backdrop")!)],
+  ])("asks which kind in a sheet that %s closes, and goes back to Print lyrics", async (_, close) => {
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    const button = screen.getByRole("button", { name: "Print lyrics" });
+    button.focus();
+    fireEvent.click(button);
+    expect(choice()).toHaveFocus();
+    expect(within(choice()!).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Close", "Lyrics + chords", "Lyrics only"]);
+    close();
+    expect(choice()).toBeNull();
+    expect(button).toHaveFocus();
+    expect(mocked.getSong).not.toHaveBeenCalled();
+  });
+
+  it("says it is preparing, and opens nothing if the sheet was closed meanwhile", async () => {
+    const { promise, answer: arrive } = later<object>();
+    mocked.getSong.mockReturnValue(promise);
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Print lyrics" }));
-    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    expect(within(choice()!).queryByText("Preparing…")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Lyrics only" }));
+    expect(within(choice()!).getByRole("status")).toHaveTextContent("Preparing…");
+    expect(screen.getByRole("button", { name: "Lyrics + chords" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Lyrics only" })).toBeDisabled();
+    fireEvent.click(within(choice()!).getByRole("button", { name: "Close" }));
+    await arrive({ ...full.s1 });
+    expect(screen.queryByRole("dialog", { name: "Print editor" })).toBeNull();
+    // The next one starts afresh.
     fireEvent.click(screen.getByRole("button", { name: "Print lyrics" }));
-    expect(screen.queryByRole("button", { name: "Lyrics only" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lyrics only" })).toBeEnabled();
   });
 
   it("gives lyric sheets only a size, a font and Reset", async () => {
@@ -672,6 +736,23 @@ describe("GigPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     expect(screen.getByRole("button", { name: "Edit setlist" })).not.toHaveClass("primary");
+  });
+
+  it.each(["Edit details", "Import Playlist"])("makes Stage mode the main button, but not while %s is open", async (action) => {
+    renderGig();
+    const stage = await screen.findByRole("link", { name: "Stage mode" });
+    expect(stage).toHaveClass("primary");
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    expect(stage).not.toHaveClass("primary");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(stage).toHaveClass("primary");
+  });
+
+  it("has a title, unseen, also when it couldn't load", async () => {
+    mocked.getGig.mockRejectedValue(new ApiError(500, "The server is down."));
+    renderGig();
+    await screen.findByText("The server is down.");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Gig$/);
   });
 
   it("shows name, formatted date and numbered setlist rows linking to songs", async () => {
@@ -1635,7 +1716,7 @@ describe("GigPage redesign: More menu, Stage mode, stage PDF", () => {
     expect(menu).toHaveClass("bottom-sheet");
     fireEvent.click(within(menu).getByRole("button", { name: "Print lyrics" }));
     expect(menu).not.toHaveClass("bottom-sheet");
-    expect(screen.getByRole("button", { name: "Print lyrics" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Print lyrics" })).getByRole("button", { name: "Close" }));
     fireEvent.click(more);
     fireEvent.click(within(menu).getByRole("button", { name: "Cancel" }));
     expect(menu).not.toHaveClass("bottom-sheet");
@@ -2017,5 +2098,196 @@ describe("GigPage menus and the keyboard", () => {
     expect(within(screen.getByRole("dialog", { name: "Throw away your changes?" })).getByRole("button", { name: "Keep editing" })).toHaveFocus();
     await answer("Keep editing");
     expect(editor).toHaveFocus();
+  });
+
+  it("closes the More menu when a picked photo can't be read, so what went wrong is in sight", async () => {
+    vi.mocked(shrinkPhoto).mockRejectedValueOnce(new Error(COULD_NOT_READ_PHOTO));
+    const more = await open("");
+    const words = "Couldn't read that photo. Try a JPEG or PNG.";
+    fireEvent.change(screen.getByLabelText("Add photo"), { target: { files: [new File(["x"], "notes.txt", { type: "text/plain" })] } });
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(document.getElementById("gig-actions")).not.toHaveClass("bottom-sheet");
+    expect(more).toHaveFocus();
+    // Opening the menu again doesn't take it away.
+    fireEvent.click(more);
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(document.getElementById("gig-actions")).toHaveClass("bottom-sheet");
+  });
+
+  // On a computer the menu always shows, so nothing closes that would give the focus back.
+  it("goes to the form that Edit details opens, and to the gig's name after Cancel", async () => {
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    const button = screen.getByRole("button", { name: "Edit details" });
+    button.focus();
+    fireEvent.click(button);
+    expect(screen.getByRole("heading", { name: "Edit details" })).toHaveFocus();
+    screen.getByRole("button", { name: "Cancel" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("heading", { name: "Winter Show" })).toHaveFocus();
+  });
+
+  it("goes to the gig's name once the details are saved", async () => {
+    mocked.updateGig.mockResolvedValue({ ...gig, name: "Autumn Show" });
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Autumn Show" } });
+    screen.getByRole("button", { name: "Save" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Autumn Show" })).toHaveFocus());
+  });
+
+  it("goes to the panel that Import Playlist opens, and to the setlist after Cancel", async () => {
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    const button = screen.getByRole("button", { name: "Import Playlist" });
+    button.focus();
+    fireEvent.click(button);
+    const panel = screen.getByRole("region", { name: "Import Playlist" });
+    expect(panel).toHaveFocus();
+    within(panel).getByRole("button", { name: "Cancel" }).focus();
+    fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+    expect(screen.getAllByRole("heading", { name: "Setlist" })[0]).toHaveFocus();
+  });
+});
+
+describe("GigPage: what went right or wrong", () => {
+  const scrolled = vi.fn();
+  beforeEach(() => {
+    scrolled.mockClear();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.textContent);
+    };
+  });
+  afterEach(() => {
+    (canSaveOffline as unknown as Mock).mockReturnValue(false);
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it("comes into sight each time, also when the same thing goes wrong again", async () => {
+    mocked.deleteGig.mockRejectedValue(new ApiError(500, "The server is down."));
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    expect(scrolled).not.toHaveBeenCalled();
+    for (const times of [1, 2]) {
+      fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+      await answer("Delete gig");
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(times));
+      expect(scrolled).toHaveBeenLastCalledWith("The server is down.");
+    }
+  });
+
+  /** Saves the gig for offline with this outcome. */
+  async function saveForOffline(outcome: { saved: number; total: number }) {
+    (canSaveOffline as unknown as Mock).mockReturnValue(true);
+    (saveGigForOffline as unknown as Mock).mockResolvedValue(outcome);
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Save for offline" }));
+    return screen.findByText(`Saved ${outcome.saved} songs for offline.`);
+  }
+
+  it("comes into sight when the gig is saved for offline", async () => {
+    await saveForOffline({ saved: 3, total: 3 });
+    expect(scrolled.mock.calls).toEqual([["Saved 3 songs for offline."]]);
+  });
+
+  /** Presses Save in the details, with another name: it fails. */
+  async function detailsFail() {
+    mocked.updateGig.mockRejectedValue(new ApiError(500, "The server is down."));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Summer Show" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("The server is down.");
+  }
+
+  it("comes into sight when the details don't save", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    // The form came into sight as it opened.
+    scrolled.mockClear();
+    await detailsFail();
+    expect(scrolled.mock.calls).toEqual([["The server is down."]]);
+  });
+
+  it("comes into sight each time the details don't save while the setlist is edited too", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    scrolled.mockClear();
+    for (const times of [1, 2]) {
+      await detailsFail();
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(times));
+      expect(scrolled).toHaveBeenLastCalledWith("The server is down.");
+    }
+  });
+
+  it("doesn't move the page when the setlist doesn't save while the details are edited too", async () => {
+    mocked.updateGig.mockRejectedValue(new ApiError(500, "The server is down."));
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove Alpha" }));
+    scrolled.mockClear();
+    saveSetlist();
+    await screen.findByText("The server is down.");
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  /** What the page says above the setlist while the gig is being deleted. */
+  const deletingSaid = () => [...document.querySelectorAll('.gig-notes [role="status"]')].map((said) => said.textContent).join("");
+
+  it("says in sight on a phone that the gig is being deleted, as More has closed", async () => {
+    fakeSwitch(PHONE_LAYOUT, true);
+    const { promise, fail } = later<void>();
+    mocked.deleteGig.mockReturnValue(promise);
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(deletingSaid()).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    expect(deletingSaid()).toBe("Deleting...");
+    expect(scrolled.mock.calls).toEqual([["Deleting..."]]);
+    await fail(new ApiError(500, "The server is down."));
+    expect(deletingSaid()).toBe("");
+    expect(scrolled).toHaveBeenLastCalledWith("The server is down.");
+  });
+
+  it("leaves it to Delete gig on a computer, where that stays in sight", async () => {
+    mocked.deleteGig.mockReturnValue(later<void>().promise);
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    expect(screen.getByRole("button", { name: "Deleting..." })).toBeInTheDocument();
+    expect(deletingSaid()).toBe("");
+  });
+
+  it("comes into sight when a bandmate saved first while both are edited", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    mocked.updateGig.mockRejectedValue(conflict(theirGig));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const reload = await screen.findByRole("button", { name: "Reload" });
+    expect(scrolled).toHaveBeenLastCalledWith(reload.closest(".note")!.textContent);
+  });
+
+  it("comes into sight when a new cover photo doesn't save", async () => {
+    mocked.uploadCover.mockRejectedValue(new ApiError(500, "The server is down."));
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await screen.findByText("Your new cover photo isn't saved.");
+    expect(scrolled.mock.calls.flat()).toContainEqual(expect.stringContaining("Your new cover photo isn't saved."));
+  });
+
+  it("stands above the setlist: the offline save, then what wasn't saved", async () => {
+    mocked.deleteGig.mockRejectedValue(new ApiError(500, "The server is down."));
+    const offline = await saveForOffline({ saved: 3, total: 3 });
+    fireEvent.click(screen.getByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    const said = await screen.findByText("The server is down.");
+    const inOrder = [screen.getByRole("heading", { name: "Winter Show" }), offline, said, screen.getAllByRole("heading", { name: "Setlist" })[0]];
+    const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(inOrder.slice(1).map((el, i) => after(inOrder[i], el))).toEqual([true, true, true]);
   });
 });

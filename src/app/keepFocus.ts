@@ -37,10 +37,21 @@ export function giveFocusBack(): void {
   }
 }
 
-/** Moves the focus to `next` if what had it went away: the focus is nowhere then. Not where that opens a touch screen's keyboard. */
-export function focusIfLost(next: HTMLElement | null): void {
+/**
+ * Moves the focus to `next` if what had it went away: the focus is nowhere then. Not where that opens a touch screen's
+ * keyboard. A function is called only if so: it can move the page too, which mustn't happen while someone is typing.
+ */
+export function focusIfLost(next: HTMLElement | null | (() => HTMLElement | null)): void {
   giveFocusBack();
-  if (document.activeElement === document.body && !(next && opensKeyboard(next))) giveFocus(next);
+  if (document.activeElement !== document.body) return;
+  const el = typeof next === "function" ? next() : next;
+  if (!(el && opensKeyboard(el))) giveFocus(el);
+}
+
+/** Moves the focus to `next` as `panel` closes, unless something else has it by then. */
+export function leavePanel(panel: HTMLElement | null, next: HTMLElement | null): void {
+  const at = document.activeElement;
+  if (!at || at === document.body || panel?.contains(at)) giveFocus(next);
 }
 
 /**

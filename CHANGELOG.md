@@ -68,20 +68,26 @@ What's new on Stereo Set, newest first.
 - **"This playlist's picture becomes the gig's photo" shows beside the picture** when that is what will happen: not when you chose a photo yourself, and not for a pasted track list.
 - **When a playlist can't be loaded, the page goes to where it says why.** The box to paste the track list still opens under it.
 - **Add song keeps your place when you use the keyboard**: with no songs yet it moves into the box that says so once the page has loaded, and stays the button you are on, as New gig does.
+- **A gig's page has its new look.** Its photo, name, date, time and place stand on blue, with a yellow Stage mode and Save for offline. The setlist is a card, with each song's key at the end of its line. On a computer the page is wider, and what is in More on a phone stands beside the setlist. With no songs yet, **Edit setlist** is in the box that says so.
+- **On a gig's page, Print lyrics asks in a sheet** whether you want the chords with it. It says there too when the lyrics can't be loaded.
+- **When something on a gig's page is saved for offline or goes wrong, the page goes to where it says so**, if that is out of sight.
 
 ### Fixed
 
 - **Pressing Create gig again no longer makes a second gig** when the first one was saved but its answer didn't reach you, on a bad signal for example. It holds while the form stays open. When a bandmate changed that first gig by then, theirs stays as it is and yours becomes a second one; pressing it again after that makes no third.
 - **Songs from a playlist are no longer made twice** when you press Create gig or Add songs again while the first try is still at work.
 - **Remove photo also takes away "Couldn't read that photo"**, in New gig and when creating an HQ. It used to stay after the photo was gone.
+- **A long song title in a gig's setlist no longer breaks in the middle of a word** on a phone, where the key and **No chords yet** took its room.
+- **A photo that can't be read, picked from More on a gig's page, now closes More**, so you see why. The message used to stand behind it.
+- **When a gig can't be saved for offline because the phone is full, it says so**: "Not enough storage."
 - **Moving through a page with the keyboard no longer stops under a bar**, the song bar or Now playing.
 - **Questions come in a sheet of the site itself**, not in the browser's grey box: before leaving with unsaved changes, before throwing away changes to a setlist, before deleting a gig or a song, and before replacing a gig's cover photo or a song's tempo that a bandmate changed meanwhile. The print editor's own question looks the same now. Escape or pressing beside it means no.
 - **Leaving asks in two more cases**: with a changed sheet open in the print editor, and while a gig's setlist or details are still being saved. If that save, or a song's or an event's, works while it asks, you go on to the link you pressed.
-- **A gig's, song's or recording's Delete can't be pressed again while it is being deleted**: it says "Deleting..." until then. On a phone, a gig's or recording's is in its More menu, which has closed by then.
+- **A gig's, song's or recording's Delete can't be pressed again while it is being deleted**: it says "Deleting..." until then. On a phone, where More has closed by then, the gig's page or the recording's line says it.
 - **The page no longer jumps to another place when it asks about leaving**, so "Keep editing" leaves you where you were. It happened the first time, on a page opened by its address or loaded again.
 - **A double tap can't answer one of these questions by accident**: the second tap comes too soon to count.
 - **Only closing or reloading the tab still shows the browser's own question.** A site can't draw that one itself.
-- **With the keyboard or a screen reader, you keep your place on a button that can't be used while the site is busy**, on every page. Before, you could lose it, for example on a song's transpose buttons, Save for offline, a recording's Download, or Save when a gig's details couldn't be saved. After Remove photo you're on Add photo, and after closing the lyrics to print you're on Print lyrics, or on a gig at its setlist.
+- **With the keyboard or a screen reader, you keep your place on a button that can't be used while the site is busy**, on every page. Before, you could lose it, for example on a song's transpose buttons, Save for offline, a recording's Download, or Save when a gig's details couldn't be saved. After Remove photo you're on Add photo, and after closing the lyrics to print you're on Print lyrics, or on More on a gig's page on a phone.
 - **Account no longer offers your old name after you changed it on another phone.** The box kept the old one, and Save would have put it back.
 - **On Tools, the keyboard keeps its place when a button reaches its limit or goes away.** Slower, Faster, Lower reference and Raise reference fade at their limit but you stay on them, also on a song's metronome, and after Reset to 440 you're on Raise reference.
 

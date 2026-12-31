@@ -29,7 +29,7 @@ export const song = () => `/songs/${app.songIds[0]}`;
 export const gig = () => `/gigs/${app.gigId}`;
 
 /** Every page opened from now on has Save for offline, which finds no room to save in. */
-const withOffline = () =>
+export const withOffline = () =>
   page.evaluateOnNewDocument(() => {
     const serviceWorker = { controller: {}, register: () => Promise.resolve() };
     Object.defineProperty(navigator, "serviceWorker", { value: serviceWorker });
@@ -67,7 +67,7 @@ async function typePlaylist() {
   await page.locator(".playlist-panel .input").fill("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M");
 }
 
-async function pasteSongs() {
+export async function pasteSongs() {
   await fromMenu("Import Playlist");
   await press(button("Paste track list"));
   await page.locator(".playlist-panel textarea").fill("A Made Up Song - Nobody");
@@ -131,7 +131,7 @@ export const GIGS_AND_SONGS: PageCase[] = [
   { what: "a gig's playlist", path: gig, opens: typePlaylist, within: ".playlist-panel", off: ["Load"] },
   { what: "a gig's pasted songs", path: gig, opens: pasteSongs, within: ".playlist-panel", off: ["Add 1 song"] },
   { what: "a gig's setlist", path: gig, opens: () => press(button("Edit setlist")).then(() => press(".add-break")), off: ["Save setlist"] },
-  { what: "a gig's lyrics to print", path: gig, before: () => noSignalFor("GET", /\/songs\/./), opens: () => fromMenu("Print lyrics"), within: ".print-choice", off: ["Lyrics + chords", "Lyrics only"] },
+  { what: "a gig's lyrics to print", path: gig, before: () => noSignalFor("GET", /\/songs\/./), opens: () => fromMenu("Print lyrics"), within: ".print-lyrics-sheet", off: ["Lyrics + chords", "Lyrics only"] },
   { what: "a song", path: song, before: songHasRecording, off: ["Transpose down", "Transpose up", "Download"] },
   // Save as song tempo goes away at once: the new tempo is shown before it is saved.
   { what: "a song's metronome", path: song, opens: openMetronome, within: ".song-metronome", off: [] },

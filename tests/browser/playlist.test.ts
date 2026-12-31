@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
-import { answerPlaylist, answers, button, setScreen, settled, typeNewGigPlaylist, wordLines } from "./chrome";
-import { badButtons, hasFocus, open, page, press, sideways, usePhone } from "./coveredPhone";
+import { answerPlaylist, answers, button, holdAddress, setScreen, settled, typeNewGigPlaylist, wordLines } from "./chrome";
+import { badButtons, hasFocus, inSight, open, page, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
 import { HQ_ID } from "./server";
 
 usePhone();
@@ -14,18 +14,6 @@ const HEAD = ".playlist-import > .playlist-head";
 const ROWS = ".playlist-import > .list .playlist-row";
 // Longer than a row on a computer.
 const UNBROKEN = "MadeUpWordsWithoutAnySpaceInThemWhichGoOnAndOn".repeat(5);
-
-/** On every page opened from now on, the answer for a playlist waits for `come()`. */
-const holdPlaylist = () =>
-  page.evaluateOnNewDocument(() => {
-    const real = window.fetch;
-    const wait = new Promise<void>((done) => Object.assign(window, { come: done }));
-    window.fetch = async (path, init) => {
-      if (String(path).endsWith("/playlist")) await wait;
-      return real(path, init);
-    };
-  });
-const come = () => page.evaluate(() => (window as unknown as { come: () => void }).come());
 
 /** Every address a change is sent to from now on. */
 function sent() {
@@ -83,6 +71,22 @@ it.each([
   expect(await page.$eval(LINK_BOX, (box) => box.getBoundingClientRect().bottom - innerHeight)).toBeLessThanOrEqual(0);
 });
 
+it.each([
+  { width: 390, height: 664 },
+  { width: 390, height: 500 },
+  { width: 844, height: 390 },
+])("pressed in Safari at the end of a screen of $width x $height px, Import Playlist in a new gig brings the link box into sight", async ({ width, height }) => {
+  await setScreen(page, width, height);
+  await open("/");
+  await press(button("New gig"));
+  await page.$eval(button("Import Playlist"), (opener) => opener.scrollIntoView({ block: "end" }));
+  await pressInSafari(button("Import Playlist"));
+  await page.waitForSelector(LINK_BOX);
+  await settled(page);
+  expect(await hasFocus(".new-gig")).toBe(true);
+  expect(await inSight(LINK_BOX)).toEqual([true]);
+});
+
 it.each([PHONE, COMPUTER])("at $width px, Paste track list puts the focus in the box it brings", async ({ width, height }) => {
   await setScreen(page, width, height);
   await open("/");
@@ -131,7 +135,7 @@ it("a playlist of a hundred songs is a list of its own height, to go through wit
 it.each([PHONE, COMPUTER])("at $width px, nothing jumps when a playlist with just a name arrives, and Load stays as wide and keeps the focus", async ({ width, height }) => {
   await setScreen(page, width, height);
   await answerPlaylist(page, 6);
-  await holdPlaylist();
+  const come = await holdAddress(page, "/playlist");
   await open("/");
   await typeNewGigPlaylist(page);
   const placesOf = (part: string) => page.$$eval(part, (parts) => parts.map((el) => el.getBoundingClientRect()).map(({ left, top, width, height }) => ({ left, top, width, height })));

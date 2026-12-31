@@ -1,0 +1,368 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Gig, SongSummary } from "../../src/shared/types";
+import { answers, button, gone, holdAddress, setScreen, settled, wordLines } from "./chrome";
+import { hasFocus, inSight, open, page, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
+import { changed, fromMenu, gig, noSignalFor, pasteSongs } from "./focusPages";
+import { UNBROKEN_NAME } from "./server";
+
+usePhone();
+
+const LONG_NOTE = "Made up words about who starts, who waits and who sings the second verse, longer than anyone would write them";
+const TITLES = ["Uncharacteristically Made Up Song Of Uncompromising Words", UNBROKEN_NAME, "Mia"];
+
+/** The gig with a setlist of `length` songs, long and short titles by turns, half of them with a note, without a key or without chords. */
+async function openLong(length: number) {
+  const songs = Array.from({ length }, (_, i): Partial<SongSummary> & { id: string } => ({
+    id: `s${i}`,
+    title: TITLES[i % 3],
+    artist: "",
+    originalKey: i % 2 ? "" : "F#m",
+    bandKey: "",
+    hasChords: i % 4 > 1,
+  }));
+  await answers(page, "/songs", JSON.stringify(songs));
+  await changed((path, json) =>
+    path.endsWith(gig())
+      ? JSON.stringify({
+          ...(JSON.parse(json) as Gig),
+          name: UNBROKEN_NAME,
+          location: UNBROKEN_NAME,
+          setlist: songs.map(({ id }, i) => ({ type: "song", songId: id, ...(i % 2 && { note: i % 4 === 1 ? LONG_NOTE : UNBROKEN_NAME }) })),
+        } satisfies Gig)
+      : json,
+  );
+  await open(gig);
+  await page.waitForSelector(".setlist-row .badge.missing");
+  await settled(page);
+}
+
+/** The words of at most 20 letters that begin on one line and end on another. */
+const brokenWords = () =>
+  page.$$eval(".gig-page .setlist-row, .gig-head", (parts) =>
+    parts.flatMap((part) => {
+      const words: string[] = [];
+      const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+      for (let text = texts.nextNode(); text; text = texts.nextNode())
+        for (const { 0: word, index } of text.textContent!.matchAll(/\S{2,20}(?!\S)/g)) {
+          if (/\S/.test(text.textContent![index - 1] ?? " ")) continue;
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + word.length);
+          if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) words.push(word);
+        }
+      return words;
+    }),
+  );
+
+describe.each([360, 390, 700, 899, 900, 1280])("a setlist with long titles and notes, at %d px", (width) => {
+  beforeEach(async () => {
+    await setScreen(page, width, 844);
+    await openLong(12);
+  });
+
+  it("breaks no word a line has room for, and lets nothing past the edge", async () => {
+    expect(await brokenWords()).toEqual([]);
+    expect(await sideways()).toBe(0);
+  });
+
+  it("keeps a title, its note, its badge and its key off each other", async () => {
+    const over = await page.$$eval(".setlist-row", (rows) =>
+      rows.flatMap((row, i) => {
+        const parts = [...row.querySelectorAll(".setlist-num, .setlist-title, .setlist-note, .badge, .key-chip")].map((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return { what: el.className, ...(range.getBoundingClientRect().toJSON() as DOMRect) };
+        });
+        return parts.flatMap((a, n) =>
+          parts.slice(n + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `row ${i + 1}: ${a.what} over ${b.what}`),
+        );
+      }),
+    );
+    expect(over).toEqual([]);
+  });
+});
+
+it("a note beside a long title has room for more than a word on each line", async () => {
+  await setScreen(page, 1280, 800);
+  await openLong(12);
+  const widths = await page.$$eval(".setlist-note", (notes) => notes.map((note) => note.getBoundingClientRect().width));
+  expect(Math.min(...widths)).toBeGreaterThan(150);
+});
+
+it.each([390, 1280])("the numbers of a setlist of a hundred songs stay clear of the titles, at %d px", async (width) => {
+  await setScreen(page, width, 844);
+  await openLong(102);
+  const rows = await wordLines(page, ".setlist-row");
+  const [number, title] = rows[100];
+  expect(number.words).toMatch(/^101/);
+  expect(title.left - number.right).toBeGreaterThanOrEqual(4);
+});
+
+/** The open menu or sheet, how many of them there are, and whether the keyboard is in it. */
+const opened = () =>
+  page.evaluate(() => {
+    const open = [...document.querySelectorAll(".bottom-sheet")].filter((el) => el.checkVisibility());
+    return { open: open.map((el) => el.getAttribute("aria-label")), focusInIt: open.some((el) => el.contains(document.activeElement)) };
+  });
+
+/** Always as a phone: Chrome loads the page again when that changes. */
+const turn = (width: number, height: number) => page.setViewport({ width, height, isMobile: true, hasTouch: true });
+
+it("Print lyrics stays as it is when the phone is turned, and on a computer's width", async () => {
+  await turn(390, 844);
+  await open(gig);
+  await fromMenu("Print lyrics");
+  for (const [width, height] of [[844, 390], [1280, 800], [390, 844]]) {
+    await turn(width, height);
+    await settled(page);
+    expect(await opened(), `${width} px`).toEqual({ open: ["Print lyrics"], focusInIt: true });
+  }
+  await press(button("Lyrics only"));
+  await page.waitForSelector(".print-editor");
+});
+
+it("More stays open when the phone is turned, and gives the focus back once closed", async () => {
+  await setScreen(page, 390, 844);
+  await open(gig);
+  await press(button("More actions"));
+  await setScreen(page, 844, 390);
+  await settled(page);
+  expect(await opened()).toEqual({ open: ["More actions"], focusInIt: true });
+  await page.keyboard.press("Escape");
+  await expect.poll(() => hasFocus(button("More actions"))).toBe(true);
+});
+
+it("More is no menu any more once its actions stand beside the setlist: Tab goes on past them, and the focus stays there", async () => {
+  await turn(700, 900);
+  await open(gig);
+  await press(button("More actions"));
+  await (await page.$(".menu-cancel"))!.focus();
+  await turn(1000, 700);
+  await settled(page);
+  expect(await opened()).toEqual({ open: [], focusInIt: false });
+  const inActions = () => page.$eval(".gig-actions", (el) => el.contains(document.activeElement));
+  expect(await inActions()).toBe(true);
+  await (await page.$(button("Delete gig")))!.focus();
+  await page.keyboard.press("Tab");
+  expect(await inActions()).toBe(false);
+  await turn(700, 900);
+  await settled(page);
+  expect(await opened()).toEqual({ open: [], focusInIt: false });
+});
+
+it("More has the focus again when a phone turned with it open is turned back", async () => {
+  await turn(700, 900);
+  await open(gig);
+  await press(button("More actions"));
+  await turn(1000, 700);
+  await settled(page);
+  await turn(700, 900);
+  await settled(page);
+  expect(await hasFocus(button("More actions"))).toBe(true);
+});
+
+/** Moves the page until this button is near its top: still in sight, but what it opens may not be. */
+const nearTheTop = (name: string) => page.$eval(button(name), (pressed) => window.scrollBy(0, pressed.getBoundingClientRect().top - 100));
+
+// More stands just above the details, so on a phone they are always in sight when they open. On a computer, where its
+// actions stand beside the setlist, the page can be further down.
+describe.each([
+  { width: 390, height: 500 },
+  { width: 844, height: 390 },
+  { width: 1280, height: 800 },
+])("what More opens on the page, at $width x $height px", ({ width, height }) => {
+  const NAME = ".gig-head h1";
+  const PANEL = ".playlist-panel";
+  const computer = width >= 900;
+
+  beforeEach(async () => {
+    await setScreen(page, width, height);
+    await openLong(12);
+  });
+
+  async function choose(name: string) {
+    await nearTheTop(computer ? name : "More actions");
+    await (computer ? press(button(name)) : fromMenu(name));
+  }
+
+  /** Waits until this has the focus. All of `shows` is in sight then. */
+  async function goesTo(part: string, shows = part) {
+    await expect.poll(() => page.$(part).then((el) => !!el && hasFocus(part))).toBe(true);
+    await settled(page);
+    expect(await inSight(shows)).toEqual([true]);
+  }
+
+  it.each(["Cancel", "Save"])("Edit details gets the focus, and the gig's name after %s", async (done) => {
+    await choose("Edit details");
+    await goesTo(".gig-details h1");
+    await page.locator(".gig-details input").fill("Another Made Up Gig");
+    // On a phone this low the form's end is only in sight with its start out of sight.
+    await page.$eval(".gig-details > .row", (end) => window.scrollBy(0, end.getBoundingClientRect().bottom - innerHeight + 80));
+    expect(await inSight(".gig-details h1")).toEqual([computer]);
+    await press(button(done));
+    await goesTo(NAME);
+  });
+
+  it("Import Playlist gets the focus, and the setlist after Cancel", async () => {
+    await choose("Import Playlist");
+    await goesTo(PANEL, `${PANEL} [type="url"]`);
+    await press(`${PANEL} ${button("Cancel")}`);
+    await goesTo(".gig-setlist h2");
+  });
+});
+
+it.each([
+  { name: "Edit details", part: ".gig-details h1" },
+  { name: "Import Playlist", part: '.playlist-panel [type="url"]' },
+])("pressed in Safari beside the setlist, $name brings what it opens into sight", async ({ name, part }) => {
+  await setScreen(page, 1280, 800);
+  await openLong(12);
+  await nearTheTop(name);
+  await pressInSafari(button(name));
+  await page.waitForSelector(part);
+  await settled(page);
+  // The focus isn't lost there, so nothing else moves the page.
+  expect(await hasFocus("#gig-actions")).toBe(true);
+  expect(await inSight(part)).toEqual([true]);
+});
+
+it.each([
+  { width: 390, height: 500 },
+  { width: 844, height: 390 },
+])("an import that is done leaves the page and the focus where someone is typing, at $width x $height px", async ({ width, height }) => {
+  const NAME = ".gig-details input";
+  await setScreen(page, width, height);
+  await answers(page, "/songs/batch", JSON.stringify([{ id: "new", title: "A Made Up Song", artist: "Nobody", content: "" }]));
+  const come = await holdAddress(page, "/songs/batch");
+  await openLong(12);
+  await pasteSongs();
+  await fromMenu("Edit details");
+  await press(button("Add 1 song"));
+  await page.locator(NAME).fill("Another Made Up Gig");
+  await settled(page);
+  expect((await inSight(NAME))[0]).toBe(true);
+  const top = () => page.$eval(NAME, (name) => Math.round(name.getBoundingClientRect().top));
+  const before = await top();
+  await come();
+  await gone(page, ".playlist-panel");
+  await settled(page);
+  expect(await top()).toBe(before);
+  expect(await hasFocus(NAME)).toBe(true);
+});
+
+it.each([
+  { where: "on the gig's page", path: gig },
+  { where: "on Gigs", path: "/" },
+])("the pin stands beside the first line of a place that takes more lines, $where", async ({ path }) => {
+  await setScreen(page, 390, 844);
+  const location = "The Hall Of A Made Up Village In The Hills, up the stairs behind the bakery and then left at the fountain";
+  const moved = (one: Gig) => ({ ...one, location });
+  await changed((path, json) => {
+    if (path.endsWith("/gigs")) return JSON.stringify((JSON.parse(json) as Gig[]).map(moved));
+    return path.endsWith(gig()) ? JSON.stringify(moved(JSON.parse(json) as Gig)) : json;
+  });
+  await open(path);
+  await page.waitForSelector(".gig-facts");
+  await settled(page);
+  const places = await page.$$eval(".gig-facts > span:last-child", (places) =>
+    places.map((place) => {
+      const words = document.createRange();
+      words.selectNodeContents(place.lastChild!);
+      const lines = [...words.getClientRects()];
+      const pin = place.querySelector("svg")!.getBoundingClientRect();
+      return { lines: lines.length > 1, fromFirst: Math.abs((pin.top + pin.bottom - lines[0].top - lines[0].bottom) / 2) <= 1 };
+    }),
+  );
+  expect(places.length).toBeGreaterThan(0);
+  expect(places).toEqual(places.map(() => ({ lines: true, fromFirst: true })));
+});
+
+it("with More or Print lyrics open, only the setlist goes on paper with the browser's own Print", async () => {
+  await setScreen(page, 390, 844);
+  await open(gig);
+  const onPaper = async () => {
+    await page.emulateMediaType("print");
+    const shown = await page.$$eval("main.gig-page > *, .bottom-sheet, .sheet-backdrop, .topbar", (parts) => parts.filter((el) => el.checkVisibility() && el.getBoundingClientRect().height > 0).map((el) => el.className));
+    await page.emulateMediaType("screen");
+    return shown;
+  };
+  await press(button("More actions"));
+  expect(await onPaper()).toEqual(["print-setlist"]);
+  await press(button("Print lyrics"));
+  await page.waitForSelector(".print-lyrics-sheet");
+  expect(await onPaper()).toEqual(["print-setlist"]);
+});
+
+describe.each([
+  { width: 390, height: 844 },
+  { width: 1280, height: 720 },
+])("a save that fails while the setlist and the details are both edited, at $width x $height px", ({ width, height }) => {
+  const NAME = ".gig-details input";
+  const said = '.save-bar [role="alert"]';
+  /** Not a press by Puppeteer, which may scroll first. */
+  const click = (selector: string) => page.$eval(selector, (el) => (el as HTMLElement).click());
+
+  beforeEach(async () => {
+    await setScreen(page, width, height);
+    await noSignalFor("PUT", /\/gigs\//);
+    await openLong(40);
+    await press(button("Edit setlist"));
+    // A computer has it beside the setlist.
+    await (width < 900 ? fromMenu("Edit details") : press(button("Edit details")));
+    await page.waitForSelector(NAME);
+  });
+
+  // On a phone the Save bar, which says it, is always at the bottom of the screen.
+  if (width >= 900)
+    it("is said in sight when it was the details, also the second time", async () => {
+      await page.locator(NAME).fill("Another Made Up Gig");
+      for (const time of ["first", "second"]) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await click('.gig-details [type="submit"]');
+        await page.waitForSelector(said);
+        await settled(page);
+        expect(await inSight(said), `the ${time} time`).toEqual([true]);
+      }
+    });
+
+  it("leaves the songs where they are when it was the setlist, whose Save is always in sight", async () => {
+    await click(".add-break");
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await settled(page);
+    // Not how far it is scrolled: a message that pushes the songs down has Chrome scroll along.
+    const lastSong = () => page.$$eval(".gig-setlist .setlist-line", (lines) => Math.round(lines.at(-1)!.getBoundingClientRect().top));
+    const before = await lastSong();
+    await click(button("Save setlist"));
+    await page.waitForSelector(said);
+    await settled(page);
+    expect(await lastSong()).toBe(before);
+    expect(await inSight(".save-bar .note-text")).toEqual([true]);
+  });
+});
+
+it.each([
+  { choice: "Lyrics + chords", chords: ["G", "Am", "D7"] },
+  { choice: "Lyrics only", chords: [] },
+])("$choice puts only the gig's lyrics on paper, with chords or without as asked", async ({ choice, chords }) => {
+  await setScreen(page, 390, 844);
+  await open(gig);
+  await fromMenu("Print lyrics");
+  await press(button(choice));
+  await page.waitForSelector(".print-editor");
+  await page.emulateMediaType("print");
+  const paper = await page.evaluate(() => {
+    const written: Element[] = [];
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) if (/\S/.test(text.textContent!) && text.parentElement!.checkVisibility()) written.push(text.parentElement!);
+    const words = (part: string) => written.filter((el) => el.matches(`.pe-song ${part}`)).map((el) => el.textContent!.trim());
+    return {
+      titles: words(".print-song-title"),
+      chords: [...new Set(words(".chord"))],
+      // The end of each song's last line.
+      lastLines: words("*").filter((words) => /(^| )24$/.test(words)).length,
+      besides: written.filter((el) => !el.closest(".pe-song")).map((el) => el.textContent),
+    };
+  });
+  await page.emulateMediaType("screen");
+  expect(paper).toEqual({ titles: [1, 2, 3].map((n) => `Made Up Song With A Long Title ${n}`), chords, lastLines: 3, besides: [] });
+});

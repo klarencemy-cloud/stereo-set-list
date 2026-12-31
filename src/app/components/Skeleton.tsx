@@ -8,8 +8,10 @@ import type { Gig, SetlistItem, SongSummary } from "../../shared/types";
 import { webLinkFrom } from "../../shared/webLink";
 import { monthWeeks } from "../calendarItems";
 import { capoText, chordsText, metronomeText, speedText, spellingText } from "../songTools";
-import { timePlaceOf } from "../timePlace";
+import { formatGigDate } from "../formatDate";
 import { photoButtons } from "./GigCover";
+import { songCountText } from "./gigSongs";
+import { GigTimePlaceLine } from "./GigTimePlace";
 import HqPhoto, { PHOTO_HINT } from "./HqPhoto";
 import { shownBandKey } from "./useSpelling";
 
@@ -84,8 +86,14 @@ function TwoLines({ w }: { w: string }) {
   );
 }
 
+/** In place of words this phone knows already: their own lines, however many. */
+const KnownWords = ({ children }: { children: ReactNode }) => <span className="bone known-words">{children}</span>;
+
 /** The small arrow at the end of a row, in the 20 px the real one takes. */
 const Chevron = () => <span className="bone-icon"><Bone w={8} h={14} /></span>;
+
+/** What an icon of 18 px takes beside a button's words. */
+const ICON_BESIDE = 26;
 
 const KeyBone = () => <Bone w={40} h={29} className="key-chip" />;
 
@@ -131,7 +139,7 @@ export function GigsSkeleton() {
         </div>
         <div className="next-gig-actions">
           <Bone className="btn" like="Open setlist" />
-          <Bone className="btn" like="Stage mode" beside={26} />
+          <Bone className="btn" like="Stage mode" beside={ICON_BESIDE} />
         </div>
       </div>
       <div className="gigs-section">
@@ -322,43 +330,48 @@ const SOME_SONGS = TITLES.map((_, i): SetlistItem => ({ type: "song", songId: `$
 export function GigSkeleton({ known, offline }: { known: Gig | undefined; offline: boolean }) {
   const items = known ? setlistOf(known) : SOME_SONGS;
   const hasSongs = songIdsOf(items).length > 0;
-  const { start, location } = timePlaceOf(known ?? {});
   return (
     <Skeleton className="gig-skeleton">
-      <div className="gig-main">
-        <div className="gig-head">
-          <Bone w={84} h={84} className="gig-cover" />
-          <div className="grow">
-            <h1><Words w="70%" /></h1>
-            <p><Words w="50%" /></p>
-            {(start || location) && <span className="gig-facts"><span><span><Words w={150} /></span></span></span>}
+      <div className="gig-head deep">
+        <Bone w={88} h={88} className="gig-cover" />
+        <div className="gig-head-text">
+          <h1>{known ? <KnownWords>{known.name}</KnownWords> : <Words w="70%" />}</h1>
+          <div className="gig-when">
+            <p>{known ? <KnownWords>{formatGigDate(known.date)} · {songCountText(songIdsOf(items).length)}</KnownWords> : <Words w={180} />}</p>
+            {known && <GigTimePlaceLine gig={known} />}
           </div>
         </div>
         {(hasSongs || offline) && (
           <div className="gig-primary">
-            {hasSongs && <Bone w="100%" h={44} />}
-            {offline && <Bone w="100%" h={44} />}
+            {hasSongs && <Bone className="btn" like="Stage mode" beside={ICON_BESIDE} />}
+            {offline && <Bone className="btn" like="Save for offline" beside={ICON_BESIDE} />}
           </div>
         )}
+        <span className="ring"><Bone w="100%" h="100%" /></span>
+      </div>
+      <div className="gig-setlist card">
         <div className="setlist-head">
-          <h2><Words w={57} /></h2>
-          <Bone className="btn" like="Edit setlist" />
+          <h2><Words w={63} /></h2>
+          {items.length > 0 && <Bone className="btn" like="Edit setlist" />}
         </div>
-        {!hasSongs && <p><Words w="60%" /></p>}
+        {!hasSongs && (
+          <div className="empty">
+            <p><Words w={220} /></p>
+            {items.length === 0 && <Bone className="btn" like="Edit setlist" />}
+          </div>
+        )}
         <div className="list">
           {items.map((item, i) =>
             item.type === "break" ? (
               <div key={i} className="setlist-break"><Words w="30%" /></div>
             ) : (
               <Row key={i} className="setlist-row">
-                <span className="grow">
-                  <span className="setlist-line">
-                    <span className="setlist-num"><Words w={14} /></span>
-                    <span className="setlist-title"><Words w={TITLES[i % TITLES.length]} /></span>
-                    <KeyBone />
-                  </span>
-                  {item.note && <span className="setlist-note block"><Words w="50%" /></span>}
+                <span className="setlist-num"><Words w={14} /></span>
+                <span className="setlist-text">
+                  <span className="setlist-title"><Words w={TITLES[i % TITLES.length]} /></span>
+                  {item.note && <span className="setlist-note"><KnownWords>{item.note}</KnownWords></span>}
                 </span>
+                <KeyBone />
               </Row>
             ),
           )}
@@ -371,12 +384,12 @@ export function GigSkeleton({ known, offline }: { known: Gig | undefined; offlin
           <div key={i} className="action-group">
             <h2><Words w={70} /></h2>
             {TITLES.slice(0, actions).map((w) => (
-              <span key={w} className="action"><Words w={w} /></span>
+              <span key={w} className="action"><Bone w={20} h={20} /><Words w={w} /></span>
             ))}
           </div>
         ))}
         <div className="action-group">
-          <span className="action"><Words w="34%" /></span>
+          <span className="action"><Bone w={20} h={20} /><Words w="34%" /></span>
         </div>
       </div>
     </Skeleton>
@@ -588,7 +601,7 @@ export function HqSkeleton({ hq }: { hq: HqSummary }) {
               <div key={choice} className="choice">
                 <span className="choice-text">
                   <b className="block"><Words w={TITLES[i]} /></b>
-                  <small>{choice === "rename" ? <span className="bone known-words">{hq.name}</span> : <Words w="70%" />}</small>
+                  <small>{choice === "rename" ? <KnownWords>{hq.name}</KnownWords> : <Words w="70%" />}</small>
                 </span>
                 <Chevron />
               </div>

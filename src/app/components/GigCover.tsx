@@ -28,6 +28,8 @@ interface ButtonsProps {
   hasPhoto: boolean;
   /** Stands before the words of the first one. */
   icon?: ReactNode;
+  /** The same for Remove photo. */
+  removeIcon?: ReactNode;
   busy?: boolean;
   /** Called with the photo, already shrunk for upload. */
   onPicked: (photo: Blob) => void;
@@ -39,7 +41,7 @@ interface ButtonsProps {
 }
 
 /** Add photo (or Change photo) and Remove photo. Any picture the browser can open, at any size, is accepted. */
-export function CoverButtons({ hasPhoto, icon, busy = false, onPicked, onRemove, onReading, onError }: ButtonsProps) {
+export function CoverButtons({ hasPhoto, icon, removeIcon, busy = false, onPicked, onRemove, onReading, onError }: ButtonsProps) {
   const [reading, setReading] = useState(false);
 
   async function picked(e: ChangeEvent<HTMLInputElement>) {
@@ -82,6 +84,7 @@ export function CoverButtons({ hasPhoto, icon, busy = false, onPicked, onRemove,
       </label>
       {hasPhoto && (
         <button type="button" className="btn" disabled={disabled} onClick={removed}>
+          {removeIcon}
           {removeWords}
         </button>
       )}

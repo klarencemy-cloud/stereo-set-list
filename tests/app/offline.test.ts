@@ -6,7 +6,7 @@ vi.mock("../../src/app/api", async () => {
 });
 
 import { api, ApiError } from "../../src/app/api";
-import { NOT_READY, canSaveOffline, registerServiceWorker, saveGigForOffline } from "../../src/app/offline";
+import { NOT_READY, canSaveOffline, offlineSaveReport, registerServiceWorker, saveGigForOffline } from "../../src/app/offline";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -184,10 +184,11 @@ describe("saveGigForOffline counts only what the phone really kept", () => {
     expect(await saveGigForOffline("g1")).toEqual({ saved: 1, total: 2 });
   });
 
-  it("fails when the gig itself, or the songs list it needs, wasn't stored", async () => {
+  it("fails and says why when the gig itself, or the songs list it needs, wasn't stored", async () => {
     for (const k of ["/api/hq/h1/gigs/g1", "/api/hq/h1/songs"]) {
       kept.delete(k);
-      await expect(saveGigForOffline("g1")).rejects.toThrow();
+      const error = await saveGigForOffline("g1").catch((e: unknown) => e);
+      expect(offlineSaveReport({ error })).toEqual({ kind: "bad", text: "Could not save for offline. Not enough storage." });
       kept.add(k);
     }
   });

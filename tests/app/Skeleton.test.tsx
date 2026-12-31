@@ -144,7 +144,7 @@ describe("a skeleton has a shape for every part of the real page's rows, so noth
     { part: "Songs row", path: "/songs", call: "listSongs", answer: [song], row: ".song-row" },
     { part: "Original Songs card", path: "/tracks", call: "listTracks", answer: [track], row: ".track-card" },
     { part: "Original Songs card's words", path: "/tracks", call: "listTracks", answer: [track], row: ".track-changes" },
-    { part: "setlist row", path: "/gigs/g1", call: "getGig", answer: gigWithSong, row: ".setlist-line" },
+    { part: "setlist row", path: "/gigs/g1", call: "getGig", answer: gigWithSong, row: ".setlist-row" },
     { part: "Edit song Details panel", path: "/songs/s1/edit", call: "getSong", answer: song, row: ".panel-details" },
     { part: "Edit song link row", path: "/songs/s1/edit", call: "getSong", answer: song, row: ".import-row" },
     { part: "Edit song chords box and its hint", path: "/songs/s1/edit", call: "getSong", answer: song, row: ".chords-write" },

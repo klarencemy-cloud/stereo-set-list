@@ -53,7 +53,7 @@ export default function ReferenceVideosEditor({ videos, onVideosChange, draft, o
   useEffect(() => {
     const next = goesOn.current;
     goesOn.current = null;
-    if (next) focusIfLost(next());
+    if (next) focusIfLost(next);
   }, [videos]);
 
   function remove(i: number) {

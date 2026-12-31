@@ -4,6 +4,7 @@ import type { HqDetails, Role } from "../../src/shared/hq";
 import type { Gig, Song, SongSummary, Track } from "../../src/shared/types";
 import { gone, holdAnswers, logIn, openRehearsal, setMotion, setScreen, settled } from "./chrome";
 import { app, open, page, type Path, press, usePhone } from "./coveredPhone";
+import { withOffline } from "./focusPages";
 import { pagesLeftOut } from "./pagesWith";
 import { INVITE_CODE, INVITED_HQ, UNBROKEN_NAME, personWithHq } from "./server";
 
@@ -109,8 +110,8 @@ const FROM_SONGS = { path: "/songs", link: ".song-row", waitsFor: "song" } as co
 const FROM_CALENDAR = { path: "/calendar", link: ".cal-buttons a", waitsFor: "events", first: () => openRehearsal(page) } as const;
 
 const GIGS_PARTS = ["h1", "h2", ".next-gig", ".next-gig .gig-cover", ".next-gig .ring", ".next-gig-text", ".next-gig-actions", ".list-row"];
-const GIG_PARTS = [".back-link", ".gig-head", "h1", ".gig-cover", ".gig-primary", ".setlist-head", ".setlist-head > *"];
-const ACTIONS = { "a computer": [".action-group", ".action-group > h2"] };
+const GIG_PARTS = [".back-link", ".gig-head", "h1", ".gig-cover", ".gig-primary", ".gig-primary > *", ".gig-setlist", ".setlist-head", ".setlist-head > *"];
+const ACTIONS = { "a computer": [".gig-head > .ring", ".action-group", ".action-group > h2"] };
 const SONG_PARTS = [".back-link", "h1", ".song-info", ".song-info > *", ".tool-row", ".tool-row > *", ".transpose-note"];
 const WORDS = ".sheet-line:nth-child(-n + 7)";
 const BAR_PARTS = [".song-bar", ".song-bar > *", ".bar-middle > *"];
@@ -138,6 +139,7 @@ const full = (gig: Gig): Gig => ({
   location: "A Made Up Hall",
   setlist: [...gig.setlist!.map((item) => ({ ...item, note: "Made up note" })), { type: "break", id: "b1", label: "Made up break" }],
 });
+const LONG_WORDS = "Made up words that take more than one line on a phone and in the big letters of a computer";
 const empty = (gig: Gig): Gig => ({ ...gig, setlist: [] });
 const ofTheGig = (change: (gig: Gig) => Gig): Answers => ({ gig: change, gigs: (all) => all.map((gig) => (gig.id === app.gigId ? change(gig) : gig)) });
 const ofTheSong = (change: Partial<SongSummary>): Answers => ({ song: (song) => ({ ...song, ...change }), songs: (all) => all.map((song) => ({ ...song, ...change })) });
@@ -161,7 +163,21 @@ const PAGES: Case[] = [
     parts: [...GIGS_PARTS, ".show-past"],
     known: [{ jump: /: \d+ shapes, then \d+$|^h2 1: /, why: "whether a gig is to come isn't known, and the first heading is Next up only then" }],
   },
-  { what: "a gig", path: aGig, parts: [...GIG_PARTS, ".setlist-row"], only: ACTIONS, known: [howMany(".setlist-row", "songs")] },
+  {
+    what: "a gig",
+    path: aGig,
+    parts: [...GIG_PARTS, ".setlist-row"],
+    only: ACTIONS,
+    known: [howMany(".setlist-row", "songs"), { jump: /^\.gig-setlist 1: height/, why: "how many songs there are isn't known" }],
+  },
+  {
+    what: "a gig with a long name, place and note, opened from Gigs,",
+    path: aGig,
+    from: FROM_GIGS,
+    answers: ofTheGig((gig) => ({ ...full(gig), name: LONG_WORDS, location: LONG_WORDS, setlist: gig.setlist!.map((item) => ({ ...item, note: LONG_WORDS })) })),
+    parts: [...GIG_PARTS, ".gig-facts", ".setlist-row"],
+    only: ACTIONS,
+  },
   { what: "a gig opened from Gigs", path: aGig, from: FROM_GIGS, parts: [...GIG_PARTS, ".setlist-row"], only: ACTIONS },
   {
     what: "a gig with everything, opened from Gigs,",
@@ -171,7 +187,7 @@ const PAGES: Case[] = [
     parts: [...GIG_PARTS, ".gig-facts", ".setlist-row", ".setlist-break"],
     only: ACTIONS,
   },
-  { what: "a gig without songs, opened from Gigs,", path: aGig, from: FROM_GIGS, answers: ofTheGig(empty), parts: GIG_PARTS.filter((part) => part !== ".gig-primary"), only: ACTIONS },
+  { what: "a gig without songs, opened from Gigs,", path: aGig, from: FROM_GIGS, answers: ofTheGig(empty), parts: GIG_PARTS.filter((part) => !part.startsWith(".gig-primary")), only: ACTIONS },
   { what: "Songs", path: "/songs", answers: { songs: (all) => all.filter(({ trackId }) => !trackId) }, parts: ["h1", ".search-box", ".chip-row", ".song-row"], known: [howMany(".song-row", "songs")] },
   { what: "Songs, with none yet,", path: "/songs", answers: { songs: () => [] }, parts: ["h1", ".page-head", ".search-box", ".chip-row"] },
   {
@@ -296,51 +312,72 @@ const PAGES: Case[] = [
   { what: "an invite", path: `/join/${INVITE_CODE}`, parts: [".scene", "h1", ".invited-by", ".actions"] },
 ];
 
+/** Opens the page of a case while it still loads, lets the answers come, and sees that nothing jumps. */
+async function nothingJumps(screen: Screen, { path, from, settings = () => ({}), role = "member", hq = {}, answers = {}, parts: all, only = {}, known = [] }: Case) {
+  const me = personWithHq({ role, cover: hq.cover ?? "" });
+  app.answerMe(me);
+  app.answerHq(hq);
+  await logIn(page, me);
+  await page.evaluateOnNewDocument((kept) => Object.assign(localStorage, kept), settings());
+  let there = !from?.first;
+  const come = await holdAnswers(page, {
+    from: () => there,
+    only: from && ASKED[from.waitsFor],
+    rewrite(address, json) {
+      const change = Object.entries(answers).find(([what]) => ASKED[what as keyof Answers].test(address))?.[1] as ((stored: unknown) => unknown) | undefined;
+      return usualNames(change ? JSON.stringify(change(JSON.parse(json))) : json);
+    },
+  });
+  const address = typeof path === "string" ? path : path();
+  await open(from?.path ?? address);
+  await from?.first?.();
+  there = true;
+  if (from) await press(`${from.link}[href="${address}"]`);
+  await page.waitForSelector(SHAPES);
+  await settled(page);
+  const parts = [...all, ...(only[screen] ?? [])];
+  const shapes = await placesOf(parts);
+  expect(await page.evaluate((shapes) => [...document.querySelectorAll(`${shapes} .bone`)].filter((el) => el.checkVisibility() && el.getBoundingClientRect().width < 4).length, SHAPES), "shapes too narrow to see").toBe(0);
+  expect(
+    await page.evaluate((shapes) => {
+      const colour = (el: Element | null): string => (el ? getComputedStyle(el).backgroundColor : "");
+      /** What is drawn under it: the nearest one around it with a colour of its own. */
+      const under = (el: Element): string => (/, 0\)$|^$/.test(colour(el.parentElement)) && el.parentElement ? under(el.parentElement) : colour(el.parentElement));
+      return [...document.querySelectorAll(`${shapes} .bone`)].filter((el) => el.checkVisibility() && colour(el) === under(el)).map((el) => el.parentElement!.className);
+    }, SHAPES),
+    "shapes in the colour of what they lie on",
+  ).toEqual([]);
+  come();
+  await gone(page, SHAPES);
+  await settled(page);
+  const jumps = jumpsBetween(shapes, await placesOf(parts));
+  expect(unexpected(jumps, known.filter(({ on = screen }) => on === screen)).join("\n")).toBe("");
+}
+
 describe.each([
   { screen: "a phone", width: 390, height: 844 },
   { screen: "a computer", width: 1280, height: 800 },
 ] as const)("on $screen", ({ screen, width, height }) => {
   beforeEach(() => setScreen(page, width, height));
 
-  it.each(PAGES)("nothing jumps when $what arrives", async ({ path, from, settings = () => ({}), role = "member", hq = {}, answers = {}, parts: all, only = {}, known = [] }) => {
-    const me = personWithHq({ role, cover: hq.cover ?? "" });
-    app.answerMe(me);
-    app.answerHq(hq);
-    await logIn(page, me);
-    await page.evaluateOnNewDocument((kept) => Object.assign(localStorage, kept), settings());
-    let there = !from?.first;
-    const come = await holdAnswers(page, {
-      from: () => there,
-      only: from && ASKED[from.waitsFor],
-      rewrite(address, json) {
-        const change = Object.entries(answers).find(([what]) => ASKED[what as keyof Answers].test(address))?.[1] as ((stored: unknown) => unknown) | undefined;
-        return usualNames(change ? JSON.stringify(change(JSON.parse(json))) : json);
-      },
-    });
-    const address = typeof path === "string" ? path : path();
-    await open(from?.path ?? address);
-    await from?.first?.();
-    there = true;
-    if (from) await press(`${from.link}[href="${address}"]`);
-    await page.waitForSelector(SHAPES);
-    await settled(page);
-    const parts = [...all, ...(only[screen] ?? [])];
-    const shapes = await placesOf(parts);
-    expect(await page.evaluate((shapes) => [...document.querySelectorAll(`${shapes} .bone`)].filter((el) => el.checkVisibility() && el.getBoundingClientRect().width < 4).length, SHAPES), "shapes too narrow to see").toBe(0);
-    expect(
-      await page.evaluate((shapes) => {
-        const colour = (el: Element | null): string => (el ? getComputedStyle(el).backgroundColor : "");
-        /** What is drawn under it: the nearest one around it with a colour of its own. */
-        const under = (el: Element): string => (/, 0\)$|^$/.test(colour(el.parentElement)) && el.parentElement ? under(el.parentElement) : colour(el.parentElement));
-        return [...document.querySelectorAll(`${shapes} .bone`)].filter((el) => el.checkVisibility() && colour(el) === under(el)).map((el) => el.parentElement!.className);
-      }, SHAPES),
-      "shapes in the colour of what they lie on",
-    ).toEqual([]);
-    come();
-    await gone(page, SHAPES);
-    await settled(page);
-    const jumps = jumpsBetween(shapes, await placesOf(parts));
-    expect(unexpected(jumps, known.filter(({ on = screen }) => on === screen)).join("\n")).toBe("");
+  it.each(PAGES)("nothing jumps when $what arrives", (which) => nothingJumps(screen, which));
+});
+
+// Its buttons fill the row on a phone, under each other on the narrowest, and are as wide as their words on a computer.
+describe.each([
+  { width: 353, height: 800 },
+  { width: 360, height: 800 },
+  { width: 390, height: 844 },
+  { width: 700, height: 900 },
+  { width: 844, height: 390 },
+  { width: 1280, height: 800 },
+])("at $width x $height px", ({ width, height }) => {
+  beforeEach(() => setScreen(page, width, height));
+
+  it("the buttons of a gig opened from Gigs don't jump, with Save for offline among them", async () => {
+    await withOffline();
+    await nothingJumps(width < 900 ? "a phone" : "a computer", { what: "a gig", path: aGig, from: FROM_GIGS, parts: [".gig-head", ".gig-primary", ".gig-primary > *"] });
+    expect(await page.$$(".gig-primary > .btn")).toHaveLength(2);
   });
 });
 

@@ -127,7 +127,7 @@ it("stage's controls stay hidden after a break, where the columns pressed before
 
 it.each<{ what: string; path: Path; opens: () => Promise<unknown>; focus: string }>([
   { what: "a song", path: song, opens: () => press(button("Print lyrics")), focus: button("Print lyrics") },
-  { what: "a gig", path: gig, opens: () => fromMenu("Print lyrics"), focus: "::-p-xpath(//h2[starts-with(., 'Setlist')])" },
+  { what: "a gig", path: gig, opens: () => fromMenu("Print lyrics"), focus: button("More actions") },
 ])("once the lyrics of $what to print are closed, the focus is back on the page", async ({ path, opens, focus }) => {
   await takeTime(page);
   await open(path);

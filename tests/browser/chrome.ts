@@ -110,6 +110,19 @@ export const answers = (page: Page, address: string, body: string | null = null)
       !String(path).endsWith(address) ? real(path, init) : body === null ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(body));
   }, address, body);
 
+/** On the next page opened, what is asked of an address that ends in `address` waits for what this returns to be called. */
+export async function holdAddress(page: Page, address: string) {
+  await page.evaluateOnNewDocument((address) => {
+    const real = window.fetch;
+    const wait = new Promise<void>((done) => Object.assign(window, { come: done }));
+    window.fetch = async (path, init) => {
+      if (String(path).endsWith(address)) await wait;
+      return real(path, init);
+    };
+  }, address);
+  return () => page.evaluate(() => (window as unknown as { come: () => void }).come());
+}
+
 /** On every page opened from now on, a Spotify link gets a playlist of `count` songs, or with more of `over`. */
 export const answerPlaylist = (page: Page, count: number, over: Partial<PlaylistResult> = {}) => {
   const tracks = Array.from({ length: count }, (_, i) => ({ title: `Made Up Song ${i + 1}`, artist: "Somebody" }));
