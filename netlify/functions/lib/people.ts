@@ -13,11 +13,14 @@ export interface LoginProof {
   suggestedName?: string;
 }
 
+/** Whether the login service no longer has the account with this id. Throws when it can't say. */
+export type IsGone = (supabaseId: string) => Promise<boolean>;
+
 export interface Person {
   /** Their first Supabase user id. It never changes: HQs, logins and what a phone keeps all name them by it. */
   id: string;
   /** Their Supabase user id now, when Supabase lost the first one and made them another. */
-  loginId?: string;
+  supabaseId?: string;
   email: string;
   /** "" until they have picked one. */
   displayName: string;
@@ -41,7 +44,7 @@ const RENEW_MS = 30 * 24 * 60 * 60 * 1000;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 /** Who they are to Supabase. */
-export const loginIdOf = ({ id, loginId }: Person) => loginId ?? id;
+export const supabaseIdOf = ({ id, supabaseId }: Person) => supabaseId ?? id;
 
 const personKey = (id: string) => `${PEOPLE}${id}`;
 const sessionsOf = (personId: string) => `${SESSIONS}${personId}/`;
@@ -75,19 +78,20 @@ export function makePeople(kv: KV, now: () => number = Date.now) {
   }
 
   /** Someone we know under another id than this login's: from an earlier login with it, or by email if theirs is gone. */
-  async function knownOtherwise({ id, email }: LoginProof, isGone: (loginId: string) => Promise<boolean>): Promise<Person | null> {
+  async function knownOtherwise({ id, email }: LoginProof, isGone: IsGone): Promise<Person | null> {
     const everyone = await readAll<Person>(kv, PEOPLE);
-    const known = everyone.find((p) => p.loginId === id);
+    const known = everyone.find((p) => p.supabaseId === id);
     if (known) return known;
-    for (const p of everyone) if (p.email === email && (await isGone(loginIdOf(p)))) return p;
+    // Whoever has the most HQs first, so that an empty account can't stand in the way of one with a band.
+    const sameEmail = everyone.filter((p) => p.email === email).sort((a, b) => b.hqIds.length - a.hqIds.length);
+    for (const p of sameEmail) if (await isGone(supabaseIdOf(p))) return p;
     return null;
   }
 
+  const deleteAll = async (keys: string[]) => void (await Promise.all(keys.map((k) => kv.delete(k))));
   const endSession = (s: Session) => kv.delete(sessionKey(s.personId, s.hash));
 
-  async function endAllSessions(personId: string): Promise<void> {
-    await Promise.all((await kv.list(sessionsOf(personId))).map((k) => kv.delete(k)));
-  }
+  const endAllSessions = async (personId: string) => deleteAll(await kv.list(sessionsOf(personId)));
 
   return {
     /**
@@ -96,15 +100,18 @@ export function makePeople(kv: KV, now: () => number = Date.now) {
      * the same email is the same person, and their earlier logins end. When it can't say, it throws and nothing changes,
      * because a second person made now would stay.
      */
-    async ensure(proof: LoginProof, isGone: (loginId: string) => Promise<boolean> = async () => false): Promise<Person> {
+    async ensure(proof: LoginProof, isGone: IsGone): Promise<Person> {
       const { id, email, displayName, suggestedName } = proof;
       const known = await update(id, (p) => (p.email === email ? null : { ...p, email }));
       if (known) return known;
       const earlier = await knownOtherwise(proof, isGone);
       if (earlier) {
-        // First, so that when it fails the next try does it again.
-        if (loginIdOf(earlier) !== id) await endAllSessions(earlier.id);
-        const kept = await update(earlier.id, (p) => (p.loginId === id && p.email === email ? null : { ...p, email, loginId: id }));
+        // Listed before looking again: a login at the same moment may have done all this, and its own session must stay.
+        const sessions = await kv.list(sessionsOf(earlier.id));
+        const current = await readJson<Person>(kv, personKey(earlier.id));
+        // Ended first, so that when it fails the next try does it again.
+        if (current && supabaseIdOf(current) !== id) await deleteAll(sessions);
+        const kept = await update(earlier.id, (p) => (p.supabaseId === id && p.email === email ? null : { ...p, email, supabaseId: id }));
         if (kept) return kept;
       }
       const person: Person = {

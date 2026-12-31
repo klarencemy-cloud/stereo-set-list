@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { canBePassword, PASSWORD_PROBLEM } from "../../../src/shared/password.js";
 import { HttpError } from "./http.js";
-import type { LoginProof } from "./people.js";
+import type { IsGone, LoginProof } from "./people.js";
 import { setting, type Env } from "./settings.js";
 
 const MESSAGES = {
@@ -43,9 +43,8 @@ export interface Logins {
   /** Where to send the browser, and the secret it must bring back for googleFinish. */
   googleStart(v: Visitor): Promise<{ url: string; verifier: string }>;
   googleFinish(v: Visitor, code: string, verifier: string): Promise<LoginProof>;
-  /** Whether there is no such account any more. Throws when the service can't say. */
-  isGone(loginId: string): Promise<boolean>;
-  remove(loginId: string): Promise<void>;
+  isGone: IsGone;
+  remove(supabaseId: string): Promise<void>;
 }
 
 export function checkPassword(password: string): void {
@@ -240,10 +239,10 @@ export function supabaseLogins(env: Env = process.env, fetchFn: typeof fetch = f
       return briefly(db, async () => proofOf((await ask("finish Google", GOOGLE, db.auth.exchangeCodeForSession(code))).user));
     },
 
-    isGone: (loginId) => isMissing("look for an account", client("").auth.admin.getUserById(loginId)),
+    isGone: (supabaseId) => isMissing("look for an account", client("").auth.admin.getUserById(supabaseId)),
 
-    async remove(loginId) {
-      await isMissing("remove an account", client("").auth.admin.deleteUser(loginId)); // already gone is fine: a second try can finish
+    async remove(supabaseId) {
+      await isMissing("remove an account", client("").auth.admin.deleteUser(supabaseId)); // already gone is fine: a second try can finish
     },
   };
 }

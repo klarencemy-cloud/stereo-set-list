@@ -270,8 +270,18 @@ describe("Google", () => {
     const { cookie, verifier } = await start(get);
     const back = await get(`callback?code=${googleCode(verifier, PROOF)}`, { cookie });
     const after = (await whoIs(site, pairOf(back, LOGIN_COOKIE)))!;
-    expect(after).toMatchObject({ id: before.id, displayName: "Sam", loginId: PROOF.id });
+    expect(after).toMatchObject({ id: before.id, displayName: "Sam", supabaseId: PROOF.id });
     expect(await site.hqs.listFor(after)).toMatchObject([{ id: hq.id, role: "owner" }]);
+  });
+
+  it("coming back with Google stays the same person", async () => {
+    const { get, googleCode, logins, site } = setup();
+    for (let i = 0; i < 2; i++) {
+      const { cookie, verifier } = await start(get);
+      const back = await get(`callback?code=${googleCode(verifier, PROOF)}`, { cookie });
+      expect((await whoIs(site, pairOf(back, LOGIN_COOKIE)))!.id).toBe(PROOF.id);
+    }
+    expect(await logins.isGone(PROOF.id)).toBe(false);
   });
 
   it("when the login service can't say whether the old account is gone, nobody is logged in and nothing is made", async () => {

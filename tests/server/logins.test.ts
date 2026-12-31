@@ -101,7 +101,7 @@ describe("supabaseLogins", () => {
       await call(logins);
       expect(calls.length).toBeGreaterThan(0);
       for (const { path, headers } of calls) {
-        // Deleting an account is the only one not done for a visitor.
+        // These two name an account by its id, on the site's own behalf: no visitor to count tries for.
         expect([name, path, headers.get("Sb-Forwarded-For")]).toEqual([name, path, ["isGone", "remove"].includes(name) ? null : VISITOR.ip]);
         expect([name, path, headers.get("apikey")]).toEqual([name, path, ENV.SUPABASE_SECRET_KEY]);
       }

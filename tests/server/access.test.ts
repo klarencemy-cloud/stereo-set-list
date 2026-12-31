@@ -22,7 +22,7 @@ import { SESSION_MS } from "../../netlify/functions/lib/people.js";
 import { makeRepo, type Repo } from "../../netlify/functions/lib/repo.js";
 import { hqDataPrefix, scopedKV } from "../../netlify/functions/lib/scopedKV.js";
 import { storeKV } from "../../netlify/functions/lib/store.js";
-import { fakeLogins } from "./fakeLogins.js";
+import { fakeLogins, nobodyIsGone } from "./fakeLogins.js";
 
 // The functions as the hosts run them, over one store in memory: only where the live site opens its storage is replaced.
 vi.mock("../../netlify/functions/lib/store.js", async () => {
@@ -66,7 +66,7 @@ function ask(path: string, { cookie, method = "GET", body, headers = {} }: Askin
 
 async function someone(site: Site = live) {
   const id = crypto.randomUUID();
-  await site.people.ensure({ id, email: `${id}@example.com`, displayName: "Sam" });
+  await site.people.ensure({ id, email: `${id}@example.com`, displayName: "Sam" }, nobodyIsGone);
   return { id, cookie: await site.people.startSession(id) };
 }
 

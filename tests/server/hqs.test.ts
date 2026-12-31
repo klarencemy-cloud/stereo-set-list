@@ -8,6 +8,7 @@ import { NotFoundError, ValidationError } from "../../netlify/functions/lib/chec
 import { hqDataPrefix } from "../../netlify/functions/lib/scopedKV.js";
 import { CODE_LETTERS, type Role } from "../../src/shared/hq.js";
 import { LIMITS } from "../../src/shared/types.js";
+import { nobodyIsGone } from "./fakeLogins";
 
 const personId = (n: number) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`;
 const OWNER = personId(1);
@@ -37,7 +38,7 @@ beforeEach(async () => {
   time = START;
   people = makePeople(kv, () => time);
   hqs = over(kv);
-  for (const [id, displayName] of Object.entries(NAMES)) await people.ensure({ id, email: `${displayName}@example.com`, displayName });
+  for (const [id, displayName] of Object.entries(NAMES)) await people.ensure({ id, email: `${displayName}@example.com`, displayName }, nobodyIsGone);
 });
 
 const stored = async (id: string) => JSON.parse((await kv.getText(`hqs/${id}`)) ?? "null") as HqRecord;
@@ -302,7 +303,7 @@ describe("roles", () => {
     const { id } = await hqs.create(OWNER, "Stereobloc HQ");
     const code = await newCode(id);
     const joining = Array.from({ length: 12 }, () => crypto.randomUUID());
-    for (const p of joining) await people.ensure({ id: p, email: "nobody@example.com" });
+    for (const p of joining) await people.ensure({ id: p, email: "nobody@example.com" }, nobodyIsGone);
     await Promise.all(joining.map((p) => hqs.join(code, p)));
     expect(Object.keys(await rolesIn(id)).sort()).toEqual([OWNER, ...joining].sort());
     for (const p of joining) expect((await person(p)).hqIds).toEqual([id]);
