@@ -376,6 +376,50 @@ describe("Gig page cover photo", () => {
     expect(screen.queryByText(PICTURE_LINE)).toBeNull();
   });
 
+  it("says that a picked photo is being saved until it is, and not that one is while the photo is removed", async () => {
+    const upload = later<string>();
+    mocked.uploadCover.mockReturnValue(upload.promise);
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Add photo");
+    expect((await screen.findByText("Saving the photo…")).closest("[role=status]")).not.toBeNull();
+    await upload.answer(ID);
+    const remove = await screen.findByRole("button", { name: "Remove photo" });
+    await waitFor(() => expect(screen.queryByText("Saving the photo…")).toBeNull());
+    fireEvent.click(remove);
+    expect(screen.queryByText("Saving the photo…")).toBeNull();
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(2));
+  });
+
+  it("the photo stays in sight until the one chosen in its place has loaded", async () => {
+    const NEW = "44444444-4444-4444-8444-444444444444";
+    mocked.uploadCover.mockResolvedValue(NEW);
+    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    const underneath = () => document.querySelector<HTMLElement>(".gig-cover")!.style.backgroundImage;
+    fireEvent.load(document.querySelector(".gig-cover img")!);
+    expect(underneath()).toBe("");
+    pickPhoto("Change photo");
+    await waitFor(() => expect(coverShown()).toContain(NEW));
+    expect(underneath()).toContain(ID);
+    fireEvent.load(document.querySelector(".gig-cover img")!);
+    expect(underneath()).toBe("");
+  });
+
+  it("Remove photo can't be pressed again while a photo is being saved, and keeps the focus", async () => {
+    mocked.uploadCover.mockReturnValue(new Promise(() => {}));
+    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
+    renderAt("/gigs/g1");
+    const remove = await screen.findByRole("button", { name: "Remove photo" });
+    remove.focus();
+    pickPhoto("Change photo");
+    await waitFor(() => expect(remove).toHaveAttribute("aria-disabled", "true"));
+    expect(remove).toHaveFocus();
+    fireEvent.click(remove);
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+  });
+
   it("keeps the picked photo when it can't be uploaded, and Try again saves it", async () => {
     mocked.uploadCover.mockRejectedValueOnce(new ApiError(0, "Can't reach the server. Check your connection."));
     renderAt("/gigs/g1");

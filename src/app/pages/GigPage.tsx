@@ -94,7 +94,8 @@ export default function GigPage() {
   /** Names this opening of Import Playlist to the server, the same with every try. */
   const importId = useRef("");
   const [importBusy, setImportBusy] = useState(false);
-  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverChange, setCoverChange] = useState<"" | "saving" | "removing">("");
+  const coverBusy = coverChange !== "";
   const deleting = useUnderway();
   const question = useQuestion(id);
   // The setlist, the details, the cover photo and Import Playlist all save through this one copy.
@@ -336,7 +337,7 @@ export default function GigPage() {
   async function changeCover(photo: Blob | null) {
     if (coverBusy || shown.saving) return;
     const over = gig?.cover ?? "";
-    setCoverBusy(true);
+    setCoverChange(photo ? "saving" : "removing");
     setUnsavedPhoto(null);
     setError("");
     try {
@@ -354,7 +355,7 @@ export default function GigPage() {
       const saved = await saveGig({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.");
       if (!saved && photo) setUnsavedPhoto({ photo, over });
     } finally {
-      setCoverBusy(false);
+      setCoverChange("");
     }
   }
 
@@ -485,7 +486,7 @@ export default function GigPage() {
           </form>
         ) : (
           <>
-            <GigCover src={gigCoverSrc(gig)} size={88} />
+            <GigCover key={gig.id} src={gigCoverSrc(gig)} size={88} />
             <div className="gig-head-text">
               <h1 ref={gigHeading} tabIndex={-1}>{gig.name}</h1>
               <div className="gig-when">
@@ -528,6 +529,10 @@ export default function GigPage() {
         </IntoSight>
         <IntoSight message={!inForm && error} times={errors}>
           <Note kind="bad">{!inForm && error}</Note>
+        </IntoSight>
+        {/* A photo that is removed goes at once. */}
+        <IntoSight message={coverChange === "saving"}>
+          <Said kind="plain">{coverChange === "saving" && "Saving the photo…"}</Said>
         </IntoSight>
         <IntoSight message={unsavedPhoto}>
           {unsavedPhoto && (

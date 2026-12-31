@@ -1513,7 +1513,7 @@ describe("GigPage with two changes under way at once", () => {
   const box = (label: string) => screen.queryByLabelText<HTMLInputElement>(label);
   const press = (name: string) => () => {
     const found = button(name);
-    if (!found || found.disabled) return false;
+    if (!found || found.disabled || found.getAttribute("aria-disabled") === "true") return false;
     fireEvent.click(found);
   };
   const type = (label: string, value: string) => fireEvent.change(box(label)!, { target: { value } });

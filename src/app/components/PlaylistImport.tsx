@@ -169,7 +169,7 @@ export default function PlaylistImport({ songs, setlist, hasPhoto, onTicked, onC
         )}
         {!pasting && loaded && (
           <div className="playlist-head">
-            {cover && <GigCover src={cover} size={56} />}
+            {cover && <GigCover key={cover} src={cover} size={56} />}
             <div className="grow">
               <h3>{loaded.name}</h3>
               {cover && <p className="muted">This playlist's picture becomes the gig's photo.</p>}

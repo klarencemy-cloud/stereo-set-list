@@ -55,8 +55,10 @@ export function PhotoOrLetter(props: Props) {
     );
   }
   const side = `var(--photo, ${props.size}px)`;
+  // The one before it stays, underneath, while the next one loads.
+  const before = loaded && loaded !== photo ? `url("${loaded}")` : undefined;
   return (
-    <span className={`hq-photo ${className}`} style={{ width: side, height: side }}>
+    <span className={`hq-photo ${className}`} style={{ width: side, height: side, backgroundImage: before }}>
       {image || letter(side)}
     </span>
   );

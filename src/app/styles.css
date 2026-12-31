@@ -228,7 +228,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 .account-link span { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); }
 
 /* A band's photo (HqPhoto), or its HQ's first letter. Account's circle with your own first letter is drawn like it. */
-.hq-photo { flex: none; display: block; overflow: hidden; border-radius: var(--radius-small); background: var(--raised); }
+.hq-photo { flex: none; display: block; overflow: hidden; border-radius: var(--radius-small); background: var(--raised) center / cover; }
 .hq-photo.round { border-radius: 50%; background: var(--brand-blue); }
 .hq-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hq-tile, .account-letter { flex: none; display: flex; align-items: center; justify-content: center; background: var(--brand-blue); color: var(--accent-text); font-weight: 600; line-height: 1; }
