@@ -120,6 +120,10 @@ describe.each([320, 360, 390, 900, 1280])("Add songs with long titles, at %d px"
       }),
     );
     expect(over).toEqual([]);
+    const under = await page.$$eval(".add-songs .tick-row", (rows) =>
+      rows.filter((row) => row.querySelector(".grow")!.getBoundingClientRect().top >= row.querySelector("input")!.getBoundingClientRect().bottom).map((row) => row.textContent),
+    );
+    expect(under).toEqual([]);
     expect(await page.$eval(".add-songs-list", (list) => list.scrollWidth - list.clientWidth)).toBe(0);
   });
 
