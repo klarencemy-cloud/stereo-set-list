@@ -1257,10 +1257,10 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     await screen.findByRole("button", { name: "Reload" });
     type("Link", "https://example.com");
     press("Import");
-    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reload" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     await found.answer({ title: "", artist: "", originalKey: "", capo: 0, content: "", sourceUrl: "https://example.com" });
-    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("holds Reload back while a delete is on its way", async () => {
@@ -1272,9 +1272,9 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     press("Save");
     await screen.findByRole("button", { name: "Reload" });
     await confirmDelete();
-    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reload" })).toHaveAttribute("aria-disabled", "true");
     await deleted.fail(new ApiError(500, "Could not delete"));
-    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("keeps one song's answers off another song's form", async () => {

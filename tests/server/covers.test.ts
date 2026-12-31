@@ -375,6 +375,18 @@ describe("gig cover photo: nothing left behind", () => {
     expect(await repo.getCover(cover)).not.toBeNull();
   });
 
+  it("changing a gig's photo again after a lost answer keeps the photo that was stored, and leaves no other one", async () => {
+    const kv = memoryKV();
+    const repo = makeRepo(kv);
+    const first = await repo.saveCover(jpeg(1).buffer);
+    const gig = await repo.createGig({ name: "Pub", date: "2026-12-01", cover: first });
+    // The app uploads the photo again for each try.
+    const [stored, again] = [await repo.saveCover(jpeg(2).buffer), await repo.saveCover(jpeg(2).buffer)];
+    await repo.updateGig(gig.id, { cover: stored, baseVersion: gig.updatedAt });
+    await expect(repo.updateGig(gig.id, { cover: again, baseVersion: gig.updatedAt })).rejects.toMatchObject({ current: { cover: stored } });
+    expect(await kv.list("covers/")).toEqual([`covers/${stored}`]);
+  });
+
   it("a failed save says why it failed, also when it can't be seen whether its photo is in use: that one stays", async () => {
     const kv = memoryKV();
     const repo = makeRepo(kv);

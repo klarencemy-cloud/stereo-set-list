@@ -16,6 +16,7 @@ export function askToDelete(ask: Ask, { name, text, yes, onYes }: { name: string
 const throwAway = (what: string, text?: string): Question => ({ kind: "throwAway", title: `Throw away ${what}?`, text, yes: "Throw away" });
 
 export const THROW_AWAY_SETLIST = throwAway("your changes to the setlist");
+export const THROW_AWAY_DETAILS = throwAway("your changes to the details");
 /** For closing the print editor, and for leaving the page under it: a changed sheet can't be saved at all. */
 export const THROW_AWAY_PRINT = throwAway("your changes", "Nothing here is saved.");
 

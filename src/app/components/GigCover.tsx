@@ -3,6 +3,7 @@ import type { ChangeEvent, ReactNode } from "react";
 import { COULD_NOT_READ_PHOTO } from "../../shared/types";
 import { coverUrl, hqCoverUrl, shrinkPhoto } from "../cover";
 import { useOpenHq } from "../me";
+import { pressUnless } from "../off";
 import { PhotoOrLetter } from "./HqPhoto";
 import { useFocusOnceGone } from "./useFocusOnceGone";
 
@@ -11,12 +12,13 @@ export const gigCoverSrc = (gig: { cover?: string }) => (gig.cover ? coverUrl(gi
 /**
  * A gig cover photo as a square of `size` px, or as the stylesheet sizes it instead, cropped to fit. Without a size it
  * is whole, in a banner that the stylesheet sizes. With no photo, or one that can't load (offline and not saved on this phone), it shows the band's own, then its
- * HQ's first letter. A banner shows the letter while its first photo loads too.
+ * HQ's first letter. A photo stays in sight until the one after it has loaded. A banner shows the letter while its first
+ * photo loads too. `onSettled` is called once the gig's own photo has loaded, and once it can't be shown.
  */
-export function GigCover({ src, size }: { src: string; size?: number }) {
+export function GigCover({ src, size, onSettled }: { src: string; size?: number; onSettled?: () => void }) {
   const hq = useOpenHq();
   const band = hq?.cover ? hqCoverUrl(hq.id, hq.cover) : "";
-  const shown = { photos: [src, band], name: hq?.name ?? "" };
+  const shown = { photos: [src, band], name: hq?.name ?? "", onSettled: (photo: string) => { if (photo === src) onSettled?.(); } };
   return size === undefined ? <PhotoOrLetter {...shown} banner className="gig-cover wide" /> : <PhotoOrLetter {...shown} size={size} className="gig-cover" />;
 }
 
@@ -83,7 +85,7 @@ export function CoverButtons({ hasPhoto, icon, removeIcon, busy = false, onPicke
         <input ref={photoButton} type="file" title="" accept="image/*" disabled={disabled} onChange={picked} />
       </label>
       {hasPhoto && (
-        <button type="button" className="btn" disabled={disabled} onClick={removed}>
+        <button type="button" className="btn" {...pressUnless(disabled, removed)}>
           {removeIcon}
           {removeWords}
         </button>

@@ -26,7 +26,7 @@ vi.mock("../../src/app/cover", async () => {
 });
 
 import { api, ApiError } from "../../src/app/api";
-import { shrinkPhoto } from "../../src/app/cover";
+import { coverUrl, shrinkPhoto } from "../../src/app/cover";
 import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import GigsPage from "../../src/app/pages/GigsPage";
 import GigPage from "../../src/app/pages/GigPage";
@@ -45,6 +45,7 @@ const SPOTIFY_COVER = "https://i.scdn.co/image/playlist-cover";
 const LETTER = "S";
 const BAND_PHOTO = "33333333-3333-4333-8333-333333333333";
 const ID = "11111111-1111-4111-8111-111111111111";
+const OTHER_ID = "22222222-2222-4222-8222-222222222222";
 const tracks = [{ title: "Yellow", artist: "Coldplay" }];
 const song = { id: "s1", title: "Yellow", artist: "Coldplay", sourceUrl: null, originalKey: "", bandKey: "", capo: 0, content: "", updatedAt: "x" };
 const gig = { id: "g1", name: "Winter Show", date: "2026-12-20", setlist: [], songIds: [], cover: "", updatedAt: "v1" };
@@ -239,7 +240,7 @@ describe("New gig cover photo", () => {
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
         fireEvent.click(screen.getByRole("button", { name: "New gig" }));
       }
-      expect(screen.getByRole("button", { name: "Create gig" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Create gig" })).toHaveAttribute("aria-disabled", "true");
       expect(screen.getByLabelText("Add photo")).toBeDisabled();
       fireEvent.submit(document.querySelector("form")!);
       await act(async () => {});
@@ -376,6 +377,97 @@ describe("Gig page cover photo", () => {
     expect(screen.queryByText(PICTURE_LINE)).toBeNull();
   });
 
+  it.each([
+    { ends: "it has loaded", event: "load" as const },
+    { ends: "it can't be shown", event: "error" as const },
+  ])("says that a picked photo is being saved until $ends, not only until the gig is saved", async ({ event }) => {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
+    mocked.uploadCover.mockResolvedValue(OTHER_ID);
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Change photo");
+    const next = await waitFor(() => {
+      const img = document.querySelector<HTMLImageElement>(`.gig-head img[src="${coverUrl(OTHER_ID)}"]`);
+      expect(img).not.toBeNull();
+      return img!;
+    });
+    expect(screen.getByText("Saving the photo…")).toBeInTheDocument();
+    fireEvent[event](next);
+    expect(screen.queryByText("Saving the photo…")).toBeNull();
+  });
+
+  it("says that a picked photo is being saved until it is, and not that one is while the photo is removed", async () => {
+    const upload = later<string>();
+    mocked.uploadCover.mockReturnValue(upload.promise);
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Add photo");
+    expect((await screen.findByText("Saving the photo…")).closest("[role=status]")).not.toBeNull();
+    await upload.answer(ID);
+    const remove = await screen.findByRole("button", { name: "Remove photo" });
+    fireEvent.load(document.querySelector(".gig-cover img")!);
+    await waitFor(() => expect(screen.queryByText("Saving the photo…")).toBeNull());
+    fireEvent.click(remove);
+    expect(screen.queryByText("Saving the photo…")).toBeNull();
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    {
+      what: "another photo can't be uploaded",
+      fails: () => {
+        mocked.uploadCover.mockRejectedValue(new ApiError(500, "The server is down."));
+        pickPhoto("Change photo");
+      },
+    },
+    {
+      what: "it can't be removed",
+      fails: () => {
+        mocked.updateGig.mockRejectedValue(new ApiError(500, "The server is down."));
+        fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+      },
+    },
+  ])("no longer says that a photo is being saved when, before it has loaded, $what", async ({ fails }) => {
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Add photo");
+    await screen.findByRole("button", { name: "Remove photo" });
+    expect(screen.getByText("Saving the photo…")).toBeInTheDocument();
+    fails();
+    expect(await screen.findByText("The server is down.")).toBeInTheDocument();
+    expect(coverShown()).toBe(coverUrl(ID));
+    expect(screen.queryByText("Saving the photo…")).toBeNull();
+  });
+
+  it("the photo stays in sight until the one chosen in its place has loaded", async () => {
+    const NEW = "44444444-4444-4444-8444-444444444444";
+    mocked.uploadCover.mockResolvedValue(NEW);
+    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    const underneath = () => document.querySelector<HTMLElement>(".gig-cover")!.style.backgroundImage;
+    fireEvent.load(document.querySelector(".gig-cover img")!);
+    expect(underneath()).toBe("");
+    pickPhoto("Change photo");
+    await waitFor(() => expect(coverShown()).toContain(NEW));
+    expect(underneath()).toContain(ID);
+    fireEvent.load(document.querySelector(".gig-cover img")!);
+    expect(underneath()).toBe("");
+  });
+
+  it("Remove photo can't be pressed again while a photo is being saved, and keeps the focus", async () => {
+    mocked.uploadCover.mockReturnValue(new Promise(() => {}));
+    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
+    renderAt("/gigs/g1");
+    const remove = await screen.findByRole("button", { name: "Remove photo" });
+    remove.focus();
+    pickPhoto("Change photo");
+    await waitFor(() => expect(remove).toHaveAttribute("aria-disabled", "true"));
+    expect(remove).toHaveFocus();
+    fireEvent.click(remove);
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+  });
+
   it("keeps the picked photo when it can't be uploaded, and Try again saves it", async () => {
     mocked.uploadCover.mockRejectedValueOnce(new ApiError(0, "Can't reach the server. Check your connection."));
     renderAt("/gigs/g1");
@@ -497,6 +589,27 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
     expect(asked()).toBeNull();
   });
 
+  it.each([
+    { first: "a photo wasn't saved", stored: gig, start: () => pickPhoto("Add photo"), again: tryAgain },
+    {
+      first: "a photo wasn't removed",
+      stored: { ...gig, cover: THEIRS },
+      start: () => fireEvent.click(screen.getByRole("button", { name: "Remove photo" })),
+      again: () => pickPhoto("Change photo"),
+    },
+  ])("says only why the last try failed, after $first", async ({ stored, start, again }) => {
+    mocked.getGig.mockResolvedValue(stored);
+    mocked.updateGig.mockRejectedValueOnce(new ApiError(500, "The server is down."));
+    await openGig();
+    start();
+    await screen.findByText("The server is down.");
+    mocked.uploadCover.mockRejectedValueOnce(noSignal());
+    again();
+    await screen.findByText(/Can't reach the server/);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByText("Your new cover photo isn't saved.")).toBeInTheDocument();
+  });
+
   it("Try again doesn't ask when a bandmate changed something else", async () => {
     mocked.updateGig.mockRejectedValueOnce(new ApiError(409, "Someone else changed this gig.", { ...gig, name: "Their name", updatedAt: "v2" }));
     await openGig();
@@ -550,9 +663,9 @@ describe("A bandmate's cover photo is never replaced without asking", () => {
     let uploaded = () => {};
     mocked.uploadCover.mockReturnValue(new Promise((resolve) => (uploaded = () => resolve(ID))));
     tryAgain();
-    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reload" })).toHaveAttribute("aria-disabled", "true");
     await act(async () => uploaded());
     expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: ID }, "v1");
-    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
   });
 });

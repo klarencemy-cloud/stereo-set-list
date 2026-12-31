@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api";
+import { pressUnless } from "../off";
 import { saveGigWithoutSongs } from "../offline";
 import { loadGig, loadSetlist } from "../songCache";
 import { downloadStagePdf } from "../stagePdfBrowser";
 import type { StagePdfJob, StagePdfProgress } from "../stagePdf";
+import { BoltIcon, DownloadIcon } from "./Icons";
 import Note, { Said } from "./Note";
 import OfflineReport from "./OfflineReport";
+import Ring from "./Ring";
 import { useSaveForOffline } from "./useSaveForOffline";
 
 /** A list of titles as a sentence says it: "A", "A and B", "A, B and C". */
@@ -15,6 +18,13 @@ function titleList(titles: string[]): string {
 
 function progressText({ phase, done, total }: StagePdfProgress): string {
   return phase === "loading" ? `Loading songs… ${done} / ${total}` : `Making PDF… ${done} / ${total} songs`;
+}
+
+/** From 0 to 1: the first half is the songs loading, the second the PDF being made. */
+function progressMade(progress: StagePdfProgress | null): number {
+  if (!progress) return 0;
+  const half = progress.done / progress.total / 2;
+  return progress.phase === "loading" ? half : 0.5 + half;
 }
 
 type PdfState =
@@ -36,20 +46,26 @@ async function jobFor(gigId: string | null, songId: string, title: string): Prom
 
 /**
  * Stage's Save panel: from a gig, Save for offline and Save stage PDF (the whole setlist); for a song on its own, Save
- * stage PDF of that song (opening it already kept a copy on this device).
+ * stage PDF of that song (opening it already kept a copy on this device). `onGigPage` is the same panel in the gig's Stage PDF
+ * sheet: a ring fills up while the PDF is made, and Save stage PDF, which the sheet is for, comes first.
  */
-export default function StageSavePanel(props: { hidden: boolean; gigId: string | null; songId: string; title: string }) {
-  const { hidden, gigId, songId, title } = props;
+export default function StageSavePanel(props: { hidden: boolean; gigId: string | null; songId: string; title: string; onGigPage?: boolean }) {
+  const { hidden, gigId, songId, title, onGigPage } = props;
+  const question = useId();
   const offline = useSaveForOffline(gigId);
   const [pdf, setPdf] = useState<PdfState>({ kind: "idle" });
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
   /** The button that comes in the place of the one just pressed. */
   const nextButton = useRef<HTMLButtonElement>(null);
+  /** The question, or how it went. */
+  const words = useRef<HTMLDivElement & HTMLParagraphElement>(null);
   const was = useRef(pdf.kind);
   useEffect(() => {
     // Not `focusIfLost`, which doesn't move the page: in a window zoomed in far, a long message pushes the button out of sight.
     if (was.current !== pdf.kind && !hidden && document.activeElement === document.body) nextButton.current?.focus();
+    // With a long setlist they can be higher than the sheet: they are read from their start.
+    if (was.current !== pdf.kind && onGigPage) words.current?.scrollIntoView?.({ block: "start" });
     was.current = pdf.kind;
   }, [pdf.kind]);
 
@@ -73,7 +89,8 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
                 kind: "confirm",
                 titles,
                 answer: (yes) => {
-                  setPdf(yes ? { kind: "working", progress: null } : { kind: "idle" });
+                  // Every song has loaded by now.
+                  setPdf(yes ? { kind: "working", progress: { phase: "drawing", done: 0, total: job.songs.length } } : { kind: "idle" });
                   resolve(yes);
                 },
               }),
@@ -104,11 +121,21 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
 
   /** How Save for offline went, out of the way while a PDF is made. */
   const saved = pdf.kind === "working" || pdf.kind === "confirm" ? null : offline.report;
+  const saveForOffline = gigId && offline.available && (
+    <button type="button" className="btn" {...pressUnless(offline.saving, offline.save)}>
+      {offline.saving ? "Saving…" : "Save for offline"}
+    </button>
+  );
   return (
     <div className="stage-panel stage-save" role="region" aria-label="Save" hidden={hidden}>
-      <Said>{pdf.kind === "done" && pdf.text}</Said>
-      <Note kind="bad">{pdf.kind === "failed" && pdf.text}</Note>
+      <Said box={words}>{pdf.kind === "done" && pdf.text}</Said>
+      <Note kind="bad" box={words}>{pdf.kind === "failed" && pdf.text}</Note>
       <OfflineReport report={saved} />
+      {onGigPage && pdf.kind === "working" && (
+        <Ring label="Stage PDF progress" progress={progressMade(pdf.progress)}>
+          {() => <BoltIcon size={42} />}
+        </Ring>
+      )}
       <div role="status">{pdf.kind === "working" && <p>{pdf.progress ? progressText(pdf.progress) : "Getting ready…"}</p>}</div>
       {pdf.kind === "working" ? (
         <button type="button" ref={nextButton} className="btn" onClick={cancel}>
@@ -116,8 +143,8 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
         </button>
       ) : pdf.kind === "confirm" ? (
         <>
-          <p>{`${titleList(pdf.titles)} ${pdf.titles.length === 1 ? "has" : "have"} no lyrics or chords yet. Make the PDF anyway?`}</p>
-          <button type="button" ref={nextButton} className="btn" onClick={() => pdf.answer(false)}>
+          <p id={question} ref={words}>{`${titleList(pdf.titles)} ${pdf.titles.length === 1 ? "has" : "have"} no lyrics or chords yet. Make the PDF anyway?`}</p>
+          <button type="button" ref={nextButton} className="btn" aria-describedby={question} onClick={() => pdf.answer(false)}>
             Cancel
           </button>
           <button type="button" className="btn primary" onClick={() => pdf.answer(true)}>
@@ -126,14 +153,12 @@ export default function StageSavePanel(props: { hidden: boolean; gigId: string |
         </>
       ) : (
         <>
-          {gigId && offline.available && (
-            <button type="button" className="btn" disabled={offline.saving} onClick={offline.save}>
-              {offline.saving ? "Saving…" : "Save for offline"}
-            </button>
-          )}
+          {!onGigPage && saveForOffline}
           <button type="button" ref={nextButton} className="btn primary" onClick={makePdf}>
+            {onGigPage && pdf.kind !== "failed" && <DownloadIcon size={18} />}
             {pdf.kind === "failed" ? "Try again" : "Save stage PDF"}
           </button>
+          {onGigPage && saveForOffline}
         </>
       )}
     </div>

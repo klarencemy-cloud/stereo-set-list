@@ -19,6 +19,7 @@ const ALLOWED: { text: string; word: string; why: string }[] = [
   { text: "Could not save the cover photo.", word: "cover", why: "part of \"cover photo\" (Gig cover photo)" },
   { text: "Could not remove the cover photo.", word: "cover", why: "part of \"cover photo\" (Gig cover photo)" },
   { text: "Your new cover photo isn't saved.", word: "cover", why: "part of \"cover photo\" (Gig cover photo)" },
+  { text: "The cover photo isn't removed.", word: "cover", why: "part of \"cover photo\" (Gig cover photo)" },
   { text: "Band cover photo (optional)", word: "cover", why: "part of \"cover photo\" (Band cover photo)" },
   {
     text: "Admins can rename and delete the HQ, change its cover photo, remove members and add other admins.",

@@ -224,7 +224,7 @@ describe("GigsPage playlist import", () => {
     expect(mocked.importSongs).not.toHaveBeenCalled();
     expect(mocked.createGig).not.toHaveBeenCalled();
     expect(screen.getByText("A setlist can hold 100 songs. Untick 1 to go on.")).toBeInTheDocument();
-    expect(create).toBeDisabled();
+    expect(create).toHaveAttribute("aria-disabled", "true");
     const last = within(screen.getByText("Song 100").closest("label")!).getByRole("checkbox");
     expect(last).toBeChecked();
 
@@ -391,6 +391,22 @@ describe("GigsPage new gig", () => {
     await openForm();
     fireEvent.click(screen.getByRole("button", { name: "Create gig" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("bad date");
+  });
+
+  it("says what went wrong until the next answer is there, and then anew, also with the same words", async () => {
+    mocked.createGig.mockRejectedValueOnce(new ApiError(400, "bad date"));
+    await openForm();
+    const create = screen.getByRole("button", { name: "Create gig" });
+    fireEvent.click(create);
+    const first = await screen.findByRole("alert");
+    const answer = later();
+    mocked.createGig.mockReturnValue(answer.promise);
+    fireEvent.click(create);
+    expect(create).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("alert")).toBe(first);
+    await answer.fail(new ApiError(400, "bad date"));
+    expect(screen.getByRole("alert")).toHaveTextContent("bad date");
+    expect(screen.getByRole("alert")).not.toBe(first);
   });
 
   describe("past dates", () => {

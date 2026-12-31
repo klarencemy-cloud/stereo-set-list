@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { pressUnless } from "../off";
 import { ChevronRightIcon } from "./Icons";
 
 export default function ChoiceLink({ to, icon, title, line, end, onClick }: {
@@ -34,7 +35,7 @@ export function ChoiceButton({ icon, title, line, danger, disabled, blocked, onC
   onClick: () => void;
 }) {
   return (
-    <button type="button" className={danger ? "choice danger" : "choice"} disabled={disabled} aria-disabled={blocked || undefined} onClick={() => blocked || onClick()}>
+    <button type="button" className={danger ? "choice danger" : "choice"} disabled={disabled} {...pressUnless(blocked, onClick)}>
       {icon}
       <span className="choice-text">
         <b>{title}</b> {line && <small>{line}</small>}

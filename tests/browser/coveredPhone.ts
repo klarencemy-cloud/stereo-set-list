@@ -116,11 +116,24 @@ export async function failsInSight({ within = ".scene-form", press = '[type="sub
     await page.$eval(`${within} ${press}`, (submit) => (submit as HTMLElement).click());
     await answered;
     await page.waitForSelector(`${within} [role="alert"]`);
-    await page.waitForSelector(`${within} ${press}:not(:disabled)`);
+    await page.waitForSelector(`${within} ${press}:not(:disabled, [aria-disabled="true"])`);
     await settled(page);
     const seen = await inSight(`${within} :is([role="alert"], ${buttons})`);
     expect(seen, `the ${time} time`).toEqual(Array(things).fill(true));
   }
+}
+
+/** Checks that the button that sends, pressed after a failure, is still under the finger while the answer is awaited, and
+ *  then still says what went wrong last. */
+export async function staysUnderTheFinger(submit: string, says: string) {
+  await page.evaluate(() => void (window.fetch = () => new Promise(() => {})));
+  const at = () => page.$eval(submit, (button) => { const { left, top } = button.getBoundingClientRect(); return [left, top].map(Math.round); });
+  const before = await at();
+  await page.$eval(submit, (button) => (button as HTMLElement).click());
+  await page.waitForSelector(`${submit}[aria-disabled="true"]`);
+  await settled(page);
+  expect(await at()).toEqual(before);
+  expect(await page.$$eval('[role="alert"]', (notes) => notes.map((note) => note.textContent))).toEqual([says]);
 }
 
 export const hasFocus = (selector: string) => page.$eval(selector, (el) => el === document.activeElement);

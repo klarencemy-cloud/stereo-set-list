@@ -186,6 +186,69 @@ describe("useShownRecord saving", () => {
   });
 });
 
+describe("useShownRecord with more than one thing to save", () => {
+  it("a save takes away the failure of what it saves, and leaves those said in a form", async () => {
+    const send = vi.fn(noSignal);
+    const { result } = open(send as Save);
+    const trySave = (what: string) => act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", what, true)));
+    await trySave("key");
+    await trySave("tempo");
+    const [key, tempo] = [result.current.failures.key, result.current.failures.tempo];
+    expect(key).toMatchObject({ error: "Can't reach the server.", conflict: null });
+    expect(tempo).toMatchObject({ error: "Can't reach the server.", conflict: null });
+
+    await trySave("tempo");
+    expect(result.current.failures.key).toBe(key);
+    // The same words again can be told from the first time.
+    expect(result.current.failures.tempo!.times).toBeGreaterThan(tempo!.times);
+
+    send.mockImplementation(async () => ({ ...rec, updatedAt: "v2" }));
+    await trySave("tempo");
+    expect(result.current.failures).toEqual({ key });
+    await trySave("key");
+    expect(result.current.failures).toEqual({});
+  });
+
+  it("what isn't said in a form of its own goes once something else is saved, unless it is a conflict", async () => {
+    const send = vi.fn(noSignal);
+    const { result } = open(send as Save);
+    const trySave = (what: string, inForm = false) => act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", what, inForm)));
+    await trySave("key", true);
+    await trySave("cover");
+    expect(Object.keys(result.current.failures)).toEqual(["key", "cover"]);
+    await trySave("tempo", true);
+    expect(Object.keys(result.current.failures)).toEqual(["key", "tempo"]);
+  });
+
+  it("Cancel takes away only the failure of what was cancelled", async () => {
+    const { result, hold } = open(noSignal);
+    hold(true);
+    for (const what of ["key", "tempo"]) await act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", what, true)));
+    act(() => result.current.dismiss("tempo"));
+    expect(Object.keys(result.current.failures)).toEqual(["key"]);
+    hold(false);
+    act(() => result.current.dismiss("key"));
+    expect(result.current.failures).toEqual({});
+  });
+
+  it("a conflict waits for its answer while something else is saved", async () => {
+    const send = vi.fn(conflict);
+    const { result } = open(send);
+    await act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", "key")));
+    send.mockImplementation(noSignal);
+    await act(async () => void (await result.current.save({ bpm: 120 }, "Could not save.", "tempo")));
+    expect(result.current.failures.key).toMatchObject({ error: "Someone else changed this song.", conflict: theirs });
+    expect(result.current.record).toEqual(rec);
+    // Said once, by the last to meet it: one Reload answers it for both.
+    send.mockImplementation(conflict);
+    await act(async () => void (await result.current.save({ bpm: 120 }, "Could not save.", "tempo")));
+    expect(Object.keys(result.current.failures)).toEqual(["tempo"]);
+    act(() => result.current.reload());
+    expect(result.current.failures).toEqual({});
+    expect(result.current.record).toEqual(theirs);
+  });
+});
+
 describe("useShownRecord loading", () => {
   it("has this phone's copy on the very first render, however old", () => {
     const renders: (Rec | null)[] = [];

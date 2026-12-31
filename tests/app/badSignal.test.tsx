@@ -132,9 +132,11 @@ describe("Cancel on the New gig form", () => {
     open("/");
     await createGig();
     const cancel = screen.getByRole("button", { name: "Cancel" });
-    expect(cancel).toBeDisabled();
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    expect(screen.getByLabelText("Name")).toBeVisible();
     await arrive();
-    await waitFor(() => expect(cancel).toBeEnabled());
+    await waitFor(() => expect(cancel).not.toHaveAttribute("aria-disabled"));
     expect(screen.getByRole("alert")).toHaveTextContent("Server is down");
     expect(screen.getByLabelText("Name")).toHaveValue("Pub");
     expect(screen.getByLabelText("Date")).toHaveValue("2099-12-31");

@@ -39,8 +39,8 @@ import { NO_STORAGE, NOT_READY, canSaveOffline, saveGigForOffline } from "../../
 import { FROM_CALENDAR } from "../../src/app/calendarPlace";
 import GigPage from "../../src/app/pages/GigPage";
 import { clearLists, loadList, peekList } from "../../src/app/listCache";
-import { loadGigAndSongs, clearSongCache } from "../../src/app/songCache";
-import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
+import { loadGigAndSongs, clearSongCache, rememberGig } from "../../src/app/songCache";
+import { COULD_NOT_READ_PHOTO, type Gig } from "../../src/shared/types";
 import { PHONE_LAYOUT } from "../../src/app/media";
 import { later } from "./later";
 import { fakeSwitch } from "./media";
@@ -249,6 +249,32 @@ describe("GigPage playlist import", () => {
     expect(screen.queryByText("Import is down")).toBeNull();
   });
 
+  it("says only why the last try to add the songs failed", async () => {
+    mocked.importSongs.mockResolvedValueOnce([newSong]).mockRejectedValueOnce(new ApiError(500, "Import is down"));
+    mocked.updateGig.mockRejectedValueOnce(new ApiError(500, "The server is down."));
+    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    await screen.findByText("The server is down.");
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    await screen.findByText("Import is down");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("says why the songs weren't added only until something else is saved, and keeps their ticks", async () => {
+    mocked.importSongs.mockResolvedValue([newSong]);
+    mocked.updateGig.mockRejectedValueOnce(new ApiError(500, "The server is down."));
+    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    await screen.findByText("The server is down.");
+    mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("heading", { name: "Winter Ball" });
+    expect(screen.queryByText("The server is down.")).toBeNull();
+    expect(within(screen.getByText("Yellow").closest("label")!).getByRole("checkbox")).toBeChecked();
+  });
+
   it("after a conflict, keeps the panel and its ticks with Reload on offer, and Cancel shows their version", async () => {
     mocked.importSongs.mockResolvedValue([newSong]);
     mocked.updateGig.mockRejectedValue(conflict(theirGig));
@@ -316,10 +342,13 @@ describe("GigPage offline saving", () => {
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Save for offline" }));
     expect(save).toHaveBeenCalledWith("g1");
-    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    // Off, but it keeps the focus.
+    expect(screen.getByRole("button", { name: "Saving…" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Saving…" }));
+    expect(save).toHaveBeenCalledTimes(1);
     resolve({ saved: 3, total: 3 });
     await waitFor(() => expect(screen.getByText("Saved 3 songs for offline.").closest('[role="status"]')).not.toBeNull());
-    expect(screen.getByRole("button", { name: "Save for offline" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save for offline" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("says when some songs could not be saved", async () => {
@@ -1030,12 +1059,18 @@ describe("GigPage", () => {
     expect(await screen.findByText("the calendar")).toBeInTheDocument();
   });
 
-  it("cancel leaves the details unchanged", async () => {
+  it("Cancel throws the changes to the details away, and asks nothing when there are none", async () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Other" } });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await answer("Throw away");
+    expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Winter Show");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(asked()).toBeNull();
     expect(screen.getByRole("heading", { name: "Winter Show" })).toBeInTheDocument();
     expect(mocked.updateGig).not.toHaveBeenCalled();
   });
@@ -1279,6 +1314,7 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     await conflictFromDetails(theirGig);
     mocked.listSongs.mockResolvedValue([...songs, mk("s9", "Brand New", "D")]);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await answer("Throw away");
     expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
     expect(screen.queryByText(setlistRow("1. Alpha — Key: A"))).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -1293,6 +1329,7 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     await screen.findByText(/Can't reach the server/);
     mocked.listSongs.mockResolvedValue([...songs, mk("s9", "Brand New", "D")]);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await answer("Throw away");
     expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
@@ -1354,6 +1391,7 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText(/Can't reach the server/);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await answer("Throw away");
     await act(async () => {});
 
     mocked.listSongs.mockResolvedValue([...songs, mk("s9", "Brand New", "D")]);
@@ -1365,6 +1403,7 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     await conflictFromDetails(theirGig);
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await answer("Throw away");
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
     saveSetlist();
     expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
@@ -1419,12 +1458,15 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
     fireEvent.click(screen.getByRole("button", { name: "Load" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
-    expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
+    const reload = screen.getByRole("button", { name: "Reload" });
+    expect(reload).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(reload);
+    expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
 
     await act(async () => imported());
     // Saved from the version on show, so the server reports the conflict again.
     expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s1", "s2", "s3") }, "v1");
-    expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("Cancel waits for a save that is still running, so its answer can't bring the old gig back", async () => {
@@ -1435,12 +1477,16 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
       new Promise((_, reject) => (fail = () => reject(new ApiError(0, "Can't reach the server. Check your connection.")))),
     );
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(asked()).toBeNull();
+    expect(screen.getByRole("heading", { name: "Edit details" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel setlist changes" })).toBeDisabled();
 
     await act(async () => fail());
     cancelSetlist();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await answer("Throw away");
     expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -1493,7 +1539,7 @@ describe("GigPage with two changes under way at once", () => {
   const box = (label: string) => screen.queryByLabelText<HTMLInputElement>(label);
   const press = (name: string) => () => {
     const found = button(name);
-    if (!found || found.disabled) return false;
+    if (!found || found.disabled || found.getAttribute("aria-disabled") === "true") return false;
     fireEvent.click(found);
   };
   const type = (label: string, value: string) => fireEvent.change(box(label)!, { target: { value } });
@@ -2114,6 +2160,32 @@ describe("GigPage menus and the keyboard", () => {
     expect(document.getElementById("gig-actions")).toHaveClass("bottom-sheet");
   });
 
+  it("stays when a button in it that is off is pressed: Remove photo while a photo is saved, Delete gig while it deletes", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: "11111111-1111-4111-8111-111111111111" });
+    mocked.uploadCover.mockReturnValue(later<string>().promise);
+    mocked.deleteGig.mockReturnValue(later<void>().promise);
+    const more = await open("");
+    const menu = document.getElementById("gig-actions")!;
+    /** Opens the menu again and presses the button, which is off. */
+    function pressOff(name: string) {
+      expect(menu).not.toHaveClass("bottom-sheet");
+      fireEvent.click(more);
+      const button = within(menu).getByRole("button", { name });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(button);
+      expect(menu).toHaveClass("bottom-sheet");
+      expect(asked()).toBeNull();
+    }
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(mocked.uploadCover).toHaveBeenCalled());
+    pressOff("Remove photo");
+    fireEvent.click(within(menu).getByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    pressOff("Deleting...");
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+    expect(mocked.deleteGig).toHaveBeenCalledTimes(1);
+  });
+
   // On a computer the menu always shows, so nothing closes that would give the focus back.
   it("goes to the form that Edit details opens, and to the gig's name after Cancel", async () => {
     renderGig();
@@ -2149,6 +2221,356 @@ describe("GigPage menus and the keyboard", () => {
     within(panel).getByRole("button", { name: "Cancel" }).focus();
     fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
     expect(screen.getAllByRole("heading", { name: "Setlist" })[0]).toHaveFocus();
+  });
+});
+
+describe("GigPage: the details form", () => {
+  const NO_SIGNAL = new ApiError(0, "Can't reach the server. Check your connection.");
+  const form = () => document.querySelector<HTMLElement>(".gig-details")!;
+  const said = () => [...form().querySelectorAll('[role="alert"]')].map((note) => note.textContent);
+  const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const press = (name: string) => fireEvent.click(within(form()).getByRole("button", { name }));
+
+  async function openDetails(stored: object = {}) {
+    mocked.getGig.mockResolvedValue({ ...gig, ...stored });
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+  }
+
+  it("marks each box that is missing, tied to what is said, until it is filled in", async () => {
+    await openDetails();
+    type("Name", " ");
+    type("Date", "");
+    press("Save");
+    expect(said()).toEqual(["Enter a name and a date."]);
+    for (const [label, value] of [["Name", "Winter Show"], ["Date", "2026-12-20"]]) {
+      expect(screen.getByLabelText(label)).toBeInvalid();
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription("Enter a name and a date.");
+      type(label, value);
+      expect(screen.getByLabelText(label)).toBeValid();
+      expect(screen.getByLabelText(label)).not.toHaveAttribute("aria-describedby");
+    }
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+  });
+
+  it("keeps everything entered when saving fails, says so in the form, and saves it with a second try", async () => {
+    await openDetails();
+    type("Name", "Spring Show");
+    type("Date", "2027-03-05");
+    fireEvent.click(screen.getByRole("button", { name: "Start time: Not set" }));
+    type(/^Location/, "Riverside Hall");
+    mocked.updateGig.mockRejectedValueOnce(NO_SIGNAL);
+    press("Save");
+    await waitFor(() => expect(said()).toEqual([NO_SIGNAL.message]));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByLabelText("Name")).toHaveValue("Spring Show");
+    expect(screen.getByLabelText("Name")).toBeValid();
+    expect(screen.getByLabelText("Date")).toHaveValue("2027-03-05");
+    expect(screen.getByRole("button", { name: "Start time: 19:00" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Location/)).toHaveValue("Riverside Hall");
+    press("Save");
+    await screen.findByRole("heading", { name: "Spring Show" });
+    expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { name: "Spring Show", date: "2027-03-05", start: "19:00", location: "Riverside Hall" }, "v1");
+  });
+
+  it("keeps what was typed when a bandmate saved first, until Reload", async () => {
+    await openDetails();
+    type("Name", "Winter Ball");
+    mocked.updateGig.mockRejectedValue(conflict(theirGig));
+    press("Save");
+    const reload = await within(form()).findByRole("button", { name: "Reload" });
+    expect(said()).toEqual(["Someone else changed this gig. Reload to see their changes.Reload"]);
+    expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
+    fireEvent.click(reload);
+    expect(form()).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("heading", { name: theirGig.name })).toBeInTheDocument();
+  });
+
+  it("keeps what was typed, and says so in the form, when a bandmate deleted the gig meanwhile", async () => {
+    await openDetails();
+    type("Name", "Winter Ball");
+    type(/^Location/, "Riverside Hall");
+    mocked.updateGig.mockRejectedValue(new ApiError(404, "gig not found"));
+    press("Save");
+    await waitFor(() => expect(said()).toEqual(["gig not found"]));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
+    expect(screen.getByLabelText(/^Location/)).toHaveValue("Riverside Hall");
+  });
+
+  it("says that the details didn't save in the form, also when a photo finished uploading meanwhile", async () => {
+    const [upload, save] = [later<string>(), later()];
+    mocked.uploadCover.mockReturnValue(upload.promise);
+    mocked.updateGig.mockReturnValue(save.promise);
+    renderGig();
+    await screen.findByRole("button", { name: "Edit details" });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(mocked.uploadCover).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    type("Name", "Winter Ball");
+    press("Save");
+    await upload.answer("11111111-1111-4111-8111-111111111111");
+    expect(await screen.findByText("Your new cover photo isn't saved.")).toBeInTheDocument();
+    expect(mocked.updateGig).toHaveBeenCalledTimes(1);
+    await save.fail(NO_SIGNAL);
+    expect(said()).toEqual([NO_SIGNAL.message]);
+  });
+
+  it.each([
+    { how: "saves", then: null },
+    { how: "can't be saved either", then: new ApiError(500, "The server is down.") },
+  ])("still says that the details didn't save when a photo that was uploading $how", async ({ then }) => {
+    const upload = later<string>();
+    mocked.uploadCover.mockReturnValue(upload.promise);
+    mocked.updateGig.mockRejectedValueOnce(NO_SIGNAL);
+    renderGig();
+    await screen.findByRole("button", { name: "Edit details" });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(mocked.uploadCover).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    type("Name", "Winter Ball");
+    press("Save");
+    await waitFor(() => expect(said()).toEqual([NO_SIGNAL.message]));
+    if (then) mocked.updateGig.mockRejectedValueOnce(then);
+    await upload.answer("11111111-1111-4111-8111-111111111111");
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(said()).toEqual([NO_SIGNAL.message]);
+    expect(screen.getAllByRole("alert").map((note) => note.textContent)).toEqual([NO_SIGNAL.message, ...(then ? [then.message] : [])]);
+    press("Save");
+    await screen.findByRole("heading", { name: "Winter Ball" });
+  });
+
+  it("changes a gig that is over", async () => {
+    await openDetails({ date: "2020-01-02" });
+    expect(screen.getByLabelText("Date")).not.toHaveAttribute("min");
+    type("Name", "The First Show");
+    press("Save");
+    await screen.findByRole("heading", { name: "The First Show" });
+    expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { name: "The First Show", date: "2020-01-02", start: "", location: "" }, "v1");
+  });
+
+  it("says a failed save of the setlist beside that one's Save, not in the form", async () => {
+    await openDetails();
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove Alpha" }));
+    mocked.updateGig.mockRejectedValue(NO_SIGNAL);
+    saveSetlist();
+    expect(await screen.findByRole("alert")).toHaveTextContent(NO_SIGNAL.message);
+    expect(said()).toEqual([]);
+    press("Save");
+    await waitFor(() => expect(said()).toEqual([NO_SIGNAL.message]));
+    // The setlist isn't saved either: its own message stays.
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
+  });
+
+  it("keeps everything entered when the answer to Cancel is no", async () => {
+    await openDetails();
+    type("Name", "Winter Ball");
+    type(/^Location/, "Riverside Hall");
+    for (const no of waysToSayNo("Keep editing")) {
+      press("Cancel");
+      expect(asked()).toBe("Throw away your changes to the details?Keep editingThrow away");
+      await no();
+      expect(asked()).toBeNull();
+      expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
+      expect(screen.getByLabelText(/^Location/)).toHaveValue("Riverside Hall");
+    }
+  });
+
+  it("keeps the focus on Save, which does nothing more, while it saves", async () => {
+    await openDetails();
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValue(promise);
+    type("Name", "Winter Ball");
+    const save = within(form()).getByRole("button", { name: "Save" });
+    save.focus();
+    fireEvent.click(save);
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    expect(within(form()).getByRole("button", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
+    press("Save");
+    press("Cancel");
+    expect(form()).toBeInTheDocument();
+    expect(asked()).toBeNull();
+    expect(mocked.updateGig).toHaveBeenCalledTimes(1);
+    await fail(NO_SIGNAL);
+    expect(save).toHaveFocus();
+    expect(save).not.toHaveAttribute("aria-disabled");
+  });
+});
+
+describe("GigPage: more than one thing not saved", () => {
+  const NO_SIGNAL = new ApiError(0, "Can't reach the server. Check your connection.");
+  const COVER = "11111111-1111-4111-8111-111111111111";
+  const says = () => screen.queryAllByRole("alert").map((note) => note.textContent);
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const NOT_REMOVED = "The cover photo isn't removed.Try again";
+  const typeName = (value: string) => fireEvent.change(screen.getByLabelText("Name"), { target: { value } });
+  const takeAlphaOut = () => press("Remove Alpha");
+
+  async function open(...buttons: string[]) {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: COVER });
+    mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, cover: COVER, ...patch, updatedAt: "v3" }));
+    renderGig();
+    await screen.findByRole("button", { name: "Edit details" });
+    buttons.forEach(press);
+  }
+
+  /** Presses `button`, and the save it starts fails like this. */
+  async function fails(button: string, why: ApiError) {
+    mocked.updateGig.mockRejectedValueOnce(why);
+    press(button);
+    await act(async () => {});
+  }
+
+  it.each([
+    { whose: "the photo's", first: "Remove photo", buttons: ["Edit setlist"] },
+    { whose: "the setlist's", first: "Save setlist", buttons: ["Edit setlist"] },
+  ])("$whose Reload is off while the details are being saved, so nothing typed is lost", async ({ first, buttons }) => {
+    await open(...buttons);
+    takeAlphaOut();
+    await fails(first, conflict({ ...theirGig, cover: COVER }));
+    press("Edit details");
+    typeName("Winter Ball");
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValueOnce(promise);
+    press("Save");
+    press("Reload");
+    expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
+    expect(screen.getByRole("button", { name: "Reload" })).toHaveAttribute("aria-disabled", "true");
+    await fail(NO_SIGNAL);
+    expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
+    expect(screen.getByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
+    press("Reload");
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+  });
+
+  it("what is saved right after Reload, its songs still on their way, is made from the bandmate's version", async () => {
+    await open("Edit setlist");
+    takeAlphaOut();
+    await fails("Save setlist", conflict({ ...theirGig, cover: COVER }));
+    mocked.listSongs.mockReturnValue(later<never>().promise);
+    press("Reload");
+    press("Remove Gamma");
+    saveSetlist();
+    await act(async () => {});
+    // Their song that this phone doesn't know yet is kept.
+    expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s9") }, "v2");
+    expect(says()).toEqual([]);
+  });
+
+  it("says what is with the photo that wasn't removed, and why only until something else is saved", async () => {
+    await open();
+    await fails("Remove photo", NO_SIGNAL);
+    expect(says()).toEqual([NO_SIGNAL.message]);
+    expect(screen.getByText("The cover photo isn't removed.").closest(".note")).toHaveTextContent(NOT_REMOVED);
+    press("Edit details");
+    typeName("Winter Ball");
+    press("Save");
+    await screen.findByRole("heading", { name: "Winter Ball" });
+    expect(says()).toEqual([]);
+    expect(screen.getByText("The cover photo isn't removed.")).toBeInTheDocument();
+    press("Try again");
+    await act(async () => {});
+    expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { cover: "" }, "v3");
+    expect(screen.queryByText("The cover photo isn't removed.")).toBeNull();
+  });
+
+  it.each([
+    { how: "removed it", cover: "" },
+    { how: "put another in its place", cover: "22222222-2222-4222-8222-222222222222" },
+  ])("says no more that the photo isn't removed once a bandmate $how", async ({ cover }) => {
+    await open();
+    await fails("Remove photo", NO_SIGNAL);
+    // Their version comes with a conflict, and shows with Cancel.
+    press("Edit details");
+    typeName("Winter Ball");
+    await fails("Save", conflict({ ...theirGig, cover }));
+    expect(screen.getByText("The cover photo isn't removed.")).toBeInTheDocument();
+    press("Cancel");
+    await answer("Throw away");
+    expect(says()).toEqual([]);
+    expect(screen.queryByText("The cover photo isn't removed.")).toBeNull();
+  });
+
+  it("says no more why a photo wasn't removed once a bandmate's version with another is there", async () => {
+    rememberGig({ ...gig, cover: COVER } as Gig);
+    await open();
+    await fails("Remove photo", NO_SIGNAL);
+    act(() => rememberGig({ ...theirGig, cover: "22222222-2222-4222-8222-222222222222" } as Gig));
+    // Opened and closed, the form shows the newest copy.
+    press("Edit details");
+    screen.getByRole("button", { name: "Try again" }).focus();
+    press("Cancel");
+    expect(screen.queryByText("The cover photo isn't removed.")).toBeNull();
+    expect(says()).toEqual([]);
+    expect(screen.getAllByRole("heading", { name: "Setlist" })[0]).toHaveFocus();
+  });
+
+  it("a bandmate's change to the details stays said, with Reload, when they are then sent blank", async () => {
+    await open("Edit details");
+    typeName("Winter Ball");
+    await fails("Save", conflict({ ...theirGig, cover: COVER }));
+    typeName(" ");
+    press("Save");
+    expect(says()).toEqual(["Enter a name and a date.", expect.stringMatching(/^Someone else changed this gig/)]);
+    expect(screen.getAllByRole("button", { name: "Reload" })).toHaveLength(1);
+  });
+
+  describe("Cancel in one form leaves what the other says", () => {
+    async function bothFail() {
+      await open("Edit setlist", "Edit details");
+      takeAlphaOut();
+      typeName("Winter Ball");
+      await fails("Save setlist", new ApiError(500, "The setlist's server is down."));
+      await fails("Save", new ApiError(500, "The details' server is down."));
+      expect(says().sort()).toEqual(["The details' server is down.", "The setlist's server is down."]);
+    }
+
+    it.each([
+      { cancel: "Cancel", left: "The setlist's server is down." },
+      { cancel: "Cancel setlist changes", left: "The details' server is down." },
+    ])("$cancel", async ({ cancel, left }) => {
+      await bothFail();
+      press(cancel);
+      await answer("Throw away");
+      expect(says()).toEqual([left]);
+      press(cancel === "Cancel" ? "Cancel setlist changes" : "Cancel");
+      await answer("Throw away");
+      expect(says()).toEqual([]);
+    });
+
+    it("but a bandmate's change is said, once, whatever else failed before it", async () => {
+      await open("Edit setlist", "Edit details");
+      takeAlphaOut();
+      typeName("Winter Ball");
+      await fails("Save setlist", new ApiError(500, "The setlist's server is down."));
+      await fails("Save", conflict({ ...theirGig, cover: COVER }));
+      press("Cancel");
+      await answer("Throw away");
+      expect(says()).toEqual([expect.stringMatching(/^Someone else changed this gig/)]);
+      press("Reload");
+      expect(says()).toEqual([]);
+      expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
+    });
+
+    it("also a box left blank", async () => {
+      await open();
+      await fails("Remove photo", NO_SIGNAL);
+      ["Edit setlist", "Edit details"].forEach(press);
+      typeName(" ");
+      press("Save");
+      press("Cancel setlist changes");
+      expect(says()).toContain("Enter a name and a date.");
+      await fails("Try again", NO_SIGNAL);
+      expect(says()).toEqual(["Enter a name and a date.", NO_SIGNAL.message]);
+      expect(screen.getByLabelText("Name")).toBeInvalid();
+      press("Cancel");
+      await answer("Throw away");
+      expect(says()).toEqual([NO_SIGNAL.message]);
+    });
   });
 });
 
@@ -2206,7 +2628,42 @@ describe("GigPage: what went right or wrong", () => {
     // The form came into sight as it opened.
     scrolled.mockClear();
     await detailsFail();
-    expect(scrolled.mock.calls).toEqual([["The server is down."]]);
+    // The buttons too, the words last.
+    expect(scrolled.mock.calls).toEqual([["CancelSave"], ["The server is down."]]);
+  });
+
+  it("stays until the details' next answer is there, then is said and in sight again, also with the same words", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    await detailsFail();
+    const first = screen.getByRole("alert");
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValue(promise);
+    scrolled.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("alert")).toBe(first);
+    expect(scrolled).not.toHaveBeenCalled();
+    await fail(new ApiError(500, "The server is down."));
+    // A new one: a screen reader says it again.
+    expect(screen.getByRole("alert")).toHaveTextContent("The server is down.");
+    expect(screen.getByRole("alert")).not.toBe(first);
+    expect(scrolled.mock.calls).toEqual([["CancelSave"], ["The server is down."]]);
+  });
+
+  it("keeps Reload off while the details are sent again", async () => {
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    mocked.updateGig.mockRejectedValueOnce(conflict(theirGig));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValue(promise);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("button", { name: "Reload" })).toHaveAttribute("aria-disabled", "true");
+    await fail(new ApiError(500, "The server is down."));
+    expect(screen.getByRole("alert")).toHaveTextContent("The server is down.");
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
   });
 
   it("comes into sight each time the details don't save while the setlist is edited too", async () => {
@@ -2216,7 +2673,7 @@ describe("GigPage: what went right or wrong", () => {
     scrolled.mockClear();
     for (const times of [1, 2]) {
       await detailsFail();
-      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(times));
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(2 * times));
       expect(scrolled).toHaveBeenLastCalledWith("The server is down.");
     }
   });

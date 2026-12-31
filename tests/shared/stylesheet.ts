@@ -11,6 +11,16 @@ interface Rule {
   declarations: Record<string, string>;
 }
 
+/** The selectors of a rule, apart: a comma inside brackets, as in :not(a, b), belongs to one of them. */
+function eachSelector(head: string): string[] {
+  let depth = 0;
+  const marked = head.replace(/[(),]/g, (c) => {
+    if (c !== ",") depth += c === "(" ? 1 : -1;
+    return c === "," && depth === 0 ? ";" : c;
+  });
+  return marked.split(";").map((s) => s.trim().replace(/\s+/g, " "));
+}
+
 function parse(css: string, media = ""): Rule[] {
   const rules: Rule[] = [];
   let i = 0;
@@ -33,7 +43,7 @@ function parse(css: string, media = ""): Rule[] {
         const colon = d.indexOf(":");
         if (colon > 0) declarations[d.slice(0, colon).trim()] = d.slice(colon + 1).trim();
       }
-      rules.push({ selectors: head.split(",").map((s) => s.trim().replace(/\s+/g, " ")), media, declarations });
+      rules.push({ selectors: eachSelector(head), media, declarations });
     }
     i = end;
   }

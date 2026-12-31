@@ -71,6 +71,11 @@ What's new on Stereo Set, newest first.
 - **A gig's page has its new look.** Its photo, name, date, time and place stand on blue, with a yellow Stage mode and Save for offline. The setlist is a card, with each song's key at the end of its line. On a computer the page is wider, and what is in More on a phone stands beside the setlist. With no songs yet, **Edit setlist** is in the box that says so.
 - **On a gig's page, Print lyrics asks in a sheet** whether you want the chords with it. It says there too when the lyrics can't be loaded.
 - **When something on a gig's page is saved for offline or goes wrong, the page goes to where it says so**, if that is out of sight.
+- **Edit details on a gig's page looks like New gig.** On a computer, Name stands beside Date and Start time beside Location, and a missing name or date is marked. When the details can't be saved, it says so in the form, right above Cancel and Save.
+- **Cancel in Edit details asks before it throws away what you changed.** With nothing changed it closes at once, as before.
+- **A gig's page says "Saving the photo…" while a new photo is on its way**, and the photo the gig had stays in sight until the new one is there. The first letter used to show in between.
+- **Save stage PDF shows a ring that fills while the PDF is made.** In that sheet the yellow **Save stage PDF** now comes first and Save for offline under it. The PDF is the same as before.
+- **When many songs would be left out of the stage PDF, or couldn't load, the sheet starts at the first of them.** It used to open at the buttons below the list.
 
 ### Fixed
 
@@ -79,6 +84,10 @@ What's new on Stereo Set, newest first.
 - **Remove photo also takes away "Couldn't read that photo"**, in New gig and when creating an HQ. It used to stay after the photo was gone.
 - **A long song title in a gig's setlist no longer breaks in the middle of a word** on a phone, where the key and **No chords yet** took its room.
 - **A photo that can't be read, picked from More on a gig's page, now closes More**, so you see why. The message used to stand behind it.
+- **When a gig's details couldn't be saved while its new photo was on its way, it keeps saying so** once the photo is saved. That used to take the message away. In the same way, Cancel for the setlist leaves what is said about the details, and the other way round.
+- **When a gig's cover photo couldn't be removed, the page says "The cover photo isn't removed."**, with Try again, until it is removed or a bandmate changed it. It used to give only the reason, such as no connection.
+- **When changing a gig's photo or adding songs from a playlist fails twice, only the last reason shows.** The first one could stay beside it.
+- **Create gig stays where it is when you press it again after it failed.** The message above it used to go away first, so a second tap could land on something else.
 - **When a gig can't be saved for offline because the phone is full, it says so**: "Not enough storage."
 - **Moving through a page with the keyboard no longer stops under a bar**, the song bar or Now playing.
 - **Questions come in a sheet of the site itself**, not in the browser's grey box: before leaving with unsaved changes, before throwing away changes to a setlist, before deleting a gig or a song, and before replacing a gig's cover photo or a song's tempo that a bandmate changed meanwhile. The print editor's own question looks the same now. Escape or pressing beside it means no.

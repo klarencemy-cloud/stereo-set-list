@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { pressUnless } from "../off";
 
 /** What stands for Delete while it is on its way. */
 export const DELETING = "Deleting...";
@@ -26,9 +27,8 @@ export default function DeleteButton({ className, icon, label, what, deleting, b
     <button
       type="button"
       className={className}
-      aria-disabled={blocked || undefined}
       aria-label={what && `${deleting ? "Deleting" : label} ${what}`}
-      onClick={() => blocked || onAsk()}
+      {...pressUnless(blocked, onAsk)}
     >
       {icon}
       {deleting ? DELETING : label}

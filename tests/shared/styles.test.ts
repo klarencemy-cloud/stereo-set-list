@@ -40,7 +40,7 @@ describe("Now playing", () => {
   });
 
   it("has an X and a Mute that change colour under a mouse", () => {
-    const under = valueOf(styleOf(".deep .icon-btn:not(:disabled):hover", "(hover: hover)").background);
+    const under = valueOf(styleOf('.deep .icon-btn:not(:disabled, [aria-disabled="true"]):hover', "(hover: hover)").background);
     expect(under).toMatch(/^(#|rgba?\()/);
     expect(under).not.toBe(valueOf(styleOf(".deep").background));
   });
