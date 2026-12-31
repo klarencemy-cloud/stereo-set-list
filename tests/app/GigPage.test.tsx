@@ -234,9 +234,9 @@ describe("GigPage playlist import", () => {
     mocked.importSongs.mockReturnValue(new Promise((_, reject) => (fail = () => reject(new ApiError(500, "Import is down")))));
     await openAndLoad([{ title: "Gamma", artist: "A" }]);
     fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    expect(screen.getByRole("button", { name: "Edit setlist" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Edit setlist" })).toHaveAttribute("aria-disabled", "true");
     await act(async () => fail());
-    expect(screen.getByRole("button", { name: "Edit setlist" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Edit setlist" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("Cancel in the setlist editor clears the message of an import that failed, too", async () => {
@@ -831,15 +831,6 @@ describe("GigPage", () => {
     expect(search.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("does not show the empty-setlist message while editing", async () => {
-    mocked.getGig.mockResolvedValue({ ...gig, setlist: [] });
-    renderGig();
-    await screen.findByText("No songs in the setlist yet.");
-    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    expect(screen.queryByText("No songs in the setlist yet.")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Find songs to add")).toBeInTheDocument();
-  });
-
   it("adds several ticked songs at once, in the order ticked", async () => {
     mocked.listSongs.mockResolvedValue([...songs.map((x) => ({ ...x })), mk("s4", "Delta", "D")]);
     renderGig();
@@ -866,7 +857,7 @@ describe("GigPage", () => {
     saveSetlist();
     expect(await screen.findByRole("alert")).toHaveTextContent("too many");
     expect(screen.getByRole("button", { name: "Drag Gamma" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save setlist" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save setlist" })).not.toHaveAttribute("aria-disabled"));
     saveSetlist();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(2));
     expect(mocked.updateGig.mock.calls[1][1]).toEqual({ setlist: sl("s1", "s2", "s3") });
@@ -1481,7 +1472,7 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(asked()).toBeNull();
     expect(screen.getByRole("heading", { name: "Edit details" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancel setlist changes" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel setlist changes" })).toHaveAttribute("aria-disabled", "true");
 
     await act(async () => fail());
     cancelSetlist();
@@ -2746,5 +2737,112 @@ describe("GigPage: what went right or wrong", () => {
     const inOrder = [screen.getByRole("heading", { name: "Winter Show" }), offline, said, screen.getAllByRole("heading", { name: "Setlist" })[0]];
     const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(inOrder.slice(1).map((el, i) => after(inOrder[i], el))).toEqual([true, true, true]);
+  });
+});
+
+describe("GigPage: editing the setlist", () => {
+  const NO_SIGNAL = new ApiError(0, "Can't reach the server. Check your connection.");
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const button = (name: string) => screen.getByRole("button", { name });
+  const says = () => screen.queryAllByRole("alert").map((note) => note.textContent);
+
+  async function edit(of: object = gig) {
+    mocked.getGig.mockResolvedValue(of as typeof gig);
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
+  }
+
+  /** Presses `name` with the focus on it, as from a keyboard. */
+  function pressFocused(name: string) {
+    button(name).focus();
+    press(name);
+  }
+
+  it("moves the focus to the next X when a row is taken out, then the one before, then Add set break", async () => {
+    await edit({ ...gig, setlist: sl("s1", "s2", "s3") });
+    pressFocused("Remove Alpha");
+    expect(button("Remove Beta")).toHaveFocus();
+    pressFocused("Remove Gamma");
+    expect(button("Remove Beta")).toHaveFocus();
+    pressFocused("Remove Beta");
+    expect(button("Add set break")).toHaveFocus();
+  });
+
+  it("says that the setlist is empty while it is edited", async () => {
+    await edit({ ...gig, setlist: [] });
+    expect(screen.getByText("No songs in the setlist yet.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Find songs to add")).toBeInTheDocument();
+    press("Add set break");
+    expect(screen.queryByText("No songs in the setlist yet.")).toBeNull();
+  });
+
+  it("brings a new set break into sight", async () => {
+    const shown: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { shown.push(this); };
+    await edit();
+    press("Add set break");
+    expect(shown.at(-1)).toBe(screen.getByRole("button", { name: "Drag Set 2" }).closest(".list-row"));
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it("keeps the focus on Save and Cancel, which do nothing more, while it saves", async () => {
+    await edit();
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValue(promise);
+    press("Remove Alpha");
+    pressFocused("Save setlist");
+    expect(button("Save setlist")).toHaveFocus();
+    expect(button("Save setlist")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Cancel setlist changes")).toHaveAttribute("aria-disabled", "true");
+    press("Save setlist");
+    press("Cancel setlist changes");
+    expect(asked()).toBeNull();
+    expect(mocked.updateGig).toHaveBeenCalledTimes(1);
+    await fail(NO_SIGNAL);
+    expect(button("Save setlist")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("leaves why it didn't save where it is while it is saved again, and says it anew", async () => {
+    await edit();
+    mocked.updateGig.mockRejectedValueOnce(NO_SIGNAL);
+    press("Remove Alpha");
+    press("Save setlist");
+    const first = await screen.findByRole("alert");
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValue(promise);
+    press("Save setlist");
+    expect(screen.getByRole("alert")).toBe(first);
+    await fail(NO_SIGNAL);
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_SIGNAL.message);
+    expect(screen.getByRole("alert")).not.toBe(first);
+  });
+
+  it("says why the setlist didn't save while a bandmate's change still waits from Edit details", async () => {
+    await edit();
+    press("Remove Alpha");
+    press("Edit details");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
+    mocked.updateGig.mockRejectedValueOnce(new ApiError(409, "Someone else changed this gig.", { ...gig, updatedAt: "v2" }));
+    press("Save");
+    await screen.findByText("Someone else changed this gig.");
+    press("Cancel");
+    await answer("Throw away");
+    mocked.updateGig.mockRejectedValueOnce(NO_SIGNAL);
+    press("Save setlist");
+    await waitFor(() => expect(says()).toEqual(["Someone else changed this gig.Reload", NO_SIGNAL.message]));
+  });
+
+  it("keeps the unsaved changes to the setlist when Edit details is opened and saved (decision 11)", async () => {
+    mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v2" }));
+    await edit();
+    press("Remove Alpha");
+    press("Edit details");
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
+    press("Save");
+    await screen.findByRole("heading", { name: "Winter Ball" });
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
+    press("Save setlist");
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s2") }, "v2"));
   });
 });

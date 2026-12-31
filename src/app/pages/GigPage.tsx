@@ -19,6 +19,7 @@ import { GigTimePlaceLine } from "../components/GigTimePlace";
 import { GigSkeleton } from "../components/Skeleton";
 import SaveBar from "../components/SaveBar";
 import SaveNotice from "../components/SaveNotice";
+import { useLastSaid } from "../components/useLastSaid";
 import { PrintLyricsSheet } from "../components/PrintLyrics";
 import DeleteButton, { DELETING } from "../components/DeleteButton";
 import { useUnderway } from "../components/useUnderway";
@@ -136,10 +137,14 @@ export default function GigPage() {
   // A bandmate's change that the details met is said here when their form doesn't: it is closed, or says that a box is
   // blank. It goes before the setlist's own failure, as it has Reload.
   const saidInForm = editingDetails && !(blank.error && detailsFailed?.conflict);
-  const setlistFailed = (saidInForm ? undefined : detailsFailed) ?? shown.failures.setlist;
+  // A bandmate's change can wait from Edit details after that form is gone, and the setlist then fail for another reason.
+  const theirsWaiting = saidInForm ? undefined : detailsFailed;
+  const setlistFailed = useLastSaid(shown.failures.setlist, shown.failures.setlist, editing && shown.saving);
+  const setlistToo = !theirsWaiting || (setlistFailed?.times ?? 0) > theirsWaiting.times ? setlistFailed : undefined;
+  const saidLast = setlistToo ?? theirsWaiting;
   const saveSaid = useRef<HTMLDivElement>(null);
   // When the setlist didn't save, that is said beside its Save, in sight already: moving to it would make the page jump.
-  useIntoSight([!editing && setlistFailed?.error], setlistFailed?.times, [saveSaid]);
+  useIntoSight([!editing && saidLast?.error], saidLast?.times, [saveSaid]);
   /** The gig whose lyrics are to be printed, while the sheet asks how. */
   const [lyricsOf, setLyricsOf] = useState("");
   const printing = usePrintEditor(id, question);
@@ -450,15 +455,19 @@ export default function GigPage() {
   // Nor while a cover photo uploads: it would then be saved over theirs. Nor while anything is saved: a failure
   // answering later would bring the old gig back.
   const reloadOff = importBusy || coverBusy || shown.saving;
-  const saveNotice = setlistFailed && (
-    <SaveNotice error={setlistFailed.error} conflict={setlistFailed.conflict} box={saveSaid} onReload={reload} busy={reloadOff} />
+  // A new one each time, or a screen reader wouldn't say the same words again.
+  const saveNotice = [theirsWaiting, setlistToo].map(
+    (failure) =>
+      failure && (
+        <SaveNotice key={failure.times} error={failure.error} conflict={failure.conflict} box={saveSaid} onReload={reload} busy={reloadOff} />
+      ),
   );
 
   // The page's one yellow button is what is being done; else Stage mode; else Edit setlist, while there are no songs.
   const busyElsewhere = editingDetails || importing;
   // Off during an import: its save would put the songs taken out here back, or be refused for being older.
   const editSetlist = (
-    <button type="button" className={stage || busyElsewhere ? "btn" : "btn primary"} disabled={importBusy} onClick={startEditing}>
+    <button type="button" className={stage || busyElsewhere ? "btn" : "btn primary"} {...pressUnless(importBusy, startEditing)}>
       Edit setlist
     </button>
   );

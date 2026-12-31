@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -16,6 +16,7 @@ import SortableRow from "./SortableRow";
 import { LIMITS } from "../../shared/types";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import KeyChip from "./KeyChip";
+import { useFocusOnceGone } from "./useFocusOnceGone";
 import { CloseIcon, PlusIcon } from "./Icons";
 
 interface Props {
@@ -72,7 +73,27 @@ function BlurField({
 }
 
 export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
-  const remove = (i: number) => onChange(items.filter((_, j) => j !== i));
+  const list = useRef<HTMLUListElement>(null);
+  const breakButton = useRef<HTMLButtonElement>(null);
+  /** Where the row that was last taken out stood. */
+  const gone = useRef<number | null>(null);
+  function remove(i: number) {
+    gone.current = i;
+    onChange(items.filter((_, j) => j !== i));
+  }
+  // To the X of the row that took its place, so that the keyboard goes on from there.
+  useFocusOnceGone(items.length, () => {
+    const at = gone.current;
+    gone.current = null;
+    if (at === null) return null;
+    const rest = list.current?.querySelectorAll<HTMLElement>(".remove-btn") ?? [];
+    return rest[Math.min(at, rest.length - 1)] ?? breakButton.current;
+  });
+  /** The set break just added: it pushes its button down, so it comes into sight and stands out for a moment. */
+  const [fresh, setFresh] = useState("");
+  useEffect(() => {
+    if (fresh) list.current?.querySelector(".fresh")?.scrollIntoView?.({ block: "center" });
+  }, [fresh]);
   const replace = (i: number, item: SetlistItem) => onChange(items.map((x, j) => (j === i ? item : x)));
 
   const sensors = useSensors(
@@ -83,12 +104,16 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
   function onDragEnd({ active, over }: DragEndEvent) {
     if (!over || busy) return;
     const next = reorderByKeys(items, String(active.id), String(over.id));
-    if (next) onChange(next);
+    if (!next) return;
+    setFresh("");
+    onChange(next);
   }
 
   function addBreak() {
     const sets = items.filter((x) => x.type === "break").length + 1;
-    onChange([...items, { type: "break", id: crypto.randomUUID(), label: `Set ${sets + 1}` }]);
+    const added: SetlistItem = { type: "break", id: crypto.randomUUID(), label: `Set ${sets + 1}` };
+    onChange([...items, added]);
+    setFresh(itemKey(added));
   }
 
   const inSetlist = new Set(songIdsOf(items));
@@ -106,7 +131,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
 
   let songNumber = 0;
   return (
-    <>
+    <div className="setlist-edit">
       <h3 className="add-songs-heading">Add songs</h3>
       <AddSongsPicker
         songs={available}
@@ -121,7 +146,12 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
         onDragEnd={onDragEnd}
       >
         <SortableContext items={items.map(itemKey)} strategy={verticalListSortingStrategy}>
-          <ul className="list">
+          {items.length === 0 && (
+            <div className="empty">
+              <p>No songs in the setlist yet.</p>
+            </div>
+          )}
+          <ul className="list" ref={list}>
             {items.map((item, i) => {
               const buttons = (
                 <button
@@ -141,7 +171,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                     id={itemKey(item)}
                     dragLabel={`Drag ${names[i]}`}
                     disabled={busy}
-                    className="setlist-break"
+                    className={fresh === itemKey(item) ? "setlist-break fresh" : "setlist-break"}
                   >
                     <span className="grow">
                       <BlurField
@@ -200,10 +230,10 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
           </ul>
         </SortableContext>
       </DndContext>
-      <button type="button" className="btn add-break" disabled={busy} onClick={addBreak}>
+      <button type="button" ref={breakButton} className="btn add-break" disabled={busy} onClick={addBreak}>
         <PlusIcon size={18} />
         Add set break
       </button>
-    </>
+    </div>
   );
 }
