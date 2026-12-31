@@ -43,6 +43,8 @@
   --scene-crowd: #03161e;
   /* Links, focus, keys, and lines that mark what is open or playing: a deeper shade of the brand blue. */
   --accent-ink: #0f6a82;
+  /* The ring that fills while Stage's PDF is made, with its bolt. */
+  --pdf-ring: var(--accent-ink);
   --key-bg: #def3f9;
   /* Behind a break in a setlist. */
   --break-bg: #f4f9fb;
@@ -140,6 +142,7 @@
     --outline: #77777f;
     --accent-line: var(--brand-yellow);
     --accent-ink: var(--brand-blue);
+    --pdf-ring: var(--brand-yellow);
     --key-bg: #21414b;
     --break-bg: #1a272d;
     --chord-bg: #3a3a3a;
@@ -229,7 +232,7 @@ h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; 
 
 /* A band's photo (HqPhoto), or its HQ's first letter. Account's circle with your own first letter is drawn like it. */
 .hq-photo { flex: none; display: block; overflow: hidden; border-radius: var(--radius-small); background: var(--raised) center / cover; }
-.hq-photo.round { border-radius: 50%; background: var(--brand-blue); }
+.hq-photo.round { border-radius: 50%; background-color: var(--brand-blue); }
 .hq-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hq-tile, .account-letter { flex: none; display: flex; align-items: center; justify-content: center; background: var(--brand-blue); color: var(--accent-text); font-weight: 600; line-height: 1; }
 /* The whole photo over its own blurred copy, both drawn from the background. */
@@ -1549,7 +1552,7 @@ body.stage { padding-bottom: 0; }
 .gig-page :is(h1, h2, .playlist-panel):focus { outline: none; }
 main.gig-page { padding-top: 8px; }
 .gig-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; overflow: hidden; padding: 14px; border-radius: var(--radius-card); }
-.gig-head > .gig-cover { --letter-size: 40px; border: 0; border-radius: var(--radius-medium); background: var(--on-blue); }
+.gig-head > .gig-cover { --letter-size: 40px; border: 0; border-radius: var(--radius-medium); background-color: var(--on-blue); }
 .gig-head .hq-tile { background: none; }
 .gig-head h1 { margin: 0; font-size: 26px; overflow-wrap: anywhere; }
 .gig-when { margin-top: 6px; font-size: var(--size-control); line-height: 1.5; }
@@ -1623,7 +1626,8 @@ main.gig-page { padding-top: 8px; }
 /* One under the other, except the two answers to its question. */
 .stage-pdf-sheet .stage-save { gap: 12px; }
 .stage-pdf-sheet .stage-save > .btn:not(p ~ .btn) { flex-basis: 100%; }
-.stage-pdf-sheet .stage-save > .ring { flex: none; margin-right: 4px; color: var(--accent-ink); }
+.stage-pdf-sheet .stage-save > .ring { flex: none; margin-right: 4px; color: var(--pdf-ring); }
+.stage-pdf-sheet .ring-fill { stroke: currentColor; }
 .stage-pdf-sheet .stage-save > .ring + div { flex-basis: calc(100% - var(--ring) - 16px); }
 
 @media (min-width: 900px) {

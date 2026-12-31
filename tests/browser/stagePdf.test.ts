@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, inject, it } from "vitest";
 import type { Gig } from "../../src/shared/types";
 import { answers, button, setScreen, settled } from "./chrome";
 import { badButtons, hasFocus, look, open, page, press, usePhone } from "./coveredPhone";
@@ -70,12 +70,28 @@ it.each(SCREENS)("at $width x $height, how far the PDF is stands beside its ring
   expect(await hasFocus(`${SHEET} .stage-save .btn`)).toBe(true);
 });
 
+it("the ring and its bolt are blue in light and yellow in dark, with no yellow button beside them", async () => {
+  await openSheet(3, "waiting");
+  await makePdf();
+  await page.waitForSelector(`${SHEET} .ring-fill`);
+  const drawn = await page.$eval(SHEET, (sheet) => ({
+    ring: getComputedStyle(sheet.querySelector(".ring-fill")!).stroke,
+    bolt: getComputedStyle(sheet.querySelector(".ring .bolt")!).color,
+    yellowButtons: sheet.querySelectorAll(".btn.primary").length,
+  }));
+  const colour = { light: "rgb(15, 106, 130)", dark: "rgb(255, 242, 0)" }[inject("look")];
+  expect(drawn).toEqual({ ring: colour, bolt: colour, yellowButtons: 0 });
+});
+
 it.each(SCREENS)("at $width x $height, the question names every song without lyrics or chords, with its answers beside each other", async ({ width, height }) => {
   await setScreen(page, width, height);
   await openSheet(4, "empty");
   await makePdf();
   await page.waitForSelector(`${SHEET} ${button("Make PDF")}`);
   expect((await inSheet()).sideways).toBe(0);
+  expect(await page.$eval(`${SHEET} .stage-save > p`, (question) => question.textContent)).toBe(
+    `Made Up Song With A Long Title 0, ${UNBROKEN_NAME}, Made Up Song With A Long Title 2 and ${UNBROKEN_NAME} have no lyrics or chords yet. Make the PDF anyway?`,
+  );
   const [cancel, make] = await page.$$eval(`${SHEET} .stage-save .btn`, (parts) => parts.map((part) => part.getBoundingClientRect().toJSON() as DOMRect));
   expect(make.top).toBe(cancel.top);
   expect(make.width).toBeCloseTo(cancel.width, 0);

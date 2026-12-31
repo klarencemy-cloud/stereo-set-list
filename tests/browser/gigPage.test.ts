@@ -362,6 +362,18 @@ it.each([
   expect(paper).toEqual({ titles: [1, 2, 3].map((n) => `Made Up Song With A Long Title ${n}`), chords, lastLines: 3, besides: [] });
 });
 
+it("the photo that stays in sight until the next one is there fills its place: the gig's, and its HQ's round one", async () => {
+  await open(gig);
+  await page.waitForSelector(".hq-photo.gig-cover");
+  const drawn = await page.$$eval(".hq-photo.gig-cover, .topbar .hq-photo.round", (photos) =>
+    photos.map((photo) => {
+      const { backgroundSize, backgroundPosition } = getComputedStyle(photo);
+      return `${backgroundSize} at ${backgroundPosition}`;
+    }),
+  );
+  expect(drawn).toEqual(["cover at 50% 50%", "cover at 50% 50%"]);
+});
+
 describe.each([
   { width: 360, height: 640 },
   { width: 844, height: 390 },
