@@ -14,9 +14,16 @@ export interface SaveFailure<T> {
   error: string;
   /** A bandmate saved first: the record as it is stored now, shown on Reload. */
   conflict: T | null;
+  /** Whether the form that didn't save says so, for as long as it is open. */
+  inForm: boolean;
   /** Tells the same words, said again, apart. */
   times: number;
 }
+
+type Failures<T> = { readonly [what: string]: SaveFailure<T> | undefined };
+
+const only = <T>(all: Failures<T>, keep: (failure: SaveFailure<T>, what: string) => boolean): Failures<T> =>
+  Object.fromEntries(Object.entries(all).filter(([what, failure]) => failure && keep(failure, what)));
 
 export interface ShownRecordOptions<T, P> {
   /** This phone's copy, however old. Read on the very first render: a page that starts empty can't go back to its scroll. */
@@ -57,13 +64,14 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
   // The ids of records with a save running. Checked before React re-renders, so two quick taps can't both start one.
   const busy = useRef(new Set<string>());
   const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set());
-  // By what didn't save, the last one at the end, until the user answers it: another try, Cancel or Reload.
-  const [failures, setFailures] = useState<{ readonly [what: string]: SaveFailure<T> | undefined }>({});
+  // By what didn't save, the last one at the end, until the user answers it: another try, its Cancel or Reload. Outside a
+  // form, why it failed can be true no longer once something else is saved: that goes then, unless it is a conflict.
+  const [failures, setFailures] = useState<Failures<T>>({});
   const timesFailed = useRef(0);
   const error = Object.values(failures).at(-1)?.error ?? "";
   const conflict = Object.values(failures).find((failure) => failure?.conflict)?.conflict ?? null;
-  // Cancel was pressed. Settled after the render, when it is known whether anything else is still held.
-  const [cancelled, setCancelled] = useState(false);
+  // What Cancel was pressed for. Settled after the render, when it is known whether anything else is still held.
+  const [cancelled, setCancelled] = useState<string | null>(null);
   const latest = useRef<T | null>(record);
   const here = useHere();
   // What holds the copy on show now, for a load that answers long after the effect that started it ran.
@@ -115,10 +123,10 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
 
   // Catches up when whatever kept the copy on show is over. Before the screen is drawn, so the old copy never flashes.
   useLayoutEffect(() => {
-    if (cancelled) {
-      setCancelled(false);
+    if (cancelled !== null) {
+      setCancelled(null);
       // With another change still open, the conflict is that one's too: it waits until that is closed as well.
-      if (!(held && conflict)) setFailures({});
+      setFailures((all) => only(all, (failure, what) => (failure.conflict ? held : what !== cancelled)));
       return;
     }
     if (held || saving || conflict) return;
@@ -128,14 +136,15 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
 
   /**
    * Resolves true when the server stored the change. While another save of the record runs, nothing is sent and it
-   * resolves false. `what` is for a page that says beside each thing it saves why that failed.
+   * resolves false. `what` is for a page that says beside each thing it saves why that failed, and `inForm` for one that
+   * says it in a form.
    */
-  async function save(patch: P, failMessage: string, what = ""): Promise<boolean> {
+  async function save(patch: P, failMessage: string, what = "", inForm = false): Promise<boolean> {
     const r = latest.current;
     if (!r || busy.current.has(r.id)) return false;
     busy.current.add(r.id);
     setSavingIds(new Set(busy.current));
-    setFailures(({ [what]: _, ...others }) => others);
+    setFailures((all) => only(all, (failure, of) => of !== what && (failure.inForm || failure.conflict !== null)));
     // Shown at once; the server's answer replaces it.
     show({ ...r, ...patch });
     try {
@@ -151,12 +160,9 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
         show(r);
         // At once, not with the next render: a load may answer before it.
         if (theirs) holding.current = true;
-        const failure = { error: messageOf(e, failMessage), conflict: theirs, times: ++timesFailed.current };
-        setFailures((before) => {
-          // Only one conflict is said at a time: it is about the whole record, and one Reload answers them all.
-          const others = Object.entries(before).filter(([, other]) => !(theirs && other?.conflict));
-          return { ...Object.fromEntries(others), [what]: failure };
-        });
+        const failure = { error: messageOf(e, failMessage), conflict: theirs, inForm, times: ++timesFailed.current };
+        // Only one conflict is said at a time: it is about the whole record, and one Reload answers them all.
+        setFailures((all) => ({ ...only(all, (other) => !(theirs && other.conflict)), [what]: failure }));
       }
       return false;
     } finally {
@@ -174,10 +180,10 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
 
   /**
    * For Cancel: the user has given up the change that failed to save. Call it as the change closes (as `held` ends),
-   * and not while that same change is being saved: its failure would still be shown.
+   * and not while that same change is being saved: its failure would still be shown. `what` as it was saved.
    */
-  function dismiss() {
-    setCancelled(true);
+  function dismiss(what = "") {
+    setCancelled(what);
   }
 
   return { record, loadError, saving, failures, error, conflict, save, reload, dismiss, stillOpen };

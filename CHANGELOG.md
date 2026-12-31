@@ -84,7 +84,8 @@ What's new on Stereo Set, newest first.
 - **Remove photo also takes away "Couldn't read that photo"**, in New gig and when creating an HQ. It used to stay after the photo was gone.
 - **A long song title in a gig's setlist no longer breaks in the middle of a word** on a phone, where the key and **No chords yet** took its room.
 - **A photo that can't be read, picked from More on a gig's page, now closes More**, so you see why. The message used to stand behind it.
-- **When a gig's details couldn't be saved while its new photo was on its way, it keeps saying so** once the photo is saved. That used to take the message away.
+- **When a gig's details couldn't be saved while its new photo was on its way, it keeps saying so** once the photo is saved. That used to take the message away. In the same way, Cancel for the setlist leaves what is said about the details, and the other way round.
+- **When a gig's cover photo couldn't be removed, the page says "The cover photo isn't removed."**, with Try again, until it is removed or a bandmate changed it. It used to give only the reason, such as no connection.
 - **Create gig stays where it is when you press it again after it failed.** The message above it used to go away first, so a second tap could land on something else.
 - **When a gig can't be saved for offline because the phone is full, it says so**: "Not enough storage."
 - **Moving through a page with the keyboard no longer stops under a bar**, the song bar or Now playing.

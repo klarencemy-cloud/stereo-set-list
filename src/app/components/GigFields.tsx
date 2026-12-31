@@ -24,7 +24,7 @@ interface Props {
   /** What the button that saves says. */
   save: string;
   saveOff: boolean;
-  /** It is on its way: Cancel and Reload are off. */
+  /** It is on its way: Cancel is off. */
   saving: boolean;
   onCancel: () => void;
 }
@@ -60,7 +60,7 @@ export default function GigFields({ value, onChange, from, nameBox, away, childr
       {!away && <GigTimePlaceFields value={value} onChange={(timePlace) => onChange({ ...value, ...timePlace })} />}
       {children}
       {/* A new one each time, or a screen reader wouldn't say the same words again. */}
-      <SaveNotice key={times} id={problemId} box={notice} error={error} conflict={said.conflict} onReload={onReload} busy={reloadOff || saving} />
+      <SaveNotice key={times} id={problemId} box={notice} error={error} conflict={said.conflict} onReload={onReload} busy={reloadOff} />
       <div className="row" ref={buttons}>
         <button type="button" className="btn" {...pressUnless(saving, onCancel)}>Cancel</button>
         {/* Off, a press still reaches the form, which has to say no: so does Enter in a box. */}

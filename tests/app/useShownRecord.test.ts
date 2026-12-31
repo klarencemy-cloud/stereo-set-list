@@ -187,10 +187,10 @@ describe("useShownRecord saving", () => {
 });
 
 describe("useShownRecord with more than one thing to save", () => {
-  it("a save takes away the failure of what it saves, and leaves the others", async () => {
+  it("a save takes away the failure of what it saves, and leaves those said in a form", async () => {
     const send = vi.fn(noSignal);
     const { result } = open(send as Save);
-    const trySave = (what: string) => act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", what)));
+    const trySave = (what: string) => act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", what, true)));
     await trySave("key");
     await trySave("tempo");
     const [key, tempo] = [result.current.failures.key, result.current.failures.tempo];
@@ -206,6 +206,28 @@ describe("useShownRecord with more than one thing to save", () => {
     await trySave("tempo");
     expect(result.current.failures).toEqual({ key });
     await trySave("key");
+    expect(result.current.failures).toEqual({});
+  });
+
+  it("what isn't said in a form of its own goes once something else is saved, unless it is a conflict", async () => {
+    const send = vi.fn(noSignal);
+    const { result } = open(send as Save);
+    const trySave = (what: string, inForm = false) => act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", what, inForm)));
+    await trySave("key", true);
+    await trySave("cover");
+    expect(Object.keys(result.current.failures)).toEqual(["key", "cover"]);
+    await trySave("tempo", true);
+    expect(Object.keys(result.current.failures)).toEqual(["key", "tempo"]);
+  });
+
+  it("Cancel takes away only the failure of what was cancelled", async () => {
+    const { result, hold } = open(noSignal);
+    hold(true);
+    for (const what of ["key", "tempo"]) await act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", what, true)));
+    act(() => result.current.dismiss("tempo"));
+    expect(Object.keys(result.current.failures)).toEqual(["key"]);
+    hold(false);
+    act(() => result.current.dismiss("key"));
     expect(result.current.failures).toEqual({});
   });
 

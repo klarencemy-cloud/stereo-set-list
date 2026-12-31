@@ -84,9 +84,12 @@ const NO_PROBLEM = { error: "", times: 0 };
 export default function GigPage() {
   const { id = "" } = useParams();
   const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
-  // Importing, deleting, or a details form left blank (`inForm`). Load and save errors (and any conflict) are shown's own.
-  const [{ error, times: errors, inForm }, setProblem] = useState({ ...NO_PROBLEM, inForm: false });
-  const setError = (said: string, inForm = false) => setProblem(({ times }) => ({ error: said, times: times + 1, inForm }));
+  // Importing, uploading or deleting. Load and save errors (and any conflict) are shown's own.
+  const [{ error, times: errors }, setProblem] = useState(NO_PROBLEM);
+  const setError = (said: string) => setProblem(({ times }) => ({ error: said, times: times + 1 }));
+  /** A box of the details left blank. */
+  const [blank, setBlankProblem] = useState(NO_PROBLEM);
+  const setBlank = (said: string) => setBlankProblem(({ times }) => ({ error: said, times: times + 1 }));
   const [editing, setEditing] = useState(false);
   // While editing the setlist: the changes not saved yet (null = none, the editor shows the gig's setlist).
   const [draft, setDraft] = useState<SetlistItem[] | null>(null);
@@ -121,12 +124,15 @@ export default function GigPage() {
   const offline = useSaveForOffline(gig?.id ?? null);
   const [ticked, setTicked] = useState<PlaylistTrack[]>([]);
   const [playlistCover, setPlaylistCover] = useState("");
-  // A picked cover photo whose upload or save failed, for Try again, and the gig's cover it was picked to replace.
-  const [unsavedPhoto, setUnsavedPhoto] = useState<{ photo: Blob; over: string } | null>(null);
+  // The change to the cover photo that failed: the picked photo, null for Remove photo, and the gig's cover it was made over.
+  const [unsavedCover, setUnsavedCover] = useState<{ photo: Blob | null; over: string } | null>(null);
+  /** For Try again. Once a bandmate removed or changed the photo, there is nothing left to remove. */
+  const coverToRetry = unsavedCover && (unsavedCover.photo || unsavedCover.over === shown.record?.cover) ? unsavedCover : null;
   /** The gig whose setlist or details are being saved: not its cover photo. */
   const [savingEditsOf, setSavingEditsOf] = useState("");
   // Each is said beside what didn't save.
-  const { details: detailsFailed, cover: coverFailed } = shown.failures;
+  const { details: detailsFailed, cover } = shown.failures;
+  const coverFailed = cover?.conflict || coverToRetry ? cover : undefined;
   /** With the details form closed, theirs is one that also waits for the setlist's Cancel. */
   const setlistFailed = shown.failures.setlist ?? (editingDetails ? undefined : detailsFailed);
   const saveSaid = useRef<HTMLDivElement>(null);
@@ -183,7 +189,7 @@ export default function GigPage() {
   const setlistHeading = useRef<HTMLHeadingElement>(null);
   useFocusOnceGone(editing, setlistHeading);
   useFocusOnceGone(!editing, setlistHeading);
-  useFocusOnceGone(unsavedPhoto !== null, setlistHeading);
+  useFocusOnceGone(coverToRetry !== null, setlistHeading);
   const gigHeading = useRef<HTMLHeadingElement>(null);
   // Safari doesn't focus what is pressed, so the focus isn't always lost: what opens comes into sight without that.
   useIntoSight([editingDetails], undefined, [gigHeading]);
@@ -244,26 +250,23 @@ export default function GigPage() {
    * while a save runs: a failure answering after it would bring the message, and the old gig, back. A cover photo's save
    * can have begun while Cancel asked: its failure is still to be said.
    */
-  function finishCancel() {
+  function finishCancel(what: "setlist" | "details") {
     setError("");
     const newest = peekGig(id);
     if (unknownSongs || (gig && newest && isOlder(gig, newest))) refreshSongs();
-    shown.dismiss();
+    shown.dismiss(what);
   }
 
   function closeEditor() {
     setDraft(null);
     setEditing(false);
-    finishCancel();
+    finishCancel("setlist");
   }
 
-  /** Every save of the gig. */
-  const saveGig = (patch: Partial<GigInput>, failMessage: string, what: "setlist" | "details" | "cover") => shown.save(patch, failMessage, what);
-
-  async function saveEdits(...save: Parameters<typeof saveGig>): Promise<boolean> {
+  async function saveEdits(patch: Partial<GigInput>, failMessage: string, what: "setlist" | "details"): Promise<boolean> {
     setSavingEditsOf(id);
     try {
-      return await saveGig(...save);
+      return await shown.save(patch, failMessage, what, true);
     } finally {
       setSavingEditsOf((now) => (now === id ? "" : now));
     }
@@ -296,7 +299,7 @@ export default function GigPage() {
 
   function cancelImport() {
     setImporting(false);
-    finishCancel();
+    finishCancel("setlist");
   }
 
   /** Adds the ticked playlist tracks to the end of the setlist; the panel stays open until it saved. */
@@ -322,7 +325,7 @@ export default function GigPage() {
       setError("");
       // The server uses it only if the gig still has no photo by then.
       const offer = playlistCover ? { spotifyCover: playlistCover } : {};
-      if (await saveGig({ setlist: next, ...offer }, "Could not save the setlist.", "setlist")) {
+      if (await shown.save({ setlist: next, ...offer }, "Could not save the setlist.", "setlist")) {
         setImporting(false);
         setTicked([]);
       }
@@ -332,7 +335,7 @@ export default function GigPage() {
   }
 
   /**
-   * Changing the cover photo is a gig save: a bandmate's newer change is a conflict, as for the setlist. A photo
+   * Changing the cover photo is a gig save: a bandmate's newer change is a conflict, as for the setlist. A change
    * that didn't save is kept for Try again (also after Reload) until another photo is picked, Remove photo, or
    * the page closes.
    */
@@ -340,7 +343,7 @@ export default function GigPage() {
     if (coverBusy || shown.saving) return;
     const over = gig?.cover ?? "";
     setCoverChange(photo ? "saving" : "removing");
-    setUnsavedPhoto(null);
+    setUnsavedCover(null);
     setCoverToCome("");
     setError("");
     try {
@@ -352,21 +355,21 @@ export default function GigPage() {
           setCoverToCome(cover);
         } catch (e) {
           setError(messageOf(e, "Could not upload the photo."));
-          setUnsavedPhoto({ photo, over });
+          setUnsavedCover({ photo, over });
           return;
         }
       }
-      const saved = await saveGig({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.", "cover");
-      if (!saved && photo) setUnsavedPhoto({ photo, over });
+      const saved = await shown.save({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.", "cover");
+      if (!saved) setUnsavedCover({ photo, over });
     } finally {
       setCoverChange("");
     }
   }
 
-  /** Saves the photo that failed, asking first if the gig's cover is no longer the one it was picked to replace. */
+  /** Saves or removes the photo again, asking first if the gig's cover is no longer the one it was picked to replace. */
   function tryCoverAgain() {
-    if (!unsavedPhoto) return;
-    const { photo, over } = unsavedPhoto;
+    if (!coverToRetry) return;
+    const { photo, over } = coverToRetry;
     replaceAfterAsking(question.ask, {
       what: "The cover photo",
       yes: "Replace photo",
@@ -386,7 +389,8 @@ export default function GigPage() {
 
   function closeDetails() {
     setEditingDetails(false);
-    finishCancel();
+    setBlank("");
+    finishCancel("details");
   }
 
   function cancelDetails() {
@@ -398,7 +402,8 @@ export default function GigPage() {
     e.preventDefault();
     if (!gig || shown.saving) return;
     const wrong = wrongDetails(details);
-    if (wrong) return setError(wrong, true);
+    setBlank(wrong);
+    if (wrong) return;
     setError("");
     // The form stays open, with what was typed, until the save went through.
     if (await saveEdits({ ...details, name: details.name.trim() }, "Could not save the gig.", "details")) setEditingDetails(false);
@@ -408,6 +413,7 @@ export default function GigPage() {
   function reload() {
     shown.reload();
     setError("");
+    setBlank("");
     setEditingDetails(false);
     // Their setlist replaces the one being edited.
     setDraft(null);
@@ -436,8 +442,9 @@ export default function GigPage() {
   }
 
   // No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.
-  // Nor while a cover photo uploads: it would then be saved over theirs.
-  const reloadOff = importBusy || coverBusy;
+  // Nor while a cover photo uploads: it would then be saved over theirs. Nor while anything is saved: a failure
+  // answering later would bring the old gig back.
+  const reloadOff = importBusy || coverBusy || shown.saving;
   const saveNotice = setlistFailed && (
     <SaveNotice error={setlistFailed.error} conflict={setlistFailed.conflict} box={saveSaid} onReload={reload} busy={reloadOff} />
   );
@@ -481,8 +488,8 @@ export default function GigPage() {
             <GigFields
               value={details}
               onChange={setDetails}
-              problem={inForm ? { error, times: errors } : (detailsFailed ?? NO_PROBLEM)}
-              conflict={!inForm && detailsFailed?.conflict}
+              problem={blank.error ? blank : (detailsFailed ?? NO_PROBLEM)}
+              conflict={!blank.error && detailsFailed?.conflict}
               onReload={reload}
               reloadOff={reloadOff}
               save="Save"
@@ -542,15 +549,15 @@ export default function GigPage() {
         <IntoSight message={deletingHere}>
           <Said kind="plain">{deletingHere && DELETING}</Said>
         </IntoSight>
-        <IntoSight message={!inForm && error} times={errors}>
-          <Note kind="bad">{!inForm && error}</Note>
+        <IntoSight message={error} times={errors}>
+          <Note kind="bad">{error}</Note>
         </IntoSight>
         {/* A photo that is removed goes at once. */}
         <IntoSight message={savingPhoto}>
           <Said kind="plain">{savingPhoto && "Saving the photo…"}</Said>
         </IntoSight>
-        <IntoSight message={unsavedPhoto}>
-          {unsavedPhoto && (
+        <IntoSight message={coverToRetry}>
+          {coverToRetry && (
             <Note
               action={
                 <button type="button" className="btn" {...pressUnless(coverBusy || shown.saving, tryCoverAgain)}>
@@ -558,7 +565,7 @@ export default function GigPage() {
                 </button>
               }
             >
-              Your new cover photo isn't saved.
+              {coverToRetry.photo ? "Your new cover photo isn't saved." : "The cover photo isn't removed."}
             </Note>
           )}
         </IntoSight>
