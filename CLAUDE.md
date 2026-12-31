@@ -54,6 +54,8 @@ The details are in `.claude/rules/`. Each file loads by itself once you read a f
 ## Agent skills
 
 - Subagents that build, fix, explore or try the app out run on Sonnet at medium effort: pass `model: "sonnet"` and `effort: "medium"` to the Agent tool every time, also when a skill starts them. Reviews run on Opus (`model: "opus"`). A hook, `.claude/hooks/subagent-model.mjs`, blocks a subagent started without a model. If Sonnet fails twice at the same problem, hand that problem to Opus and say so.
+- Keep each subagent's job small enough to finish without its context being summarised. Build a small issue with one subagent. Split a big one into two or three parts that can each be finished and tested alone, built one after another on the issue's one branch, for one PR. Each part ends in a commit and a note of about ten lines for the next subagent: what is done, which files matter, what is next. Review once, after the last part.
+- Read only what the job needs: search first, then read those lines rather than the whole file, and run `git diff --stat` before opening the diffs that matter. Put this in the brief of every subagent you start.
 - Bugs go through `diagnosing-bugs`. Features start with `/grill-with-docs`, then `/implement`, or for a big one `/to-spec` → `/to-tickets` → `/implement-spec`. See `docs/agents/workflow.md`, also when skills don't show up on Windows.
 - Issues are GitHub Issues of `klarencemy-cloud/stereo-set-list`, through `gh`: `docs/agents/issue-tracker.md`, labels in `docs/agents/triage-labels.md`.
 - How to use the glossary and the ADRs: `docs/agents/domain.md`.
