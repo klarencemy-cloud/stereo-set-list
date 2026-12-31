@@ -588,47 +588,101 @@ it("has Add set break in sight under seven songs and a break, on a computer", as
   expect(await page.evaluate(() => document.querySelector(".add-break")!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(800);
 });
 
+// On a screen where the card goes by with the page: where it stays in sight, what it clips of itself hides the fault.
 it("the songs that can be added scroll in their list, and make the page no longer", async () => {
-  await setScreen(page, 1280, 800);
+  await setScreen(page, 1280, 600);
   await editAmongMany(7);
   const past = await page.evaluate(() => document.documentElement.scrollHeight - Math.max(innerHeight, document.querySelector("main")!.getBoundingClientRect().bottom + scrollY));
   expect(past).toBeLessThanOrEqual(1);
 });
 
-describe.each(["nothing", "no signal", "a conflict"])("Add songs beside the list, when Save met %s", (met) => {
+/** Takes a song out and saves, which meets no signal or a bandmate's change, so that the save's message is there. */
+async function saveFails(met: "no signal" | "a conflict") {
+  await page.evaluate((conflict) => {
+    window.fetch = () =>
+      conflict
+        ? Promise.resolve(new Response(JSON.stringify({ message: "Someone else changed this gig.", current: { id: "x" } }), { status: 409, headers: { "content-type": "application/json" } }))
+        : Promise.reject(new TypeError("no signal"));
+  }, met === "a conflict");
+  await press(".setlist-edit .remove-btn");
+  await press(button("Save setlist"));
+  await page.waitForSelector(".save-head [role=alert]");
+  await settled(page);
+}
+
+// 440: the card goes by with the page. 641 and 781: the lowest on which it stays in sight, without and with a recording.
+describe.each(["nothing", "no signal", "a conflict"] as const)("Add songs beside the list, when Save met %s", (met) => {
   describe.each([false, true])("with a recording playing: %s", (playing) => {
-    it.each([440, 641, 650, 660, 690, 720, 768, 800, 900])("holds its button, which can be reached, on a screen %d px high", async (height) => {
+    it.each([440, 641, 690, 781])("shows a song and holds its button, which can be reached, on a screen %d px high", async (height) => {
       await setScreen(page, 1280, height);
       await editAmongMany(12, { playing });
-      if (met !== "nothing") {
-        await page.evaluate((conflict) => {
-          window.fetch = () =>
-            conflict
-              ? Promise.resolve(new Response(JSON.stringify({ message: "Someone else changed this gig.", current: { id: "x" } }), { status: 409, headers: { "content-type": "application/json" } }))
-              : Promise.reject(new TypeError("no signal"));
-        }, met === "a conflict");
-        await press(".setlist-edit .remove-btn");
-        await press(button("Save setlist"));
-        await page.waitForSelector(".save-head [role=alert]");
-        await settled(page);
-      }
+      if (met !== "nothing") await saveFails(met);
       // At the top of the page, half way down and at its end.
       for (const part of [0, 0.5, 1]) {
         const wrong = await page.evaluate((part) => {
           scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * part);
           const card = document.querySelector(".add-side")!;
           const add = card.querySelector<HTMLElement>(".add-songs-foot > .btn")!;
+          const hit = (el: Element) => {
+            const { left, right, top, bottom } = el.getBoundingClientRect();
+            return [top + 2, bottom - 2].every((y) => el.contains(document.elementFromPoint((left + right) / 2, y)));
+          };
           const out: string[] = [];
           if (card.scrollHeight > card.clientHeight + 1 && getComputedStyle(card).overflowY === "visible") out.push(`sticks out by ${card.scrollHeight - card.clientHeight}`);
+          // The page may be scrolled to the songs, never the card: what it scrolls doesn't look as if it did.
+          card.querySelector(".add-songs-list")!.scrollIntoView({ block: "nearest" });
+          if (![...card.querySelectorAll(".tick-row")].some(hit)) out.push("no whole song can be seen");
           add.scrollIntoView({ block: "nearest" });
-          if (card.scrollTop) out.push("the card had to be scrolled to its button");
-          const { left, right, top, bottom } = add.getBoundingClientRect();
-          const hit = [top + 2, bottom - 2].every((y) => add.contains(document.elementFromPoint((left + right) / 2, y)));
-          if (!hit) out.push(`the button is covered or off the screen: ${Math.round(top)} to ${Math.round(bottom)}`);
+          if (card.scrollTop) out.push("the card had to be scrolled");
+          if (!hit(add)) out.push("the button is covered or off the screen");
           return out;
         }, part);
         expect(wrong, `${part} of the way down`).toEqual([]);
       }
     });
   });
+});
+
+/** Tabs from the search box through `count` songs and back, and says which of the tick boxes were out of sight. */
+async function tabThroughSongs(count: number) {
+  await page.focus(".add-side input[type=search]");
+  const hidden: string[] = [];
+  for (const back of [false, true]) {
+    if (back) await page.keyboard.down("Shift");
+    for (let i = back ? 1 : 0; i < count; i++) {
+      await page.keyboard.press("Tab");
+      const wrong = await page.evaluate(() => {
+        const box = document.activeElement!;
+        const { left, right, top, bottom } = box.getBoundingClientRect();
+        const seen = [top + 1, bottom - 1].every((y) => document.elementFromPoint((left + right) / 2, y) === box);
+        return box.matches(".tick-row input") && seen ? "" : box.closest("label, button")?.textContent;
+      });
+      if (wrong) hidden.push(`${back ? "back" : "on"} ${i + 1}: ${wrong}`);
+    }
+    if (back) await page.keyboard.up("Shift");
+  }
+  return hidden;
+}
+
+describe.each([641, 690, 781])("Tab through the songs to add, a recording playing, on a screen %d px high", (height) => {
+  beforeEach(async () => {
+    await setScreen(page, 1366, height);
+    await editAmongMany(12, { playing: true });
+  });
+
+  it("keeps each box in sight", async () => {
+    expect(await tabThroughSongs(10)).toEqual([]);
+  });
+
+  it("keeps each box in sight under a conflict's message", async () => {
+    await saveFails("a conflict");
+    expect(await tabThroughSongs(10)).toEqual([]);
+  });
+});
+
+it("Tab keeps each box above Add songs where the card has so little room that it scrolls too", async () => {
+  await setScreen(page, 1280, 800);
+  await editAmongMany(12);
+  await page.addStyleTag({ content: ".add-side { max-height: 200px }" });
+  expect(await tabThroughSongs(10)).toEqual([]);
 });

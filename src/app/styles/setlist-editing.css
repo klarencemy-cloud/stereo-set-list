@@ -50,13 +50,12 @@
 .setlist-columns > * { min-width: 0; }
 .add-open { width: 100%; margin-bottom: 12px; }
 .add-side h2 { margin: 0; font-size: var(--size-subheading); }
-/* What a message or a playing recording leaves of the screen can be too little for the card: it then scrolls, and its
-   button, on a ground of its own, stays at its foot. */
-.add-side { overflow-y: auto; }
+/* The list takes what height the card has, and at least a song and a half, so that it shows that it scrolls. Where even
+   that is too much, the card scrolls, and its button, on a ground of its own, stays at its foot. */
+.add-side { overflow-y: auto; scroll-padding-bottom: 72px; }
 .add-side .add-songs { display: contents; }
 .add-side .add-songs-foot { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 16px 0 var(--surface); }
-.add-side .tick-row { scroll-margin-bottom: 72px; }
-.add-side .add-songs > .add-songs-list { min-height: calc(2 * var(--tick-row-h)); max-height: none; }
+.add-side .add-songs > .add-songs-list { min-height: calc(1.5 * var(--tick-row-h)); max-height: none; }
 /* Beside the list the button is dark, so that Save stays the page's main one. */
 .add-side .add-songs-foot > .btn:not([aria-disabled="true"]) { border-color: var(--text); background: var(--text); color: var(--bg); }
 /* In a sheet the list takes what height there is, and at least a few songs of it. */
@@ -81,8 +80,13 @@
   .edit-lead .gig-facts > span::before { content: " · "; }
   .edit-lead .gig-facts .icon { display: none; }
 }
-/* Too short a screen to hold it in sight: it goes by with the page, so that its button can be reached. */
+/* Too short a screen to hold it in sight, sooner with a recording playing, which takes of it too: it goes by with the
+   page, so that its songs and its button can be reached. */
 @media (min-width: 900px) and (max-height: 640px) {
   .add-side { position: static; max-height: none; }
   .add-side .add-songs > .add-songs-list { max-height: 50vh; }
+}
+@media (min-width: 900px) and (max-height: 780px) {
+  :root:has(.has-player) .add-side { position: static; max-height: none; }
+  :root:has(.has-player) .add-side .add-songs > .add-songs-list { max-height: 50vh; }
 }
