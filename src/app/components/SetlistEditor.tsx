@@ -9,8 +9,8 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { itemKey, reorderByKeys, songIdsOf } from "../../shared/setlist";
-import AddSongsPicker, { useTicks } from "./AddSongsPicker";
+import { itemKey, reorderByKeys } from "../../shared/setlist";
+import AddSongsPicker, { songsToAdd, tickedAmong, type useTicks } from "./AddSongsPicker";
 import BottomSheet from "./BottomSheet";
 import { useMedia } from "./useMedia";
 import { PHONE_LAYOUT } from "../media";
@@ -18,6 +18,7 @@ import { dragAnnouncements } from "./dragAnnouncements";
 import SortableRow from "./SortableRow";
 import { LIMITS } from "../../shared/types";
 import type { SetlistItem, SongSummary } from "../../shared/types";
+import NoSongsYet from "./NoSongsYet";
 import KeyChip from "./KeyChip";
 import { useFocusOnceGone } from "./useFocusOnceGone";
 import { pressUnless } from "../off";
@@ -27,6 +28,8 @@ interface Props {
   items: SetlistItem[];
   songs: Map<string, SongSummary>;
   busy: boolean;
+  /** Held by the page, which asks before songs that are ticked and not added are lost. */
+  ticks: ReturnType<typeof useTicks>;
   /** Reports the edited setlist. Nothing is saved here: the page holds it until Save setlist. */
   onChange: (items: SetlistItem[]) => void;
 }
@@ -36,14 +39,14 @@ interface Props {
  * What counts is the text without spaces around it, or, for a box that can't be empty, what it held before. Once left,
  * the box shows that.
  */
-function BlurField({
+function TypedBox({
   label,
   value,
   maxLength,
   allowEmpty,
   disabled,
   placeholder,
-  onCommit,
+  onChange,
 }: {
   /** The box's name, from what it held before the typing, so that it doesn't change under the fingers. */
   label: (held: string) => string;
@@ -52,7 +55,7 @@ function BlurField({
   allowEmpty: boolean;
   disabled: boolean;
   placeholder?: string;
-  onCommit: (text: string) => void;
+  onChange: (text: string) => void;
 }) {
   // null means "show `value`"; a string is what is being typed.
   const [typing, setTyping] = useState<{ text: string; held: string } | null>(null);
@@ -69,7 +72,7 @@ function BlurField({
         const held = typing?.held ?? value;
         setTyping({ text, held });
         const counts = text.trim() || (allowEmpty ? "" : held);
-        if (counts !== value) onCommit(counts);
+        if (counts !== value) onChange(counts);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
@@ -79,7 +82,7 @@ function BlurField({
   );
 }
 
-export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
+export default function SetlistEditor({ items, songs, busy, ticks, onChange }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const breakButton = useRef<HTMLButtonElement>(null);
   /** Where the row that was last taken out stood. */
@@ -109,7 +112,6 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
   useEffect(() => {
     if (!phone) setAdding(false);
   }, [phone]);
-  const ticks = useTicks();
 
   function add(added: SetlistItem[]) {
     onChange([...items, ...added]);
@@ -136,10 +138,8 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
     add([{ type: "break", id: crypto.randomUUID(), label: `Set ${sets + 1}` }]);
   }
 
-  const inSetlist = new Set(songIdsOf(items));
-  const available = [...songs.values()]
-    .filter((s) => !inSetlist.has(s.id))
-    .sort((a, b) => a.title.localeCompare(b.title));
+  const available = songsToAdd(songs, items);
+  const ticked = tickedAmong(ticks[0].picked, available).length;
 
   /** What each row is called when it is moved or removed: a song this phone hasn't loaded goes by its number. */
   let count = 0;
@@ -168,7 +168,8 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
         {phone && (
           <button type="button" className="btn add-open" aria-haspopup="dialog" {...pressUnless(busy, () => setAdding(true))}>
             <PlusIcon size={18} />
-            Add songs
+            {/* The sheet is shut: that songs in it are ticked and not added shows here. */}
+            {ticked ? `Add songs (${ticked} ticked)` : "Add songs"}
           </button>
         )}
         <DndContext
@@ -178,11 +179,7 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
           onDragEnd={onDragEnd}
         >
           <SortableContext items={items.map(itemKey)} strategy={verticalListSortingStrategy}>
-            {items.length === 0 && (
-              <div className="empty">
-                <p>No songs in the setlist yet.</p>
-              </div>
-            )}
+            {items.every((item) => item.type === "break") && <NoSongsYet />}
             <ul className="list setlist-edit" ref={list}>
               {items.map((item, i) => {
                 const buttons = (
@@ -206,13 +203,13 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                       className={rowClass(item, "setlist-break")}
                     >
                       <span className="grow">
-                        <BlurField
+                        <TypedBox
                           label={(held) => `Label for ${held}`}
                           value={item.label}
                           maxLength={LIMITS.breakLabel}
                           allowEmpty={false}
                           disabled={busy}
-                          onCommit={(label) => replace(i, { ...item, label })}
+                          onChange={(label) => replace(i, { ...item, label })}
                         />
                       </span>
                       {buttons}
@@ -243,14 +240,14 @@ export default function SetlistEditor({ items, songs, busy, onChange }: Props) {
                     </span>
                     {buttons}
                     <span className="setlist-note-edit">
-                      <BlurField
+                      <TypedBox
                         label={() => `Note for ${song.title}`}
                         value={item.note ?? ""}
                         maxLength={LIMITS.note}
                         allowEmpty
                         disabled={busy}
                         placeholder="Note (optional)"
-                        onCommit={(note) => {
+                        onChange={(note) => {
                           const { note: _old, ...rest } = item;
                           replace(i, note ? { ...rest, note } : rest);
                         }}

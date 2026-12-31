@@ -106,7 +106,7 @@ function EventFormFor({ id }: {
   }
 
   // Said once the answer is in whole: the conflict comes a render before the count that a new notice goes by.
-  const said = useLastSaid({ error: conflict?.message ?? sending.error, conflict, times: sending.times }, !sending.busy, sending.busy);
+  const said = useLastSaid({ error: conflict?.message ?? sending.error, conflict, times: sending.times }, sending.busy);
   const heading = <h1 ref={headingRef} tabIndex={-1}>{title}</h1>;
   const missing = loadError || (categories ? "" : categoriesError);
   const hasForm = !!form && !!categories && !missing;

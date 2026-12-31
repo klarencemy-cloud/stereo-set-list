@@ -142,7 +142,7 @@ function SongFormFor({ id }: {
   const canSave = form !== null && problems.length === 0 && !sending.busy;
 
   // Said once the answer is in whole: the conflict comes a render before the count that a new notice goes by.
-  const said = useLastSaid({ error: sending.error, conflict, times: sending.times }, !sending.busy, sending.busy);
+  const said = useLastSaid({ error: sending.error, conflict, times: sending.times }, sending.busy);
 
   /** Goes on to the song, unless the form was left meanwhile. */
   function goToSong(songId: string): "leaving" | void {

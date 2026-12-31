@@ -5,13 +5,15 @@ import { api, messageOf } from "../api";
 import { isOlder } from "../cache";
 import { cameFromCalendar } from "../calendarPlace";
 import { pressUnless } from "../off";
-import { LEAVE, THROW_AWAY_DETAILS, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
+import { LEAVE, THROW_AWAY_DETAILS, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking, saveWithoutTicked } from "../questions";
 import { randomId } from "../device";
 import { formatGigDate } from "../formatDate";
 import { PHONE_LAYOUT } from "../media";
 import { giveFocus, leavePanel } from "../keepFocus";
 import { NO_DETAILS, detailsOf, sameDetails, wrongDetails } from "../gigForm";
 import SetlistEditor from "../components/SetlistEditor";
+import NoSongsYet from "../components/NoSongsYet";
+import { songsToAdd, tickedAmong, useTicks } from "../components/AddSongsPicker";
 import PlaylistImport from "../components/PlaylistImport";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
 import GigFields from "../components/GigFields";
@@ -124,6 +126,8 @@ export default function GigPage() {
   usePageTitle(gig?.name);
   const offline = useSaveForOffline(gig?.id ?? null);
   const [ticked, setTicked] = useState<PlaylistTrack[]>([]);
+  /** What Add songs has ticked, while the setlist is edited. */
+  const songTicks = useTicks();
   const [playlistCover, setPlaylistCover] = useState("");
   // The change to the cover photo that failed: the picked photo, null for Remove photo, and the gig's cover it was made over.
   const [unsavedCover, setUnsavedCover] = useState<{ photo: Blob | null; over: string } | null>(null);
@@ -139,12 +143,11 @@ export default function GigPage() {
   const saidInForm = editingDetails && !(blank.error && detailsFailed?.conflict);
   // A bandmate's change can wait from Edit details after that form is gone, and the setlist then fail for another reason.
   const theirsWaiting = saidInForm ? undefined : detailsFailed;
-  const setlistFailed = useLastSaid(shown.failures.setlist, shown.failures.setlist, editing && shown.saving);
-  const setlistToo = !theirsWaiting || (setlistFailed?.times ?? 0) > theirsWaiting.times ? setlistFailed : undefined;
-  const saidLast = setlistToo ?? theirsWaiting;
+  const setlistFailed = useLastSaid(shown.failures.setlist, editing && shown.saving && !shown.failures.setlist);
+  const notSaved = [theirsWaiting, setlistFailed].filter((failure) => failure !== undefined);
   const saveSaid = useRef<HTMLDivElement>(null);
   // When the setlist didn't save, that is said beside its Save, in sight already: moving to it would make the page jump.
-  useIntoSight([!editing && saidLast?.error], saidLast?.times, [saveSaid]);
+  useIntoSight([!editing && notSaved[0]?.error], Math.max(0, ...notSaved.map((failure) => failure.times)), [saveSaid]);
   /** The gig whose lyrics are to be printed, while the sheet asks how. */
   const [lyricsOf, setLyricsOf] = useState("");
   const printing = usePrintEditor(id, question);
@@ -188,8 +191,13 @@ export default function GigPage() {
   }, [gig?.updatedAt]);
   const setlistChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(setlist);
   const detailsChanged = editingDetails && gig !== null && !sameDetails(details, detailsOf(gig));
+  // The editor works on a draft: nothing is saved until Save setlist, and Cancel throws the draft away.
+  const editorItems = draft ?? setlist;
+  const byId = new Map(songs.map((s) => [s.id, s]));
+  /** Songs ticked in Add songs and not added: no part of the draft yet, and as easily lost. */
+  const tickedLeft = editing ? tickedAmong(songTicks[0].picked, songsToAdd(byId, editorItems)).length : 0;
   // A save shows its change at once, so nothing seems changed until it fails.
-  const editsUnsaved = setlistChanged || detailsChanged || savingEditsOf === id;
+  const editsUnsaved = setlistChanged || detailsChanged || tickedLeft > 0 || savingEditsOf === id;
   const { leaveAnyway } = useUnsavedChanges(
     editsUnsaved || printing.changed,
     question.ask,
@@ -237,15 +245,29 @@ export default function GigPage() {
     );
   }
 
-  const byId = new Map(songs.map((s) => [s.id, s]));
   const items = setlist.filter((item) => item.type === "break" || byId.has(item.songId));
   const ids = songIdsOf(items);
   const canAddTicked = ticked.length > 0 && songsOver(ticked.length, setlist) === 0;
 
-  // The editor works on a draft: nothing is saved until Save setlist, and Cancel throws the draft away.
-  const editorItems = draft ?? setlist;
+  // What heads the page, as the gig's card and, small, over the setlist while that is edited.
+  const headCover = (size: number) => (
+    <GigCover
+      key={gig.id}
+      src={gigCoverSrc(gig)}
+      size={size}
+      onSettled={() => setCoverToCome((toCome) => (toCome === gig.cover ? "" : toCome))}
+    />
+  );
+  const dateAndSongs = (
+    <>
+      <span>{formatGigDate(gig.date)}</span>
+      {" · "}
+      <span>{songCountText(ids.length)}</span>
+    </>
+  );
 
   function startEditing() {
+    songTicks[1]({ query: "", picked: [] });
     setDraft(null);
     setEditing(true);
   }
@@ -286,6 +308,11 @@ export default function GigPage() {
   /** Saves the edited setlist; the editor (and the draft) stay until the save went through. */
   async function saveSetlist() {
     if (shown.saving) return;
+    if (tickedLeft) question.ask({ ...saveWithoutTicked(tickedLeft), onYes: () => void saveDraft() });
+    else await saveDraft();
+  }
+
+  async function saveDraft() {
     if (!setlistChanged) {
       closeEditor();
       return;
@@ -298,7 +325,7 @@ export default function GigPage() {
   }
 
   function cancelEditing() {
-    if (!setlistChanged) return closeEditor();
+    if (!setlistChanged && !tickedLeft) return closeEditor();
     question.ask({ ...THROW_AWAY_SETLIST, onYes: closeEditor });
   }
 
@@ -459,12 +486,9 @@ export default function GigPage() {
   // answering later would bring the old gig back.
   const reloadOff = importBusy || coverBusy || shown.saving;
   // A new one each time, or a screen reader wouldn't say the same words again.
-  const saveNotice = [theirsWaiting, setlistToo].map(
-    (failure) =>
-      failure && (
-        <SaveNotice key={failure.times} error={failure.error} conflict={failure.conflict} box={saveSaid} onReload={reload} busy={reloadOff} />
-      ),
-  );
+  const saveNotice = notSaved.map((failure) => (
+    <SaveNotice key={failure.times} error={failure.error} conflict={failure.conflict} box={saveSaid} onReload={reload} busy={reloadOff} />
+  ));
 
   // The page's one yellow button is what is being done; else Stage mode; else Edit setlist, while there are no songs.
   const busyElsewhere = editingDetails || importing;
@@ -518,20 +542,11 @@ export default function GigPage() {
           </form>
         ) : (
           <>
-            <GigCover
-              key={gig.id}
-              src={gigCoverSrc(gig)}
-              size={88}
-              onSettled={() => setCoverToCome((toCome) => (toCome === gig.cover ? "" : toCome))}
-            />
+            {headCover(88)}
             <div className="gig-head-text">
               <h1 ref={gigHeading} tabIndex={-1}>{gig.name}</h1>
               <div className="gig-when">
-                <p>
-                  <span>{formatGigDate(gig.date)}</span>
-                  {" · "}
-                  <span>{songCountText(ids.length)}</span>
-                </p>
+                <p>{dateAndSongs}</p>
                 <GigTimePlaceLine gig={gig} />
               </div>
             </div>
@@ -598,19 +613,12 @@ export default function GigPage() {
                   <h2 ref={setlistHeading} tabIndex={-1}>Edit setlist</h2>
                 ) : (
                   <div className="edit-lead">
-                    <GigCover
-                      key={gig.id}
-                      src={gigCoverSrc(gig)}
-                      size={phone ? 60 : 72}
-                      onSettled={() => setCoverToCome((toCome) => (toCome === gig.cover ? "" : toCome))}
-                    />
+                    {headCover(phone ? 60 : 72)}
                     <div>
                       <h1 ref={setlistHeading} tabIndex={-1}>Edit setlist</h1>
                       <p className="muted">
                         <span className="edit-lead-name">{gig.name}</span>
-                        <span>{formatGigDate(gig.date)}</span>
-                        {" · "}
-                        <span>{songCountText(ids.length)}</span>
+                        {dateAndSongs}
                         <GigTimePlaceLine gig={gig} />
                       </p>
                     </div>
@@ -622,7 +630,7 @@ export default function GigPage() {
             >
               {saveNotice}
             </SaveBar>
-            <SetlistEditor items={editorItems} songs={byId} busy={shown.saving} onChange={setDraft} />
+            <SetlistEditor items={editorItems} songs={byId} busy={shown.saving} ticks={songTicks} onChange={setDraft} />
           </>
         ) : (
           <div className="setlist-head">
@@ -655,12 +663,7 @@ export default function GigPage() {
             </div>
           </section>
         )}
-        {!editing && ids.length === 0 && (
-          <div className="empty">
-            <p>No songs in the setlist yet.</p>
-            {isEmpty && editSetlist}
-          </div>
-        )}
+        {!editing && ids.length === 0 && <NoSongsYet>{isEmpty && editSetlist}</NoSongsYet>}
         {!editing && (
           <ul className="list">
             {(() => {

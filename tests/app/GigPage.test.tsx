@@ -2534,7 +2534,7 @@ describe("GigPage: more than one thing not saved", () => {
       expect(says()).toEqual([]);
     });
 
-    it("but a bandmate's change is said, once, whatever else failed before it", async () => {
+    it("and a bandmate's change is said once, before the setlist's own failure, which stays", async () => {
       await open("Edit setlist", "Edit details");
       takeAlphaOut();
       typeName("Winter Ball");
@@ -2542,7 +2542,7 @@ describe("GigPage: more than one thing not saved", () => {
       await fails("Save", conflict({ ...theirGig, cover: COVER }));
       press("Cancel");
       await answer("Throw away");
-      expect(says()).toEqual([expect.stringMatching(/^Someone else changed this gig/)]);
+      expect(says()).toEqual([expect.stringMatching(/^Someone else changed this gig/), "The setlist's server is down."]);
       press("Reload");
       expect(says()).toEqual([]);
       expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
@@ -2742,6 +2742,9 @@ describe("GigPage: what went right or wrong", () => {
 });
 
 describe("GigPage: editing the setlist", () => {
+  // Some tests stand in for it, which jsdom doesn't have.
+  afterEach(() => void delete (Element.prototype as Partial<Element>).scrollIntoView);
+
   const NO_SIGNAL = new ApiError(0, "Can't reach the server. Check your connection.");
   const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
   const button = (name: string) => screen.getByRole("button", { name });
@@ -2773,7 +2776,11 @@ describe("GigPage: editing the setlist", () => {
     await edit({ ...gig, setlist: [] });
     expect(screen.getByText("No songs in the setlist yet.")).toBeInTheDocument();
     expect(screen.getByLabelText("Find songs to add")).toBeInTheDocument();
+    // As on the gig's page, a set break alone is no song.
     press("Add set break");
+    expect(screen.getByText("No songs in the setlist yet.")).toBeInTheDocument();
+    tick("Alpha — Key: A");
+    press("Add 1 song");
     expect(screen.queryByText("No songs in the setlist yet.")).toBeNull();
   });
 
@@ -2783,7 +2790,6 @@ describe("GigPage: editing the setlist", () => {
     await edit();
     press("Add set break");
     expect(shown.at(-1)).toBe(screen.getByRole("button", { name: "Drag Set 2" }).closest(".list-row"));
-    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 
   it("keeps the focus on Save and Cancel, which do nothing more, while it saves", async () => {
@@ -2859,7 +2865,8 @@ describe("GigPage: editing the setlist", () => {
     await edit();
     const side = screen.getByRole("complementary", { name: "Add songs" });
     expect(within(side).getByLabelText("Find songs to add")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add songs", expanded: false })).toBeNull();
+    // The only one: no button that opens a sheet of them.
+    expect(side).toContainElement(screen.getByRole("button", { name: "Add songs" }));
     expect(dialog()).toBeNull();
   });
 
@@ -2871,7 +2878,7 @@ describe("GigPage: editing the setlist", () => {
     tick("Gamma — Key: E");
     fireEvent.click(within(dialog()!).getByRole("button", { name: "Close" }));
     expect(dialog()).toBeNull();
-    press("Add songs");
+    press("Add songs (1 ticked)");
     expect(screen.getByRole("checkbox", { name: "Gamma — Key: E" })).toBeChecked();
   });
 
@@ -2887,7 +2894,67 @@ describe("GigPage: editing the setlist", () => {
     expect(dialog()).toBeNull();
     expect(fresh()).toEqual(["Gamma", "Beta"]);
     expect(shown.at(-1)).toBe(screen.getByRole("button", { name: "Drag Beta" }).closest(".list-row"));
-    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it("keeps the focus on the card once the last songs are added from it", async () => {
+    await edit({ ...gig, setlist: sl("s1") });
+    tick("Gamma — Key: E");
+    tick("Beta — Key: C");
+    pressFocused("Add 2 songs");
+    expect(screen.getByText("Every song is already in the setlist.")).toHaveFocus();
+  });
+
+  it("says on a phone how many songs are still ticked once the sheet is shut", async () => {
+    fakeSwitch(PHONE_LAYOUT, true);
+    await edit({ ...gig, setlist: sl("s1") });
+    press("Add songs");
+    tick("Gamma — Key: E");
+    fireEvent.click(within(dialog()!).getByRole("button", { name: "Close" }));
+    press("Add songs (1 ticked)");
+    tick("Gamma — Key: E");
+    fireEvent.click(within(dialog()!).getByRole("button", { name: "Close" }));
+    expect(button("Add songs")).toBeInTheDocument();
+  });
+
+  it("asks before Cancel or closing the tab loses songs that are ticked and not added", async () => {
+    await edit({ ...gig, setlist: sl("s1") });
+    tick("Gamma — Key: E");
+    expect(closingAsks()).toBe(true);
+    press("Cancel setlist changes");
+    await answer("Throw away");
+    expect(closingAsks()).toBe(false);
+    press("Edit setlist");
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: E" })).not.toBeChecked();
+  });
+
+  it.each([
+    ["1 ticked song hasn't been added to the setlist.", ["Gamma — Key: E"]],
+    ["2 ticked songs haven't been added to the setlist.", ["Gamma — Key: E", "Beta — Key: C"]],
+  ])("asks before Save leaves out what is ticked: %s", async (text, names) => {
+    mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v2" }));
+    await edit();
+    press("Remove Beta");
+    press("Remove Alpha");
+    press("Add set break");
+    tick("Alpha — Key: A");
+    tick("Alpha — Key: A");
+    for (const name of names) tick(name);
+    press("Save setlist");
+    expect(asked()).toContain(text);
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+    await answer("Save without adding");
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
+    expect(closingAsks()).toBe(false);
+  });
+
+  it("asks the same of a Save with nothing else changed, and then only shuts the editor", async () => {
+    await edit({ ...gig, setlist: sl("s1") });
+    tick("Gamma — Key: E");
+    press("Save setlist");
+    await answer("Save without adding");
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
+    expect(mocked.updateGig).not.toHaveBeenCalled();
   });
 
   it("asks before the tab closes on a note that is typed and not yet left", async () => {

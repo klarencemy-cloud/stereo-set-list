@@ -38,7 +38,7 @@ export default function GigFields({ value, onChange, from, nameBox, away, childr
   const problemId = useId();
   const notice = useRef<HTMLDivElement>(null);
   const buttons = useRef<HTMLDivElement>(null);
-  const said = useLastSaid({ problem, conflict }, problem.error, saving);
+  const said = useLastSaid({ problem, conflict }, saving && !problem.error);
   const { error, times } = said.problem;
   useIntoSight([error], times, [buttons, notice]);
   const wrong = wrongBoxes(error, value, from);
