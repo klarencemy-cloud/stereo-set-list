@@ -1,0 +1,128 @@
+/* Gig page: the gig on the band's blue, how things went, then the setlist with what can be done beside it, or in More. */
+.gig-page :is(h1, h2, .playlist-panel):focus { outline: none; }
+main.gig-page { padding-top: 8px; }
+.gig-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; overflow: hidden; padding: 14px; border-radius: var(--radius-card); }
+.gig-head > .gig-cover { --letter-size: 40px; border: 0; border-radius: var(--radius-medium); background-color: var(--on-blue); }
+.gig-head .hq-tile { background: none; }
+.gig-head h1 { margin: 0; font-size: 26px; overflow-wrap: anywhere; }
+.gig-when { margin-top: 6px; font-size: var(--size-control); line-height: 1.5; }
+.gig-when p { margin: 0; }
+.gig-when .gig-facts { color: inherit; }
+.gig-head > .ring { display: none; }
+/* Side by side while each button's words fit, else under each other. The buttons stretch, so their padding is only the
+   least room beside the words. */
+.gig-primary, .next-gig-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.gig-primary, .next-gig-actions) > .btn, .skeleton :is(.gig-primary, .next-gig-actions) > .bone { flex: 1 1 140px; padding-inline: 10px; }
+.gig-primary > .btn, .skeleton .gig-primary > .bone { flex-basis: auto; }
+.gig-head > .gig-primary { grid-column: 1 / -1; }
+.gig-details { padding: 16px; }
+.gig-details h1 { margin: 0 0 14px; font-size: 24px; }
+.gig-details + .gig-primary { margin-top: 12px; }
+.gig-notes .note { margin: 10px 0 0; }
+.gig-setlist { margin-top: 14px; }
+.gig-setlist.card { overflow: hidden; }
+.gig-setlist.card > .list { border-width: 1px 0 0; border-radius: 0; }
+.gig-setlist > .empty { margin: 4px 16px 16px; }
+.gig-setlist > .playlist-panel { padding: 0 16px 16px; }
+.playlist-panel > .playlist-import { margin-top: 4px; }
+.setlist-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 16px; }
+.setlist-head h2 { margin: 0; }
+.setlist-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.setlist-num { width: 24px; flex: none; color: var(--muted); font-size: var(--size-note); text-align: right; }
+.setlist-title { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.setlist-row { min-height: 58px; gap: 10px; padding: 8px 14px 8px 16px; }
+.setlist-row .setlist-num { width: auto; min-width: 22px; font-size: inherit; font-variant-numeric: tabular-nums; text-align: left; }
+.setlist-text { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+/* As wide as its longest word, up to the whole line: what stands beside it goes under it before a word is broken. */
+.setlist-text > .setlist-title { flex: 1 1 0; min-width: auto; max-width: 100%; overflow-wrap: break-word; }
+.setlist-text > .setlist-note { flex: 0 0 100%; min-width: 0; font-size: var(--size-small); line-height: 1.35; overflow-wrap: anywhere; }
+@media (max-width: 379px) { .gig-primary > .btn, .skeleton .gig-primary > .bone { padding-inline: 9px; font-size: var(--size-control); } }
+@media (min-width: 900px) {
+  .next-gig-actions { padding: 18px 32px 26px 30px; }
+  :is(.gig-primary, .next-gig-actions) > .btn, .skeleton :is(.gig-primary, .next-gig-actions) > .bone { flex: none; padding-inline: 22px; }
+}
+
+/* The gig's More menu: hidden until More opens it as a bottom sheet (phones); a side column on wide screens. */
+.gig-actions { display: none; }
+.gig-actions.bottom-sheet { display: block; }
+.action-group { display: flex; flex-direction: column; }
+.action-group h2 { margin: 0; padding: 10px 10px 6px; font-size: var(--size-text); }
+.gig-actions.bottom-sheet .action-group + .action-group { margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--border); }
+.action,
+.gig-actions .cover-buttons .btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-medium);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  justify-content: flex-start;
+}
+.action { cursor: pointer; }
+@media (hover: hover) { .action:not(:disabled, [aria-disabled="true"]):hover, .gig-actions .cover-buttons .btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--raised); } }
+.action:focus-visible, .gig-actions .cover-buttons .btn:focus-visible { outline-offset: -3px; }
+.gig-actions.bottom-sheet > .menu-cancel { margin-top: 6px; }
+.gig-actions .cover-buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+.action.danger { color: var(--error); font-weight: 500; }
+.stage-pdf-sheet { --ring: 88px; }
+.stage-pdf-sheet .stage-panel, .stage-pdf-sheet .stage-panel p { padding: 0; }
+/* One under the other, except the two answers to its question. */
+.stage-pdf-sheet .stage-save { gap: 12px; }
+.stage-pdf-sheet .stage-save > .btn:not(p ~ .btn) { flex-basis: 100%; }
+.stage-pdf-sheet .stage-save > .ring { flex: none; margin-right: 4px; color: var(--pdf-ring); }
+.stage-pdf-sheet .ring-fill { stroke: currentColor; }
+.stage-pdf-sheet .stage-save > .ring + div { flex-basis: calc(100% - var(--ring) - 16px); }
+
+@media (min-width: 900px) {
+  .gig-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-content: start; align-items: start; column-gap: 18px; }
+  main.gig-page { padding-top: 14px; }
+  .gig-page > *, .gig-skeleton > .gig-head { grid-column: 1 / -1; }
+  .gig-page .more-btn, .gig-page .menu-backdrop, .gig-page .menu-cancel { display: none; }
+  .gig-head { --photo: min(320px, 28vw); --ring: 136px; grid-template: 1fr auto / minmax(0, 1fr) auto; gap: 0 30px; min-height: 212px; padding: 0 34px 0 calc(var(--photo) + 30px); }
+  /* As high as the words and the buttons make the card, which its own height has no say in. */
+  .gig-head > .gig-cover { --letter-size: 72px; position: absolute; left: 0; border-radius: 0; }
+  .gig-head > .gig-cover, .gig-head .hq-tile { min-height: 100%; max-height: 100%; }
+  .skeleton .gig-head > .gig-cover { min-width: var(--photo); }
+  .gig-head-text { align-self: end; padding-top: 22px; }
+  .gig-head:not(:has(> .gig-primary)) > .gig-head-text { grid-row: 1 / 3; align-self: center; padding-bottom: 22px; }
+  .gig-head h1 { font-size: clamp(32px, 3.5vw, 44px); }
+  .gig-when { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 8px; font-size: var(--size-large); }
+  .gig-head > .gig-primary { grid-column: 1; padding: 18px 0 24px; }
+  .gig-head > .ring { display: grid; grid-area: 1 / 2 / 3; }
+  .gig-details { padding: 22px 24px; }
+  .gig-details h1 { font-size: 28px; }
+  .gig-notes:has(.note) { padding-top: 8px; }
+  .gig-page .gig-setlist, .gig-skeleton > .gig-setlist { grid-column: 1; margin-top: 18px; }
+  .setlist-head { padding: 14px 18px 12px 24px; }
+  .setlist-row { min-height: 52px; gap: 14px; padding: 6px 20px 6px 24px; }
+  .setlist-break:not(.list-row) { padding: 9px 24px 9px 60px; }
+  /* The notes under each other, beside the titles. */
+  .setlist-text:has(> .setlist-note) > .setlist-title { flex: 0 1 46%; }
+  .setlist-text > .setlist-note { flex: 1 1 11em; font-size: var(--size-control); }
+  .setlist-text > .badge { order: 1; margin-left: auto; }
+  .gig-page .gig-actions, .gig-skeleton > .gig-actions {
+    position: static;
+    grid-column: 2;
+    display: grid;
+    gap: 12px;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    margin: 18px 0 0;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+  }
+  .action-group { padding: 6px 8px 8px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+  .gig-actions.bottom-sheet .action-group + .action-group { margin-top: 0; padding-top: 6px; }
+  .action, .gig-actions .cover-buttons .btn { min-height: 44px; }
+}
+/* The wide-screen side column must not turn the floor sheet into a grid. */
+@media print { .gig-page:has(> .print-setlist) { display: block; } }

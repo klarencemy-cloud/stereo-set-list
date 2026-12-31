@@ -1,0 +1,36 @@
+* { box-sizing: border-box; }
+
+/* clip where the browser knows it: with hidden, what should stay in sight as the page scrolls would scroll away with it. */
+html, body { margin: 0; overflow-x: hidden; overflow-x: clip; }
+/* What the keyboard moves to stops clear of the bars and of what floats, with room for the line around it. At the
+   top there is 4px more: Chrome moves a date box, or one of many lines, only until the part to type in shows, and the
+   box starts up to 13px above that. */
+html {
+  scroll-padding: calc(var(--topbar-stays) + var(--under-topbar-h) + 20px) 0 calc(var(--menu-stays) + var(--floats-h) + 16px);
+}
+/* The song bar on its own: 64px, the 12px under it, and a line of the sheet's room over it. */
+:root:has(.has-song-bar) { --floats-h: 110px; }
+/* With 12px over it. */
+:root:has(.has-player) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px); }
+:root:has(.has-player .has-song-bar) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px + var(--song-bar-h)); }
+@media (max-width: 899px) {
+  :root:has(.save-bar) { --floats-h: var(--save-bar-h); }
+  :root:has(.has-player .save-bar) { --floats-h: calc(var(--player-h) + var(--save-bar-h)); }
+  :root:has(.form-tabs) { --under-topbar-h: calc(var(--access-bar-h) + var(--form-tabs-h) + 1px); }
+}
+@media (min-width: 900px) {
+  :root { --player-gap: 20px; }
+  :root:has(.save-bar) { --under-topbar-h: calc(var(--access-bar-h) + var(--save-head-h)); }
+}
+:root:not(:has(.bottom-nav)) { --menu-h: 0px; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: var(--size-text)/1.5 var(--font);
+  padding-bottom: calc(var(--menu-stays) + 4px);
+}
+
+b, strong { font-weight: 600; }
+h1 { font-size: var(--size-title); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; margin: 0.5rem 0; }
+h2 { font-size: var(--size-heading); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; margin: 1rem 0 0.5rem; }

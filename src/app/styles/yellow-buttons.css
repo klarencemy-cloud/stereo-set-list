@@ -1,0 +1,7 @@
+/* Every button in the main action's yellow. Here, after the rules that give each its shape and plain colours. */
+.btn.primary, .bar-play, .audio-card-toggle, .track-card.playing .track-play,
+.tool-yellow {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent-line);
+}

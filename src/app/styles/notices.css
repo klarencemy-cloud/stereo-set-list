@@ -1,0 +1,12 @@
+/* The bars over a page, each with room of its own above it: access was lost while it is open (AccessBar), which stays in
+   sight as the page scrolls, and someone just joined (JoinedNote), which doesn't. */
+.access-bar, .joined-note { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.access-bar { position: sticky; top: var(--topbar-stays); z-index: 16; }
+.joined-note { border-bottom: 1px solid var(--border); background: var(--note-good); }
+.joined-note > .icon { color: var(--good); }
+:is(.access-bar, .joined-note) p { flex: 1; min-width: 0; margin: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+:is(.access-bar, .joined-note) > :is(.icon, .btn) { flex: none; }
+@media print { .access-bar, .joined-note { display: none; } }
+
+/* Always there, for screen readers: empty, it takes no room. */
+.offline-note:empty, :is(.form-box, .reference-videos-editor, .upload-form, .playlist-import, .new-gig) [role="status"]:empty { position: absolute; }

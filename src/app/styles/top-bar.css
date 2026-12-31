@@ -1,0 +1,29 @@
+/* Stays at the top of every page, except where the screen is as low as a phone's on its side: there is no room for it. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--topbar-h);
+  padding: 0 var(--topbar-side);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.topbar-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+/* The last thing in the bar: who is logged in, or the way to log in. */
+.topbar-end { gap: 8px; margin-left: auto; }
+.logo-circle { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--brand-blue); color: var(--brand-yellow); }
+.logo-circle .bolt { filter: drop-shadow(1px 0 0 var(--accent-text)) drop-shadow(-1px 0 0 var(--accent-text)) drop-shadow(0 1px 0 var(--accent-text)) drop-shadow(0 -1px 0 var(--accent-text)); }
+/* The calendar's bar does the same at this height, in calendar.css. */
+@media (max-height: 500px) {
+  :root { --topbar-stays: 0px; }
+  .topbar { position: static; }
+}
+/* The open HQ, which opens the switcher. A long name gives way to everything beside it. */
+.hq-button { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hq-button-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.hq-button .icon { flex: none; }
+.account-link { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; color: inherit; font-weight: 600; text-decoration: none; }
+.account-link span { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); }

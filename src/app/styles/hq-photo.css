@@ -1,0 +1,12 @@
+/* A band's photo (HqPhoto), or its HQ's first letter. Account's circle with your own first letter is drawn like it. */
+.hq-photo { flex: none; display: block; overflow: hidden; border-radius: var(--radius-small); background: var(--raised) center / cover; }
+.hq-photo.round { border-radius: 50%; background-color: var(--brand-blue); }
+.hq-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hq-tile, .account-letter { flex: none; display: flex; align-items: center; justify-content: center; background: var(--brand-blue); color: var(--accent-text); font-weight: 600; line-height: 1; }
+/* The whole photo over its own blurred copy, both drawn from the background. */
+.hq-banner { position: relative; overflow: hidden; isolation: isolate; }
+.hq-banner::before { content: ""; position: absolute; inset: -30px; z-index: -1; background: inherit; background-size: cover; filter: blur(18px) brightness(.7); }
+.hq-banner::after { content: ""; position: absolute; inset: 0; background: inherit; background-size: contain; background-repeat: no-repeat; background-color: transparent; }
+.hq-banner { display: flex; align-items: center; justify-content: center; background-color: var(--raised); background-position: center; background-size: cover; }
+.hq-banner > img, .hq-banner:has(> .hq-tile)::before, .hq-banner:has(> .hq-tile)::after { display: none; }
+.hq-banner > .hq-tile { border-radius: var(--letter-corners, var(--radius-medium)); }

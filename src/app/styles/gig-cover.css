@@ -1,0 +1,3 @@
+/* Gig cover photo: a square, cropped to fit (stored uncropped). With no photo, the band's own. */
+.gig-cover { border: 1px solid var(--border); border-radius: var(--radius-small); }
+.cover-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

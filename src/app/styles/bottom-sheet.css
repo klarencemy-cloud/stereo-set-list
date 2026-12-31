@@ -1,0 +1,60 @@
+/*
+ * A sheet: from the bottom on a phone, in the middle on a computer. Its parts have the same room between them, except lists of
+ * choices and the gig's More menu. That menu and Listen are in their page all along, and are a sheet only while open.
+ */
+.sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: var(--backdrop); }
+.bottom-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 41;
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  overflow-wrap: anywhere;
+  translate: 0 calc(var(--sheet-away, 0) * 24px);
+  opacity: calc(1 - 0.6 * var(--sheet-away, 0));
+}
+.bottom-sheet > *, .action-sheet form > * { margin-block: 0; }
+/* An empty line that will say how it went takes no room. */
+.bottom-sheet > * + *, .action-sheet form > * + :not(:empty) { margin-top: 12px; }
+/* A form with nothing to type starts with that line: its button is as far down as the form itself. */
+.action-sheet form > [role="status"]:empty:first-child + * { margin-top: 0; }
+.bottom-sheet-title { gap: 8px; }
+.bottom-sheet-title h2 { min-width: 0; margin: 0; }
+.action-sheet .btn, .calendar-sheet .btn, .menu-cancel { width: 100%; white-space: normal; }
+.sheet-backdrop.solid { background: var(--bg); }
+/* A question lies over whatever is open when it is asked, the print editor too. */
+.sheet-backdrop:has(+ .question-sheet) { z-index: 101; }
+.question-sheet { z-index: 102; }
+/* Nothing dark behind it, so it needs an edge. */
+.sheet-backdrop.solid + .bottom-sheet { border: 1px solid var(--border); }
+.choice-list { display: grid; gap: 2px; }
+.bottom-sheet .choice-list + .choice-list { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.bottom-sheet .choice { min-height: 56px; padding: 8px 10px; border-radius: var(--radius-medium); }
+.bottom-sheet .choice[aria-current] { background: var(--raised); }
+@media (hover: hover) { .choice-list .choice:hover { background: var(--raised); } }
+/* Whom it is about, in place of a title. */
+.bottom-sheet h2.choice { gap: 14px; padding: 0; cursor: default; }
+.bottom-sheet h2 .choice-icon { width: 56px; height: 56px; font-size: 22px; font-weight: 600; }
+.bottom-sheet h2.choice b { font-size: var(--size-heading); font-weight: 600; line-height: 1.2; }
+/* The switcher's photos are its only circles. */
+.hq-list .choice-icon { width: auto; height: auto; background: none; }
+.hq-list .choice .icon { width: 20px; height: 20px; }
+@media (min-width: 900px) {
+  .bottom-sheet { inset: 0; width: 460px; height: fit-content; margin: auto; padding: 22px; border-radius: var(--radius-sheet-wide); }
+  /* The switcher opens under the HQ's name. */
+  .bottom-sheet.hq-list { --from-top: calc(var(--topbar-h) + 4px); inset: var(--from-top) auto auto var(--topbar-side); width: 340px; max-height: calc(100vh - var(--from-top) - 16px); max-height: calc(100dvh - var(--from-top) - 16px); margin: 0; padding: 14px; }
+}
+/*
+ * It slides in once, not again when one sheet leads to another. How far away it is belongs to the page, and is only set
+ * back a moment after the last sheet closed: between two sheets there is none for an instant.
+ */
+@property --sheet-away { syntax: "<number>"; inherits: true; initial-value: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  body { transition: --sheet-away 0.2s ease-out; }
+  body:not(:has(.sheet-backdrop)) { --sheet-away: 1; transition: --sheet-away 0s 0.05s; }
+}

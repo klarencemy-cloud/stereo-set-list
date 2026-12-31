@@ -1,0 +1,3 @@
+:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+/* A panel takes the focus when it opens, but is no control: no ring round all of it. */
+[tabindex="-1"]:focus-visible { outline: none; }

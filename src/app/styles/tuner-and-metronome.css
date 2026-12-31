@@ -1,0 +1,95 @@
+/* Tools: each is a card whose blue part shows, in a ring, the note that is heard or the beat. */
+.tool { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.tool > * { margin: 0; }
+.tool-note { font-size: var(--size-small); }
+.tool-show { position: relative; display: grid; place-items: center; padding: 16px 12px 14px; border-radius: var(--radius-card); overflow: hidden; }
+/* What is in the ring grows with it: --u is a hundredth of its width, or about that where a browser can't tell. */
+.tool-dial { --u: 2.8px; container-type: inline-size; position: relative; font-weight: 600; line-height: 1; text-align: center; }
+@supports (width: 1cqw) { .tool-dial { --u: 1cqw; } }
+.tool-dial > svg, .tuner-side, .tuner-side > svg { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 1; overflow: visible; }
+.btn.step { flex: none; width: 44px; padding: 0; font-size: var(--size-heading); }
+.metro-beats > span, .tuner-ref-name > span { font-size: var(--size-control); font-weight: 500; }
+
+/* Lower than its square layers: nothing is drawn under the ring's open end. */
+.tuner-dial { width: min(100%, 312px); aspect-ratio: 400 / 346; }
+.tuner-live { position: absolute; z-index: 1; top: 12px; right: 14px; display: flex; align-items: center; gap: 7px; font-size: var(--size-small); font-weight: 500; }
+.tuner-live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.tuner-marks { stroke: color-mix(in srgb, var(--accent-text) 50%, transparent); stroke-width: 3; }
+.tuner-marks .mid { stroke: var(--accent-text); stroke-width: 5; }
+.tuner-track { stroke: color-mix(in srgb, var(--accent-text) 20%, transparent); stroke-width: 26; }
+.tuner-zone { stroke: var(--accent-text); stroke-width: 6; opacity: 0.75; }
+.near .tuner-zone { opacity: 1; }
+/* From the needle to the gap, and what fills the gap over the second the note must be held. */
+.tuner-side path, .tuner-held { stroke: var(--accent-text); stroke-width: 26; }
+/* TunerDial.tsx writes --turned as the needle glides. */
+.tuner-turned { transform: rotate(var(--turned)); }
+.tuner-needle { stroke: var(--brand-yellow); stroke-width: 13; stroke-linecap: round; }
+.near .tuner-needle { stroke: var(--knob); }
+.tuner-needle .edge { stroke: var(--accent-text); stroke-width: 22; }
+.tuner-dial text { fill: currentColor; font-size: var(--size-heading); font-weight: 500; text-anchor: middle; }
+.tuner-dial text.on { font-weight: 700; }
+.tuner-dial text.dim { opacity: 0.75; }
+/* In tune the ring is closed and the whole blue part is green, to be seen from across a room. */
+.tuner-closed { stroke: var(--accent-text); stroke-width: 32; }
+.in-tune .tool-show { background: var(--in-tune); }
+.in-tune :is(.tuner-marks, .tuner-zone) { display: none; }
+
+.tuner-reading { position: absolute; inset: 0; display: grid; align-content: start; justify-items: center; }
+.tuner-note { display: flex; align-items: center; height: calc(36 * var(--u)); margin-top: calc(19 * var(--u)); font-size: calc(36 * var(--u)); letter-spacing: -0.03em; }
+.tuner-note .bolt { height: calc(34 * var(--u)); }
+.tuner-octave { align-self: flex-end; margin: 0 0 calc(5 * var(--u)) calc(var(--u)); font-size: calc(12 * var(--u)); font-weight: 500; letter-spacing: 0; }
+.tuner-cents { display: grid; align-items: center; height: calc(7 * var(--u)); margin-top: calc(3 * var(--u)); font-size: max(var(--size-control), 5.4 * var(--u)); font-weight: 500; }
+.tuner-advice { display: flex; align-items: center; gap: calc(1.5 * var(--u)); height: calc(12 * var(--u)); margin-top: calc(3.5 * var(--u)); font-size: calc(7.8 * var(--u)); white-space: nowrap; }
+.tuner-advice .icon { width: 1em; height: 1em; stroke-width: 3; }
+.idle .tuner-advice { height: auto; max-width: max(130px, 50 * var(--u)); margin-top: calc(10 * var(--u)); font-size: max(var(--size-large), 5.6 * var(--u)); line-height: 1.25; white-space: normal; }
+
+.tuner-ref { display: flex; align-items: flex-start; gap: 8px; }
+.tuner-ref-name { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; }
+.tuner-ref-name > span { line-height: 44px; }
+.tuner-ref-box { display: flex; align-items: center; gap: 4px; padding: 0 8px; border: 1px solid var(--outline); border-radius: var(--radius-ctl); cursor: text; }
+.tuner-ref-box:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+/* The - / + buttons do the stepping, so the browser's spinners are hidden to keep the box narrow. */
+.tuner-ref-input {
+  width: 4ch; height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); text-align: center;
+  font: inherit; font-size: var(--size-text); font-weight: 600; outline: none; -moz-appearance: textfield; appearance: textfield;
+}
+.tuner-ref-input::-webkit-inner-spin-button, .tuner-ref-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* On a low screen the ring leaves room for the controls under it. */
+.beat-ring { display: grid; place-content: center; width: min(74%, max(210px, 100vh - 580px)); width: min(74%, max(210px, 100dvh - 580px)); aspect-ratio: 1; }
+.beat { fill: none; stroke: color-mix(in srgb, var(--accent-text) 20%, transparent); stroke-width: 22; }
+.beat.first { stroke: color-mix(in srgb, var(--accent-text) 42%, transparent); stroke-width: 30; }
+.beat.lit { stroke: var(--accent-text); stroke-width: 38; }
+.beat.first.lit { stroke: var(--brand-yellow); filter: var(--edge); }
+.beat-flash { fill: transparent; }
+.metro-bpm, .metro-unit { position: relative; }
+.metro-bpm { font-size: calc(36 * var(--u)); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.metro-unit { font-size: max(var(--size-small), 7 * var(--u)); font-weight: 500; }
+.metro-tempo { display: flex; align-items: center; gap: 8px; }
+.metro-tempo .step { width: 48px; height: 48px; }
+.metro-slider { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent-ink); }
+.metro-beats { display: grid; gap: 6px; }
+.metro-beats .seg { margin: 0; }
+.metro-beats .seg > button { padding: 0; }
+.metro-go { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.song-metronome { margin: 8px 0 16px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tuner .tool-show { transition: background-color 0.15s; }
+  .tuner-live::before { animation: tuner-pulse 1.4s ease-in-out infinite; }
+  .tuner-held { transition: stroke-dasharray 50ms linear; }
+  .beat-flash.on { animation: beat-flash 0.2s ease-out; }
+  .beat-flash.on.accent { animation-name: beat-flash-accent; }
+}
+@keyframes tuner-pulse { 50% { opacity: 0.3; } }
+@keyframes beat-flash { from { fill: color-mix(in srgb, var(--knob) 30%, transparent); } }
+@keyframes beat-flash-accent { from { fill: color-mix(in srgb, var(--brand-yellow) 55%, transparent); } }
+
+@media (min-width: 900px) {
+  .tool { gap: 14px; padding: 16px; }
+  /* On a phone its tab says it already, and it is .sr-only. */
+  .tool > h2 { z-index: 1; top: 30px; left: 32px; width: auto; height: auto; margin: 0; clip: auto; color: var(--accent-text); }
+  .tool-show { flex: 1; padding: 22px 16px 16px; }
+  .tuner-dial { width: min(100%, 400px); }
+  .beat-ring { width: min(100%, 270px); }
+}

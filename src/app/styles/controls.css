@@ -1,0 +1,120 @@
+/* Something to do that looks like a link. */
+.text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-small); background: none; color: var(--accent-ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
+@media (hover: hover) { .text-button:not(:disabled):hover { text-decoration: underline; } }
+.text-button.topbar-end, .scene-form .text-button, .track-changes .text-button { padding: 0 10px; border-radius: var(--radius-button); }
+@media (hover: hover) { .text-button.topbar-end:hover, .scene-form .text-button:not(:disabled):hover, .track-changes .text-button:not([aria-disabled="true"]):hover { background: var(--raised); text-decoration: none; } }
+
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+form > .row, .playlist-panel > .row { margin-top: 12px; }
+.grow { flex: 1; min-width: 0; }
+.block { display: block; }
+.muted { color: var(--muted); }
+.error { color: var(--error); font-size: var(--size-control); font-weight: 500; }
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: var(--size-text);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-ctl);
+}
+
+:is(.input, .search-box input)::placeholder { color: var(--muted); opacity: 1; }
+.input[aria-invalid="true"] { border: 2px solid var(--error); }
+input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent-ink); }
+
+.field { display: block; margin: 14px 0; font-size: var(--size-control); font-weight: 500; }
+.field .input { margin-top: 6px; font-weight: 400; }
+.field small { display: block; margin-top: 6px; color: var(--muted); font-size: var(--size-small); font-weight: 400; line-height: 1.4; }
+
+/* Whatever is switched off fades ("Add photo" is a label). As strong as two classes, to win over rules such as
+   .tool-group button. */
+:is(button:disabled, button[aria-disabled="true"], .file-btn.disabled) { opacity: 0.45; cursor: default; }
+
+.sheet-input { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+.sheet {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  padding: 12px;
+  margin: 0;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-button);
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn .icon { flex: none; }
+.btn.big, .scene-form .btn, .hq-new :is(form, .actions) > .btn { min-height: 52px; border-radius: var(--radius-pill); font-size: var(--size-large); }
+.btn.danger { color: var(--error); border-color: var(--error); }
+/* The last yes to deleting something. */
+.btn.danger.full { background: var(--error); color: var(--error-text); }
+/* Icon-only buttons (each carries an aria-label): a 44 px circle. */
+.icon-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
+@media (hover: hover) {
+  .btn:not(:disabled, [aria-disabled="true"]):hover, .icon-btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--raised); }
+  .btn.primary:not(:disabled, [aria-disabled="true"]):hover { background: var(--accent-hover); }
+  .btn.danger.full:not(:disabled, [aria-disabled="true"]):hover { background: var(--error-hover); }
+}
+
+/* What lies on the band's blue, which is the same in light and dark. */
+.deep {
+  --error: var(--light-error);
+  --good: var(--light-good);
+  --note-bad: var(--light-note-bad);
+  --note-good: var(--light-note-good);
+  color-scheme: light;
+  background: var(--brand-blue);
+  color: var(--accent-text);
+}
+.deep .btn:not(.primary) { background: var(--on-blue); border-color: transparent; color: inherit; }
+.deep .btn.primary, .deep .audio-card-toggle { border-width: 1.5px; border-color: var(--accent-text); }
+.deep .icon-btn { color: inherit; }
+.deep :focus-visible { outline-color: var(--accent-text); }
+@media (hover: hover) {
+  .deep .btn:not(.primary, :disabled, [aria-disabled="true"]):hover { background: var(--on-blue-hover); }
+  .deep .icon-btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--on-blue); }
+}
+
+/* A choice between a few things, one of them chosen. */
+.seg { display: flex; gap: 4px; margin: 8px 0; padding: 4px; border-radius: var(--radius-sheet); background: var(--raised); }
+.seg > button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.seg > [aria-pressed="true"], .seg > [aria-selected="true"] { background: var(--chosen); box-shadow: var(--shadow-chosen); }

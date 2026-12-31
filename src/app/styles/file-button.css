@@ -1,0 +1,6 @@
+/* "Add photo" and "Choose file" are labels around a file picker, which lies unseen over all of the label: a label takes
+   no dropped file. */
+.file-btn { position: relative; cursor: pointer; }
+.file-btn > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: hidden; opacity: 0; cursor: inherit; }
+.file-btn > input::file-selector-button { cursor: inherit; }
+.file-btn:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }

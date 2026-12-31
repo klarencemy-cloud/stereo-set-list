@@ -1,0 +1,35 @@
+/* Skeletons (Skeleton.tsx): grey shapes in a loading page's own layout, which fade in and out. They stay still on a device
+   set to reduce motion. */
+.skeleton .bone { display: block; flex: none; max-width: 100%; border-color: transparent; background: var(--raised); white-space: nowrap; pointer-events: none; }
+.skeleton .bone::before, .skeleton .bone::after { content: none; }
+/* As wide as the words of the element it stands in for, and what is beside them (`like`, `bold` and `beside` of a Bone). */
+.skeleton .bone[data-like]::before { content: attr(data-like); margin-right: var(--beside); visibility: hidden; }
+.skeleton .bone[data-bold]::after { content: attr(data-bold); font-weight: 600; visibility: hidden; }
+/* :where() lets a real element's class (gig-cover, track-play) keep its own corners. */
+:where(.skeleton .bone) { border-radius: var(--radius-small); }
+.skeleton .words { display: inline-block; height: .9em; vertical-align: -.1em; }
+/* Words that are known, and can take more than one line. */
+.skeleton .known-words { display: inline; color: transparent; white-space: normal; }
+.skeleton .gig-facts > span { border-radius: var(--radius-small); background: var(--on-blue); color: transparent; }
+/* As wide as the icon in it, which is drawn narrower. */
+.bone-icon { flex: none; display: flex; justify-content: center; width: 20px; }
+.skeleton .form-tabs { justify-items: center; align-items: center; box-sizing: content-box; }
+.skeleton .tool-row { overflow: hidden; }
+/* These have the shapes' own grey, or the brand blue. */
+.skeleton .song-bar .bone { background: var(--border); }
+.skeleton .next-gig { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.skeleton .ring, .skeleton .ring > .bone { border-radius: 50%; }
+:is(.skeleton.deep, .skeleton .deep) .bone { background: var(--on-blue); }
+/* As high as the link or button a title is. */
+.skeleton .track-title { line-height: 44px; }
+:is(.skeleton.deep, .skeleton .deep) .words { background: var(--blue-line); }
+.skeleton .tool-scroll::after { content: none; }
+.skeleton .event-main { --kind: var(--raised); }
+@media (min-width: 900px) {
+  /* Its parts are placed in the gig page's two columns, as the page's own are. */
+  .gig-skeleton { display: contents; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton .bone { animation: bone-fade 1.4s ease-in-out infinite alternate; }
+}
+@keyframes bone-fade { to { opacity: .45; } }

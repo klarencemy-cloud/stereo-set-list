@@ -1,0 +1,9 @@
+/* Setlist editing */
+.edit-hint { margin: 8px 4px; font-size: var(--size-note); }
+.list-row.editing { gap: 6px; padding: 6px; }
+.list-row.editing .setlist-note-edit { padding-left: 50px; padding-bottom: 6px; }
+.list-row.editing .setlist-note-edit .input { min-height: 44px; padding-block: 8px; background: var(--bg); }
+.list-row.editing.setlist-break .input { font-weight: 600; color: var(--accent-ink); }
+.remove-btn { color: var(--muted); flex: none; }
+.add-break { width: 100%; margin-top: 16px; border-style: dashed; border-color: var(--accent-ink); background: transparent; color: var(--accent-ink); font-weight: 600; }
+.list-row.editing .drag-handle { width: 36px; }

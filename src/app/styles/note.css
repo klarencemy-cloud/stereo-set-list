@@ -1,0 +1,7 @@
+/* One line that says how something went, or something to know (Note). */
+.note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-medium); background: var(--raised); font-weight: 400; }
+.note > .icon { flex: none; width: 20px; height: 20px; align-self: flex-start; margin-top: 1px; }
+.note-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.note.bad { background: var(--note-bad); color: var(--error); }
+.note.bad .btn { color: var(--text); }
+.note.good { background: var(--note-good); color: var(--good); }

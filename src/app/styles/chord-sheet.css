@@ -1,0 +1,43 @@
+/* Chord view */
+.song-title { font-size: 28px; font-weight: 600; line-height: 1.15; margin: 12px 0 4px; }
+.song-by { margin: 0 0 12px; font-size: var(--size-text); }
+.song-info { margin: 8px 0 12px; }
+.source-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-ink); font-weight: 500; }
+.key-note { margin: 0 0 12px; font-weight: 500; }
+.original-recording iframe { display: block; border: 0; border-radius: var(--radius-ctl); }
+.full-song-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
+.full-song-login { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: 12px; margin-left: auto; }
+.full-song-hint { margin: 8px 0 0; }
+.reference-videos-bar { justify-content: flex-start; gap: 8px; width: 100%; font-size: inherit; text-align: left; }
+.reference-video-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+/* A long YouTube title is cut short on its chip; the edit form is where to shorten it. */
+.reference-video-chips .chip { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: inline-block; line-height: 42px; }
+/* The same rounding as the original recording above. */
+.reference-videos iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: var(--radius-ctl); margin-top: 8px; }
+/* Straight under the player, like "Open in Spotify" under the original recording. */
+.reference-videos > a { display: inline-block; }
+.sheet {
+  position: relative;
+  overflow-x: auto; max-width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: var(--size-control); line-height: 1.5;
+}
+/* Song view: run edge to edge, cancelling .page's 16px side padding */
+.sheet-full {
+  margin: 0 -16px; max-width: none;
+  padding: 12px 8px;
+  border-left: 0; border-right: 0; border-radius: 0;
+}
+.sheet-line { white-space: pre; min-height: 1.5em; }
+.sheet-section { font-weight: 700; margin-top: 12px; }
+/* Lyrics only: no chord columns to keep lined up, so long lines wrap instead of scrolling sideways. */
+.sheet-lyrics .sheet-line { white-space: pre-wrap; }
+.chord {
+  display: inline-block; background: var(--chord-bg); border-radius: var(--radius-tiny);
+  font-weight: 700; padding: 0; color: var(--text);
+}
+@media (min-width: 720px) { .song-title { font-size: 40px; } }
+
+.list-row.editing { flex-wrap: wrap; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }

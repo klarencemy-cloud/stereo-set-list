@@ -1,0 +1,19 @@
+/* A row that leads somewhere, or picks an HQ (ChoiceLink, the switcher). */
+.choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.choice .icon { flex: none; }
+.choice-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); }
+.choice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.choice-text small { display: block; color: var(--muted); font-size: var(--size-note); }
+.choice-cards { display: grid; gap: 12px; }
+.choice-cards .choice { min-height: 80px; padding: 14px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+@media (hover: hover) { .choice-cards .choice:hover { background: var(--raised); } }
+.choice-cards .choice b { font-size: var(--size-large); font-weight: 600; }
+.choice-cards .choice > .icon { color: var(--muted); }
+:is(.choice-cards, .member, label.choice) .choice-icon { width: 46px; height: 46px; }
+.choice-cards .choice-icon .icon { width: 24px; height: 24px; }
+/* The first is the main thing to do. */
+.choice-cards .choice:first-child .choice-icon { background: var(--brand-yellow); color: var(--accent-text); }
+
+.hq-page, .account-page { overflow-wrap: anywhere; }
+.hq-page h1, .account-page h1 { margin: 0; }
+.choice.danger, .danger > .text-button, .text-button.danger { color: var(--error); }
