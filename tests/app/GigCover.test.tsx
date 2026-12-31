@@ -412,6 +412,33 @@ describe("Gig page cover photo", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(2));
   });
 
+  it.each([
+    {
+      what: "another photo can't be uploaded",
+      fails: () => {
+        mocked.uploadCover.mockRejectedValue(new ApiError(500, "The server is down."));
+        pickPhoto("Change photo");
+      },
+    },
+    {
+      what: "it can't be removed",
+      fails: () => {
+        mocked.updateGig.mockRejectedValue(new ApiError(500, "The server is down."));
+        fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+      },
+    },
+  ])("no longer says that a photo is being saved when, before it has loaded, $what", async ({ fails }) => {
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Add photo");
+    await screen.findByRole("button", { name: "Remove photo" });
+    expect(screen.getByText("Saving the photo…")).toBeInTheDocument();
+    fails();
+    expect(await screen.findByText("The server is down.")).toBeInTheDocument();
+    expect(coverShown()).toBe(coverUrl(ID));
+    expect(screen.queryByText("Saving the photo…")).toBeNull();
+  });
+
   it("the photo stays in sight until the one chosen in its place has loaded", async () => {
     const NEW = "44444444-4444-4444-8444-444444444444";
     mocked.uploadCover.mockResolvedValue(NEW);

@@ -96,7 +96,7 @@ export default function GigPage() {
   const [importBusy, setImportBusy] = useState(false);
   const [coverChange, setCoverChange] = useState<"" | "saving" | "removing">("");
   const coverBusy = coverChange !== "";
-  /** The photo uploaded last, until it is in sight or can't be shown. */
+  /** The photo uploaded last, until it is in sight, can't be shown or is to be changed again. */
   const [coverToCome, setCoverToCome] = useState("");
   const deleting = useUnderway();
   const question = useQuestion(id);
@@ -340,6 +340,7 @@ export default function GigPage() {
     const over = gig?.cover ?? "";
     setCoverChange(photo ? "saving" : "removing");
     setUnsavedPhoto(null);
+    setCoverToCome("");
     setError("");
     try {
       let cover = "";
