@@ -26,7 +26,7 @@ vi.mock("../../src/app/cover", async () => {
 });
 
 import { api, ApiError } from "../../src/app/api";
-import { shrinkPhoto } from "../../src/app/cover";
+import { coverUrl, shrinkPhoto } from "../../src/app/cover";
 import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import GigsPage from "../../src/app/pages/GigsPage";
 import GigPage from "../../src/app/pages/GigPage";
@@ -45,6 +45,7 @@ const SPOTIFY_COVER = "https://i.scdn.co/image/playlist-cover";
 const LETTER = "S";
 const BAND_PHOTO = "33333333-3333-4333-8333-333333333333";
 const ID = "11111111-1111-4111-8111-111111111111";
+const OTHER_ID = "22222222-2222-4222-8222-222222222222";
 const tracks = [{ title: "Yellow", artist: "Coldplay" }];
 const song = { id: "s1", title: "Yellow", artist: "Coldplay", sourceUrl: null, originalKey: "", bandKey: "", capo: 0, content: "", updatedAt: "x" };
 const gig = { id: "g1", name: "Winter Show", date: "2026-12-20", setlist: [], songIds: [], cover: "", updatedAt: "v1" };
@@ -376,6 +377,25 @@ describe("Gig page cover photo", () => {
     expect(screen.queryByText(PICTURE_LINE)).toBeNull();
   });
 
+  it.each([
+    { ends: "it has loaded", event: "load" as const },
+    { ends: "it can't be shown", event: "error" as const },
+  ])("says that a picked photo is being saved until $ends, not only until the gig is saved", async ({ event }) => {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
+    mocked.uploadCover.mockResolvedValue(OTHER_ID);
+    renderAt("/gigs/g1");
+    await screen.findByRole("heading", { name: "Winter Show" });
+    pickPhoto("Change photo");
+    const next = await waitFor(() => {
+      const img = document.querySelector<HTMLImageElement>(`.gig-head img[src="${coverUrl(OTHER_ID)}"]`);
+      expect(img).not.toBeNull();
+      return img!;
+    });
+    expect(screen.getByText("Saving the photo…")).toBeInTheDocument();
+    fireEvent[event](next);
+    expect(screen.queryByText("Saving the photo…")).toBeNull();
+  });
+
   it("says that a picked photo is being saved until it is, and not that one is while the photo is removed", async () => {
     const upload = later<string>();
     mocked.uploadCover.mockReturnValue(upload.promise);
@@ -385,6 +405,7 @@ describe("Gig page cover photo", () => {
     expect((await screen.findByText("Saving the photo…")).closest("[role=status]")).not.toBeNull();
     await upload.answer(ID);
     const remove = await screen.findByRole("button", { name: "Remove photo" });
+    fireEvent.load(document.querySelector(".gig-cover img")!);
     await waitFor(() => expect(screen.queryByText("Saving the photo…")).toBeNull());
     fireEvent.click(remove);
     expect(screen.queryByText("Saving the photo…")).toBeNull();

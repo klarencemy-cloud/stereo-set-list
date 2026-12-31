@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Gig, SongSummary } from "../../src/shared/types";
 import type { ElementHandle } from "puppeteer-core";
-import { answers, button, gone, holdAddress, neverSends, PHOTO_BUTTON, setScreen, settled, wordLines } from "./chrome";
+import { answers, button, gone, holdAddress, neverSends, PHOTO_BUTTON, pickPhoto, setScreen, settled, wordLines } from "./chrome";
 import { failsInSight, hasFocus, inSight, open, page, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
 import { changed, fromMenu, gig, noSignalFor, pasteSongs } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
@@ -372,6 +372,32 @@ it("the photo that stays in sight until the next one is there fills its place: t
     }),
   );
   expect(drawn).toEqual(["cover at 50% 50%", "cover at 50% 50%"]);
+});
+
+it("a photo is said to be saving until it is in sight, not only until the gig is saved", async () => {
+  await page.evaluateOnNewDocument(() => {
+    const real = window.fetch;
+    window.fetch = async (path, init) => {
+      if (init?.method === "POST") return Response.json({ id: "square" });
+      if (init?.method === "PUT") return Response.json({ ...(await (await real(path)).json()), ...JSON.parse(String(init.body)) });
+      return real(path, init);
+    };
+  });
+  let come = () => {};
+  const photo = new Promise<void>((done) => (come = done));
+  await page.setRequestInterception(true);
+  page.on("request", async (request) => {
+    if (request.url().endsWith("/covers/square")) await photo;
+    await request.continue().catch(() => {});
+  });
+  await open(gig);
+  await press(button("More actions"));
+  await pickPhoto(page);
+  await page.waitForSelector('.gig-head img[src$="/covers/square"]');
+  const said = () => page.$$eval(".gig-notes .note-text", (notes) => notes.map((note) => note.textContent));
+  expect(await said()).toEqual(["Saving the photo…"]);
+  come();
+  await expect.poll(said).toEqual([]);
 });
 
 describe.each([

@@ -96,6 +96,8 @@ export default function GigPage() {
   const [importBusy, setImportBusy] = useState(false);
   const [coverChange, setCoverChange] = useState<"" | "saving" | "removing">("");
   const coverBusy = coverChange !== "";
+  /** The photo uploaded last, until it is in sight or can't be shown. */
+  const [coverToCome, setCoverToCome] = useState("");
   const deleting = useUnderway();
   const question = useQuestion(id);
   // The setlist, the details, the cover photo and Import Playlist all save through this one copy.
@@ -345,6 +347,7 @@ export default function GigPage() {
         try {
           // Uploaded again on each try: the server throws away the photo of a save that failed.
           cover = await api.uploadCover(photo);
+          setCoverToCome(cover);
         } catch (e) {
           setError(messageOf(e, "Could not upload the photo."));
           setUnsavedPhoto({ photo, over });
@@ -448,6 +451,9 @@ export default function GigPage() {
   const isEmpty = items.length === 0 && !importing;
   /** More, with Delete in it, has closed by then. */
   const deletingHere = !besideSetlist && deleting.has(gig.id);
+  // While the details are edited there is no photo to wait for.
+  const waitsForCover = coverToCome !== "" && coverToCome === gig.cover && !editingDetails;
+  const savingPhoto = coverChange === "saving" || (coverChange === "" && waitsForCover);
 
   return (
     <main className="page wide-page gig-page">
@@ -485,7 +491,12 @@ export default function GigPage() {
           </form>
         ) : (
           <>
-            <GigCover key={gig.id} src={gigCoverSrc(gig)} size={88} />
+            <GigCover
+              key={gig.id}
+              src={gigCoverSrc(gig)}
+              size={88}
+              onSettled={() => setCoverToCome((toCome) => (toCome === gig.cover ? "" : toCome))}
+            />
             <div className="gig-head-text">
               <h1 ref={gigHeading} tabIndex={-1}>{gig.name}</h1>
               <div className="gig-when">
@@ -530,8 +541,8 @@ export default function GigPage() {
           <Note kind="bad">{!inForm && error}</Note>
         </IntoSight>
         {/* A photo that is removed goes at once. */}
-        <IntoSight message={coverChange === "saving"}>
-          <Said kind="plain">{coverChange === "saving" && "Saving the photo…"}</Said>
+        <IntoSight message={savingPhoto}>
+          <Said kind="plain">{savingPhoto && "Saving the photo…"}</Said>
         </IntoSight>
         <IntoSight message={unsavedPhoto}>
           {unsavedPhoto && (

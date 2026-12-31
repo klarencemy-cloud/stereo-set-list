@@ -12,6 +12,8 @@ type Props = {
   /** The HQ's: its first letter stands in when none of the photos can be shown, and in a banner while the first one loads. */
   name: string;
   className?: string;
+  /** Called with a photo once it has loaded, and once it can't be shown. */
+  onSettled?: (photo: string) => void;
 } & (
   /** `size`: pixels of the sides. A --photo set in the stylesheet wins over it, and a --letter-size over the letter's. */
   | { banner?: false; size: number }
@@ -21,7 +23,7 @@ type Props = {
 );
 
 export function PhotoOrLetter(props: Props) {
-  const { photos, name, className = "" } = props;
+  const { photos, name, className = "", onSettled } = props;
   // Kept by address, so a different photo is tried.
   const [failed, setFailed] = useState<string[]>([]);
   /** The last one that loaded. */
@@ -29,6 +31,10 @@ export function PhotoOrLetter(props: Props) {
   const photo = photos.find((src) => src && !failed.includes(src));
   // One that was removed doesn't come back while another loads.
   if (!photo && loaded) setLoaded("");
+  function nowLoaded(photo: string) {
+    setLoaded(photo);
+    onSettled?.(photo);
+  }
   const letter = (side: string) => (
     <span className="hq-tile" style={{ width: side, height: side, fontSize: `var(--letter-size, calc(${side} * 0.44))` }} aria-hidden="true">
       {firstLetter(name)}
@@ -39,11 +45,14 @@ export function PhotoOrLetter(props: Props) {
     <img
       key={photo}
       // One the browser still has is there at once: without this the letter would flash before it.
-      ref={(img) => { if (img?.complete && img.naturalWidth) setLoaded(photo); }}
+      ref={(img) => { if (img?.complete && img.naturalWidth) nowLoaded(photo); }}
       src={photo}
       alt=""
-      onLoad={() => setLoaded(photo)}
-      onError={() => setFailed((before) => [...before, photo])}
+      onLoad={() => nowLoaded(photo)}
+      onError={() => {
+        setFailed((before) => [...before, photo]);
+        onSettled?.(photo);
+      }}
     />
   );
   if (props.banner) {
