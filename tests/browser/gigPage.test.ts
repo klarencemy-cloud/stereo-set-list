@@ -496,3 +496,65 @@ describe.each([
     }
   });
 });
+
+// With made-up data, but with Chrome's own mouse, finger and keys: jsdom has no places to drag between.
+describe.each([
+  { by: "the mouse", width: 1280, height: 800 },
+  { by: "a finger", width: 390, height: 844 },
+  { by: "the keyboard", width: 1280, height: 800 },
+])("a setlist row is dragged by $by", ({ by, width, height }) => {
+  const GRIP = ".setlist-edit .drag-handle";
+  const titles = () => page.$$eval(".setlist-edit .setlist-title", (all) => all.map((one) => one.textContent));
+  /** Everything said so far: one message replaces the last at once, so reading what is there now would miss some. */
+  const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+  const hears = (words: RegExp) => expect.poll(said).toContainEqual(expect.stringMatching(words));
+  const listen = () =>
+    page.evaluate(() => {
+      const said: string[] = [];
+      Object.assign(window, { said });
+      new MutationObserver((changes) => {
+        for (const { target } of changes) {
+          const region = (target instanceof Element ? target : target.parentElement)?.closest('[id^="DndLiveRegion"]');
+          if (region?.textContent) said.push(region.textContent);
+        }
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+
+  it("to the next place, and says so", async () => {
+    await setScreen(page, width, height);
+    await open(gig);
+    await press(button("Edit setlist"));
+    await page.waitForSelector(GRIP);
+    await settled(page);
+    await listen();
+    const [first, second] = await titles();
+
+    if (by === "the keyboard") {
+      await page.focus(GRIP);
+      await page.keyboard.press("Space");
+      await hears(/^Picked up .+, 1 of \d+\.$/);
+      await page.keyboard.press("ArrowDown");
+      await hears(/, 2 of \d+\.$/);
+      await page.keyboard.press("Space");
+    } else {
+      const rows = await page.$$eval(".setlist-edit > li", (all) => all.map((row) => row.getBoundingClientRect().height));
+      const { x, y } = (await (await page.$(GRIP))!.boundingBox())!;
+      const [from, to] = [{ x: x + 10, y: y + 20 }, { x: x + 10, y: y + 20 + rows[1] }];
+      if (by === "the mouse") {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 10 });
+        await hears(/, 2 of \d+\.$/);
+        await page.mouse.up();
+      } else {
+        const finger = await page.touchscreen.touchStart(from.x, from.y);
+        for (let step = 1; step <= 10; step++) await finger.move(from.x, from.y + ((to.y - from.y) * step) / 10);
+        await hears(/, 2 of \d+\.$/);
+        await finger.end();
+      }
+    }
+
+    await hears(/^Dropped .+, 2 of \d+\.$/);
+    expect((await titles()).slice(0, 2)).toEqual([second, first]);
+  });
+});
