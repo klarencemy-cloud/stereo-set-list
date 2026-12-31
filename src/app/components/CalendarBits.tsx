@@ -4,6 +4,7 @@ import { CATEGORY_COLOURS, type Category, type CategoryColour } from "../../shar
 import { itemFacts, type ItemLooks } from "../calendarItems";
 import type { CalendarState } from "../calendarPlace";
 import { formatLongDate } from "../formatDate";
+import { softHyphens } from "../softHyphens";
 import { CheckIcon, DotIcon, TicketIcon } from "./Icons";
 import { CHANGES_NEED_INTERNET } from "./OfflineNote";
 import { useOnline } from "./useOnline";
@@ -30,9 +31,13 @@ export function Dot({ colour }: { colour: CategoryColour }) {
 export function ItemBar({ item }: { item: ItemLooks }) {
   return (
     <span className="cal-bar" {...coloursOf(item)}>
-      {item.kind === "gig" && <TicketIcon size={12} />}
-      {item.start && <span className="cal-bar-time">{item.start}</span>}
-      <span className="cal-bar-name">{item.title}</span>
+      {(item.kind === "gig" || item.start) && (
+        <span className="cal-bar-when">
+          {item.kind === "gig" && <TicketIcon size={13} />}
+          {item.start && <span className="cal-bar-time">{item.start}</span>}
+        </span>
+      )}{" "}
+      <span className="cal-bar-name">{softHyphens(item.title)}</span>
     </span>
   );
 }
@@ -42,7 +47,7 @@ export function ItemFace({ item, more }: { item: ItemLooks; more?: string }) {
   const facts = itemFacts(item);
   return (
     <>
-      <span className="cal-tile">{item.kind === "gig" ? <TicketIcon size={20} /> : <DotIcon size={20} />}</span>
+      <span className="cal-tile">{item.kind === "gig" ? <TicketIcon size={22} /> : <DotIcon size={22} />}</span>
       <span className="cal-item-text">
         <b>{item.title}</b>
         {facts && <small>{facts}</small>}

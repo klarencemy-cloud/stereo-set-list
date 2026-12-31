@@ -112,6 +112,12 @@ describe("colours", () => {
       for (const ground of GROUNDS) expect(contrast(of(name), of(ground)), ground).toBeGreaterThanOrEqual(4.5);
     });
 
+    it("words on every category's colour can be read (4.5:1)", () => {
+      const colours = Object.keys(vars).filter((name) => name.startsWith("--cat-"));
+      expect(colours.length).toBeGreaterThan(0);
+      for (const name of colours) expect(contrast(of("--on-cat"), of(name)), name).toBeGreaterThanOrEqual(4.5);
+    });
+
     it("a key can be read on its chip", () => {
       expect(contrast(of("--accent-ink"), of("--key-bg"))).toBeGreaterThanOrEqual(4.5);
     });

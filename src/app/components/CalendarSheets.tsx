@@ -20,7 +20,7 @@ export function DaySheet({ date, today, items, onEvent, onClose }: {
       {items.length ? (
         <ul className="list">
           {items.map((item) => (
-            <CalendarItemRow key={`${item.kind}-${item.id}`} item={item} className="list-row" more={item.kind === "gig" ? "Open gig" : undefined} onEvent={onEvent} />
+            <CalendarItemRow key={`${item.kind}-${item.id}`} item={item} more={item.kind === "gig" ? "Open gig" : undefined} onEvent={onEvent} />
           ))}
         </ul>
       ) : (
@@ -49,22 +49,22 @@ export function EventSheet({ event, onDelete, onClose }: { event: EventItem; onD
           <span>{event.category.name}</span>
         </p>
         <p>
-          <CalendarIcon size={22} />
+          <CalendarIcon size={20} />
           <span>{formatFullDate(event.date)}</span>
         </p>
         <p>
-          <ClockIcon size={22} />
+          <ClockIcon size={20} />
           <span>{timeWords(event)}</span>
         </p>
         {event.location && (
           <p>
-            <PinIcon size={22} />
+            <PinIcon size={20} />
             <span>{event.location}</span>
           </p>
         )}
         {event.notes && (
           <p>
-            <ListIcon size={22} />
+            <ListIcon size={20} />
             <span className="cal-notes">{event.notes}</span>
           </p>
         )}

@@ -162,14 +162,14 @@ export function GigsSkeleton() {
 export function CalendarSkeleton({ month }: { month: string }) {
   const weeks = monthWeeks(month).length;
   return (
-    <Skeleton>
+    <Skeleton className="cal-views">
       <div className="cal-tools">
         <Bone h={52} className="seg cal-switch" />
         <div className="cal-nav">
           <h2><Words w={150} /></h2>
-          <Bone w={76} h={44} />
-          <Bone w={44} h={44} />
-          <Bone w={44} h={44} />
+          <Bone w={76} h={44} className="btn" />
+          <Bone w={44} h={44} className="icon-btn" />
+          <Bone w={44} h={44} className="icon-btn" />
         </div>
       </div>
       <div className="cal-month">

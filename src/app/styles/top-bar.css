@@ -16,7 +16,7 @@
 .topbar-end { gap: 8px; margin-left: auto; }
 .logo-circle { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--brand-blue); color: var(--brand-yellow); }
 .logo-circle .bolt { filter: drop-shadow(1px 0 0 var(--accent-text)) drop-shadow(-1px 0 0 var(--accent-text)) drop-shadow(0 1px 0 var(--accent-text)) drop-shadow(0 -1px 0 var(--accent-text)); }
-/* The calendar's bar does the same at this height, in calendar.css. */
+/* The bar over the calendar's list does the same at this height, in calendar.css. */
 @media (max-height: 500px) {
   :root { --topbar-stays: 0px; }
   .topbar { position: static; }

@@ -92,10 +92,10 @@
   --menu-h: 62px;
   /* How much of the screen the menu takes at the bottom, with the iPhone home bar where the browser reports it. */
   --menu-stays: calc(var(--menu-h) + env(safe-area-inset-bottom, 0px));
-  /* The song bar with the gap over it, and what stays in sight on the calendar: its buttons, and the list's month. */
+  /* The song bar with the gap over it, and what stays in sight over the calendar's list on a phone: its buttons, and the name of the month. */
   --song-bar-h: 74px;
-  --cal-tools-h: 66px;
-  --cal-month-h: 46px;
+  --cal-tools-h: 64px;
+  --cal-month-h: 36px;
   /* Now playing, which measures itself: on a narrow screen the volume, and why it couldn't play, take lines of their own. Under it a gap. */
   --player-h: 160px;
   --player-gap: 12px;
@@ -112,6 +112,8 @@
   --cat-pink: #b3206b;
   --cat-brown: #7a5a2e;
   --cat-grey: #5c5c63;
+  /* Text on them. */
+  --on-cat: #ffffff;
   color-scheme: light dark;
 }
 
@@ -144,5 +146,6 @@
     --cat-pink: #ff8cc0;
     --cat-brown: #cdaa78;
     --cat-grey: #b4b4bb;
+    --on-cat: #1c1c1e;
   }
 }

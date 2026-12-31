@@ -65,6 +65,12 @@ describe("the month", () => {
     expect(await day(TODAY)).toHaveTextContent("+2 more");
   });
 
+  it("lets a long title break inside its narrow day", async () => {
+    mocked.listEvents.mockResolvedValue([anEvent({ title: "Valentine" })]);
+    open();
+    expect(await day(/^Friday 25 December \(today\)\. Rehearsal: Valentine,/)).toHaveTextContent("Valen\u00adtine");
+  });
+
   it("opens where it was left", async () => {
     const { unmount } = open();
     await day(TODAY);
@@ -268,7 +274,10 @@ describe("the page", () => {
   it("explains itself while there is nothing in it", async () => {
     startCalendar(mocked);
     open();
-    expect(await screen.findByText("Nothing planned yet")).toBeInTheDocument();
+    const note = await screen.findByText("Nothing planned yet");
+    // Under the calendar's own buttons, over its days.
+    expect(screen.getByRole("group", { name: "Show as" }).compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(note.compareDocumentPosition(await day(TODAY))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByText(/Your gigs appear here by themselves\./)).toBeInTheDocument();
     expect(await day(TODAY)).toBeInTheDocument();
   });

@@ -1016,6 +1016,7 @@ describe("the calendar's list", () => {
   const scrolled = () => page.evaluate(() => Math.round(scrollY));
   const scrollBy = (y: number) => page.evaluate((y) => void window.scrollBy(0, y), y);
   const shownMonth = () => page.$eval(".cal-nav h2", (h) => h.textContent);
+  const switchTop = () => page.$eval(".cal-switch", (el) => el.getBoundingClientRect().top);
 
   beforeEach(async () => {
     await page.setViewport({ width: 375, height: 667, isMobile: true, hasTouch: true });
@@ -1031,7 +1032,7 @@ describe("the calendar's list", () => {
     const left = await scrolled();
     expect(left).toBeGreaterThan(0);
     // Not with a press by Puppeteer, which may scroll first.
-    await page.$eval('a.cal-item[href^="/gigs/"]', (row) => (row as HTMLElement).click());
+    await page.$eval('a.list-row[href^="/gigs/"]', (row) => (row as HTMLElement).click());
     await page.waitForFunction(() => location.pathname.startsWith("/gigs/"));
     await settled(page);
     await page.goBack();
@@ -1048,15 +1049,44 @@ describe("the calendar's list", () => {
     expect(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().top)).toBe(await barStays());
     const month = await page.$$eval("[data-month] h2", (all) => all[1].getBoundingClientRect().top);
     expect(month).toBeGreaterThanOrEqual(await page.$eval(".cal-tools", (bar) => bar.getBoundingClientRect().bottom));
+    const pressed = await switchTop();
     await page.$$eval(".cal-switch button", (all) => (all[0] as HTMLElement).click());
     await page.waitForSelector(".cal-month");
     expect(await shownMonth()).toBe(months[1]);
-    // The bar is where the finger was, with the page scrolled no further than that takes.
-    const before = await page.$eval(".cal-tools", (bar) => bar.previousElementSibling!.getBoundingClientRect().top);
-    expect(Math.abs(before - (await barStays()))).toBeLessThanOrEqual(1);
+    // The buttons are where the finger was.
+    expect(Math.abs((await switchTop()) - pressed)).toBeLessThanOrEqual(1);
   });
 
-  it.each([false, true])("opens at the month that was showing (access lost: %s)", async (lost) => {
+  it("has its buttons where the month has them", async () => {
+    const inList = await switchTop();
+    await press(button("Month"));
+    await page.waitForSelector(".cal-month");
+    expect(await switchTop()).toBe(inList);
+  });
+
+  it.each([
+    { what: "the month on a phone", view: "Month", shows: ".cal-month", width: 375 },
+    { what: "the list on a computer", view: "List", shows: ".cal-list", width: 1280 },
+  ])("lets the buttons of $what scroll away", async ({ view, shows, width }) => {
+    await page.setViewport({ width, height: 667 });
+    await press(button(view));
+    await page.waitForSelector(shows);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const before = await switchTop();
+    await scrollBy(100);
+    await settled(page);
+    expect(await scrolled()).toBe(100);
+    expect(await switchTop()).toBe(before - 100);
+  });
+
+  it.each([
+    { lost: false, width: 375 },
+    { lost: true, width: 375 },
+    { lost: false, width: 1280 },
+    { lost: true, width: 1280 },
+  ])("opens at the month that was showing (access lost: $lost, at $width px)", async ({ lost, width }) => {
+    // Low enough that the list can scroll that far.
+    await page.setViewport({ width, height: 560 });
     if (lost) {
       app.answerMe({ ...PERSON, hqs: [] });
       await open("/calendar");
@@ -1071,7 +1101,7 @@ describe("the calendar's list", () => {
     await settled(page);
     const top = await page.evaluate((month) => {
       const heading = [...document.querySelectorAll("[data-month] h2")].find((h) => h.textContent === month)!;
-      const bars = [...document.querySelectorAll(".cal-tools, .access-bar")].map((bar) => bar.getBoundingClientRect().bottom);
+      const bars = [...document.querySelectorAll(".topbar, .cal-tools, .access-bar")].map((bar) => bar.getBoundingClientRect().bottom);
       return heading.getBoundingClientRect().top - Math.max(...bars);
     }, month);
     expect(Math.abs(top)).toBeLessThan(12);

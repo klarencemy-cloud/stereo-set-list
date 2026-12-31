@@ -114,8 +114,8 @@ async function signUp() {
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
 
-/** The calendar's grid and the song bar each have a piece of the redesign of their own. */
-const LATER = ".cal-weeks, .song-bar";
+/** The song bar has a piece of the redesign of its own. */
+const LATER = ".song-bar";
 
 /** An HQ that isn't the made-up one this phone has open, so whoever has only it finds theirs gone. */
 const OTHER_HQ = { ...PERSON.hqs[0], id: "h2", name: "Another Made Up Band With A Very Long Name HQ" };
