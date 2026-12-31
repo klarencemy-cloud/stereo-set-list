@@ -165,11 +165,11 @@ describe("GigPage playlist import", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
     fireEvent.click(screen.getByRole("checkbox", { name: /^Gamma/ }));
     expect(screen.getByText("This setlist is full, so no more songs fit.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add 1 song" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add 1 song" })).toHaveAttribute("aria-disabled", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Other 0" }));
     expect(screen.queryByText(/no more songs fit/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add 1 song" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("adds nothing while the ticked songs don't fit in the setlist, and says how many do", async () => {
@@ -234,9 +234,9 @@ describe("GigPage playlist import", () => {
     mocked.importSongs.mockReturnValue(new Promise((_, reject) => (fail = () => reject(new ApiError(500, "Import is down")))));
     await openAndLoad([{ title: "Gamma", artist: "A" }]);
     fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    expect(screen.getByRole("button", { name: "Edit setlist" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Edit setlist" })).toHaveAttribute("aria-disabled", "true");
     await act(async () => fail());
-    expect(screen.getByRole("button", { name: "Edit setlist" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Edit setlist" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("Cancel in the setlist editor clears the message of an import that failed, too", async () => {
@@ -820,24 +820,16 @@ describe("GigPage", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s2") }, "v1"));
   });
 
-  it("puts the add-songs box at the top of edit mode, under the Setlist heading and above the rows", async () => {
+  it("puts Add songs on a phone under the Edit setlist heading and above the rows", async () => {
+    fakeSwitch(PHONE_LAYOUT, true);
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     const heading = screen.getByRole("heading", { name: "Edit setlist" });
-    const search = screen.getByLabelText("Find songs to add");
+    const addSongs = screen.getByRole("button", { name: "Add songs" });
     const firstRow = screen.getByRole("button", { name: "Drag Alpha" });
-    expect(heading.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(search.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("does not show the empty-setlist message while editing", async () => {
-    mocked.getGig.mockResolvedValue({ ...gig, setlist: [] });
-    renderGig();
-    await screen.findByText("No songs in the setlist yet.");
-    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    expect(screen.queryByText("No songs in the setlist yet.")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Find songs to add")).toBeInTheDocument();
+    expect(heading.compareDocumentPosition(addSongs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(addSongs.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("adds several ticked songs at once, in the order ticked", async () => {
@@ -866,7 +858,7 @@ describe("GigPage", () => {
     saveSetlist();
     expect(await screen.findByRole("alert")).toHaveTextContent("too many");
     expect(screen.getByRole("button", { name: "Drag Gamma" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save setlist" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save setlist" })).not.toHaveAttribute("aria-disabled"));
     saveSetlist();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(2));
     expect(mocked.updateGig.mock.calls[1][1]).toEqual({ setlist: sl("s1", "s2", "s3") });
@@ -1299,6 +1291,21 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: [] }, "v2"));
   });
 
+  it("forgets the tick on a song that the reloaded setlist holds", async () => {
+    const theirs = { ...gig, updatedAt: "v2", setlist: sl("s1", "s2", "s3") };
+    mocked.updateGig.mockRejectedValue(conflict(theirs));
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Gamma — Key: E" }));
+    fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove Alpha" }));
+    saveSetlist();
+    fireEvent.click(await screen.findByRole("button", { name: "Save without adding" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    fireEvent.click(within(rowOf("Drag Gamma")).getByRole("button", { name: "Remove Gamma" }));
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: E" })).not.toBeChecked();
+  });
+
   /** Opens the gig, changes its name in the details form, and saves into a conflict with `theirs`. */
   async function conflictFromDetails(theirs: object) {
     mocked.updateGig.mockRejectedValue(conflict(theirs));
@@ -1481,7 +1488,7 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(asked()).toBeNull();
     expect(screen.getByRole("heading", { name: "Edit details" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancel setlist changes" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel setlist changes" })).toHaveAttribute("aria-disabled", "true");
 
     await act(async () => fail());
     cancelSetlist();
@@ -2542,7 +2549,7 @@ describe("GigPage: more than one thing not saved", () => {
       expect(says()).toEqual([]);
     });
 
-    it("but a bandmate's change is said, once, whatever else failed before it", async () => {
+    it("and a bandmate's change is said once, before the setlist's own failure, which stays", async () => {
       await open("Edit setlist", "Edit details");
       takeAlphaOut();
       typeName("Winter Ball");
@@ -2550,7 +2557,7 @@ describe("GigPage: more than one thing not saved", () => {
       await fails("Save", conflict({ ...theirGig, cover: COVER }));
       press("Cancel");
       await answer("Throw away");
-      expect(says()).toEqual([expect.stringMatching(/^Someone else changed this gig/)]);
+      expect(says()).toEqual([expect.stringMatching(/^Someone else changed this gig/), "The setlist's server is down."]);
       press("Reload");
       expect(says()).toEqual([]);
       expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
@@ -2748,3 +2755,262 @@ describe("GigPage: what went right or wrong", () => {
     expect(inOrder.slice(1).map((el, i) => after(inOrder[i], el))).toEqual([true, true, true]);
   });
 });
+
+describe("GigPage: editing the setlist", () => {
+  // Some tests stand in for it, which jsdom doesn't have.
+  afterEach(() => void delete (Element.prototype as Partial<Element>).scrollIntoView);
+
+  const NO_SIGNAL = new ApiError(0, "Can't reach the server. Check your connection.");
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const button = (name: string) => screen.getByRole("button", { name });
+  const says = () => screen.queryAllByRole("alert").map((note) => note.textContent);
+
+  async function edit(of: object = gig) {
+    mocked.getGig.mockResolvedValue(of as typeof gig);
+    renderGig();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
+  }
+
+  /** Presses `name` with the focus on it, as from a keyboard. */
+  function pressFocused(name: string) {
+    button(name).focus();
+    press(name);
+  }
+
+  it("moves the focus to the next X when a row is taken out, then the one before, then Add set break", async () => {
+    await edit({ ...gig, setlist: sl("s1", "s2", "s3") });
+    pressFocused("Remove Alpha");
+    expect(button("Remove Beta")).toHaveFocus();
+    pressFocused("Remove Gamma");
+    expect(button("Remove Beta")).toHaveFocus();
+    pressFocused("Remove Beta");
+    expect(button("Add set break")).toHaveFocus();
+  });
+
+  it("says that the setlist is empty while it is edited", async () => {
+    await edit({ ...gig, setlist: [] });
+    expect(screen.getByText("No songs in the setlist yet.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Find songs to add")).toBeInTheDocument();
+    // As on the gig's page, a set break alone is no song.
+    press("Add set break");
+    expect(screen.getByText("No songs in the setlist yet.")).toBeInTheDocument();
+    tick("Alpha — Key: A");
+    press("Add 1 song");
+    expect(screen.queryByText("No songs in the setlist yet.")).toBeNull();
+  });
+
+  it("brings a new set break into sight", async () => {
+    const shown: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { shown.push(this); };
+    await edit();
+    press("Add set break");
+    expect(shown.at(-1)).toBe(screen.getByRole("button", { name: "Drag Set 2" }).closest(".list-row"));
+  });
+
+  it("keeps the focus on Save and Cancel, which do nothing more, while it saves", async () => {
+    await edit();
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValue(promise);
+    press("Remove Alpha");
+    pressFocused("Save setlist");
+    expect(button("Save setlist")).toHaveFocus();
+    expect(button("Save setlist")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Cancel setlist changes")).toHaveAttribute("aria-disabled", "true");
+    press("Save setlist");
+    press("Cancel setlist changes");
+    expect(asked()).toBeNull();
+    expect(mocked.updateGig).toHaveBeenCalledTimes(1);
+    await fail(NO_SIGNAL);
+    expect(button("Save setlist")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("leaves why it didn't save where it is while it is saved again, and says it anew", async () => {
+    await edit();
+    mocked.updateGig.mockRejectedValueOnce(NO_SIGNAL);
+    press("Remove Alpha");
+    press("Save setlist");
+    const first = await screen.findByRole("alert");
+    const { promise, fail } = later();
+    mocked.updateGig.mockReturnValue(promise);
+    press("Save setlist");
+    expect(screen.getByRole("alert")).toBe(first);
+    await fail(NO_SIGNAL);
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_SIGNAL.message);
+    expect(screen.getByRole("alert")).not.toBe(first);
+  });
+
+  it("says why the setlist didn't save while a bandmate's change still waits from Edit details", async () => {
+    await edit();
+    press("Remove Alpha");
+    press("Edit details");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
+    mocked.updateGig.mockRejectedValueOnce(new ApiError(409, "Someone else changed this gig.", { ...gig, updatedAt: "v2" }));
+    press("Save");
+    await screen.findByText("Someone else changed this gig.");
+    press("Cancel");
+    await answer("Throw away");
+    mocked.updateGig.mockRejectedValueOnce(NO_SIGNAL);
+    press("Save setlist");
+    await waitFor(() => expect(says()).toEqual(["Someone else changed this gig.Reload", NO_SIGNAL.message]));
+  });
+
+  it("keeps the unsaved changes to the setlist when Edit details is opened and saved (decision 11)", async () => {
+    mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v2" }));
+    await edit();
+    press("Remove Alpha");
+    press("Edit details");
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
+    press("Save");
+    // Under the Edit setlist heading, where the gig's name is once its details are shut.
+    await screen.findByText("Winter Ball");
+    expect(screen.getByRole("heading", { name: "Edit setlist" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
+    press("Save setlist");
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s2") }, "v2"));
+  });
+
+  const dialog = () => screen.queryByRole("dialog", { name: "Add songs" });
+  const tick = (name: string) => fireEvent.click(screen.getByRole("checkbox", { name }));
+  const fresh = () => [...document.querySelectorAll(".setlist-edit .fresh .setlist-title")].map((el) => el.textContent);
+  /** Whether the browser would ask before closing the tab. */
+  const closingAsks = () => !fireEvent(window, new Event("beforeunload", { cancelable: true }));
+
+  it("has Add songs beside the list on a computer", async () => {
+    await edit();
+    const side = screen.getByRole("complementary", { name: "Add songs" });
+    expect(within(side).getByLabelText("Find songs to add")).toBeInTheDocument();
+    // The only one: no button that opens a sheet of them.
+    expect(side).toContainElement(screen.getByRole("button", { name: "Add songs" }));
+    expect(dialog()).toBeNull();
+  });
+
+  it("opens Add songs as a sheet on a phone, which keeps what was ticked while it is shut", async () => {
+    fakeSwitch(PHONE_LAYOUT, true);
+    await edit({ ...gig, setlist: sl("s1") });
+    expect(screen.queryByLabelText("Find songs to add")).toBeNull();
+    press("Add songs");
+    tick("Gamma — Key: E");
+    fireEvent.click(within(dialog()!).getByRole("button", { name: "Close" }));
+    expect(dialog()).toBeNull();
+    press("Add songs (1 ticked)");
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: E" })).toBeChecked();
+  });
+
+  it("shuts the sheet on adding, and shows the songs that came", async () => {
+    const shown: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { shown.push(this); };
+    fakeSwitch(PHONE_LAYOUT, true);
+    await edit({ ...gig, setlist: sl("s1") });
+    press("Add songs");
+    tick("Gamma — Key: E");
+    tick("Beta — Key: C");
+    press("Add 2 songs");
+    expect(dialog()).toBeNull();
+    expect(fresh()).toEqual(["Gamma", "Beta"]);
+    expect(shown.at(-1)).toBe(screen.getByRole("button", { name: "Drag Beta" }).closest(".list-row"));
+  });
+
+  it("keeps the focus on the card once the last songs are added from it", async () => {
+    await edit({ ...gig, setlist: sl("s1") });
+    tick("Gamma — Key: E");
+    tick("Beta — Key: C");
+    pressFocused("Add 2 songs");
+    expect(screen.getByText("Every song is already in the setlist.")).toHaveFocus();
+  });
+
+  it("says on a phone how many songs are still ticked once the sheet is shut", async () => {
+    fakeSwitch(PHONE_LAYOUT, true);
+    await edit({ ...gig, setlist: sl("s1") });
+    press("Add songs");
+    tick("Gamma — Key: E");
+    fireEvent.click(within(dialog()!).getByRole("button", { name: "Close" }));
+    press("Add songs (1 ticked)");
+    tick("Gamma — Key: E");
+    fireEvent.click(within(dialog()!).getByRole("button", { name: "Close" }));
+    expect(button("Add songs")).toBeInTheDocument();
+  });
+
+  it("asks before Cancel or closing the tab loses songs that are ticked and not added", async () => {
+    await edit({ ...gig, setlist: sl("s1") });
+    tick("Gamma — Key: E");
+    expect(closingAsks()).toBe(true);
+    press("Cancel setlist changes");
+    await answer("Throw away");
+    expect(closingAsks()).toBe(false);
+    press("Edit setlist");
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: E" })).not.toBeChecked();
+  });
+
+  it.each([
+    ["1 ticked song hasn't been added to the setlist.", ["Gamma — Key: E"]],
+    ["2 ticked songs haven't been added to the setlist.", ["Gamma — Key: E", "Beta — Key: C"]],
+  ])("asks before Save leaves out what is ticked: %s", async (text, names) => {
+    mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v2" }));
+    await edit();
+    press("Remove Beta");
+    press("Remove Alpha");
+    press("Add set break");
+    tick("Alpha — Key: A");
+    tick("Alpha — Key: A");
+    for (const name of names) tick(name);
+    press("Save setlist");
+    expect(asked()).toContain(text);
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+    await answer("Save without adding");
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
+    expect(closingAsks()).toBe(false);
+  });
+
+  it("saves after a cover photo that began to save while it asked", async () => {
+    const [upload, cover] = [later<string>(), later()];
+    mocked.uploadCover.mockReturnValue(upload.promise);
+    mocked.updateGig.mockReturnValueOnce(cover.promise);
+    mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v3" }));
+    await edit();
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    press("Remove Beta");
+    tick("Gamma — Key: E");
+    press("Save setlist");
+    await upload.answer("c1");
+    await answer("Save without adding");
+    expect(mocked.updateGig).toHaveBeenCalledTimes(1);
+    await cover.answer({ ...gig, cover: "c1", updatedAt: "v2" });
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s1") }, "v2"));
+    expect(await screen.findByRole("button", { name: "Edit setlist" })).toBeInTheDocument();
+  });
+
+  it("asks the same of a Save with nothing else changed, and then only shuts the editor", async () => {
+    await edit({ ...gig, setlist: sl("s1") });
+    tick("Gamma — Key: E");
+    press("Save setlist");
+    await answer("Save without adding");
+    expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+  });
+
+  it("asks before the tab closes on a note that is typed and not yet left", async () => {
+    await edit();
+    expect(closingAsks()).toBe(false);
+    const note = screen.getByLabelText("Note for Alpha");
+    fireEvent.change(note, { target: { value: "Slow " } });
+    expect(note).toHaveValue("Slow ");
+    expect(closingAsks()).toBe(true);
+    fireEvent.change(note, { target: { value: "" } });
+    expect(closingAsks()).toBe(false);
+  });
+
+  it("counts a set break's name as typed, and keeps the old one when it is left empty", async () => {
+    await edit({ ...gig, setlist: [{ type: "break", id: "b1", label: "Set 2" }] });
+    const box = screen.getByLabelText("Label for Set 2");
+    fireEvent.change(box, { target: { value: "Encore" } });
+    expect(closingAsks()).toBe(true);
+    fireEvent.change(box, { target: { value: "" } });
+    expect(box).toHaveValue("");
+    expect(closingAsks()).toBe(false);
+    fireEvent.blur(box);
+    expect(box).toHaveValue("Set 2");
+  });
+});
+

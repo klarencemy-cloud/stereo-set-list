@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Gig, SongSummary } from "../../src/shared/types";
 import type { ElementHandle } from "puppeteer-core";
-import { answers, button, gone, holdAddress, neverSends, PHOTO_BUTTON, pickPhoto, setScreen, settled, wordLines } from "./chrome";
-import { failsInSight, hasFocus, inSight, open, page, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
+import { answers, button, gone, holdAddress, neverSends, PHOTO_BUTTON, pickPhoto, setMotion, setScreen, settled, wordLines } from "./chrome";
+import { editSetlist, failsInSight, goTo, hasFocus, inSight, open, page, playRecording, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
 import { changed, fromMenu, gig, noSignalFor, pasteSongs } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
 
@@ -38,8 +38,8 @@ async function openLong(length: number) {
 }
 
 /** The words of at most 20 letters that begin on one line and end on another. */
-const brokenWords = () =>
-  page.$$eval(".gig-page .setlist-row, .gig-head", (parts) =>
+const brokenWords = (within = ".gig-page .setlist-row, .gig-head") =>
+  page.$$eval(within, (parts) =>
     parts.flatMap((part) => {
       const words: string[] = [];
       const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
@@ -80,6 +80,63 @@ describe.each([360, 390, 700, 899, 900, 1280])("a setlist with long titles and n
       }),
     );
     expect(over).toEqual([]);
+  });
+});
+
+describe.each([320, 360, 390, 900, 1280])("Add songs with long titles, at %d px", (width) => {
+  beforeEach(async () => {
+    await setScreen(page, width, 844);
+    const songs = [
+      { id: "s0", title: "Extraordinarily Uncompromising Misunderstandings", hasChords: false },
+      { id: "s1", title: UNBROKEN_NAME, hasChords: false },
+      { id: "s2", title: "Mia", hasChords: false },
+      { id: "s3", title: "Mia Too", hasChords: true },
+    ].map((song) => ({ artist: "", originalKey: "F#m", bandKey: "", ...song }));
+    await answers(page, "/songs", JSON.stringify(songs));
+    await changed((path, json) => (path.endsWith(gig()) ? JSON.stringify({ ...(JSON.parse(json) as Gig), setlist: [] }) : json));
+    await open(gig);
+    await press(button("Edit setlist"));
+    if (width < 900) await press(button("Add songs"));
+    await page.waitForSelector(".add-songs .tick-row");
+    await settled(page);
+  });
+
+  it("breaks no word a line has room for, and keeps a title off its badge and its key", async () => {
+    expect(await brokenWords(".add-songs .tick-row")).toEqual([]);
+    const over = await page.$$eval(".add-songs .tick-row", (rows) =>
+      rows.flatMap((row, i) => {
+        const parts = [...row.querySelectorAll("input, .grow, .badge, .key-chip")].map((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const box = el.tagName === "INPUT" ? el.getBoundingClientRect() : range.getBoundingClientRect();
+          return { what: el.className || el.tagName, ...(box.toJSON() as DOMRect) };
+        });
+        return parts.flatMap((a, n) =>
+          parts
+            .slice(n + 1)
+            .filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+            .map((b) => `row ${i + 1}: ${a.what} over ${b.what}`),
+        );
+      }),
+    );
+    expect(over).toEqual([]);
+    const under = await page.$$eval(".add-songs .tick-row", (rows) =>
+      rows.filter((row) => row.querySelector(".grow")!.getBoundingClientRect().top >= row.querySelector("input")!.getBoundingClientRect().bottom).map((row) => row.textContent),
+    );
+    expect(under).toEqual([]);
+    expect(await page.$eval(".add-songs-list", (list) => list.scrollWidth - list.clientWidth)).toBe(0);
+  });
+
+  // The setlist's own rows are `.list-row` too: their styles must not reach these.
+  it("has a short title's box, words and key on one line", async () => {
+    const tops = await page.$$eval(".add-songs .tick-row", (rows) =>
+      rows
+        .filter((row) => row.querySelector(".grow")!.textContent === "Mia Too")
+        .flatMap((row) => [...row.querySelectorAll("input, .grow, .key-chip")].map((el) => el.getBoundingClientRect()))
+        .map((box) => (box.top + box.bottom) / 2),
+    );
+    expect(tops).toHaveLength(3);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(3);
   });
 });
 
@@ -309,8 +366,7 @@ describe.each([
     await noSignalFor("PUT", /\/gigs\//);
     await openLong(40);
     await press(button("Edit setlist"));
-    // A computer has it beside the setlist.
-    await (width < 900 ? fromMenu("Edit details") : press(button("Edit details")));
+    await fromMenu("Edit details");
     await page.waitForSelector(NAME);
   });
 
@@ -443,4 +499,223 @@ describe.each([
       await again!.evaluate((again) => (again as HTMLElement).click());
     }
   });
+});
+
+// With made-up data, but with Chrome's own mouse, finger and keys: jsdom has no places to drag between.
+describe.each([
+  { by: "the mouse", width: 1280, height: 800 },
+  { by: "a finger", width: 390, height: 844 },
+  { by: "the keyboard", width: 1280, height: 800 },
+])("a setlist row is dragged by $by", ({ by, width, height }) => {
+  const GRIP = ".setlist-edit .drag-handle";
+  const titles = () => page.$$eval(".setlist-edit .setlist-title", (all) => all.map((one) => one.textContent));
+  /** Everything said so far: one message replaces the last at once, so reading what is there now would miss some. */
+  const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+  const hears = (words: RegExp) => expect.poll(said).toContainEqual(expect.stringMatching(words));
+  const listen = () =>
+    page.evaluate(() => {
+      const said: string[] = [];
+      Object.assign(window, { said });
+      new MutationObserver((changes) => {
+        for (const { target } of changes) {
+          const region = (target instanceof Element ? target : target.parentElement)?.closest('[id^="DndLiveRegion"]');
+          if (region?.textContent) said.push(region.textContent);
+        }
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+
+  it("to the next place, and says so", async () => {
+    await setScreen(page, width, height);
+    await open(gig);
+    await press(button("Edit setlist"));
+    await page.waitForSelector(GRIP);
+    await settled(page);
+    await listen();
+    const [first, second] = await titles();
+
+    if (by === "the keyboard") {
+      await page.focus(GRIP);
+      await page.keyboard.press("Space");
+      await hears(/^Picked up .+, 1 of \d+\.$/);
+      // That is said before the drag library listens for arrows, and an arrow sent sooner is lost. It starts listening in a
+      // timer of no length, set during that Space. Timers go off in the order they are set, so this one goes off later.
+      await page.evaluate(() => new Promise((next) => setTimeout(next)));
+      await page.keyboard.press("ArrowDown");
+      await hears(/, 2 of \d+\.$/);
+      await page.keyboard.press("Space");
+    } else {
+      const rows = await page.$$eval(".setlist-edit > li", (all) => all.map((row) => row.getBoundingClientRect().height));
+      const { x, y } = (await (await page.$(GRIP))!.boundingBox())!;
+      const [from, to] = [{ x: x + 10, y: y + 20 }, { x: x + 10, y: y + 20 + rows[1] }];
+      if (by === "the mouse") {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 10 });
+        await hears(/, 2 of \d+\.$/);
+        await page.mouse.up();
+      } else {
+        const finger = await page.touchscreen.touchStart(from.x, from.y);
+        for (let step = 1; step <= 10; step++) await finger.move(from.x, from.y + ((to.y - from.y) * step) / 10);
+        await hears(/, 2 of \d+\.$/);
+        await finger.end();
+      }
+    }
+
+    await hears(/^Dropped .+, 2 of \d+\.$/);
+    expect((await titles()).slice(0, 2)).toEqual([second, first]);
+  });
+});
+
+/** Edit setlist on a computer: `length` songs in the setlist of the hundred and more that are in Songs. */
+async function editAmongMany(length: number, { playing = false, bandKey = "" } = {}) {
+  const songs = Array.from({ length: length + 100 }, (_, i) => ({ id: `s${i}`, title: `Made Up Song ${i + 1}`, artist: "", originalKey: "F#m", bandKey, hasChords: true }));
+  // Before any answer is rewritten: that would read the recording as text.
+  if (playing) await playRecording();
+  await changed((path, json) => {
+    if (path.endsWith("/songs")) return JSON.stringify(songs);
+    if (!path.endsWith(gig())) return json;
+    return JSON.stringify({ ...(JSON.parse(json) as Gig), setlist: songs.slice(0, length).map(({ id }) => ({ type: "song", songId: id })) } satisfies Gig);
+  });
+  await (playing ? goTo(gig()) : open(gig));
+  await editSetlist();
+  await page.waitForSelector(".add-side .tick-row");
+  await settled(page);
+}
+
+// As in the prototype, where all of a short set and what goes under it are in one screen.
+it("has Add set break in sight under seven songs and a break, on a computer", async () => {
+  await setScreen(page, 1280, 800);
+  await editAmongMany(7);
+  await press(".add-break");
+  await page.evaluate(() => scrollTo(0, 0));
+  expect(await page.evaluate(() => document.querySelector(".add-break")!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(800);
+});
+
+// On a screen where the card goes by with the page: where it stays in sight, what it clips of itself hides the fault.
+it("the songs that can be added scroll in their list, and make the page no longer", async () => {
+  await setScreen(page, 1280, 600);
+  await editAmongMany(7);
+  const past = await page.evaluate(() => document.documentElement.scrollHeight - Math.max(innerHeight, document.querySelector("main")!.getBoundingClientRect().bottom + scrollY));
+  expect(past).toBeLessThanOrEqual(1);
+});
+
+/** Takes a song out and saves, which meets no signal or a bandmate's change, so that the save's message is there. */
+async function saveFails(met: "no signal" | "a conflict") {
+  await page.evaluate((conflict) => {
+    window.fetch = () =>
+      conflict
+        ? Promise.resolve(new Response(JSON.stringify({ message: "Someone else changed this gig.", current: { id: "x" } }), { status: 409, headers: { "content-type": "application/json" } }))
+        : Promise.reject(new TypeError("no signal"));
+  }, met === "a conflict");
+  await press(".setlist-edit .remove-btn");
+  await press(button("Save setlist"));
+  await page.waitForSelector(".save-head [role=alert]");
+  await settled(page);
+}
+
+// 440: the card goes by with the page. 641 and 781: the lowest on which it stays in sight, without and with a recording.
+describe.each(["nothing", "no signal", "a conflict"] as const)("Add songs beside the list, when Save met %s", (met) => {
+  describe.each([false, true])("with a recording playing: %s", (playing) => {
+    it.each([440, 641, 690, 781])("shows a song and holds its button, which can be reached, on a screen %d px high", async (height) => {
+      await setScreen(page, 1280, height);
+      await editAmongMany(12, { playing });
+      if (met !== "nothing") await saveFails(met);
+      // At the top of the page, half way down and at its end.
+      for (const part of [0, 0.5, 1]) {
+        const wrong = await page.evaluate((part) => {
+          scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * part);
+          const card = document.querySelector(".add-side")!;
+          const add = card.querySelector<HTMLElement>(".add-songs-foot > .btn")!;
+          const hit = (el: Element) => {
+            const { left, right, top, bottom } = el.getBoundingClientRect();
+            return [top + 2, bottom - 2].every((y) => el.contains(document.elementFromPoint((left + right) / 2, y)));
+          };
+          const out: string[] = [];
+          if (card.scrollHeight > card.clientHeight + 1 && getComputedStyle(card).overflowY === "visible") out.push(`sticks out by ${card.scrollHeight - card.clientHeight}`);
+          // The page may be scrolled to the songs, never the card: what it scrolls doesn't look as if it did.
+          card.querySelector(".add-songs-list")!.scrollIntoView({ block: "nearest" });
+          if (![...card.querySelectorAll(".tick-row")].some(hit)) out.push("no whole song can be seen");
+          add.scrollIntoView({ block: "nearest" });
+          if (card.scrollTop) out.push("the card had to be scrolled");
+          if (!hit(add)) out.push("the button is covered or off the screen");
+          return out;
+        }, part);
+        expect(wrong, `${part} of the way down`).toEqual([]);
+      }
+    });
+  });
+});
+
+/** Tabs from the search box through `count` songs and back, and says which of the tick boxes were out of sight. */
+async function tabThroughSongs(count: number) {
+  await page.focus(".add-side input[type=search]");
+  const hidden: string[] = [];
+  for (const back of [false, true]) {
+    if (back) await page.keyboard.down("Shift");
+    for (let i = back ? 1 : 0; i < count; i++) {
+      await page.keyboard.press("Tab");
+      const wrong = await page.evaluate(() => {
+        const box = document.activeElement!;
+        const { left, right, top, bottom } = box.getBoundingClientRect();
+        const seen = [top + 1, bottom - 1].every((y) => document.elementFromPoint((left + right) / 2, y) === box);
+        return box.matches(".tick-row input") && seen ? "" : box.closest("label, button")?.textContent;
+      });
+      if (wrong) hidden.push(`${back ? "back" : "on"} ${i + 1}: ${wrong}`);
+    }
+    if (back) await page.keyboard.up("Shift");
+  }
+  return hidden;
+}
+
+describe.each([641, 690, 781])("Tab through the songs to add, a recording playing, on a screen %d px high", (height) => {
+  beforeEach(async () => {
+    await setScreen(page, 1366, height);
+    await editAmongMany(12, { playing: true });
+  });
+
+  it("keeps each box in sight", async () => {
+    expect(await tabThroughSongs(10)).toEqual([]);
+  });
+
+  it("keeps each box in sight under a conflict's message", async () => {
+    await saveFails("a conflict");
+    expect(await tabThroughSongs(10)).toEqual([]);
+  });
+});
+
+it("Tab keeps each box above Add songs where the card has so little room that it scrolls too", async () => {
+  await setScreen(page, 1280, 800);
+  await editAmongMany(12);
+  await page.addStyleTag({ content: ".add-side { max-height: 200px }" });
+  expect(await tabThroughSongs(10)).toEqual([]);
+});
+
+// The tint that fades out of a row just added is movement: on a phone set to less of it, the tint stays.
+it("marks the songs and set breaks just added where less movement is asked for", async () => {
+  await setScreen(page, 1280, 800);
+  await setMotion(page, "reduce");
+  // With a key the band plays in, whose chip is the colour of the tint.
+  await editAmongMany(3, { bandKey: "F#m" });
+  await press(".add-side .tick-row");
+  await press(".add-side .add-songs-foot button");
+  await page.waitForSelector(".setlist-edit .fresh");
+  await settled(page);
+  /** What each row is seen on: the first ground up from its title that isn't clear. */
+  const grounds = await page.$$eval(".setlist-edit .setlist-title", (titles) =>
+    titles.map((title) => {
+      let at: Element = title;
+      while (getComputedStyle(at).backgroundColor === "rgba(0, 0, 0, 0)") at = at.parentElement!;
+      return getComputedStyle(at).backgroundColor;
+    }));
+  const chip = await page.$eval(".setlist-edit .fresh .key-chip", (el) => getComputedStyle(el).backgroundColor);
+  await press(".add-break");
+  await page.waitForSelector(".setlist-edit .setlist-break.fresh");
+  await settled(page);
+  const addedBreak = await page.$eval(".setlist-edit .setlist-break.fresh", (el) => getComputedStyle(el).backgroundColor);
+  await setMotion(page, "no-preference");
+  expect(grounds).toHaveLength(4);
+  expect(new Set(grounds.slice(0, 3)).size).toBe(1);
+  expect(grounds[3]).not.toBe(grounds[0]);
+  expect(chip, "the key's chip on the tinted row").not.toBe(grounds[3]);
+  expect(addedBreak, "a set break just added").toBe(grounds[3]);
 });

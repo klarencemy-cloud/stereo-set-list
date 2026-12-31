@@ -287,7 +287,7 @@ describe("the song form on a computer", () => {
 it.each([
   { what: "the song form", path: edit, shows: ".form-tabs", inner: ".form-panel.active" },
   { what: "the event form", path: () => "/calendar/new", shows: ".event-card", inner: ".event-main" },
-  { what: "Edit setlist", path: () => `/gigs/${app.gigId}`, shows: ".save-bar", inner: ".add-songs", opens: editSetlist },
+  { what: "Edit setlist", path: () => `/gigs/${app.gigId}`, shows: ".save-bar", inner: ".add-open", opens: editSetlist },
 ])("$what is as wide as its Save bar on a phone held sideways", async ({ path, shows, inner, opens }) => {
   await setScreen(page, 844, 390);
   await open(path());

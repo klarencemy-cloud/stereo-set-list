@@ -6,6 +6,9 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
+- **Edit setlist has its new look.** It begins with the gig's photo, name and date. Each song has its note under its title, or beside it where there is room, and a set break stands out from the songs. When you add a song or a break, the page goes to it. Removing one keeps the keyboard in the list.
+- **Add songs is a sheet on a phone, and stays beside the setlist on a computer.** The songs you have ticked stay ticked if you close the sheet, and on a phone the button says how many there are. **Save setlist** asks first while ticked songs aren't added yet. On a computer, **Edit details** and the rest of the gig's actions are behind More while you change the setlist.
+- **A note you are still typing counts as a change**, so closing the tab asks before it is lost.
 - **Add song and Edit song have their new look.** On a phone, Details, Chords and Links stay in sight at the top while you scroll, and the one you tap opens at its start. One that needs fixing has a warning sign. On a computer the details and links are on the left, and the chords have the rest of the page; from 1200 pixels wide the preview stands beside them, and both are as high as the window has room for. A reference video is removed with a trash can.
 - **The song form keeps your place when you use the keyboard**: it goes to the next video after you remove one, to the title of the fifth once that is added, to the heading after Reload or Try again, and to **Paste chords** when a new song's import fails.
 - **On a phone held sideways, the song form, the event form and a setlist being changed are as wide as their Cancel and Save.**

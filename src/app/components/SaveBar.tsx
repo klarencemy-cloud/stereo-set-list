@@ -1,5 +1,6 @@
 import { Fragment, useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { pressUnless } from "../off";
 import { useSaveBarShows } from "./NowPlaying";
 import { useRoomFor } from "./useRoomFor";
 
@@ -44,15 +45,14 @@ export default function SaveBar({ heading, cancel, save, big, unsaved, stops = [
           {"to" in cancel ? (
             <Link className={btn} to={cancel.to}>Cancel</Link>
           ) : (
-            <button type="button" className={btn} aria-label={cancel.label} disabled={cancel.disabled} onClick={cancel.onPress}>Cancel</button>
+            <button type="button" className={btn} aria-label={cancel.label} {...pressUnless(cancel.disabled, cancel.onPress)}>Cancel</button>
           )}
           <button
             type="button"
             className={save.plain ? btn : `${btn} primary`}
             aria-label={save.label}
             aria-describedby={stops.map((_, i) => `${id}${i}`).join(" ") || undefined}
-            disabled={save.disabled}
-            onClick={save.onPress}
+            {...pressUnless(save.disabled, save.onPress)}
           >
             {save.text ?? "Save"}
           </button>

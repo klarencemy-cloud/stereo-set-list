@@ -444,7 +444,8 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         },
         shows: ["Save event", "Couldn't play the recording.", ...PLAYER],
       },
-      { what: "a gig's details and setlist both being edited", opens: () => editGig().then(() => pressInMore("Edit details")), shows: ["Save setlist", "Cancel setlist changes"] },
+      // While the setlist is being changed, a computer has it in More too.
+      { what: "a gig's details and setlist both being edited", opens: () => editGig().then(() => press(button("More actions"))).then(() => press(button("Edit details"))), shows: ["Save setlist", "Cancel setlist changes"] },
       {
         what: "a setlist that couldn't be saved",
         opens: async () => {

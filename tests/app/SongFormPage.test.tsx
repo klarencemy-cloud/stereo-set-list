@@ -107,13 +107,13 @@ describe("SongFormPage", () => {
     renderForm();
     fireEvent.click(screen.getByRole("button", { name: "Paste chords" }));
     const save = screen.getByRole("button", { name: "Save" });
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-disabled", "true");
     const text = "G       C\nHello there";
     fireEvent.change(screen.getByLabelText("Chords"), { target: { value: text } });
     fireEvent.change(screen.getByLabelText("Original key"), { target: { value: "G" } });
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Hello" } });
-    expect(save).toBeEnabled();
+    expect(save).not.toHaveAttribute("aria-disabled");
     fireEvent.click(save);
     await waitFor(() => expect(mocked.createSong).toHaveBeenCalledTimes(1));
     const sent = mocked.createSong.mock.calls[0][0];
@@ -363,7 +363,7 @@ describe("SongFormPage when a bandmate edits the song at the same time", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Someone else changed this song");
     expect(screen.getByLabelText("Title")).toHaveValue("My title");
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save" })).not.toHaveAttribute("aria-disabled");
 
     const reload = screen.getByRole("button", { name: "Reload" });
     reload.focus();
@@ -458,7 +458,7 @@ describe("SongFormPage tempo", () => {
     renderForm();
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Hello" } });
     fireEvent.change(screen.getByLabelText("Tempo (BPM)"), { target: { value: "500" } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Tempo must be a whole number from 30 to 300.")).toBeInTheDocument();
   });
 });
@@ -495,7 +495,7 @@ describe("SongFormPage Spotify link", () => {
     await edit();
     const album = `https://open.spotify.com/album/${ID}`;
     fireEvent.change(screen.getByLabelText("Spotify link"), { target: { value: album } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/one song's link/)).toBeInTheDocument();
     expect(screen.getByLabelText("Spotify link")).toHaveValue(album);
   });
@@ -504,7 +504,7 @@ describe("SongFormPage Spotify link", () => {
     await edit();
     const short = "https://spotify.link/AbC123xYz";
     fireEvent.change(screen.getByLabelText("Spotify link"), { target: { value: short } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/short spotify\.link links can't be read here/i)).toBeInTheDocument();
     expect(screen.queryByText(/one song's link/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Spotify link")).toHaveValue(short);
@@ -532,14 +532,14 @@ describe("SongFormPage chords link", () => {
     expect(box()).toHaveAttribute("aria-invalid", "true");
     expect(box()).toHaveAccessibleDescription(HELP);
     expect(chordsTab()).toHaveAccessibleName("Chords, needs fixing");
-    expect(save()).toBeDisabled();
+    expect(save()).toHaveAttribute("aria-disabled", "true");
 
     type("Link", better);
     expect(screen.queryByText(HELP)).toBeNull();
     expect(box()).toHaveAttribute("aria-invalid", "false");
     expect(box()).not.toHaveAccessibleDescription();
     expect(chordsTab()).toHaveAccessibleName("Chords");
-    expect(save()).toBeEnabled();
+    expect(save()).not.toHaveAttribute("aria-disabled");
   });
 
   it("adds https:// when saving, not while typing", async () => {
@@ -630,12 +630,12 @@ describe("SongFormPage reference videos", () => {
     paste(`https://www.youtube.com/watch?v=${A}&t=30s`);
     expect(screen.getByText("That video has already been added.")).toBeInTheDocument();
     expect(screen.getByLabelText("YouTube link")).toHaveValue(`https://www.youtube.com/watch?v=${A}&t=30s`);
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     expect(mocked.lookupVideo).not.toHaveBeenCalled();
     expect(titles()).toEqual(["Live"]);
     expect(screen.getByRole("button", { name: "Save" })).toHaveAccessibleDescription(SAVE_HINT);
     paste("");
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save" })).not.toHaveAttribute("aria-disabled");
     expect(screen.queryByText(SAVE_HINT)).not.toBeInTheDocument();
   });
 
@@ -690,7 +690,7 @@ describe("SongFormPage reference videos", () => {
     await edit();
     paste("https://www.youtube.com/playlist?list=PL123");
     expect(screen.getByText(/one video's link/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     expect(mocked.lookupVideo).not.toHaveBeenCalled();
   });
 
@@ -880,7 +880,7 @@ describe("SongFormPage before the song has loaded", () => {
     renderEdit();
     expect(await screen.findByTestId("skeleton")).toBeInTheDocument();
     expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/songs/s1");
     await act(async () => arrive(stored));
     expect(screen.getByLabelText("Title")).toHaveValue("Stored");
@@ -892,7 +892,7 @@ describe("SongFormPage before the song has loaded", () => {
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Stored"));
     await act(async () => void router.navigate("/songs/s2/edit"));
     expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("when the song can't load, says so and tries again, never offering a blank form over the song", async () => {
@@ -900,7 +900,7 @@ describe("SongFormPage before the song has loaded", () => {
     renderEdit();
     expect(await screen.findByRole("alert")).toHaveTextContent("You need a connection to change a song.");
     expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     mocked.getSong.mockResolvedValue(stored);
     const again = screen.getByRole("button", { name: "Try again" });
     again.focus();
@@ -940,7 +940,7 @@ describe("SongFormPage says what stops Save", () => {
     expect(save()).toHaveAccessibleDescription(NEEDS_TITLE);
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New one" } });
     expect(screen.queryByText(NEEDS_TITLE)).toBeNull();
-    expect(save()).toBeEnabled();
+    expect(save()).not.toHaveAttribute("aria-disabled");
     expect(save()).not.toHaveAccessibleDescription();
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  " } });
     expect(screen.getByText(NEEDS_TITLE)).toBeInTheDocument();
@@ -1161,9 +1161,9 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     mocked.deleteSong.mockReturnValue(deleted.promise);
     await edit();
     await confirmDelete();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     await deleted.fail(new ApiError(500, "Could not delete"));
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("doesn't call a song deleted that was never added", async () => {
@@ -1258,7 +1258,7 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     type("Link", "https://example.com");
     press("Import");
     expect(screen.getByRole("button", { name: "Reload" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save" })).not.toHaveAttribute("aria-disabled");
     await found.answer({ title: "", artist: "", originalKey: "", capo: 0, content: "", sourceUrl: "https://example.com" });
     expect(screen.getByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
   });
@@ -1286,9 +1286,26 @@ describe("SongFormPage when an answer comes late, or not at all", () => {
     await act(() => router.navigate("/songs/s2/edit"));
     await answer("Leave without saving");
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Second"));
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save" })).not.toHaveAttribute("aria-disabled");
     await saved.fail(conflict());
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByLabelText("Title")).toHaveValue("Second");
+  });
+});
+
+describe("SongFormPage saving again after it failed", () => {
+  it("leaves why where it is until the answer, so Save doesn't move, and says it anew", async () => {
+    mocked.createSong.mockRejectedValueOnce(new ApiError(500, "The server is down."));
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Mine" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const first = await screen.findByRole("alert");
+    const { promise, fail } = later();
+    mocked.createSong.mockReturnValue(promise as never);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("alert")).toBe(first);
+    await fail(new ApiError(500, "The server is down."));
+    expect(screen.getByRole("alert")).toHaveTextContent("The server is down.");
+    expect(screen.getByRole("alert")).not.toBe(first);
   });
 });

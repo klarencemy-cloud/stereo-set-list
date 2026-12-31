@@ -1,9 +1,100 @@
 /* Setlist editing */
 .edit-hint { margin: 8px 4px; font-size: var(--size-note); }
 .list-row.editing { gap: 6px; padding: 6px; }
-.list-row.editing .setlist-note-edit { padding-left: 50px; padding-bottom: 6px; }
-.list-row.editing .setlist-note-edit .input { min-height: 44px; padding-block: 8px; background: var(--bg); }
-.list-row.editing.setlist-break .input { font-weight: 600; color: var(--accent-ink); }
 .remove-btn { color: var(--muted); flex: none; }
-.add-break { width: 100%; margin-top: 16px; border-style: dashed; border-color: var(--accent-ink); background: transparent; color: var(--accent-ink); font-weight: 600; }
+.add-break { width: 100%; margin-top: 12px; border-style: dashed; }
 .list-row.editing .drag-handle { width: 36px; }
+/* A row of the setlist being changed: the handle down its side, the note under the title, and beside it where there is room. */
+.setlist-edit .list-row { display: grid; grid-template-columns: 44px minmax(24px, max-content) minmax(0, 1fr) auto 44px; grid-template-areas: "g n t k x" "g o o o o"; gap: 0 4px; padding: 6px 6px 10px 4px; }
+.setlist-edit .list-row:not(.setlist-break, :has(.setlist-note-edit)) { grid-template-areas: "g n t t x"; padding-block: 10px; }
+.setlist-edit .list-row.setlist-break { grid-template-areas: "g o o o x"; padding-block: 10px; background: var(--raised); }
+.setlist-edit .drag-handle { grid-area: g; align-self: stretch; width: auto; height: auto; min-height: 44px; border-radius: var(--radius-medium); }
+.setlist-edit .setlist-line { display: contents; }
+.setlist-edit .setlist-num { grid-area: n; width: auto; font-size: inherit; text-align: left; font-variant-numeric: tabular-nums; }
+.setlist-edit .setlist-title { grid-area: t; line-height: 1.25; }
+.setlist-edit .key-chip { grid-area: k; }
+.setlist-edit .remove-btn { grid-area: x; }
+.setlist-edit :is(.setlist-note-edit, .setlist-break > .grow) { grid-area: o; min-width: 0; }
+.setlist-edit .setlist-note-edit { padding-right: 6px; }
+.setlist-edit .input { min-height: 44px; padding-block: 8px; background: var(--bg); }
+.setlist-edit .setlist-break .input { font-weight: 600; background: var(--surface); border-color: var(--outline); }
+/* A row's own colour keeps to the card's corners, also while a drag lets rows reach past it. */
+.list.setlist-edit > :first-child > .list-row { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.list.setlist-edit > :last-child > .list-row { border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.list.setlist-edit > :only-child > .list-row { border-radius: var(--radius-card); }
+.list.setlist-edit > .dragging { z-index: 5; opacity: 1; border-top-color: transparent; border-radius: var(--radius-card); box-shadow: 0 0 0 2px var(--accent-ink), var(--shadow-float); }
+.list.setlist-edit > .dragging > .list-row { border-radius: var(--radius-card); }
+.setlist-edit .fresh { animation: fresh 1.6s ease-out; }
+@keyframes fresh { from { background: var(--key-bg); } }
+/* Without movement the added rows stay tinted, until the next add or drag. */
+@media (prefers-reduced-motion: reduce) {
+  /* As specific as the break's own ground, which it has to beat. */
+  .setlist-edit .list-row.fresh { animation: none; background: var(--key-bg); }
+  .setlist-edit .fresh .key-chip { background: var(--surface); }
+}
+@media (max-width: 340px) {
+  .setlist-edit .list-row { grid-template-columns: 44px minmax(24px, max-content) minmax(0, 1fr) minmax(44px, auto); grid-template-areas: "g n t x" "g o o k"; }
+  .setlist-edit .list-row:not(.setlist-break, :has(.setlist-note-edit)) { grid-template-areas: "g n t x"; }
+  .setlist-edit .list-row.setlist-break { grid-template-areas: "g o o x"; }
+  .setlist-edit .key-chip { justify-self: center; }
+}
+@media (min-width: 1180px) {
+  .setlist-edit .list-row { grid-template-columns: 44px minmax(26px, max-content) minmax(0, 1.15fr) 52px minmax(0, 1fr) 44px; grid-template-areas: "g n t k o x"; min-height: 60px; padding-block: 7px; }
+  .setlist-edit .list-row:not(.setlist-break, :has(.setlist-note-edit)) { grid-template-areas: "g n t t t x"; }
+  .setlist-edit .list-row.setlist-break { grid-template-areas: "g o o o o x"; }
+  .setlist-edit .key-chip { justify-self: center; }
+}
+/* While the setlist is edited the page is headed by the gig, small, instead of its card. */
+.edit-lead { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; }
+.edit-lead > .gig-cover { --letter-size: 28px; flex: none; border: 0; border-radius: var(--radius-medium); }
+.edit-lead > div { min-width: 0; overflow-wrap: anywhere; }
+.edit-lead p { margin: 4px 0 0; font-size: var(--size-control); }
+.edit-lead-name { display: block; }
+.edit-lead .gig-facts { display: none; }
+/* The setlist, with Add songs above its rows (a phone) or beside them. */
+.setlist-columns > * { min-width: 0; }
+.add-open { width: 100%; margin-bottom: 12px; }
+.add-side h2 { margin: 0; font-size: var(--size-subheading); }
+/* The list takes what height the card has, and at least a song and a half, so that it shows that it scrolls. Where even
+   that is too much, the card scrolls, and its button, on a ground of its own, stays at its foot. */
+.add-side { overflow-y: auto; scroll-padding-bottom: 72px; }
+.add-side .add-songs { display: contents; }
+.add-side .add-songs-foot { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 16px 0 var(--surface); }
+.add-side .add-songs > .add-songs-list { min-height: calc(1.5 * var(--tick-row-h)); max-height: none; }
+/* Beside the list the button is dark, so that Save stays the page's main one. */
+.add-side .add-songs-foot > .btn:not([aria-disabled="true"]) { border-color: var(--text); background: var(--text); color: var(--bg); }
+/* In a sheet the list takes what height there is, and at least a few songs of it. */
+.add-sheet { display: flex; flex-direction: column; }
+.add-sheet > * { flex: none; }
+.add-sheet > .add-songs { flex: 0 1 auto; }
+.add-sheet .add-songs > .add-songs-list { min-height: min(44dvh, calc(var(--songs) * (var(--tick-row-h) + 1px))); max-height: none; }
+@media (max-height: 560px) { .add-sheet .add-songs > .add-songs-list { min-height: min(2 * var(--tick-row-h), calc(var(--songs) * (var(--tick-row-h) + 1px))); } }
+@media (min-width: 900px) {
+  .setlist-columns { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; gap: 32px; }
+  .add-side { --above: calc(var(--topbar-stays) + var(--access-bar-h) + var(--save-head-h)); position: sticky; top: calc(var(--above) + 12px); display: flex; flex-direction: column; gap: 12px; max-height: calc(100dvh - var(--above) - var(--floats-h) - 112px); padding: 16px; }
+  /* The setlist starts close under the page's bar, so that the button under a short one is in sight. */
+  .editing-setlist .gig-setlist { margin-top: 0; }
+  /* Clear of the links above it: its ground would cover their focus ring. */
+  .editing-setlist .save-head { margin: 4px 0 0; }
+  /* As specific as the Save bar's own padding, which it has to beat. */
+  .editing-setlist .save-head:has(> .save-bar) { padding: 8px 0 12px; }
+  .edit-hint { margin: 0 0 8px; }
+  .save-head .edit-lead { flex-basis: 320px; }
+  .save-head .edit-lead h1 { font-size: 36px; }
+  .edit-lead-name { display: inline; }
+  .edit-lead-name::after { content: " · "; }
+  /* The time and place go on in the same line, as words. */
+  .edit-lead .gig-facts, .edit-lead .gig-facts > span { display: inline; margin: 0; }
+  .edit-lead .gig-facts > span::before { content: " · "; }
+  .edit-lead .gig-facts .icon { display: none; }
+}
+/* Too short a screen to hold it in sight, sooner with a recording playing, which takes of it too: it goes by with the
+   page, so that its songs and its button can be reached. */
+@media (min-width: 900px) and (max-height: 640px) {
+  .add-side { position: static; max-height: none; }
+  .add-side .add-songs > .add-songs-list { max-height: 50vh; }
+}
+@media (min-width: 900px) and (max-height: 780px) {
+  :root:has(.has-player) .add-side { position: static; max-height: none; }
+  :root:has(.has-player) .add-side .add-songs > .add-songs-list { max-height: 50vh; }
+}
