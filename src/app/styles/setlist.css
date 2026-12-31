@@ -14,10 +14,12 @@
 
 /* Add several songs at once */
 /* The songs that can be added to a setlist: a search, the songs to tick, which scroll, and the button. */
-.add-songs { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.add-songs { --tick-row-h: 56px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .add-songs > * { flex: none; margin: 0; }
-.add-songs > .add-songs-list { flex: 0 1 auto; min-height: 0; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
-.add-songs .tick-row { flex-wrap: wrap; column-gap: 12px; min-height: 56px; padding: 8px 14px; }
+.add-songs-foot { display: grid; }
+/* Positioned, or the words for a screen reader alone would not scroll with the rows, and would make the page longer. */
+.add-songs > .add-songs-list { position: relative; flex: 0 1 auto; min-height: 0; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+.add-songs .tick-row { flex-wrap: wrap; column-gap: 12px; min-height: var(--tick-row-h); padding: 8px 14px; }
 /* The badge and the key go under a title whose longest word needs their room. 36px: the box and the gap after it. */
 .add-songs .tick-row > .grow { flex: 1 1 0; min-width: auto; max-width: calc(100% - 36px); font-weight: 500; line-height: 1.25; overflow-wrap: break-word; }
 .tick-row-end { display: flex; align-items: center; gap: 12px; margin-left: auto; }

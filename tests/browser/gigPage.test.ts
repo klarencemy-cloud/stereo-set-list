@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Gig, SongSummary } from "../../src/shared/types";
 import type { ElementHandle } from "puppeteer-core";
 import { answers, button, gone, holdAddress, neverSends, PHOTO_BUTTON, pickPhoto, setScreen, settled, wordLines } from "./chrome";
-import { failsInSight, hasFocus, inSight, open, page, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
+import { editSetlist, failsInSight, goTo, hasFocus, inSight, open, page, playRecording, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
 import { changed, fromMenu, gig, noSignalFor, pasteSongs } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
 
@@ -560,5 +560,75 @@ describe.each([
 
     await hears(/^Dropped .+, 2 of \d+\.$/);
     expect((await titles()).slice(0, 2)).toEqual([second, first]);
+  });
+});
+
+/** Edit setlist on a computer: `length` songs in the setlist of the hundred and more that are in Songs. */
+async function editAmongMany(length: number, { playing = false } = {}) {
+  const songs = Array.from({ length: length + 100 }, (_, i) => ({ id: `s${i}`, title: `Made Up Song ${i + 1}`, artist: "", originalKey: "F#m", bandKey: "", hasChords: true }));
+  // Before any answer is rewritten: that would read the recording as text.
+  if (playing) await playRecording();
+  await changed((path, json) => {
+    if (path.endsWith("/songs")) return JSON.stringify(songs);
+    if (!path.endsWith(gig())) return json;
+    return JSON.stringify({ ...(JSON.parse(json) as Gig), setlist: songs.slice(0, length).map(({ id }) => ({ type: "song", songId: id })) } satisfies Gig);
+  });
+  await (playing ? goTo(gig()) : open(gig));
+  await editSetlist();
+  await page.waitForSelector(".add-side .tick-row");
+  await settled(page);
+}
+
+// As in the prototype, where all of a short set and what goes under it are in one screen.
+it("has Add set break in sight under seven songs and a break, on a computer", async () => {
+  await setScreen(page, 1280, 800);
+  await editAmongMany(7);
+  await press(".add-break");
+  await page.evaluate(() => scrollTo(0, 0));
+  expect(await page.evaluate(() => document.querySelector(".add-break")!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(800);
+});
+
+it("the songs that can be added scroll in their list, and make the page no longer", async () => {
+  await setScreen(page, 1280, 800);
+  await editAmongMany(7);
+  const past = await page.evaluate(() => document.documentElement.scrollHeight - Math.max(innerHeight, document.querySelector("main")!.getBoundingClientRect().bottom + scrollY));
+  expect(past).toBeLessThanOrEqual(1);
+});
+
+describe.each(["nothing", "no signal", "a conflict"])("Add songs beside the list, when Save met %s", (met) => {
+  describe.each([false, true])("with a recording playing: %s", (playing) => {
+    it.each([440, 641, 650, 660, 690, 720, 768, 800, 900])("holds its button, which can be reached, on a screen %d px high", async (height) => {
+      await setScreen(page, 1280, height);
+      await editAmongMany(12, { playing });
+      if (met !== "nothing") {
+        await page.evaluate((conflict) => {
+          window.fetch = () =>
+            conflict
+              ? Promise.resolve(new Response(JSON.stringify({ message: "Someone else changed this gig.", current: { id: "x" } }), { status: 409, headers: { "content-type": "application/json" } }))
+              : Promise.reject(new TypeError("no signal"));
+        }, met === "a conflict");
+        await press(".setlist-edit .remove-btn");
+        await press(button("Save setlist"));
+        await page.waitForSelector(".save-head [role=alert]");
+        await settled(page);
+      }
+      // At the top of the page, half way down and at its end.
+      for (const part of [0, 0.5, 1]) {
+        const wrong = await page.evaluate((part) => {
+          scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * part);
+          const card = document.querySelector(".add-side")!;
+          const add = card.querySelector<HTMLElement>(".add-songs-foot > .btn")!;
+          const out: string[] = [];
+          if (card.scrollHeight > card.clientHeight + 1 && getComputedStyle(card).overflowY === "visible") out.push(`sticks out by ${card.scrollHeight - card.clientHeight}`);
+          add.scrollIntoView({ block: "nearest" });
+          if (card.scrollTop) out.push("the card had to be scrolled to its button");
+          const { left, right, top, bottom } = add.getBoundingClientRect();
+          const hit = [top + 2, bottom - 2].every((y) => add.contains(document.elementFromPoint((left + right) / 2, y)));
+          if (!hit) out.push(`the button is covered or off the screen: ${Math.round(top)} to ${Math.round(bottom)}`);
+          return out;
+        }, part);
+        expect(wrong, `${part} of the way down`).toEqual([]);
+      }
+    });
   });
 });

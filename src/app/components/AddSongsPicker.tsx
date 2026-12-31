@@ -1,15 +1,27 @@
-import { useState, type CSSProperties } from "react";
-import { songsOver } from "../../shared/setlist";
+import { useRef, useState, type CSSProperties } from "react";
+import { songIdsOf, songsOver } from "../../shared/setlist";
 import { matchesSearch } from "../../shared/songSearch";
 import type { SetlistItem, SongSummary } from "../../shared/types";
 import TooManySongs from "./TooManySongs";
 import KeyChip from "./KeyChip";
 import { SearchIcon } from "./Icons";
+import { useFocusOnceGone } from "./useFocusOnceGone";
 import { pressUnless } from "../off";
 
 /** What is searched for, and the songs ticked in the order they were ticked. */
 export function useTicks() {
   return useState<{ query: string; picked: string[] }>({ query: "", picked: [] });
+}
+
+/** The songs that can be added: those not in the setlist yet, sorted by title. */
+export function songsToAdd(songs: Map<string, SongSummary>, setlist: SetlistItem[]): SongSummary[] {
+  const inSetlist = new Set(songIdsOf(setlist));
+  return [...songs.values()].filter((s) => !inSetlist.has(s.id)).sort((a, b) => a.title.localeCompare(b.title));
+}
+
+/** The ticked songs that can still be added: a bandmate's setlist, once reloaded, can hold one that was ticked. */
+export function tickedAmong(picked: string[], songs: SongSummary[]): string[] {
+  return picked.filter((id) => songs.some((s) => s.id === id));
 }
 
 interface Props {
@@ -29,8 +41,10 @@ interface Props {
 /** Search + checkboxes, so several songs can go into the setlist in one go. */
 export default function AddSongsPicker({ songs, setlist, busy, ticks: [ticks, setTicks], primary, onAdd }: Props) {
   const { query } = ticks;
-  // A bandmate's setlist, once reloaded, can hold a song that was ticked.
-  const picked = ticks.picked.filter((id) => songs.some((s) => s.id === id));
+  const picked = tickedAmong(ticks.picked, songs);
+  // The last songs went in: the button that had the focus is gone with the list.
+  const allIn = useRef<HTMLParagraphElement>(null);
+  useFocusOnceGone(songs.length > 0, allIn);
 
   const canAdd = !busy && picked.length > 0 && songsOver(picked.length, setlist) === 0;
   const shown = songs.filter((s) => matchesSearch(s, query));
@@ -45,7 +59,7 @@ export default function AddSongsPicker({ songs, setlist, busy, ticks: [ticks, se
     onAdd(picked);
   }
 
-  if (songs.length === 0) return <p className="muted">Every song is already in the setlist.</p>;
+  if (songs.length === 0) return <p className="muted" ref={allIn} tabIndex={-1}>Every song is already in the setlist.</p>;
 
   return (
     <div className="add-songs">
@@ -75,9 +89,11 @@ export default function AddSongsPicker({ songs, setlist, busy, ticks: [ticks, se
         {shown.length === 0 && <li className="muted no-matches">No matches.</li>}
       </ul>
       <TooManySongs tickedCount={picked.length} setlist={setlist} />
-      <button type="button" className={primary ? "btn big primary" : "btn big"} {...pressUnless(!canAdd, add)}>
-        {picked.length === 0 ? "Add songs" : `Add ${picked.length} ${picked.length === 1 ? "song" : "songs"}`}
-      </button>
+      <div className="add-songs-foot">
+        <button type="button" className={primary ? "btn big primary" : "btn big"} {...pressUnless(!canAdd, add)}>
+          {picked.length === 0 ? "Add songs" : `Add ${picked.length} ${picked.length === 1 ? "song" : "songs"}`}
+        </button>
+      </div>
     </div>
   );
 }

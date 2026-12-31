@@ -10,7 +10,7 @@
 .setlist-edit .list-row.setlist-break { grid-template-areas: "g o o o x"; padding-block: 10px; background: var(--raised); }
 .setlist-edit .drag-handle { grid-area: g; align-self: stretch; width: auto; height: auto; min-height: 44px; border-radius: var(--radius-medium); }
 .setlist-edit .setlist-line { display: contents; }
-.setlist-edit .setlist-num { grid-area: n; width: auto; text-align: left; font-variant-numeric: tabular-nums; }
+.setlist-edit .setlist-num { grid-area: n; width: auto; font-size: inherit; text-align: left; font-variant-numeric: tabular-nums; }
 .setlist-edit .setlist-title { grid-area: t; line-height: 1.25; }
 .setlist-edit .key-chip { grid-area: k; }
 .setlist-edit .remove-btn { grid-area: x; }
@@ -50,18 +50,28 @@
 .setlist-columns > * { min-width: 0; }
 .add-open { width: 100%; margin-bottom: 12px; }
 .add-side h2 { margin: 0; font-size: var(--size-subheading); }
-.add-side .add-songs > .add-songs-list { min-height: 112px; max-height: none; }
+/* What a message or a playing recording leaves of the screen can be too little for the card: it then scrolls, and its
+   button, on a ground of its own, stays at its foot. */
+.add-side { overflow-y: auto; }
+.add-side .add-songs { display: contents; }
+.add-side .add-songs-foot { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 16px 0 var(--surface); }
+.add-side .tick-row { scroll-margin-bottom: 72px; }
+.add-side .add-songs > .add-songs-list { min-height: calc(2 * var(--tick-row-h)); max-height: none; }
 /* Beside the list the button is dark, so that Save stays the page's main one. */
-.add-side .add-songs > .btn:not([aria-disabled="true"]) { border-color: var(--text); background: var(--text); color: var(--bg); }
+.add-side .add-songs-foot > .btn:not([aria-disabled="true"]) { border-color: var(--text); background: var(--text); color: var(--bg); }
 /* In a sheet the list takes what height there is, and at least a few songs of it. */
 .add-sheet { display: flex; flex-direction: column; }
 .add-sheet > * { flex: none; }
 .add-sheet > .add-songs { flex: 0 1 auto; }
-.add-sheet .add-songs > .add-songs-list { min-height: min(44dvh, calc(var(--songs) * 57px)); max-height: none; }
-@media (max-height: 560px) { .add-sheet .add-songs > .add-songs-list { min-height: min(112px, calc(var(--songs) * 57px)); } }
+.add-sheet .add-songs > .add-songs-list { min-height: min(44dvh, calc(var(--songs) * (var(--tick-row-h) + 1px))); max-height: none; }
+@media (max-height: 560px) { .add-sheet .add-songs > .add-songs-list { min-height: min(2 * var(--tick-row-h), calc(var(--songs) * (var(--tick-row-h) + 1px))); } }
 @media (min-width: 900px) {
   .setlist-columns { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; gap: 32px; }
   .add-side { --above: calc(var(--topbar-stays) + var(--access-bar-h) + var(--save-head-h)); position: sticky; top: calc(var(--above) + 12px); display: flex; flex-direction: column; gap: 12px; max-height: calc(100dvh - var(--above) - var(--floats-h) - 112px); padding: 16px; }
+  /* The setlist starts close under the page's bar, so that the button under a short one is in sight. */
+  .editing-setlist .gig-setlist { margin-top: 0; }
+  .editing-setlist .save-head { margin-bottom: 0; padding: 8px 0 16px; }
+  .edit-hint { margin: 0 0 8px; }
   .save-head .edit-lead { flex-basis: 320px; }
   .save-head .edit-lead h1 { font-size: 36px; }
   .edit-lead-name { display: inline; }
