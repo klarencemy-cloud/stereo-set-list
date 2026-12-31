@@ -1,0 +1,13 @@
+/* Page bar: back link and the More button, under the site's top bar. */
+.page-bar { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0 -8px; }
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--text);
+  font-size: var(--size-control);
+  font-weight: 500;
+  text-decoration: none;
+}

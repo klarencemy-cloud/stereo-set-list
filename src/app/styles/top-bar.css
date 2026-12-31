@@ -16,7 +16,7 @@
 .topbar-end { gap: 8px; margin-left: auto; }
 .logo-circle { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--brand-blue); color: var(--brand-yellow); }
 .logo-circle .bolt { filter: drop-shadow(1px 0 0 var(--accent-text)) drop-shadow(-1px 0 0 var(--accent-text)) drop-shadow(0 1px 0 var(--accent-text)) drop-shadow(0 -1px 0 var(--accent-text)); }
-/* The calendar's bar does the same at this height, further down. */
+/* The calendar's bar does the same at this height, in calendar.css. */
 @media (max-height: 500px) {
   :root { --topbar-stays: 0px; }
   .topbar { position: static; }
@@ -27,36 +27,3 @@
 .hq-button .icon { flex: none; }
 .account-link { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; color: inherit; font-weight: 600; text-decoration: none; }
 .account-link span { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); }
-
-/* A band's photo (HqPhoto), or its HQ's first letter. Account's circle with your own first letter is drawn like it. */
-.hq-photo { flex: none; display: block; overflow: hidden; border-radius: var(--radius-small); background: var(--raised) center / cover; }
-.hq-photo.round { border-radius: 50%; background-color: var(--brand-blue); }
-.hq-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.hq-tile, .account-letter { flex: none; display: flex; align-items: center; justify-content: center; background: var(--brand-blue); color: var(--accent-text); font-weight: 600; line-height: 1; }
-/* The whole photo over its own blurred copy, both drawn from the background. */
-.hq-banner { position: relative; overflow: hidden; isolation: isolate; }
-.hq-banner::before { content: ""; position: absolute; inset: -30px; z-index: -1; background: inherit; background-size: cover; filter: blur(18px) brightness(.7); }
-.hq-banner::after { content: ""; position: absolute; inset: 0; background: inherit; background-size: contain; background-repeat: no-repeat; background-color: transparent; }
-.hq-banner { display: flex; align-items: center; justify-content: center; background-color: var(--raised); background-position: center; background-size: cover; }
-.hq-banner > img, .hq-banner:has(> .hq-tile)::before, .hq-banner:has(> .hq-tile)::after { display: none; }
-.hq-banner > .hq-tile { border-radius: var(--letter-corners, var(--radius-medium)); }
-
-/* A row that leads somewhere, or picks an HQ (ChoiceLink, the switcher). */
-.choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
-.choice .icon { flex: none; }
-.choice-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); }
-.choice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.choice-text small { display: block; color: var(--muted); font-size: var(--size-note); }
-.choice-cards { display: grid; gap: 12px; }
-.choice-cards .choice { min-height: 80px; padding: 14px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
-@media (hover: hover) { .choice-cards .choice:hover { background: var(--raised); } }
-.choice-cards .choice b { font-size: var(--size-large); font-weight: 600; }
-.choice-cards .choice > .icon { color: var(--muted); }
-:is(.choice-cards, .member, label.choice) .choice-icon { width: 46px; height: 46px; }
-.choice-cards .choice-icon .icon { width: 24px; height: 24px; }
-/* The first is the main thing to do. */
-.choice-cards .choice:first-child .choice-icon { background: var(--brand-yellow); color: var(--accent-text); }
-
-.hq-page, .account-page { overflow-wrap: anywhere; }
-.hq-page h1, .account-page h1 { margin: 0; }
-.choice.danger, .danger > .text-button, .text-button.danger { color: var(--error); }

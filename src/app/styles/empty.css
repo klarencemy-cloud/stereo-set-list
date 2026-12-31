@@ -1,0 +1,5 @@
+/* A dashed box that says there is nothing to show. */
+.empty { display: grid; justify-items: center; gap: 12px; margin: 0; padding: 36px 20px; border: 2px dashed var(--border); border-radius: var(--radius-card); text-align: center; }
+.empty p { margin: 0; }
+.empty .ring { --ring: 72px; }
+.empty .bolt { color: var(--accent-ink); }

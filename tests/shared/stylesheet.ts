@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 
 /**
- * Reads styles.css, with the files it imports, for tests: jsdom lays nothing out, so rules a phone depends on (sizes,
+ * Reads the files styles.css imports, in its order, for tests: jsdom lays nothing out, so rules a phone depends on (sizes,
  * room, colours) are checked in the stylesheets themselves.
  */
 interface Rule {
@@ -51,14 +51,19 @@ function parse(css: string, media = ""): Rule[] {
 }
 
 const folder = "src/app/styles";
-const imported = [...readFileSync("src/app/styles.css", "utf8").matchAll(/^@import "\.\/styles\/(.+)";/gm)].map((m) => m[1]);
+const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+const importLine = /^@import "\.\/styles\/(.+)";\r?$/gm;
+const index = withoutComments(readFileSync("src/app/styles.css", "utf8"));
+const imported = [...index.matchAll(importLine)].map((m) => m[1]);
+const other = index.replace(importLine, "").trim();
+if (other) throw new Error(`styles.css may only import the files in ${folder}, but also holds: ${other}`);
 const forgotten = readdirSync(folder).filter((file) => !imported.includes(file));
 if (forgotten.length) throw new Error(`styles.css doesn't import ${forgotten.join(", ")}`);
 
 const css = imported.map((file) => readFileSync(`${folder}/${file}`, "utf8")).join("\n");
-const rules = parse(css.replace(/\/\*[\s\S]*?\*\//g, ""));
+const rules = parse(withoutComments(css));
 
-/** What styles.css says for exactly this selector, later rules winning; `media` picks an @media block's rules instead. */
+/** What the stylesheets say for exactly this selector, later rules winning; `media` picks an @media block's rules instead. */
 export function styleOf(selector: string, media = ""): Record<string, string> {
   return Object.assign({}, ...rules.filter((r) => r.media === media && r.selectors.includes(selector)).map((r) => r.declarations));
 }
@@ -69,5 +74,5 @@ export function valueOf(value: string, vars = styleOf(":root")): string {
   return name ? valueOf(vars[name], vars) : value;
 }
 
-/** Every rule of styles.css, in order. */
+/** Every rule of the stylesheets, in order. */
 export const allRules: readonly Rule[] = rules;

@@ -93,12 +93,3 @@
   .tuner-dial { width: min(100%, 400px); }
   .beat-ring { width: min(100%, 270px); }
 }
-
-.live-dot {
-  width: 10px; height: 10px; border-radius: 50%; background: var(--good);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 30%, transparent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .live-dot { animation: live-pulse 1.6s ease-in-out infinite; }
-}
-@keyframes live-pulse { 50% { opacity: 0.4; } }

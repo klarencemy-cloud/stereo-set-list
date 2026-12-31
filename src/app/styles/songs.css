@@ -1,13 +1,3 @@
-/* A page's title and what adds to it, which share a line while there is room. As high without the button as with it. */
-.page-head { flex-wrap: wrap; gap: 8px 12px; min-height: 44px; margin-bottom: 14px; }
-.page-head h1 { margin: 0; }
-
-/* A dashed box that says there is nothing to show. */
-.empty { display: grid; justify-items: center; gap: 12px; margin: 0; padding: 36px 20px; border: 2px dashed var(--border); border-radius: var(--radius-card); text-align: center; }
-.empty p { margin: 0; }
-.empty .ring { --ring: 72px; }
-.empty .bolt { color: var(--accent-ink); }
-
 /* Songs page */
 .song-find { display: grid; gap: 12px; margin-bottom: 16px; }
 .search-box {

@@ -21,38 +21,3 @@
 .tick-row:has(:focus-visible) { outline: 3px solid var(--accent-ink); outline-offset: -3px; }
 .tick-row input:focus-visible { outline: none; }
 @media (hover: hover) { .tick-row:not(:has(:disabled)):hover { background: var(--raised); } }
-
-/* Songs from a playlist (PlaylistImport), in a gig's form or on its page. */
-.playlist-import, .playlist-import > .skeleton { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.playlist-import { margin: 14px 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-medium); background: var(--bg); }
-.playlist-import :is(.field, .note, .list) { margin: 0; }
-.playlist-import > .btn { justify-self: start; }
-/* As wide while it says "Loading...". */
-.playlist-import .import-row .btn { min-width: 7em; border-radius: var(--radius-ctl); }
-.playlist-head { display: flex; align-items: center; gap: 12px; }
-.playlist-head .gig-cover { flex: none; border-radius: var(--radius-ctl); }
-.playlist-head h3 { margin: 0; font-size: var(--size-heading); line-height: 1.25; overflow-wrap: anywhere; }
-.playlist-head p { margin: 2px 0 0; font-size: var(--size-small); }
-.playlist-row { gap: 14px; line-height: 1.3; overflow-wrap: anywhere; }
-.playlist-row strong { font-weight: 500; }
-.playlist-row strong + .block { color: var(--muted); font-size: var(--size-small); }
-.playlist-row.locked strong { color: var(--muted); font-weight: 400; }
-
-/* Drag to reorder (touch-action: none lets the handle drag while the rest of the page still scrolls) */
-.drag-handle {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  font-size: 22px;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: 50%;
-  touch-action: none;
-  cursor: grab;
-}
-.drag-handle:active:not(:disabled) { cursor: grabbing; }

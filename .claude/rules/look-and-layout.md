@@ -18,7 +18,7 @@ paths:
 
 ## Something new that floats or stays in sight
 
-- Give it its room in `styles/base.css` (`--floats-h`, `--under-topbar-h`), so the keyboard never moves to something under it.
+- Give it its room in `styles/base.css` (`--floats-h`, `--under-topbar-h`; their defaults are in `tokens.css`, the calendar's own in `calendar.css`), so the keyboard never moves to something under it.
 - Give it a test in `tests/browser/nothingLiesOver.ts`, which runs on every screen size, or in `nothingCovered.test.ts` when it is about one size only.
 - A new page gets a line in `buttons.test.ts`.
 

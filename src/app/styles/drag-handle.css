@@ -1,0 +1,18 @@
+/* Drag to reorder (touch-action: none lets the handle drag while the rest of the page still scrolls) */
+.drag-handle {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 22px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+}
+.drag-handle:active:not(:disabled) { cursor: grabbing; }

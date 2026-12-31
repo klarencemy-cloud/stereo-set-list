@@ -5,8 +5,3 @@
   color: var(--accent-text);
   border-color: var(--accent-line);
 }
-
-/* The floating parts, and that there is no internet, never go on paper (the browser's own Print of a page). */
-@media print {
-  .song-bar, .save-bar, .now-playing, .sheet-backdrop, .bottom-sheet, .offline-note { display: none !important; }
-}
