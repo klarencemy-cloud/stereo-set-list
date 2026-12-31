@@ -1,0 +1,5 @@
+.badge { display: inline-block; padding: 1px 8px; border: 1px solid transparent; border-radius: var(--radius-ctl); background: var(--raised); color: var(--text); font-size: var(--size-note); font-weight: 500; white-space: nowrap; }
+.badge.new { background: var(--key-bg); color: var(--accent-ink); }
+.badge.plain { padding-inline: 0; background: none; color: var(--muted); }
+/* Something that is missing. */
+.badge.missing { border-color: var(--outline); background: none; color: var(--muted); }

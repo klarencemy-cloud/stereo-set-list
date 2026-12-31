@@ -1,0 +1,148 @@
+:root {
+  --bg: #fafaf7;
+  --surface: #ffffff;
+  /* Chips, inputs on cards, floating bars. */
+  --raised: #eeeee8;
+  --text: #1c1c1e;
+  --muted: #5f5f66;
+  /* Between things (border), and around what can be pressed or typed in (outline, 3:1). */
+  --border: #dcdcd4;
+  --outline: #8b8b86;
+  /* Stereobloc's own yellow and blue, the same in light and dark. Text on both is accent-text, never white. */
+  --brand-yellow: #fff200;
+  --brand-blue: #99d9ea;
+  /* The main action. Yellow can't be seen on a light page by itself, so a button in it has a line around it. */
+  --accent: var(--brand-yellow);
+  --accent-text: #1c1c1e;
+  --accent-line: #a89a00;
+  --accent-hover: #ffe81a;
+  /* On the brand blue: other buttons, and the line around anything yellow drawn there, which is only 1.3:1 by itself
+     (thinner around the small bolt in the top bar). */
+  --on-blue: rgba(255, 255, 255, 0.55);
+  --on-blue-hover: rgba(255, 255, 255, 0.85);
+  --blue-line: color-mix(in srgb, var(--accent-text) 28%, var(--brand-blue));
+  --edge: drop-shadow(1.5px 0 0 #1c1c1e) drop-shadow(-1.5px 0 0 #1c1c1e) drop-shadow(0 1.5px 0 #1c1c1e) drop-shadow(0 -1.5px 0 #1c1c1e);
+  /* The stage's lights and its crowd, over the brand blue (Scene). */
+  --scene-light: rgba(255, 255, 255, 0.4);
+  --scene-crowd: #03161e;
+  /* Links, focus, keys, and lines that mark what is open or playing: a deeper shade of the brand blue. */
+  --accent-ink: #0f6a82;
+  /* The ring that fills while Stage's PDF is made, with its bolt. */
+  --pdf-ring: var(--accent-ink);
+  --key-bg: #def3f9;
+  /* Behind a break in a setlist. */
+  --break-bg: #f4f9fb;
+  --chord-bg: #e9e9e9;
+  --light-error: #b00020;
+  --error: var(--light-error);
+  --error-hover: #8f001a;
+  --error-text: #ffffff;
+  --light-good: #137a35;
+  --good: var(--light-good);
+  /* Behind a note in tune, in light and dark. In dark it is also the green of what went well. */
+  --in-tune: #4cd07a;
+  /* Behind a note about what went wrong or well. */
+  --light-note-bad: #fdecee;
+  --light-note-good: #e6f4ea;
+  --note-bad: var(--light-note-bad);
+  --note-good: var(--light-note-good);
+  /* The chosen side of a switch, which is in --raised. */
+  --chosen: #ffffff;
+  --shadow-chosen: 0 1px 3px rgba(0, 0, 0, 0.2);
+  /* On a switch, the tuner's needle close to the note, and the flash in the metronome's ring. */
+  --knob: #ffffff;
+  /* Behind the pages in the print editor. */
+  --desk: #d9d9d2;
+  --backdrop: rgba(6, 18, 24, 0.55);
+  --shadow-float: 0 12px 30px rgba(0, 0, 0, 0.35);
+  --font: Rubik, "Segoe UI", sans-serif;
+  /* An invite's code, where it is typed. */
+  --font-code: ui-monospace, Consolas, monospace;
+  /* The device's own letters, for what Stage's PDF shows too: its pictures are made without the site's font. */
+  --device-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --size-title: 31px;
+  --size-heading: 20px;
+  --size-subheading: 18px;
+  --size-large: 17px;
+  --size-text: 16px;
+  --size-control: 15px;
+  --size-small: 14px;
+  --size-note: 13px;
+  --size-tiny: 12px;
+  --radius-sheet: 24px;
+  --radius-sheet-wide: 22px;
+  --radius-stage: 20px;
+  /* Half of 44px: round ends on a button of one line, and still a button's shape on one of three. */
+  --radius-button: 22px;
+  --radius-card: 18px;
+  --radius-medium: 14px;
+  --radius-ctl: 12px;
+  --radius-small: 8px;
+  --radius-tiny: 4px;
+  --radius-pill: 999px;
+  --topbar-h: 56px;
+  /* How much of the screen the top bar takes while the page scrolls: what else stays in sight stops there. */
+  --topbar-stays: var(--topbar-h);
+  --topbar-side: 14px;
+  /* How high the bar is that says access was lost: AccessBar measures it, while it shows. */
+  --access-bar-h: 0px;
+  /* What a page has under the top bar that stays too, and the room it keeps at its end for what floats there. */
+  --under-topbar-h: var(--access-bar-h);
+  --floats-h: 0px;
+  --menu-h: 62px;
+  /* How much of the screen the menu takes at the bottom, with the iPhone home bar where the browser reports it. */
+  --menu-stays: calc(var(--menu-h) + env(safe-area-inset-bottom, 0px));
+  /* The song bar with the gap over it, and what stays in sight on the calendar: its buttons, and the list's month. */
+  --song-bar-h: 74px;
+  --cal-tools-h: 66px;
+  --cal-month-h: 46px;
+  /* Now playing, which measures itself: on a narrow screen the volume, and why it couldn't play, take lines of their own. Under it a gap. */
+  --player-h: 160px;
+  --player-gap: 12px;
+  /* Cancel and Save on a phone, and with the form's heading on a wide screen. SaveBar measures both: their words can
+     take more lines. */
+  --save-bar-h: 65px;
+  --save-head-h: 76px;
+  /* The song form's tabs on a phone, without the line under them. */
+  --form-tabs-h: 50px;
+  /* The colours of the calendar's categories. */
+  --cat-green: #1a7a50;
+  --cat-orange: #b34612;
+  --cat-purple: #6d4fc0;
+  --cat-pink: #b3206b;
+  --cat-brown: #7a5a2e;
+  --cat-grey: #5c5c63;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416;
+    --surface: #1e1e22;
+    --raised: #2a2a30;
+    --text: #f1f1ee;
+    --muted: #a6a6ad;
+    --border: #34343a;
+    --outline: #77777f;
+    --accent-line: var(--brand-yellow);
+    --accent-ink: var(--brand-blue);
+    --pdf-ring: var(--brand-yellow);
+    --key-bg: #21414b;
+    --break-bg: #1a272d;
+    --chord-bg: #3a3a3a;
+    --error: #ff8a9b;
+    --error-hover: #ffa3b0;
+    --error-text: #2a0a10;
+    --good: var(--in-tune);
+    --note-bad: #3a2025;
+    --note-good: #1b3324;
+    --chosen: #50505a;
+    --desk: #0c0c0e;
+    --cat-green: #4cc38a;
+    --cat-orange: #ff9463;
+    --cat-purple: #b8a3f5;
+    --cat-pink: #ff8cc0;
+    --cat-brown: #cdaa78;
+    --cat-grey: #b4b4bb;
+  }
+}

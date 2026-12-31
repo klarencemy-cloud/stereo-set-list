@@ -1,0 +1,53 @@
+/* Original Songs: the recordings, with the form that uploads one over them, or beside them on a wide screen. */
+.tracks-columns section > .note { margin: 0 0 14px; }
+.upload-form { display: grid; gap: 14px; margin-bottom: 16px; padding: 16px; }
+.upload-form > :is(.field, .note) { margin: 0; }
+.upload-form > .upload-head { min-height: 44px; margin: 0; }
+.upload-head h2 { margin: 0; }
+.file-box { display: flex; align-items: center; gap: 10px; }
+.file-box > .icon { flex: none; }
+.file-box > span { min-width: 0; overflow-wrap: anywhere; }
+.upload-progress { --ring: 76px; display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--radius-card); }
+.upload-progress .ring-in { font-weight: 600; font-variant-numeric: tabular-nums; }
+.upload-progress > span { min-width: 0; overflow-wrap: anywhere; }
+.upload-progress :is(b, small) { display: block; }
+.upload-progress b { font-weight: 600; }
+.upload-progress small { font-size: var(--size-small); }
+.track-card { gap: 4px; min-height: 66px; padding: 8px 6px 8px 10px; }
+.track-card.playing { background: var(--key-bg); }
+.track-play { background: var(--raised); }
+@media (hover: hover) { .track-play:not(:disabled):hover { background: var(--border); } }
+.track-title { padding: 0 8px; }
+.track-title > :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; line-height: 1.25; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.track-title > button:not(:disabled) { cursor: pointer; }
+@media (hover: hover) { .track-title > :is(a, button:not(:disabled)):hover { text-decoration: underline; } }
+/* The end of a title lies over the line under it, so the row is no higher and all of it can be pressed. */
+.track-title:has(small:not(:empty)) > :is(a, button) { position: relative; margin-bottom: -18px; padding: 10px 0 18px; }
+.track-state { display: flex; gap: 8px; color: var(--muted); font-size: var(--size-note); line-height: 1.35; }
+.track-state small { font-size: inherit; }
+.playing .track-state { color: var(--text); }
+.track-changes { display: none; }
+@media (max-width: 899px) {
+  .tracks-page .page-head { min-height: 0; }
+  .tracks-page .page-head .btn { width: 100%; min-height: 48px; }
+}
+@media (min-width: 900px) {
+  .tracks-columns { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: start; gap: 28px; }
+  .tracks-columns > section { grid-area: 1 / 1; }
+  /* Once the page is scrolled it stays in sight, clear of Now playing, which at the top of the page can lie over its lower
+     part, as over the list. On a low screen what doesn't fit scrolls in it. */
+  .upload-form {
+    --over: calc(var(--topbar-stays) + var(--under-topbar-h) + 24px);
+    grid-area: 1 / 2;
+    position: sticky;
+    top: var(--over);
+    max-height: calc(100vh - var(--over) - var(--floats-h) - 16px);
+    margin: 0;
+    padding: 20px;
+    overflow: auto;
+  }
+  .upload-head .icon-btn, .track-more-btn { display: none; }
+  .track-card { gap: 6px; min-height: 72px; padding: 10px 12px 10px 14px; }
+  .track-title { padding: 0 10px; font-size: var(--size-large); }
+  .track-changes { display: flex; gap: 6px; }
+}

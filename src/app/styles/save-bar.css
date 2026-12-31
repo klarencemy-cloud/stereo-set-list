@@ -1,0 +1,36 @@
+/* A form's heading with its Cancel and Save (SaveBar). Phones: the heading is at the top of the form, the two buttons stay
+   at the bottom of the screen, with why Save is off or failed above them. Wide screens: all of it is one bar that stays
+   under the top bar. */
+.save-head { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+.save-head :is(h1, h2) { margin: 0; outline: none; }
+.save-head h1 { font-size: 27px; }
+.save-head > .icon-btn { margin-left: -8px; }
+.save-bar .note { margin: 0; padding-block: 10px; }
+.save-why { margin: 0; color: var(--muted); font-size: var(--size-small); line-height: 1.3; }
+.save-why b { color: var(--text); font-weight: 500; }
+.save-buttons { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+@media (max-width: 899px) {
+  .save-bar { position: fixed; z-index: 12; left: 0; right: 0; bottom: var(--menu-stays); display: grid; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--bg); }
+  .save-why { text-align: center; }
+  /* As wide as the bar, also where a page is narrower than the screen. */
+  main.page:has(.save-bar) { max-width: none; padding-bottom: calc(var(--floats-h) + 16px); }
+}
+/* Held sideways there is no room for the menu too: Cancel is the way to it. */
+@media (max-width: 899px) and (max-height: 500px) and (orientation: landscape) {
+  :root:has(.save-bar) { --menu-stays: 0px; }
+  :root:has(.save-bar) .bottom-nav { display: none; }
+  .save-bar { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-width: 900px) {
+  .save-head { gap: 12px 20px; min-height: 76px; margin-bottom: 8px; }
+  .save-head:has(> .save-bar) { position: sticky; z-index: 12; top: calc(var(--topbar-stays) + var(--access-bar-h)); flex-wrap: wrap; padding: 12px 0; background: var(--bg); }
+  .save-head h1 { font-size: 32px; }
+  /* Beside the page's own column, so the heading stands where it stays once the form is there: 44px of X and 8px between. */
+  .save-head > .icon-btn { margin: 0 -12px 0 -52px; }
+  .save-bar { display: contents; }
+  .save-head > :is(h1, h2) { margin-right: auto; }
+  .save-why { flex: 1 1 0; min-width: 0; text-align: right; }
+  .save-buttons { grid-template-columns: auto auto; }
+  .save-buttons .btn { min-width: 110px; padding-inline: 24px; }
+  .save-bar .note { order: 1; flex: 1 0 100%; }
+}

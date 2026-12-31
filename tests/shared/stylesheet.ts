@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 /**
- * Reads styles.css for tests: jsdom lays nothing out, so rules a phone depends on (sizes, room, colours) are checked in
- * the stylesheet itself.
+ * Reads styles.css, with the files it imports, for tests: jsdom lays nothing out, so rules a phone depends on (sizes,
+ * room, colours) are checked in the stylesheets themselves.
  */
 interface Rule {
   selectors: string[];
@@ -50,7 +50,13 @@ function parse(css: string, media = ""): Rule[] {
   return rules;
 }
 
-const rules = parse(readFileSync("src/app/styles.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, ""));
+const folder = "src/app/styles";
+const imported = [...readFileSync("src/app/styles.css", "utf8").matchAll(/^@import "\.\/styles\/(.+)";/gm)].map((m) => m[1]);
+const forgotten = readdirSync(folder).filter((file) => !imported.includes(file));
+if (forgotten.length) throw new Error(`styles.css doesn't import ${forgotten.join(", ")}`);
+
+const css = imported.map((file) => readFileSync(`${folder}/${file}`, "utf8")).join("\n");
+const rules = parse(css.replace(/\/\*[\s\S]*?\*\//g, ""));
 
 /** What styles.css says for exactly this selector, later rules winning; `media` picks an @media block's rules instead. */
 export function styleOf(selector: string, media = ""): Record<string, string> {

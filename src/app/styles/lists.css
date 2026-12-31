@@ -1,0 +1,42 @@
+/* Rows in one white card. */
+.list { list-style: none; margin: 12px 0; padding: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.list:empty { display: none; }
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+/* After .list-row, which has no border of its own and can be the list's child itself. */
+.list > * + * { border-top: 1px solid var(--border); }
+/* A row being dragged may reach past the card, which cuts off everything else. */
+.list:has(> .dragging) { overflow: visible; }
+.list > .dragging { position: relative; z-index: 1; background: var(--surface); opacity: 0.6; }
+button.list-row:not(:disabled) { cursor: pointer; }
+.list-row > .icon { flex: none; color: var(--muted); }
+/* The card cuts off what reaches past it. */
+.list :is(a, button):is(.list-row, .choice):focus-visible { outline-offset: -3px; }
+@media (hover: hover) { :is(a, button:not(:disabled)):is(.list-row, .list > .choice):hover { background: var(--raised); } }
+/* A choice as a row of a list. */
+.list > .choice { padding: 10px 14px; }
+.list > .choice > .icon { color: var(--muted); }
+/* The same in a sheet. */
+:is(.list > .choice, .bottom-sheet .choice) b { font-weight: 500; }
+:is(.list > .choice, .bottom-sheet .choice) small { font-size: var(--size-small); line-height: 1.35; }
+.list > .choice.danger small { color: inherit; }
+
+/* One line that says how something went, or something to know (Note). */
+.note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-medium); background: var(--raised); font-weight: 400; }
+.note > .icon { flex: none; width: 20px; height: 20px; align-self: flex-start; margin-top: 1px; }
+.note-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.note.bad { background: var(--note-bad); color: var(--error); }
+.note.bad .btn { color: var(--text); }
+.note.good { background: var(--note-good); color: var(--good); }

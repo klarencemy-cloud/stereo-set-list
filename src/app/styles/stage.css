@@ -1,0 +1,256 @@
+/* Stage mode: nothing but the song */
+body.stage .topbar, body.stage .bottom-nav, body.stage .access-bar, body.stage .joined-note { display: none; }
+body.stage { padding-bottom: 0; }
+
+/* Stage slides. Automatic colours: black on white, or white on black; chords and part labels red on both. StageView picks the background
+   (.stage-on-white or .stage-on-black: the Colours panel's choice, or on Auto the phone's light or dark look).
+   A colour chosen in stage for that background (--stage-lyrics, --stage-chords, set on .stage-view) wins. */
+.stage-view {
+  --stage-bg: #ffffff;
+  --stage-lyrics-auto: #000000;
+  --stage-chords-auto: #d70015;
+  /* On the controls' blue, the same in light and dark. */
+  --stage-white: #ffffff;
+  --stage-box-hint: #5f6068;
+  --stage-swatch-line: rgba(28, 28, 30, 0.45);
+  --stage-tick: #000000;
+  /* A thin light line, so the block's edge shows on a black slide. */
+  --stage-block-line: rgba(255, 255, 255, 0.12);
+  --stage-block-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  /* Stage's sizes below go by this screen (cqw, cqh), not the window: on the screen they're the same, and the stage
+     PDF draws this screen at the size Save stage PDF was pressed at, even if the phone turns while it's being made. The
+     vw/vh before each is for browsers without container units. */
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  background: var(--stage-bg);
+  color: var(--stage-lyrics, var(--stage-lyrics-auto));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  line-height: 1.4;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.stage-view.stage-on-black { --stage-bg: #000000; --stage-lyrics-auto: #ffffff; --stage-chords-auto: #ff3b30; }
+.stage-chord, .stage-label, .stage-title, .stage-note { color: var(--stage-chords, var(--stage-chords-auto)); }
+/* The slide counter on a page of the PDF. */
+.stage-pdf-count {
+  position: absolute;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 8px;
+  z-index: 5;
+  padding: 0 10px;
+  font-family: var(--device-font);
+  font-size: var(--size-control);
+  font-weight: 600;
+  line-height: 32px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  border-radius: var(--radius-ctl);
+}
+
+/* Stage's controls: one block at the bottom, over the slide. The bar is the first thing in it but drawn last;
+   Stage tools or a panel opens above. Their shape changes with the width: one column up to 310 px, one bar from 1040 px,
+   and in between where a row has room for more. */
+.stage-controls {
+  display: flex;
+  flex-direction: column-reverse;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: 100%;
+  padding: 0 8px env(safe-area-inset-bottom, 0px);
+  border-radius: var(--radius-stage) var(--radius-stage) 0 0;
+  box-shadow: 0 0 0 1px var(--stage-block-line);
+  font: 500 var(--size-control)/1.2 var(--font);
+  transition: opacity 0.3s;
+}
+.stage-idle { cursor: none; }
+.stage-idle .stage-controls, .stage-idle .stage-controls > * { pointer-events: none; }
+.stage-idle .stage-controls { opacity: 0; }
+.stage-controls .btn { min-height: 48px; padding: 0 12px; gap: 7px; border-radius: var(--radius-ctl); }
+.stage-controls .btn:not(.primary) { border: 0; }
+.stage-controls .seg { gap: 3px; margin: 0; padding: 3px; border-radius: var(--radius-medium); background: var(--on-blue); }
+.stage-controls .seg > button { flex: 1 0 auto; min-width: 44px; border-radius: calc(var(--radius-medium) - 3px); white-space: nowrap; }
+@media (hover: hover) { .stage-controls .seg > button:where(:not(:disabled)):hover { background: var(--on-blue); } }
+.stage-controls .btn[aria-pressed="true"]:not(.primary),
+.stage-controls .seg > button[aria-pressed="true"] {
+  background: var(--accent-text);
+  color: var(--stage-white);
+  box-shadow: none;
+}
+.stage-bar { flex: none; display: flex; align-items: center; gap: 6px; min-height: 60px; }
+.stage-count { min-width: 50px; padding: 0 4px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.stage-notes-btn, .stage-tools-btn { flex: 1 1 auto; }
+.stage-tools-btn .icon { transition: transform 0.2s; }
+.stage-tools-btn[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.stage-controls .stage-exit-btn:not(:hover) { background: none; }
+
+.stage-tools { display: grid; grid-template-columns: 4fr 5fr; gap: 8px; }
+.stage-controls > .stage-tools { padding: 10px 2px 4px; }
+.stage-controls > .stage-tools .seg > button { min-height: 46px; }
+.stage-controls > .stage-tools > .btn { min-height: 50px; }
+.stage-show { grid-column: 1 / -1; }
+.stage-dots { display: flex; }
+.stage-dots i { width: 16px; height: 16px; border: 2px solid var(--stage-white); border-radius: 50%; background: var(--stage-lyrics, var(--stage-lyrics-auto)); }
+.stage-dots i + i { margin-left: -5px; background: var(--stage-chords, var(--stage-chords-auto)); }
+
+.stage-panel { padding: 12px 4px 6px; user-select: text; -webkit-user-select: text; }
+.stage-panel p { margin: 0; padding: 0 6px; line-height: 1.4; }
+.stage-colours { display: grid; gap: 8px; }
+.stage-background { display: flex; align-items: center; gap: 10px; padding-left: 6px; }
+.stage-background .seg { flex: 1; }
+.stage-controls .stage-automatic { min-height: 44px; }
+.stage-swatches { display: flex; flex-wrap: wrap; align-items: center; }
+.stage-swatches > span { flex: 1 0 100%; padding: 0 6px; }
+.stage-swatch { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.stage-swatch i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--stage-tick); box-shadow: 0 0 0 1px var(--stage-swatch-line); }
+.stage-swatch-white-tick i { color: var(--stage-white); }
+.stage-swatch .icon { visibility: hidden; }
+.stage-swatch[aria-pressed="true"] .icon { visibility: visible; }
+.stage-swatch[aria-pressed="true"] i { box-shadow: 0 0 0 3px var(--brand-blue), 0 0 0 6px var(--accent-text); }
+/* min-height: as tall with its hint as with its box, so opening a note doesn't move the lines. */
+.stage-note-panel { display: flex; align-items: center; gap: 8px; min-height: 66px; }
+.stage-note-panel .input { flex: 1; min-width: 0; border-color: transparent; background: var(--stage-white); color: var(--accent-text); font-weight: 400; }
+.stage-note-panel .input::placeholder { color: var(--stage-box-hint); }
+
+/* The Save panel's buttons and messages, on the gig's own page as well. */
+.stage-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stage-save[hidden] { display: none; }
+/* Empty, the places where a message comes leave no gap. */
+.stage-save > p, .stage-save > div { flex: 1 1 100%; }
+.stage-save > div:empty { position: absolute; }
+.stage-save p { font-size: var(--size-text); }
+.stage-save .note { margin: 0; }
+.stage-save .btn { flex: 1 1 140px; min-height: 48px; }
+/* A message on the controls' blue: in the block's own near-black, with no ground of its own. */
+.stage-controls .note { gap: 8px; padding: 0 6px; background: none; color: inherit; font-size: var(--size-text); line-height: 1.4; }
+.stage-controls .note > .icon { align-self: flex-start; margin-top: 1px; }
+.stage-controls .note:not(.bad) > .icon { display: none; }
+
+/* Room for a phone whose font is wide, and for seven colours of 44 px. */
+@media (max-width: 379px) {
+  .stage-bar { gap: 4px; }
+  .stage-bar .btn { padding: 0 8px; }
+  .stage-swatches { margin: 0 -6px; }
+  .stage-swatches > span { padding: 0 12px; }
+}
+/* Very large text, or a very narrow window. */
+@media (max-width: 310px) {
+  .stage-controls { font-size: var(--size-note); }
+  .stage-bar { gap: 3px; }
+  .stage-bar .btn { padding: 0 6px; gap: 3px; }
+  .stage-count { min-width: 40px; padding: 0; }
+  .stage-tools { grid-template-columns: 1fr; }
+  .stage-controls .seg > button { padding: 0 4px; }
+  .stage-background, .stage-note-panel { flex-wrap: wrap; }
+  .stage-background .seg, .stage-note-panel .input { flex: 1 0 100%; }
+  .stage-note-panel .btn { flex: 1; }
+  .stage-note-panel { min-height: 122px; }
+  .stage-swatch { min-width: 25%; }
+}
+/* 480 to 679 px wide, such as a small phone turned sideways: low, so the lines stay in view above. */
+@media (min-width: 480px) and (max-width: 679px) {
+  .stage-tools .btn, .stage-tools .seg > button { padding: 0 10px; }
+  .stage-colours { grid-template-columns: 1fr auto; gap: 4px; }
+  .stage-swatches { grid-column: 1 / -1; }
+}
+/* All seven colours beside their name. */
+@media (min-width: 480px) and (max-width: 679px), (min-width: 820px) {
+  .stage-swatches { flex-wrap: nowrap; }
+  .stage-swatches > span { flex: 0 0 66px; }
+}
+@media (min-width: 480px) {
+  .stage-tools { display: flex; flex-wrap: wrap; }
+  .stage-tools > * { flex: 1 1 auto; }
+}
+@media (min-width: 600px) {
+  .stage-controls { left: 50%; right: auto; width: min(100% - 16px, 820px); transform: translateX(-50%); }
+  .stage-bar { min-height: 56px; }
+  .stage-controls .stage-save .btn { flex: 1 1 auto; padding: 0 20px; }
+  .stage-controls .stage-save > div { flex: 6 1 240px; }
+}
+@media (min-width: 600px) and (max-width: 759px) {
+  .stage-tools { gap: 6px; }
+  .stage-tools .btn, .stage-tools .seg > button { padding: 0 8px; font-size: var(--size-small); }
+  .stage-background { gap: 6px; }
+  .stage-background .seg > button { padding: 0 8px; }
+}
+/* The lyrics' and the chords' colours side by side, each still 44 px wide. */
+@media (min-width: 680px) { .stage-colours { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+@media (min-width: 760px) { .stage-colours { column-gap: 20px; } }
+/* A window too low for all that is open, such as one zoomed in far (a narrow one stacks it higher): it scrolls above the bar. The note panel
+   keeps its height, so that opening a note doesn't move the lines. */
+@media (max-height: 340px), (max-width: 310px) { .stage-controls > :not(.stage-bar, .stage-note-panel) { min-height: 0; overflow: hidden auto; } }
+/* Stage tools in the bar (TOOLS_IN_BAR in StageControls.tsx), and an open panel a block of its own above it. */
+@media (min-width: 1040px) {
+  .stage-controls {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    max-height: calc(100% - 28px);
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .stage-controls > * { pointer-events: auto; border-radius: var(--radius-stage); background: var(--brand-blue); box-shadow: 0 0 0 1px var(--stage-block-line), var(--stage-block-shadow); }
+  .stage-bar { gap: 8px; padding: 6px 8px; }
+  .stage-bar .btn { min-height: 46px; }
+  .stage-bar .seg > button { min-height: 44px; padding: 0 14px; }
+  .stage-tools { flex-wrap: nowrap; align-items: center; }
+  .stage-notes-btn { flex: none; }
+  .stage-count { min-width: 64px; font-size: var(--size-text); }
+  .stage-exit-btn { position: relative; margin-left: 9px; }
+  .stage-exit-btn::before { content: ""; position: absolute; left: -9px; top: 11px; bottom: 11px; width: 1px; background: color-mix(in srgb, var(--accent-text) 30%, transparent); }
+  .stage-panel { padding: 14px 16px; }
+  .stage-note-panel { width: 640px; min-height: 76px; }
+  .stage-controls .stage-save { min-width: 330px; max-width: 600px; }
+  .stage-colours { gap: 12px 32px; }
+  .stage-controls .stage-save > div { flex: 1 1 100%; }
+}
+/* Room in the bar for a wide font. */
+@media (min-width: 1040px) and (max-width: 1159px) {
+  .stage-bar, .stage-tools { gap: 6px; }
+  .stage-bar .btn, .stage-bar .seg > button { padding: 0 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .stage-controls, .stage-tools-btn .icon { transition: none; } }
+
+.stage-header { padding: 2vh 4vw 0; padding: 2cqh 4cqw 0; text-align: right; }
+.stage-title { margin: 0; font-size: clamp(18px, 3.2vw, 36px); font-size: clamp(18px, 3.2cqw, 36px); font-weight: 800; letter-spacing: normal; line-height: inherit; }
+.stage-body { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 1vh 4vw 3vh; padding: 1cqh 4cqw 3cqh; }
+.stage-slide { position: relative; display: flex; gap: 6%; height: 100%; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; }
+.stage-column { flex: 1; min-width: 0; }
+.stage-row { position: relative; min-height: 1.3em; }
+.stage-chord { font-weight: 700; }
+/* In chords only, the bars between chords (and marks such as x2) sit back so the chords stand out. */
+.stage-chords-only .stage-row > span:not(.stage-chord):not(.stage-note) { opacity: 0.45; }
+.stage-label { font-weight: 700; }
+/* A stage note: part of its line, in the chord colour, told apart by its plain italic letters. */
+.stage-note { font-family: var(--device-font); font-style: italic; font-weight: 700; }
+.stage-writing-notes .stage-row { cursor: pointer; }
+.stage-break {
+  margin: auto;
+  font-family: var(--device-font);
+  font-weight: 800;
+  text-align: center;
+}
+/* A song that is loading or didn't load (StageView's unavailable screen): the reason in the middle, and which way the clicker goes. */
+.stage-unavailable {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  font-size: clamp(20px, 4vw, 40px);
+  font-size: clamp(20px, 4cqw, 40px);
+}
+.stage-unavailable p { margin: 0.3em 0; }
+.stage-unavailable-hint { font-size: 0.6em; font-weight: 600; opacity: 0.6; }

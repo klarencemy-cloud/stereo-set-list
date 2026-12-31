@@ -1,0 +1,117 @@
+/* Song form: one form, one Save. Phones: tabs (all mounted, one showing) that stay under the top bar. Wide screens: a box
+   for each part, the words beside their preview once there is room for both. */
+/* What the page says stands close under the heading, whose line has room of its own. */
+:is(.song-form, .song-form > .offline-note) > .note { margin-top: 0; }
+.form-tabs { position: sticky; z-index: 11; top: calc(var(--topbar-stays) + var(--access-bar-h)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: -6px -16px 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+.form-tabs button, .skeleton .form-tabs { min-height: var(--form-tabs-h); }
+.form-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.form-tabs button:focus-visible { outline-offset: -3px; }
+.form-tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; box-shadow: inset 0 -3px var(--text); }
+.form-tabs .icon { flex: none; color: var(--error); }
+.form-panel { display: none; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.form-panel.active { display: grid; }
+.form-panel :is(.field, .seg, .list) { margin: 0; }
+.form-panel .error { margin: 6px 0 0; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
+.danger-zone { justify-items: start; margin: 28px 0 0; padding-top: 20px; border-top: 1px solid var(--border); }
+.chords-work { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.chords-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chords-switch .seg { flex: 1; min-width: 0; }
+.editor-size { flex: none; display: flex; border: 1px solid var(--outline); border-radius: var(--radius-sheet); background: var(--surface); }
+.editor-size .step { width: 48px; min-height: 46px; border: 0; border-radius: 0 var(--radius-sheet) var(--radius-sheet) 0; font-size: var(--size-text); font-weight: 600; }
+.editor-size .step:first-child { border-right: 1px solid var(--border); border-radius: var(--radius-sheet) 0 0 var(--radius-sheet); }
+.chords-write, .chords-preview { display: none; }
+.chords-write.active, .chords-preview.active { display: block; }
+.chords-write .sheet-input { display: block; white-space: pre; overflow: auto; line-height: 1.5; }
+.chords-hint { margin: 6px 0 0; font-size: var(--size-small); line-height: 1.4; }
+.import-row { display: flex; align-items: flex-end; gap: 8px; }
+.import-row .btn { flex: none; min-height: 48px; }
+.form-panel h2 { margin: 0; }
+.form-panel .chords-preview h2 { margin-bottom: 12px; }
+.chords-preview .empty { padding: 28px 20px; color: var(--muted); }
+/* The box scrolls, not the sheet in it: it is what the keyboard can reach. */
+.chords-scroll { --line: 1.42; overflow: auto; padding: 16px 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.chords-scroll .sheet { overflow: visible; max-width: none; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--size-small); line-height: var(--line); }
+.chords-scroll .chord { background: none; color: var(--accent-ink); }
+/* The lines are as close as they are written: what is above a section is the blank line before it. */
+.chords-scroll .sheet-line { min-height: calc(1em * var(--line)); }
+.chords-scroll .sheet-section { margin-top: 0; color: var(--muted); font-family: var(--font); font-weight: 600; }
+.reference-videos-editor { display: grid; gap: 16px; min-width: 0; padding: 0; border: 0; }
+.reference-videos-editor legend { margin-bottom: 6px; padding: 0; }
+.reference-videos-editor legend:has(+ div) { margin-bottom: 22px; }
+.reference-videos-editor > p { margin: 0; font-size: var(--size-small); font-weight: 400; line-height: 1.4; }
+.reference-video-warning { display: block; margin-top: 4px; font-size: var(--size-small); font-weight: 400; line-height: 1.4; }
+.list-row.video-row { align-items: flex-start; gap: 4px; padding: 8px 8px 8px 0; }
+.video-row .input { margin: 0; }
+.video-row :is(.drag-handle, .remove-btn) { height: 48px; }
+.list > .dragging:has(.video-row) { background: var(--raised); opacity: 1; }
+
+@media (max-width: 899px) {
+  .form-panel > h2, .chords-switch h2 { display: none; }
+  .panel-chords.active { gap: 14px; }
+  /* Never taller than the room between the bars, or there is no place where all of it is seen. The 36px are what the
+     page's scroll-padding keeps free next to them. Where next to nothing is left it still has two lines. */
+  .chords-write .sheet-input {
+    --room: max(64px, 100vh - var(--topbar-stays) - var(--under-topbar-h) - var(--menu-stays) - var(--floats-h) - 36px);
+    min-height: min(46vh, var(--room));
+    max-height: var(--room);
+    resize: vertical;
+  }
+}
+@media (min-width: 900px) {
+  /* The room for the bars over the chords, and for what is under them: what floats, and the page's own 28px. */
+  .song-form { --over: calc(var(--topbar-stays) + var(--under-topbar-h)); --under: calc(var(--floats-h) + 28px); }
+  .form-tabs, .chords-switch .seg, .chords-write label span { display: none; }
+  .song-form > .save-head { margin-bottom: 0; }
+  :is(.song-form, .song-form > .offline-note) > .note { margin-bottom: 16px; }
+  .song-form-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: 16px; }
+  .song-left { display: grid; gap: 16px; min-width: 0; }
+  .form-panel { display: grid; }
+  .panel-details, .panel-links, .chords-work, .chords-link, .chords-preview { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+  .danger-zone { margin: 0; padding: 0; border: 0; }
+  /* The chords and their link are one box. */
+  .panel-chords { row-gap: 0; }
+  .chords-work { padding-bottom: 14px; border-bottom: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+  .chords-link { padding-top: 0; border-top: 0; border-radius: 0 0 var(--radius-card) var(--radius-card); }
+  .chords-write, .chords-preview { display: block; }
+  .chords-write .field .input { margin: 0; }
+  /* The 156px are for what is over the text box in the same card, and for the start of the link under it. */
+  .chords-write .sheet-input { height: max(420px, 100vh - var(--over) - var(--under) - 156px); resize: none; }
+  .chords-preview { min-width: 0; margin-top: 16px; }
+  .chords-preview:has(.empty) { display: grid; padding: 0; border: 0; }
+  .chords-preview .empty { place-content: center; }
+  .panel-chords:not(.writes) .chords-preview { min-height: 320px; }
+  .panel-chords:not(.writes) .sheet { font-size: var(--size-text); }
+  .chords-scroll { margin: 0 -16px -16px; padding: 0 16px 16px; border: 0; border-radius: 0 0 var(--radius-card) var(--radius-card); }
+  /* In a box of their own the rows need no card, and stand out to its sides. */
+  .reference-videos-editor .list { margin-inline: -12px -10px; border: 0; border-radius: 0; background: none; }
+  .list-row.video-row { gap: 0; }
+  .video-row .input { padding-inline: 10px; }
+}
+/* As high as the window leaves room for. In a window lower than that, the end comes in sight before they stop scrolling. */
+@media (min-width: 1200px) {
+  .panel-chords { position: sticky; top: var(--over); }
+  .panel-chords.writes {
+    --chords-h: max(500px, 100vh - var(--over) - var(--under));
+    top: calc(100vh - var(--under) - var(--chords-h));
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 376px;
+    height: var(--chords-h);
+  }
+  .writes .chords-write { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+  .writes .chords-write .sheet-input { height: 100%; }
+  .writes .chords-preview { display: flex; flex-direction: column; grid-area: 1 / 2 / span 2; min-height: 0; margin: 0; }
+  .writes .chords-preview > * { flex: none; }
+  .writes .chords-preview > :last-child { flex: 1; min-height: 0; }
+}

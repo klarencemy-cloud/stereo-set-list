@@ -21,7 +21,7 @@ Node 22+.
 - `npx vitest run <files>`: the tests of what you're changing. Use this while building.
 - `npm test`: every test, then a check that fails on code copied between files.
 - `npm run build`: type-check and build. There is no separate lint step.
-- `npm run check:covered`: opens the app in Chrome to check the layout. Run it after changing `styles.css`, or anything that floats or stays in sight. While building: `npm run check:covered -- --project light <file>`.
+- `npm run check:covered`: opens the app in Chrome to check the layout. Run it after changing a stylesheet, or anything that floats or stays in sight. While building: `npm run check:covered -- --project light <file>`.
 
 Before opening a PR, run `npm test` and `npm run build` once and show the output, and all of `check:covered` if the change is one it is for. After a fix, run again only what failed and what the fix touches; CI runs everything. Don't start a full run while another agent's is going on this computer: tests can time out.
 

@@ -1,0 +1,114 @@
+/* A form's box is the column of a page about logging in or joining, and of Create an HQ. Its buttons are as wide as their
+   place, but for the photo's own, and an HQ's name in one can take several lines. */
+.form-box .btn:not(:where(.cover-buttons .btn)) { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.form-box h1:focus { outline: none; }
+.form-box .actions { display: grid; gap: 10px; margin-top: 4px; }
+.field .input[name="code"] { min-height: 64px; font: 600 26px/1 var(--font-code); letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
+
+/* Create an HQ: one column on a phone. On a wide screen it is a card with the photo left of the rest, or a narrow one when
+   there is no photo to show. The form's own box steps aside, so that what is in it can stand in either column. The card
+   is a box in the page, which keeps the room under it for what floats there. It starts as far down as the
+   pages that use the width of a computer (`wide-page`). */
+main.wide-page, main.hq-new-page { padding-top: 16px; }
+main.hq-new-page { max-width: 560px; }
+.hq-new { --size-title: 30px; --apart: 14px; display: grid; align-content: start; overflow-wrap: anywhere; }
+.hq-new > form { display: contents; }
+:is(.hq-new, .hq-new > form) > * { min-width: 0; margin: 0 0 var(--apart); }
+.hq-new small { font-size: var(--size-small); }
+.hq-new :is(.offline-note, .hq-new-photo) .note { margin: 8px 0 0; }
+.photo-frame, .photo-picked { display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; font-weight: 400; }
+.photo-frame { gap: 8px 10px; min-height: 104px; padding: 14px; border: 2px dashed var(--outline); border-radius: var(--radius-card); }
+.photo-frame > .icon { flex: none; width: 26px; height: 26px; color: var(--muted); }
+.photo-frame > .muted { flex: 1; font-size: var(--size-text); }
+.photo-picked { gap: 8px; }
+.hq-new .hq-banner { width: 100%; height: 180px; border-radius: var(--radius-card); }
+@media (min-width: 900px) {
+  /* A row for each of the eight things the right side can hold at once: title, the line under it, no connection, the
+     name, the line about its owner, what went wrong, Create HQ and Cancel. Rows left over are empty, and the last one
+     takes what the photo needs beyond the rest. */
+  main.hq-new-page { max-width: 1012px; padding-top: 40px; }
+  .hq-new { --size-title: 36px; --apart: 16px; grid-template-columns: 1.1fr 1fr; grid-template-rows: repeat(8, auto) 1fr; column-gap: 40px; padding: 28px 32px 12px 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+  :is(.hq-new, .hq-new > form) > * { grid-column: 2; }
+  .hq-new .hq-new-photo { grid-column: 1; grid-row: 1 / -1; align-self: start; }
+  .hq-new.bare { grid-template-columns: minmax(0, 1fr); max-width: 480px; margin: 0 auto; padding: 32px 32px 16px; }
+  .hq-new.bare > * { grid-column: 1; }
+  .hq-new .photo-frame { flex-direction: column; justify-content: center; min-height: 300px; text-align: center; }
+  .photo-frame > .muted { flex: none; }
+  .hq-new .hq-banner { height: 300px; }
+}
+
+/* One short message or form with a scene (ScenePage): on a phone the scene is above it and the form's round top lies over
+   it. On a wide screen each has half the page, down to the bottom of the screen, or further when the form is longer. */
+.scene-page { --size-title: 28px; --ring: 92px; --scene-h: 156px; --crowd-h: 76px; --overlap: 22px; --scene-end: var(--overlap); --scene-gap: 16px; display: grid; max-width: none; padding: 0; }
+.scene-form { position: relative; display: grid; gap: var(--scene-gap); align-content: start; width: 100%; min-width: 0; max-width: 460px; margin: calc(-1 * var(--overlap)) auto 0; padding: 24px 20px 28px; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--bg); overflow-wrap: anywhere; }
+.scene-form > *, .scene-form form > * { min-width: 0; }
+.scene-form :is(h1, p, .field, .note, .seg) { margin: 0; }
+.scene-form form { display: grid; gap: 14px; }
+.scene-form form > .text-button { justify-self: start; margin: -8px 0 -8px -10px; }
+.scene-last { display: grid; justify-items: center; }
+.scene-last p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--size-small); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.scene { position: relative; display: grid; place-items: center; align-content: center; gap: 12px; height: var(--scene-h); padding-bottom: var(--scene-end); overflow: hidden; text-align: center; isolation: isolate; }
+.scene-lights, .scene-crowd { position: absolute; left: 0; width: 100%; }
+.scene-lights { top: 0; height: 100%; fill: var(--scene-light); }
+.scene-crowd { bottom: 0; height: var(--crowd-h); color: var(--scene-crowd); }
+/* No bigger than on a phone, going on past the sides of the drawing. As wide as the page, it would show only a few heads. */
+@media (max-width: 899px) { .scene-crowd { left: 50%; width: min(100%, 390px); transform: translateX(-50%); overflow: visible; } }
+/* Over the drawing of the ring and the crowd. */
+.scene .ring-in { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: calc(var(--ring) * 0.42); font-weight: 600; }
+.scene .ring .icon { display: block; width: calc(var(--ring) * 0.46); height: calc(var(--ring) * 0.46); }
+/* Where the logo has it. */
+:is(.scene, .empty, .gig-head) .ring .bolt { position: absolute; left: 21%; top: 0.46%; width: 62.8%; height: 94.7%; }
+:is(.scene, .gig-head) .ring .bolt { color: var(--brand-yellow); filter: var(--edge); }
+/* Over the crowd. */
+.scene p { position: relative; z-index: 1; max-width: 24ch; margin: 0; font-size: var(--size-large); font-weight: 500; line-height: 1.3; text-wrap: balance; }
+/* Room for the words in the scene, and for a longer form. */
+.scene-page.with-intro { --ring: 78px; --scene-h: 234px; --crowd-h: 66px; --scene-end: 70px; --scene-gap: 14px; }
+.with-intro .scene-last { margin-top: -8px; }
+@media (max-width: 899px) and (max-height: 760px) { .scene-page.with-intro { --ring: 54px; --scene-h: 196px; --crowd-h: 60px; --scene-end: 60px; } }
+@media (min-width: 900px) {
+  .scene-page, .scene-page.with-intro { --size-title: 38px; --ring: 250px; --scene-h: auto; --crowd-h: 32%; --scene-end: 150px; grid-template-columns: 1fr 1fr; min-height: calc(100vh - var(--topbar-h) - var(--access-bar-h)); min-height: calc(100dvh - var(--topbar-h) - var(--access-bar-h)); }
+  .scene-page { --scene-gap: 20px; }
+  .scene-form { max-width: 480px; margin: 0 auto; padding: 40px 28px; align-content: center; border-radius: 0; }
+  .with-intro .scene-form { padding-block: 20px; }
+  .with-intro .scene-last { margin-top: 0; }
+  .scene { order: 1; gap: 32px; }
+  .scene p { font-size: 24px; }
+}
+/* An HQ that is gone: the last day it can come back, in the ring. */
+.scene .ring-in .until { display: grid; justify-items: center; font-size: max(var(--size-note), calc(var(--ring) * 0.11)); font-weight: 400; line-height: 1; padding-bottom: calc(var(--ring) * 0.05); }
+.until b { margin: 3px 0 2px; font-weight: 600; }
+.lost-hq .scene-form p { text-wrap: balance; }
+/* The old address's page has no top bar over it. */
+.scene-page.moved { --topbar-h: 0px; }
+@media (min-width: 900px) { .scene-page.moved { --ring: 300px; } }
+/* A taller scene on a phone, unless it is held sideways. */
+@media (max-width: 899px) and (min-height: 501px) { .scene-page.moved { --ring: 148px; --scene-h: 320px; --crowd-h: 124px; } }
+/* Joining: who invited, over what joining gives. */
+.invited-by { display: flex; align-items: center; gap: 12px; }
+.invited-by > .icon { flex: none; color: var(--accent-ink); }
+.invited-by p { min-width: 0; }
+.invited-by b, .invited-by small { display: block; }
+.invite-shapes { display: grid; gap: var(--scene-gap); }
+/* A band's photo over the scene, once it has loaded: the letter in the ring then makes way for it. */
+.scene .hq-banner { position: absolute; inset: 0; z-index: 2; background-color: transparent; }
+.scene .hq-banner:not([data-loaded]) { visibility: hidden; }
+.scene:has(.hq-banner[data-loaded]) .ring-in { visibility: hidden; }
+/* No HQ yet: the way to Tools. */
+.no-hq .scene-last > .text-button { gap: 8px; }
+@media (max-width: 899px) {
+  /* An invite that can be opened has room for a photo, also while it loads and for a band without one, so the form
+     stays where it is. One that has ended or couldn't be opened has the usual height. */
+  .scene-page.joining { --scene-h: 212px; }
+  /* The whole photo ends where the form's round top begins. Its blurred copy goes on under the corners. */
+  .scene .hq-banner::after { bottom: var(--overlap); }
+  /* No HQ yet, and an HQ that is gone, are higher than usual too. */
+  .scene-page:is(.no-hq, .lost-hq) { --scene-h: 206px; }
+  .scene-page.lost-hq { --ring: 118px; }
+}
+@media (min-width: 900px) {
+  .no-hq .choice-cards .choice { min-height: 104px; padding: 20px; }
+  .no-hq .scene-last { justify-items: start; margin-left: -10px; }
+}
+.no-hq h1 { text-wrap: balance; }

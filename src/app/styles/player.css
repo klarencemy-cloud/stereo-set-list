@@ -1,0 +1,31 @@
+/* Audio card: the one look for playing a band recording, inline on its song page or floating as Now playing. */
+.audio-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: var(--radius-card); }
+.track-player .audio-card { margin-top: 10px; }
+.audio-card-head, .audio-card-row, .audio-card-volume { display: flex; align-items: center; gap: 8px; }
+.audio-card-title { flex: 1; min-width: 0; overflow: hidden; color: inherit; font-weight: 600; line-height: 44px; text-overflow: ellipsis; text-underline-offset: 3px; white-space: nowrap; }
+.audio-card-time { flex: none; font-size: var(--size-note); font-variant-numeric: tabular-nums; }
+.audio-card-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0 solid; border-radius: 50%; cursor: pointer; }
+.audio-card-volume { flex: none; }
+.audio-card-seek { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent-text); cursor: pointer; }
+.audio-card-seek.audio-card-level { flex: none; width: 84px; }
+/* Up to 560px wide the volume, where a page can set it, is a line of its own. */
+@media (max-width: 560px) {
+  .audio-card-row { flex-wrap: wrap; row-gap: 2px; }
+  .audio-card-seek { flex-basis: 0; }
+  .audio-card-volume:not(.mute-only) { order: 1; flex: 1 1 100%; }
+  .audio-card-seek.audio-card-level { flex: 1; width: auto; }
+}
+.audio-card .note { gap: 10px; margin: 2px 0 0; padding: 10px 0 4px; border-top: 1px solid var(--blue-line); border-radius: 0; background: none; color: inherit; font-size: var(--size-control); font-weight: 500; line-height: 1.35; }
+
+/* Now playing: the card floating over every page while a band recording plays (the X stops it). It is over the song bar
+   on a song opened from a gig, and on a phone one line right on top of the Save bar. */
+.now-playing { position: fixed; z-index: 15; left: 12px; right: 12px; bottom: calc(var(--menu-stays) + var(--player-gap)); box-shadow: var(--shadow-float); }
+@media (min-width: 900px) { .now-playing { left: 50%; right: auto; width: 640px; transform: translateX(-50%); } }
+.has-song-bar ~ .now-playing { bottom: calc(var(--menu-stays) + var(--player-gap) + var(--song-bar-h)); }
+.now-playing.one-line { left: 0; right: 0; bottom: calc(var(--menu-stays) + var(--save-bar-h)); padding: 4px 4px 4px 12px; border-radius: 0; box-shadow: 0 -1px 0 var(--border); }
+/* A smaller circle, still 44px to press. */
+.one-line .audio-card-toggle { position: relative; z-index: 0; border: 0; background: none; }
+.one-line .audio-card-toggle::before { content: ""; position: absolute; z-index: -1; inset: 4px; border: 1.5px solid; border-radius: 50%; background: var(--accent); }
+.one-line .note { margin: 0 8px 0 0; }
+.has-player main.page { padding-bottom: var(--floats-h); }
+body.stage .now-playing { display: none; }

@@ -1,0 +1,123 @@
+/* Gig cover photo: a square, cropped to fit (stored uncropped). With no photo, the band's own. */
+.gig-cover { border: 1px solid var(--border); border-radius: var(--radius-small); }
+.cover-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+/* "Add photo" and "Choose file" are labels around a file picker, which lies unseen over all of the label: a label takes
+   no dropped file. */
+.file-btn { position: relative; cursor: pointer; }
+.file-btn > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: hidden; opacity: 0; cursor: inherit; }
+.file-btn > input::file-selector-button { cursor: inherit; }
+.file-btn:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+
+
+/* Gigs page */
+.new-gig, .new-gig-photo, .gig-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.new-gig { margin-bottom: 24px; padding: 16px; }
+.new-gig[hidden] { display: none; }
+.new-gig :is(h2, .note), .gig-fields :is(.field, .note, .playlist-import) { margin: 0; }
+/* The picture beside the heading and the buttons, which stay together in the middle. */
+.new-gig-photo { --letter-size: 40px; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; }
+.new-gig-photo .gig-cover { grid-area: 1 / 1 / 3; align-self: center; border: 0; border-radius: var(--radius-medium); }
+.new-gig-photo h2 { grid-column: 2; align-self: end; }
+.new-gig-photo .note { grid-column: 1 / -1; }
+.gig-fields > .btn { justify-self: start; }
+.new-gig:focus { outline: none; }
+.next-gig { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-card); }
+.gig-cover.wide { --letter: 90px; height: 150px; border: 0; border-radius: 0; background-color: var(--brand-blue); }
+.next-gig-text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding: 14px 16px 0; }
+.next-gig-name { flex: 1 1 130px; min-width: 0; }
+.next-gig h2 { margin: 0; font-size: var(--size-text); font-weight: 500; letter-spacing: 0; }
+.next-gig h3 { margin: 4px 0 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.next-gig h3 a { color: inherit; text-decoration: none; }
+@media (hover: hover) { .next-gig h3 a:hover { text-decoration: underline; } }
+/* The card opens the gig, but for the row with its buttons: the link reaches under all of it, and the photo and the text let a press through. */
+.next-gig h3 a::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+.next-gig > :is(.gig-cover, .next-gig-text) { pointer-events: none; }
+.next-gig h3 a { pointer-events: auto; }
+.next-gig-actions { padding: 14px 16px 16px; }
+.next-gig .ring-in { position: relative; }
+/* As large as fits in the ring: a word is wider than a number. */
+.next-gig .ring b { font-size: calc(var(--ring, 98px) * min(var(--most, 0.36), 1.2 / var(--letters))); }
+.next-gig .ring .word { --most: 0.2; }
+.next-gig-when { flex: 1 0 100%; min-width: 0; margin-top: 10px; line-height: 1.55; }
+.next-gig .gig-facts { color: inherit; }
+.gigs-section { margin-top: 24px; }
+.gigs-section h2 { margin: 0 0 10px; }
+.gigs-section p { margin: 0; }
+.gig-list .list-row { padding-block: 12px; overflow-wrap: anywhere; }
+.gig-list .gig-cover { border: 0; border-radius: 50%; }
+.gig-list .grow > span { font-size: var(--size-small); line-height: 1.35; }
+.gig-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.gig-facts > span { display: inline-flex; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+/* Drawn in the middle of its box: beside the first line of a place that takes more. */
+.gig-facts .icon { flex: none; height: 1lh; }
+.optional { color: var(--muted); font-weight: 400; }
+
+/* The time wheel: hours and minutes to roll, like an iPhone's. A row is 40px high in TimePicker.tsx too. */
+.time-field { display: flex; align-items: center; justify-content: space-between; text-align: left; cursor: pointer; }
+.time-field[aria-expanded="true"] { color: var(--accent-ink); font-weight: 600; }
+.time-wheel { padding: 4px 0 12px; border-top: 1px solid var(--border); text-align: center; scroll-margin: 12px; }
+.field + .time-wheel { border-top: 0; }
+.time-columns { position: relative; display: flex; justify-content: center; gap: 12px; }
+.time-columns::before { content: ""; position: absolute; inset: 80px 0 auto; height: 40px; border-radius: var(--radius-ctl); background: var(--raised); }
+.time-column {
+  position: relative;
+  box-sizing: border-box;
+  width: 96px;
+  height: 200px;
+  padding: 80px 0;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  border-radius: var(--radius-ctl);
+  cursor: pointer;
+}
+.time-column::-webkit-scrollbar { display: none; }
+.time-column:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: -3px; }
+.time-column > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  scroll-snap-align: center;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.time-wheel .btn { margin-top: 8px; }
+.show-past { width: 100%; margin: 6px 0; }
+.gigs-page .show-past { margin: 16px 0 0; }
+@media (min-width: 900px) {
+  .new-gig { grid-template-columns: 308px minmax(0, 1fr); gap: 20px 28px; padding: 24px; }
+  /* Under each other, the picture across all of it. */
+  .new-gig-photo { --photo: 190px; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .new-gig-photo h2 { grid-column: auto; font-size: 26px; }
+  .new-gig-photo .gig-cover { grid-area: auto; }
+  .new-gig-photo :is(.gig-cover, .hq-tile) { min-width: 100%; }
+  .new-gig-photo .btn { padding-inline: 11px; }
+  .gig-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+  .gig-fields > :not(.field, .start-time) { grid-column: 1 / -1; }
+  .gig-fields > .row { justify-content: flex-end; }
+  .next-gig { --ring: 136px; display: grid; grid-template-columns: min(360px, 30.5%) minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: 236px; }
+  .next-gig .gig-cover.wide { grid-row: 1 / 3; height: 100%; }
+  .next-gig-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; align-content: end; padding: 24px 32px 0 30px; }
+  .next-gig h3 { font-size: clamp(28px, 3.3vw, 42px); }
+  .next-gig-when { grid-column: 1; font-size: var(--size-large); }
+  .next-gig .ring { grid-area: 1 / 2 / 4; align-self: center; margin-top: 18px; }
+  .gigs-section { margin-top: 28px; }
+  /* A card for each gig, three beside each other. */
+  .gig-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; overflow: visible; border: 0; border-radius: 0; background: none; }
+  .gig-list > * { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+  .gig-list .list-row { height: 100%; }
+  .gig-list.cards .list-row { display: block; padding: 0; }
+  .gig-list.cards .gig-cover { --photo: 140px; --letter-size: 44px; border-radius: 0; }
+  .gig-list.cards :is(.gig-cover, .hq-tile) { min-width: 100%; }
+  .gig-list.cards .grow { display: block; padding: 12px 16px 14px; }
+  .gig-list.cards strong { font-size: var(--size-subheading); }
+  .gig-list.cards .list-row > :is(.icon, .bone-icon) { display: none; }
+  .gigs-page .show-past { width: auto; margin-top: 20px; }
+}
+@media (max-width: 379px) {
+  .next-gig h3 { font-size: 24px; }
+  .gig-list .list-row { gap: 10px; padding-inline: 12px; }
+}

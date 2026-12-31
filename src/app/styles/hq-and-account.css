@@ -1,0 +1,77 @@
+/* An HQ's own page: the photo, the name and the invite, then who is in it and what can be done with it. Beside each other
+   on a computer. Account's lists, and its row that does nothing, are as here. */
+.hq-page .hq-banner { --letter: 92px; --letter-corners: 50%; height: 184px; border-radius: var(--radius-card); }
+.hq-head { display: grid; gap: 10px; margin-top: 12px; }
+.hq-head > div { min-width: 0; }
+.hq-head p { margin: 2px 0 0; }
+.hq-photo-buttons small { display: block; margin-top: 4px; font-size: var(--size-small); }
+.hq-columns h2 { margin: 24px 0 10px; }
+.wide-page .list { margin: 0; }
+.member, .account-email { cursor: default; }
+.member .btn { flex: none; min-width: 88px; }
+:is(.member, label.choice) .choice-icon { font-weight: 600; }
+.invite { --apart: 12px; margin-top: 20px; padding: 16px; border-radius: var(--radius-card); }
+.invite h2 { margin: 0; }
+.invite > p, .invite > .btn, .invite .note { margin: var(--apart) 0 0; }
+.invite > .btn { width: 100%; }
+/* The two buttons are beside each other under both, or each beside what it copies. They stay in the order they are read in. */
+.invite-copy { display: grid; grid-template: "link link" "code code" "copy-link copy-code" / 1fr 1fr; gap: 10px; margin-top: var(--apart); }
+.invite-copy p { min-width: 0; margin: 0; user-select: all; }
+.invite-copy .btn { min-width: 0; padding-inline: 12px; }
+.invite-link { grid-area: link; }
+.invite-link + .btn { grid-area: copy-link; }
+.invite-code { grid-area: code; }
+.invite-code + .btn { grid-area: copy-code; }
+.invite-link { padding: 11px 12px; border-radius: var(--radius-ctl); background: var(--on-blue); font-size: var(--size-small); line-height: 1.4; }
+.invite-code { font-size: 34px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.2; text-align: center; }
+.invite-other { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 28px; margin: var(--apart) 0 -8px; padding-top: 4px; border-top: 1px solid var(--on-blue); }
+.invite-other .text-button { padding: 0 4px; color: inherit; text-decoration: underline var(--blue-line); text-underline-offset: 4px; }
+@media (hover: hover) { .invite-other .text-button:not(:disabled):hover { text-decoration-color: currentColor; } }
+@media (min-width: 900px) {
+  main.wide-page { padding: 24px 28px 56px; }
+  main.wide-page, main.song-form { max-width: 1240px; }
+  main.song-form { padding: 0 28px 28px; }
+  .hq-columns { display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 36px; }
+  .hq-columns > * { min-width: 0; }
+  .hq-columns > :last-child > :first-child h2 { margin-top: 0; }
+  .hq-page .hq-banner { --letter: 132px; height: 300px; }
+  .hq-head { display: flex; flex-wrap: wrap; align-items: start; gap: 12px 20px; margin-top: 16px; }
+  .hq-head > :first-child { flex: 1 1 260px; }
+  .hq-head h1 { font-size: 36px; }
+  .invite { --apart: 14px; padding: 22px 24px; }
+  .invite > .btn { width: auto; padding-inline: 32px; }
+  .invite-copy { grid-template: "link copy-link" "code copy-code" / 1fr 148px; gap: 10px 12px; }
+  .invite-copy p { display: flex; align-items: center; min-height: 56px; padding: 12px 16px; border-radius: var(--radius-medium); background: var(--on-blue); }
+  .invite-copy .btn { border-radius: var(--radius-pill); }
+  .invite-link { font-size: var(--size-control); }
+  .invite-code { font-size: 30px; }
+  .invite-other { justify-content: flex-start; }
+}
+@media (min-width: 900px) { .note > .icon { align-self: center; margin-top: 0; } }
+
+/* Account: a block for each part, two beside each other on a wide screen. */
+.account-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.account-letter { width: 56px; height: 56px; border-radius: 50%; font-size: 24px; }
+.account-blocks { --heading-height: 24px; --heading-gap: 10px; display: grid; gap: 24px; }
+.account-blocks > section { min-width: 0; }
+.account-blocks h2 { margin: 0 0 var(--heading-gap); line-height: var(--heading-height); }
+/* The room under a block is the grid's alone. */
+.account-blocks .note { margin: 12px 0 0; }
+/* The box and Save beside each other, and under them what is said of it. */
+.account-name { padding: 16px; }
+.account-name form { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+.account-name .field { display: contents; }
+.account-name .field .input { grid-area: 1 / 1; margin: 0; }
+.account-name .btn { grid-area: 1 / 2; min-width: 84px; }
+.account-name form :is(small, .note, [role="status"]) { grid-column: 1 / -1; }
+.account-email .choice-text > * { display: block; }
+.account-email small { margin-top: 2px; }
+.account-ends { display: grid; justify-items: start; }
+@media (min-width: 900px) {
+  main.account-page { max-width: 1000px; }
+  .account-head { margin-bottom: 28px; }
+  .account-letter { width: 72px; height: 72px; font-size: 31px; }
+  .account-blocks { grid-template-columns: 1fr 1fr; align-items: start; gap: 36px 32px; }
+  /* As far down as the list beside them, under its heading. */
+  .account-ends { grid-template-columns: auto auto; justify-content: start; gap: 32px; padding-top: calc(var(--heading-height) + var(--heading-gap)); }
+}

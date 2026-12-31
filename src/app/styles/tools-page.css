@@ -1,0 +1,18 @@
+/* Tools: a tab for each on a phone, side by side on a wide screen. Both are always there. */
+.tools-page h1 { margin: 0 0 12px; }
+.tools-page .tool-tabs { margin: 0 0 12px; }
+.tools-sign-up { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 16px; padding: 16px; }
+.tools-sign-up .logo-circle { width: 44px; height: 44px; }
+.tools-sign-up-words { flex: 1 1 210px; }
+.tools-sign-up-words p { margin: 0; }
+@media (max-width: 899px) {
+  .tools-page h1 { margin-bottom: 8px; font-size: 27px; }
+  .tool-panel:not(.active) { display: none; }
+  .tools-sign-up .btn { width: 100%; }
+}
+@media (min-width: 900px) {
+  .tools-page .tool-tabs { display: none; }
+  .tool-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .tool-panel { display: grid; }
+  .tools-sign-up { margin-top: 20px; padding: 16px 20px; }
+}

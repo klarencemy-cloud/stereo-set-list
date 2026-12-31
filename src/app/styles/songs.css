@@ -1,0 +1,48 @@
+/* A page's title and what adds to it, which share a line while there is room. As high without the button as with it. */
+.page-head { flex-wrap: wrap; gap: 8px 12px; min-height: 44px; margin-bottom: 14px; }
+.page-head h1 { margin: 0; }
+
+/* A dashed box that says there is nothing to show. */
+.empty { display: grid; justify-items: center; gap: 12px; margin: 0; padding: 36px 20px; border: 2px dashed var(--border); border-radius: var(--radius-card); text-align: center; }
+.empty p { margin: 0; }
+.empty .ring { --ring: 72px; }
+.empty .bolt { color: var(--accent-ink); }
+
+/* Songs page */
+.song-find { display: grid; gap: 12px; margin-bottom: 16px; }
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius-sheet);
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  color: var(--muted);
+}
+.search-box:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.search-box input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: none; background: none; color: var(--text); font: inherit; }
+/* The filters fill the line, and take another when their words don't fit it. */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-row .chip { flex: 1 1 auto; min-width: max-content; padding: 0 8px; }
+/* The first says "All", which is narrower than a finger needs. */
+.chip-row .chip:first-child { min-width: 48px; }
+.song-text { overflow-wrap: anywhere; }
+.song-row strong { display: block; font-size: var(--size-large); font-weight: 500; line-height: 1.3; }
+.song-under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; color: var(--muted); font-size: var(--size-small); line-height: 1.35; }
+.song-who { display: contents; }
+/* A title with nothing under it stays in the middle of its row. */
+.song-under:has(> .song-who:empty:only-child) { margin: 0; }
+@media (min-width: 900px) {
+  .song-find { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
+  .chip-row .chip { flex: none; padding: 0 18px; }
+  /* A row is one line of columns, which line up from row to row whatever a song has. */
+  .song-row { gap: 20px; min-height: 54px; padding-inline: 20px 16px; }
+  .song-text { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 20px; }
+  .song-under { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 12px; margin: 0; font-size: var(--size-text); }
+  .song-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+  .song-under > .badge { justify-self: start; }
+  /* As wide whatever the key, the loading shape's too. */
+  .song-row .key-chip { min-width: 58px; }
+}
