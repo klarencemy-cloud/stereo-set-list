@@ -5,7 +5,7 @@ import type { KV } from "./kv.js";
 import { modify, readAll, readJson, writeJson } from "./records.js";
 import { checkName, NotFoundError, UUID, ValidationError } from "./checks.js";
 
-/** What a login proves about someone. `id` is their Supabase user id. */
+/** What a login proves about someone. `id` is their Supabase user id, and Supabase has checked that the email is theirs. */
 export interface LoginProof {
   id: string;
   email: string;
@@ -14,7 +14,10 @@ export interface LoginProof {
 }
 
 export interface Person {
+  /** Their first Supabase user id. It never changes: HQs, logins and what a phone keeps all name them by it. */
   id: string;
+  /** Their Supabase user id now, when Supabase lost the first one and made them another. */
+  loginId?: string;
   email: string;
   /** "" until they have picked one. */
   displayName: string;
@@ -36,6 +39,9 @@ const RENEW_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** 32 random bytes in base64url. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+/** Who they are to Supabase. */
+export const loginIdOf = ({ id, loginId }: Person) => loginId ?? id;
 
 const personKey = (id: string) => `${PEOPLE}${id}`;
 const sessionsOf = (personId: string) => `${SESSIONS}${personId}/`;
@@ -68,6 +74,15 @@ export function makePeople(kv: KV, now: () => number = Date.now) {
     return person;
   }
 
+  /** Someone we know under another id than this login's: from an earlier login with it, or by email if theirs is gone. */
+  async function knownOtherwise({ id, email }: LoginProof, isGone: (loginId: string) => Promise<boolean>): Promise<Person | null> {
+    const everyone = await readAll<Person>(kv, PEOPLE);
+    const known = everyone.find((p) => p.loginId === id);
+    if (known) return known;
+    for (const p of everyone) if (p.email === email && (await isGone(loginIdOf(p)))) return p;
+    return null;
+  }
+
   const endSession = (s: Session) => kv.delete(sessionKey(s.personId, s.hash));
 
   async function endAllSessions(personId: string): Promise<void> {
@@ -75,10 +90,23 @@ export function makePeople(kv: KV, now: () => number = Date.now) {
   }
 
   return {
-    /** The person this login is for: created on their first one, later ones update only the email. */
-    async ensure({ id, email, displayName, suggestedName }: LoginProof): Promise<Person> {
+    /**
+     * The person this login is for: created on their first one, later ones update only the email. `isGone` says whether
+     * the login service has lost an account, as when it was deleted there or on a preview: whoever then logs in with
+     * the same email is the same person, and their earlier logins end. When it can't say, it throws and nothing changes,
+     * because a second person made now would stay.
+     */
+    async ensure(proof: LoginProof, isGone: (loginId: string) => Promise<boolean> = async () => false): Promise<Person> {
+      const { id, email, displayName, suggestedName } = proof;
       const known = await update(id, (p) => (p.email === email ? null : { ...p, email }));
       if (known) return known;
+      const earlier = await knownOtherwise(proof, isGone);
+      if (earlier) {
+        // First, so that when it fails the next try does it again.
+        if (loginIdOf(earlier) !== id) await endAllSessions(earlier.id);
+        const kept = await update(earlier.id, (p) => (p.loginId === id && p.email === email ? null : { ...p, email, loginId: id }));
+        if (kept) return kept;
+      }
       const person: Person = {
         id,
         email,

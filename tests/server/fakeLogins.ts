@@ -90,8 +90,11 @@ export function fakeLogins() {
       codes.delete(code);
       return given.proof;
     },
-    async remove(personId) {
-      for (const [email, { proof }] of accounts) if (proof.id === personId) accounts.delete(email);
+    async isGone(loginId) {
+      return ![...accounts.values()].some(({ proof }) => proof.id === loginId);
+    },
+    async remove(loginId) {
+      for (const [email, { proof }] of accounts) if (proof.id === loginId) accounts.delete(email);
     },
   };
 

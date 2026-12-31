@@ -19,6 +19,7 @@ paths:
 
 - Supabase Auth checks who someone is (`lib/logins.ts`), then the site keeps them logged in with its own cookie `stereo-set-login` (`docs/adr/0005-our-own-login-cookie.md`).
 - `makePeople` (`lib/people.ts`) holds `people/` and `sessions/`; `makeHqs` (`lib/hqs.ts`) holds `hqs/` and `invites/`. What each role may do is in `src/shared/hq.ts`.
+- A person's `id` stays the same for good, but their Supabase user id can change (ADR 0005). Ask Supabase about someone with `loginIdOf(person)`, never with `person.id`.
 - One HQ's data sits under `hq-data/<hqId>/` and is reached at `/api/hq/<hqId>/songs|gigs|tracks|covers|events|categories` (`docs/adr/0006-each-hq-has-its-own-part-of-the-store.md`). `inHq` checks the login and the membership, and hands over a repo that sees only that HQ.
 
 ## `lib/`

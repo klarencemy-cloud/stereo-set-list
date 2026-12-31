@@ -44,6 +44,59 @@ describe("a person", () => {
     expect(await people.get(ID)).toEqual(expected);
   });
 
+  describe("whose login has a new id", () => {
+    const NEW = { ...PROOF, id: OTHER_ID, displayName: "Google Sam" };
+    const gone = async () => true;
+
+    it("is the same person when the login service no longer has the old one", async () => {
+      await people.ensure(PROOF);
+      await people.addHq(ID, "hq1");
+      const oldLogin = await people.startSession(ID);
+      const asked: string[] = [];
+      const again = await people.ensure(NEW, async (loginId) => (asked.push(loginId), true));
+      expect(again).toEqual({ id: ID, email: PROOF.email, displayName: "Sam", suggestedName: "", hqIds: ["hq1"], loginId: OTHER_ID });
+      expect(asked).toEqual([ID]);
+      expect(await people.get(ID)).toEqual(again);
+      expect(await people.get(OTHER_ID)).toBeNull();
+      expect(await people.findSession(oldLogin)).toBeNull();
+    });
+
+    it("is found by the new id from then on, without asking, and stays logged in", async () => {
+      await people.ensure(PROOF);
+      await people.ensure(NEW, gone);
+      const login = await people.startSession(ID);
+      const never = () => Promise.reject(new Error("asked"));
+      expect(await people.ensure({ ...NEW, email: "new@example.com" }, never)).toMatchObject({ id: ID, email: "new@example.com", loginId: OTHER_ID });
+      expect(await people.findSession(login)).not.toBeNull();
+    });
+
+    it("can get a new id more than once", async () => {
+      const third = "33333333-3333-4333-8333-333333333333";
+      await people.ensure(PROOF);
+      await people.ensure(NEW, gone);
+      const asked: string[] = [];
+      expect(await people.ensure({ ...NEW, id: third }, async (loginId) => (asked.push(loginId), true))).toMatchObject({ id: ID, loginId: third });
+      expect(asked).toEqual([OTHER_ID]);
+    });
+
+    it("is someone new while the old login is still there, or the email is another", async () => {
+      const first = await people.ensure(PROOF);
+      expect(await people.ensure(NEW, async () => false)).toMatchObject({ id: OTHER_ID, displayName: "Google Sam", hqIds: [] });
+      const third = { ...NEW, id: "33333333-3333-4333-8333-333333333333", email: "kit@example.com" };
+      expect(await people.ensure(third, gone)).toMatchObject({ id: third.id });
+      expect(await people.get(ID)).toEqual(first);
+    });
+
+    it("changes nothing when the login service can't say, so the next try can still find them", async () => {
+      const first = await people.ensure(PROOF);
+      const login = await people.startSession(ID);
+      await expect(people.ensure(NEW, () => Promise.reject(new Error("no answer")))).rejects.toThrow("no answer");
+      expect(await people.get(ID)).toEqual(first);
+      expect(await people.get(OTHER_ID)).toBeNull();
+      expect(await people.findSession(login)).not.toBeNull();
+    });
+  });
+
   it("can change their display name, trimmed, up to the limit", async () => {
     await people.ensure(PROOF);
     const longest = "a".repeat(LIMITS.displayName);

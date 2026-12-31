@@ -230,6 +230,17 @@ describe("deleting an account", () => {
     expect(members.map((m) => m.name)).toEqual(["Olive", "Ada", "Abe", "Moe"]);
   });
 
+  it("deletes the login they have now, when the first one was lost", async () => {
+    const { email, id } = await someone();
+    const loginId = crypto.randomUUID();
+    await site.people.ensure({ id: loginId, email }, async () => true);
+    const remove = vi.spyOn(site.logins, "remove");
+    const sam = { id, email, cookie: await site.people.startSession(id) };
+    expect((await ask("/api/me", { as: sam, method: "DELETE" })).status).toBe(204);
+    expect(remove.mock.calls).toEqual([[loginId]]);
+    expect(await site.people.get(id)).toBeNull();
+  });
+
   it("a failed login deletion can be tried again", async () => {
     silent();
     const { id, member } = await band();

@@ -14,3 +14,4 @@ Supabase Auth checks who someone is: it holds the passwords, sends the emails an
 - A cookie is sent with every request, whoever caused it. So changes coming from another site are refused.
 - Logging in needs the Supabase settings everywhere, also on a computer that stores its songs in Blobs.
 - Previews and the live site share one Supabase Auth. An account works on both, but its HQs don't, and deleting the account on one deletes the login for both.
+- Supabase can lose an account that the site still has, as when it is deleted on a preview or in Supabase's dashboard. The next login with that email then comes with a new Supabase id. If Supabase says the old one is gone, the person keeps their record, HQs and roles: the site's own id for them never changes, and the new Supabase id is kept beside it as `loginId`. So deleting someone in Supabase doesn't keep them out of an HQ; removing them from the HQ does.

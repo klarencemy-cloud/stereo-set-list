@@ -2,7 +2,7 @@ import type { Config } from "@netlify/functions";
 import type { Me } from "../../src/shared/hq.js";
 import { liveSite, loggedOut, LOGIN_COOKIE, loginCookie, readCookie, requireLogin, type Handler, type Site } from "./lib/access.js";
 import { guard, json, methodNotAllowed, notFound, readBody, routeParts } from "./lib/http.js";
-import type { Person } from "./lib/people.js";
+import { loginIdOf, type Person } from "./lib/people.js";
 
 /** The only answer that holds an email address: the person's own. */
 async function meOf({ hqs }: Site, person: Person): Promise<Response> {
@@ -26,7 +26,7 @@ export function makeMeHandler(site: () => Site): Handler {
     if (req.method === "DELETE") {
       await hqs.leaveAll(person);
       // Before their record, so that when this fails they are still logged in and can try again.
-      await logins.remove(person.id);
+      await logins.remove(loginIdOf(person));
       await people.remove(person.id);
       return loggedOut(req);
     }

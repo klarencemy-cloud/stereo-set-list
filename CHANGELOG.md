@@ -102,6 +102,7 @@ What's new on Stereo Set, newest first.
 - **With the keyboard or a screen reader, you keep your place on a button that can't be used while the site is busy**, on every page. Before, you could lose it, for example on a song's transpose buttons, Save for offline, a recording's Download, or Save when a gig's details couldn't be saved. After Remove photo you're on Add photo, and after closing the lyrics to print you're on Print lyrics, or on More on a gig's page on a phone.
 - **Account no longer offers your old name after you changed it on another phone.** The box kept the old one, and Save would have put it back.
 - **On Tools, the keyboard keeps its place when a button reaches its limit or goes away.** Slower, Faster, Lower reference and Raise reference fade at their limit but you stay on them, also on a song's metronome, and after Reset to 440 you're on Raise reference.
+- **You keep your name, your HQs and your role in them when the login service lost your account.** Logging in again with the same email used to make a second, empty account. Two accounts that are there already stay two.
 
 ## Unreleased: A new look, part 3
 
