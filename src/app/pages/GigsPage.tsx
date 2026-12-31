@@ -76,6 +76,7 @@ export default function GigsPage() {
     return newGigPlace.ref.current;
   });
   const tooManyTicked = showPlaylist && songsOver(ticked.length, EMPTY_SETLIST) > 0;
+  const cantCreate = sending.busy || reading || tooManyTicked;
   const shownCover = photo?.url || (showPlaylist ? playlistCover : "");
   const today = todayISO();
 
@@ -106,7 +107,7 @@ export default function GigsPage() {
 
   function create(e: FormEvent) {
     e.preventDefault();
-    if (sending.busy || reading || tooManyTicked) return;
+    if (cantCreate) return;
     const wrong = wrongDetails(details, today);
     if (wrong) return sending.refuse(wrong);
     void sending.send({
@@ -174,7 +175,7 @@ export default function GigsPage() {
             away={!creating}
             problem={sending}
             save="Create gig"
-            saveOff={sending.busy || reading || tooManyTicked}
+            saveOff={cantCreate}
             cancelOff={sending.busy}
             onCancel={cancel}
           >

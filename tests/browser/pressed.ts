@@ -1,6 +1,6 @@
 import type { HTTPRequest, Page } from "puppeteer-core";
 
-/** The buttons in `within` that can be pressed now. */
+/** The buttons in sight in `within` without `disabled`: one that is off by `aria-disabled` is among them, as the keyboard can go to it. */
 const buttonsNow = (page: Page, within: string) =>
   page.evaluateHandle((within) => [...document.querySelectorAll<HTMLButtonElement>(`${within} button:enabled`)].filter((button) => button.checkVisibility()), within);
 
