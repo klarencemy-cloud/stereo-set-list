@@ -265,7 +265,7 @@ const PAGES: Case[] = [
     known: [howMany(".track-card", "recordings"), howMany(".track-play", "recordings"), howMany(".track-title", "recordings"), howMany(".track-card > .icon-btn", "recordings"), ...[".track-changes", ".track-changes > .text-button"].map((part) => ({ ...howMany(part, "recordings"), on: "a computer" as const }))],
   },
   { what: "Original Songs, with none yet,", path: "/tracks", answers: { tracks: () => [] }, parts: ["h1", ".page-head"], only: { "a phone": [".page-head .btn"], "a computer": [".upload-form"] } },
-  { what: "the calendar", path: "/calendar", answers: { events: onlyRehearsals }, parts: CALENDAR_PARTS, known: [LEGEND, { jump: /^\.cal-(weeks|day|legend) \d+: (top|height)/, why: "how many lines a title takes, which makes its week higher, isn't known", on: "a phone" }] },
+  { what: "the calendar", path: "/calendar", answers: { events: onlyRehearsals }, parts: CALENDAR_PARTS, known: [LEGEND, { jump: /^\.cal-((weeks|day) \d+: (top|height)|legend \d+: top)/, why: "how many lines a title takes, which makes its week higher, isn't known", on: "a phone" }] },
   {
     what: "the calendar, with a full day,",
     path: "/calendar",

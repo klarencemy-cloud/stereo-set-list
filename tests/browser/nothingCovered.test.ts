@@ -1079,7 +1079,14 @@ describe("the calendar's list", () => {
     expect(await switchTop()).toBe(before - 100);
   });
 
-  it.each([false, true])("opens at the month that was showing (access lost: %s)", async (lost) => {
+  it.each([
+    { lost: false, width: 375 },
+    { lost: true, width: 375 },
+    { lost: false, width: 1280 },
+    { lost: true, width: 1280 },
+  ])("opens at the month that was showing (access lost: $lost, at $width px)", async ({ lost, width }) => {
+    // Low enough that the list can scroll that far.
+    await page.setViewport({ width, height: 560 });
     if (lost) {
       app.answerMe({ ...PERSON, hqs: [] });
       await open("/calendar");
@@ -1094,7 +1101,7 @@ describe("the calendar's list", () => {
     await settled(page);
     const top = await page.evaluate((month) => {
       const heading = [...document.querySelectorAll("[data-month] h2")].find((h) => h.textContent === month)!;
-      const bars = [...document.querySelectorAll(".cal-tools, .access-bar")].map((bar) => bar.getBoundingClientRect().bottom);
+      const bars = [...document.querySelectorAll(".topbar, .cal-tools, .access-bar")].map((bar) => bar.getBoundingClientRect().bottom);
       return heading.getBoundingClientRect().top - Math.max(...bars);
     }, month);
     expect(Math.abs(top)).toBeLessThan(12);
