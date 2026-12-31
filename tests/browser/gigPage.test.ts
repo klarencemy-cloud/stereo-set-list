@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Gig, SongSummary } from "../../src/shared/types";
 import type { ElementHandle } from "puppeteer-core";
-import { answers, button, gone, holdAddress, neverSends, PHOTO_BUTTON, pickPhoto, setScreen, settled, wordLines } from "./chrome";
+import { answers, button, gone, holdAddress, neverSends, PHOTO_BUTTON, pickPhoto, setMotion, setScreen, settled, wordLines } from "./chrome";
 import { editSetlist, failsInSight, goTo, hasFocus, inSight, open, page, playRecording, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
 import { changed, fromMenu, gig, noSignalFor, pasteSongs } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
@@ -685,4 +685,26 @@ it("Tab keeps each box above Add songs where the card has so little room that it
   await editAmongMany(12);
   await page.addStyleTag({ content: ".add-side { max-height: 200px }" });
   expect(await tabThroughSongs(10)).toEqual([]);
+});
+
+// The tint that fades out of a row just added is movement: on a phone set to less of it, the tint stays.
+it("marks the songs just added where less movement is asked for", async () => {
+  await setScreen(page, 1280, 800);
+  await setMotion(page, "reduce");
+  await editAmongMany(3);
+  await press(".add-side .tick-row");
+  await press(".add-side .add-songs-foot button");
+  await page.waitForSelector(".setlist-edit .fresh");
+  await settled(page);
+  /** What each row is seen on: the first ground up from its title that isn't clear. */
+  const grounds = await page.$$eval(".setlist-edit .setlist-title", (titles) =>
+    titles.map((title) => {
+      let at: Element = title;
+      while (getComputedStyle(at).backgroundColor === "rgba(0, 0, 0, 0)") at = at.parentElement!;
+      return getComputedStyle(at).backgroundColor;
+    }));
+  await setMotion(page, "no-preference");
+  expect(grounds).toHaveLength(4);
+  expect(new Set(grounds.slice(0, 3)).size).toBe(1);
+  expect(grounds[3]).not.toBe(grounds[0]);
 });
