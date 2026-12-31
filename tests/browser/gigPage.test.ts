@@ -38,8 +38,8 @@ async function openLong(length: number) {
 }
 
 /** The words of at most 20 letters that begin on one line and end on another. */
-const brokenWords = () =>
-  page.$$eval(".gig-page .setlist-row, .gig-head", (parts) =>
+const brokenWords = (within = ".gig-page .setlist-row, .gig-head") =>
+  page.$$eval(within, (parts) =>
     parts.flatMap((part) => {
       const words: string[] = [];
       const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
@@ -80,6 +80,59 @@ describe.each([360, 390, 700, 899, 900, 1280])("a setlist with long titles and n
       }),
     );
     expect(over).toEqual([]);
+  });
+});
+
+describe.each([320, 360, 390, 900, 1280])("Add songs with long titles, at %d px", (width) => {
+  beforeEach(async () => {
+    await setScreen(page, width, 844);
+    const songs = [
+      { id: "s0", title: "Extraordinarily Uncompromising Misunderstandings", hasChords: false },
+      { id: "s1", title: UNBROKEN_NAME, hasChords: false },
+      { id: "s2", title: "Mia", hasChords: false },
+      { id: "s3", title: "Mia Too", hasChords: true },
+    ].map((song) => ({ artist: "", originalKey: "F#m", bandKey: "", ...song }));
+    await answers(page, "/songs", JSON.stringify(songs));
+    await changed((path, json) => (path.endsWith(gig()) ? JSON.stringify({ ...(JSON.parse(json) as Gig), setlist: [] }) : json));
+    await open(gig);
+    await press(button("Edit setlist"));
+    if (width < 900) await press(button("Add songs"));
+    await page.waitForSelector(".add-songs .tick-row");
+    await settled(page);
+  });
+
+  it("breaks no word a line has room for, and keeps a title off its badge and its key", async () => {
+    expect(await brokenWords(".add-songs .tick-row")).toEqual([]);
+    const over = await page.$$eval(".add-songs .tick-row", (rows) =>
+      rows.flatMap((row, i) => {
+        const parts = [...row.querySelectorAll("input, .grow, .badge, .key-chip")].map((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const box = el.tagName === "INPUT" ? el.getBoundingClientRect() : range.getBoundingClientRect();
+          return { what: el.className || el.tagName, ...(box.toJSON() as DOMRect) };
+        });
+        return parts.flatMap((a, n) =>
+          parts
+            .slice(n + 1)
+            .filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+            .map((b) => `row ${i + 1}: ${a.what} over ${b.what}`),
+        );
+      }),
+    );
+    expect(over).toEqual([]);
+    expect(await page.$eval(".add-songs-list", (list) => list.scrollWidth - list.clientWidth)).toBe(0);
+  });
+
+  // The setlist's own rows are `.list-row` too: their styles must not reach these.
+  it("has a short title's box, words and key on one line", async () => {
+    const tops = await page.$$eval(".add-songs .tick-row", (rows) =>
+      rows
+        .filter((row) => row.querySelector(".grow")!.textContent === "Mia Too")
+        .flatMap((row) => [...row.querySelectorAll("input, .grow, .key-chip")].map((el) => el.getBoundingClientRect()))
+        .map((box) => (box.top + box.bottom) / 2),
+    );
+    expect(tops).toHaveLength(3);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(3);
   });
 });
 
@@ -309,8 +362,7 @@ describe.each([
     await noSignalFor("PUT", /\/gigs\//);
     await openLong(40);
     await press(button("Edit setlist"));
-    // A computer has it beside the setlist.
-    await (width < 900 ? fromMenu("Edit details") : press(button("Edit details")));
+    await fromMenu("Edit details");
     await page.waitForSelector(NAME);
   });
 
