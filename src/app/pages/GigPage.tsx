@@ -79,11 +79,13 @@ const inSight = (part: RefObject<HTMLElement>) => () => {
   return part.current;
 };
 
+const NO_PROBLEM = { error: "", times: 0 };
+
 export default function GigPage() {
   const { id = "" } = useParams();
   const [songs, setSongs] = useState<SongSummary[]>(() => peekList("songs") ?? []);
   // Importing, deleting, or a details form left blank (`inForm`). Load and save errors (and any conflict) are shown's own.
-  const [{ error, times: errors, inForm }, setProblem] = useState({ error: "", times: 0, inForm: false });
+  const [{ error, times: errors, inForm }, setProblem] = useState({ ...NO_PROBLEM, inForm: false });
   const setError = (said: string, inForm = false) => setProblem(({ times }) => ({ error: said, times: times + 1, inForm }));
   const [editing, setEditing] = useState(false);
   // While editing the setlist: the changes not saved yet (null = none, the editor shows the gig's setlist).
@@ -123,12 +125,13 @@ export default function GigPage() {
   const [unsavedPhoto, setUnsavedPhoto] = useState<{ photo: Blob; over: string } | null>(null);
   /** The gig whose setlist or details are being saved: not its cover photo. */
   const [savingEditsOf, setSavingEditsOf] = useState("");
-  /** Whether the last save was the details': the form says it when that failed. */
-  const [savedDetails, setSavedDetails] = useState(false);
-  const failedInForm = editingDetails && savedDetails;
+  // Each is said beside what didn't save.
+  const { details: detailsFailed, cover: coverFailed } = shown.failures;
+  /** With the details form closed, theirs is one that also waits for the setlist's Cancel. */
+  const setlistFailed = shown.failures.setlist ?? (editingDetails ? undefined : detailsFailed);
   const saveSaid = useRef<HTMLDivElement>(null);
   // When the setlist didn't save, that is said beside its Save, in sight already: moving to it would make the page jump.
-  useIntoSight([!editing && !failedInForm && shown.error], undefined, [saveSaid]);
+  useIntoSight([!editing && setlistFailed?.error], setlistFailed?.times, [saveSaid]);
   /** The gig whose lyrics are to be printed, while the sheet asks how. */
   const [lyricsOf, setLyricsOf] = useState("");
   const printing = usePrintEditor(id, question);
@@ -254,10 +257,8 @@ export default function GigPage() {
     finishCancel();
   }
 
-  /** Every save of the gig. `ofDetails`: the form says it when it fails. */
-  function saveGig(patch: Partial<GigInput>, failMessage: string, ofDetails = false): Promise<boolean> {
-    return shown.save(patch, failMessage, () => setSavedDetails(ofDetails));
-  }
+  /** Every save of the gig. */
+  const saveGig = (patch: Partial<GigInput>, failMessage: string, what: "setlist" | "details" | "cover") => shown.save(patch, failMessage, what);
 
   async function saveEdits(...save: Parameters<typeof saveGig>): Promise<boolean> {
     setSavingEditsOf(id);
@@ -276,7 +277,7 @@ export default function GigPage() {
       return;
     }
     setError("");
-    if (await saveEdits({ setlist: draft! }, "Could not save the setlist.")) {
+    if (await saveEdits({ setlist: draft! }, "Could not save the setlist.", "setlist")) {
       setDraft(null);
       setEditing(false);
     }
@@ -321,7 +322,7 @@ export default function GigPage() {
       setError("");
       // The server uses it only if the gig still has no photo by then.
       const offer = playlistCover ? { spotifyCover: playlistCover } : {};
-      if (await saveGig({ setlist: next, ...offer }, "Could not save the setlist.")) {
+      if (await saveGig({ setlist: next, ...offer }, "Could not save the setlist.", "setlist")) {
         setImporting(false);
         setTicked([]);
       }
@@ -355,7 +356,7 @@ export default function GigPage() {
           return;
         }
       }
-      const saved = await saveGig({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.");
+      const saved = await saveGig({ cover }, photo ? "Could not save the cover photo." : "Could not remove the cover photo.", "cover");
       if (!saved && photo) setUnsavedPhoto({ photo, over });
     } finally {
       setCoverChange("");
@@ -400,7 +401,7 @@ export default function GigPage() {
     if (wrong) return setError(wrong, true);
     setError("");
     // The form stays open, with what was typed, until the save went through.
-    if (await saveEdits({ ...details, name: details.name.trim() }, "Could not save the gig.", true)) setEditingDetails(false);
+    if (await saveEdits({ ...details, name: details.name.trim() }, "Could not save the gig.", "details")) setEditingDetails(false);
   }
 
   /** Reload after a conflict: the bandmate's gig replaces the form too. */
@@ -437,8 +438,8 @@ export default function GigPage() {
   // No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.
   // Nor while a cover photo uploads: it would then be saved over theirs.
   const reloadOff = importBusy || coverBusy;
-  const saveNotice = !failedInForm && (
-    <SaveNotice error={shown.error} conflict={shown.conflict} box={saveSaid} onReload={reload} busy={reloadOff} />
+  const saveNotice = setlistFailed && (
+    <SaveNotice error={setlistFailed.error} conflict={setlistFailed.conflict} box={saveSaid} onReload={reload} busy={reloadOff} />
   );
 
   // The page's one yellow button is what is being done; else Stage mode; else Edit setlist, while there are no songs.
@@ -480,8 +481,8 @@ export default function GigPage() {
             <GigFields
               value={details}
               onChange={setDetails}
-              problem={inForm ? { error, times: errors } : { error: failedInForm ? shown.error : "", times: 0 }}
-              conflict={!inForm && shown.conflict}
+              problem={inForm ? { error, times: errors } : (detailsFailed ?? NO_PROBLEM)}
+              conflict={!inForm && detailsFailed?.conflict}
               onReload={reload}
               reloadOff={reloadOff}
               save="Save"
@@ -534,6 +535,9 @@ export default function GigPage() {
           <OfflineReport report={offline.report} />
         </IntoSight>
         {!editing && saveNotice}
+        <IntoSight message={coverFailed}>
+          {coverFailed && <SaveNotice error={coverFailed.error} conflict={coverFailed.conflict} onReload={reload} busy={reloadOff} />}
+        </IntoSight>
         {/* On a computer Delete says it. */}
         <IntoSight message={deletingHere}>
           <Said kind="plain">{deletingHere && DELETING}</Said>

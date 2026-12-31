@@ -9,6 +9,15 @@ interface Versioned {
   updatedAt?: string;
 }
 
+/** Why a save failed. */
+export interface SaveFailure<T> {
+  error: string;
+  /** A bandmate saved first: the record as it is stored now, shown on Reload. */
+  conflict: T | null;
+  /** Tells the same words, said again, apart. */
+  times: number;
+}
+
 export interface ShownRecordOptions<T, P> {
   /** This phone's copy, however old. Read on the very first render: a page that starts empty can't go back to its scroll. */
   peek: (id: string) => T | undefined;
@@ -48,10 +57,11 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
   // The ids of records with a save running. Checked before React re-renders, so two quick taps can't both start one.
   const busy = useRef(new Set<string>());
   const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set());
-  // Why the last save failed, until the user answers it: another try, Cancel or Reload.
-  const [error, setError] = useState("");
-  // A bandmate saved first: the record as it is stored now, shown on Reload.
-  const [conflict, setConflict] = useState<T | null>(null);
+  // By what didn't save, the last one at the end, until the user answers it: another try, Cancel or Reload.
+  const [failures, setFailures] = useState<{ readonly [what: string]: SaveFailure<T> | undefined }>({});
+  const timesFailed = useRef(0);
+  const error = Object.values(failures).at(-1)?.error ?? "";
+  const conflict = Object.values(failures).find((failure) => failure?.conflict)?.conflict ?? null;
   // Cancel was pressed. Settled after the render, when it is known whether anything else is still held.
   const [cancelled, setCancelled] = useState(false);
   const latest = useRef<T | null>(record);
@@ -73,18 +83,13 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     return here.current && latest.current?.id === recordId;
   }
 
-  function clearFailure() {
-    setError("");
-    setConflict(null);
-  }
-
   /** Shows a copy that has arrived, unless the one on show has to stay or is newer. */
   function arrive(r: T) {
     const now = latest.current;
     if (now?.id === r.id && (holding.current || busy.current.has(r.id) || isOlder(r, now))) return;
     show(r);
     // The message of a failed save is about the record, not the copy: it goes only when another record shows.
-    if (now?.id !== r.id) clearFailure();
+    if (now?.id !== r.id) setFailures({});
   }
 
   // Before the screen is drawn, so moving to another record never shows the one before under the new address.
@@ -93,7 +98,7 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     const seen = peek(id);
     if (!seen) {
       show(null);
-      clearFailure();
+      setFailures({});
     }
     let here = true;
     async function failed(e: unknown) {
@@ -113,7 +118,7 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     if (cancelled) {
       setCancelled(false);
       // With another change still open, the conflict is that one's too: it waits until that is closed as well.
-      if (!(held && conflict)) clearFailure();
+      if (!(held && conflict)) setFailures({});
       return;
     }
     if (held || saving || conflict) return;
@@ -122,16 +127,15 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
   }, [id, held, saving, conflict, cancelled]);
 
   /**
-   * Resolves true when the server stored the change. While another save of the record runs, nothing is sent: it resolves
-   * false without calling `onStart`.
+   * Resolves true when the server stored the change. While another save of the record runs, nothing is sent and it
+   * resolves false. `what` is for a page that says beside each thing it saves why that failed.
    */
-  async function save(patch: P, failMessage: string, onStart?: () => void): Promise<boolean> {
+  async function save(patch: P, failMessage: string, what = ""): Promise<boolean> {
     const r = latest.current;
     if (!r || busy.current.has(r.id)) return false;
     busy.current.add(r.id);
     setSavingIds(new Set(busy.current));
-    clearFailure();
-    onStart?.();
+    setFailures(({ [what]: _, ...others }) => others);
     // Shown at once; the server's answer replaces it.
     show({ ...r, ...patch });
     try {
@@ -147,8 +151,12 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
         show(r);
         // At once, not with the next render: a load may answer before it.
         if (theirs) holding.current = true;
-        setConflict(theirs);
-        setError(messageOf(e, failMessage));
+        const failure = { error: messageOf(e, failMessage), conflict: theirs, times: ++timesFailed.current };
+        setFailures((before) => {
+          // Only one conflict is said at a time: it is about the whole record, and one Reload answers them all.
+          const others = Object.entries(before).filter(([, other]) => !(theirs && other?.conflict));
+          return { ...Object.fromEntries(others), [what]: failure };
+        });
       }
       return false;
     } finally {
@@ -161,7 +169,7 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
   function reload() {
     if (!conflict) return;
     show(conflict);
-    clearFailure();
+    setFailures({});
   }
 
   /**
@@ -172,5 +180,5 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     setCancelled(true);
   }
 
-  return { record, loadError, saving, error, conflict, save, reload, dismiss, stillOpen };
+  return { record, loadError, saving, failures, error, conflict, save, reload, dismiss, stillOpen };
 }

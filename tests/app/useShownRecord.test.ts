@@ -186,6 +186,47 @@ describe("useShownRecord saving", () => {
   });
 });
 
+describe("useShownRecord with more than one thing to save", () => {
+  it("a save takes away the failure of what it saves, and leaves the others", async () => {
+    const send = vi.fn(noSignal);
+    const { result } = open(send as Save);
+    const trySave = (what: string) => act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", what)));
+    await trySave("key");
+    await trySave("tempo");
+    const [key, tempo] = [result.current.failures.key, result.current.failures.tempo];
+    expect(key).toMatchObject({ error: "Can't reach the server.", conflict: null });
+    expect(tempo).toMatchObject({ error: "Can't reach the server.", conflict: null });
+
+    await trySave("tempo");
+    expect(result.current.failures.key).toBe(key);
+    // The same words again can be told from the first time.
+    expect(result.current.failures.tempo!.times).toBeGreaterThan(tempo!.times);
+
+    send.mockImplementation(async () => ({ ...rec, updatedAt: "v2" }));
+    await trySave("tempo");
+    expect(result.current.failures).toEqual({ key });
+    await trySave("key");
+    expect(result.current.failures).toEqual({});
+  });
+
+  it("a conflict waits for its answer while something else is saved", async () => {
+    const send = vi.fn(conflict);
+    const { result } = open(send);
+    await act(async () => void (await result.current.save({ key: "Bb" }, "Could not save.", "key")));
+    send.mockImplementation(noSignal);
+    await act(async () => void (await result.current.save({ bpm: 120 }, "Could not save.", "tempo")));
+    expect(result.current.failures.key).toMatchObject({ error: "Someone else changed this song.", conflict: theirs });
+    expect(result.current.record).toEqual(rec);
+    // Said once, by the last to meet it: one Reload answers it for both.
+    send.mockImplementation(conflict);
+    await act(async () => void (await result.current.save({ bpm: 120 }, "Could not save.", "tempo")));
+    expect(Object.keys(result.current.failures)).toEqual(["tempo"]);
+    act(() => result.current.reload());
+    expect(result.current.failures).toEqual({});
+    expect(result.current.record).toEqual(theirs);
+  });
+});
+
 describe("useShownRecord loading", () => {
   it("has this phone's copy on the very first render, however old", () => {
     const renders: (Rec | null)[] = [];

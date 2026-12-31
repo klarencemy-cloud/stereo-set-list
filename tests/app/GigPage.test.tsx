@@ -2291,6 +2291,31 @@ describe("GigPage: the details form", () => {
     expect(said()).toEqual([NO_SIGNAL.message]);
   });
 
+  it.each([
+    { how: "saves", then: null },
+    { how: "can't be saved either", then: new ApiError(500, "The server is down.") },
+  ])("still says that the details didn't save when a photo that was uploading $how", async ({ then }) => {
+    const upload = later<string>();
+    mocked.uploadCover.mockReturnValue(upload.promise);
+    mocked.updateGig.mockRejectedValueOnce(NO_SIGNAL);
+    renderGig();
+    await screen.findByRole("button", { name: "Edit details" });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(mocked.uploadCover).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    type("Name", "Winter Ball");
+    press("Save");
+    await waitFor(() => expect(said()).toEqual([NO_SIGNAL.message]));
+    if (then) mocked.updateGig.mockRejectedValueOnce(then);
+    await upload.answer("11111111-1111-4111-8111-111111111111");
+    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(said()).toEqual([NO_SIGNAL.message]);
+    expect(screen.getAllByRole("alert").map((note) => note.textContent)).toEqual([NO_SIGNAL.message, ...(then ? [then.message] : [])]);
+    press("Save");
+    await screen.findByRole("heading", { name: "Winter Ball" });
+  });
+
   it("changes a gig that is over", async () => {
     await openDetails({ date: "2020-01-02" });
     expect(screen.getByLabelText("Date")).not.toHaveAttribute("min");
@@ -2310,7 +2335,8 @@ describe("GigPage: the details form", () => {
     expect(said()).toEqual([]);
     press("Save");
     await waitFor(() => expect(said()).toEqual([NO_SIGNAL.message]));
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    // The setlist isn't saved either: its own message stays.
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
   });
 
   it("keeps everything entered when the answer to Cancel is no", async () => {
