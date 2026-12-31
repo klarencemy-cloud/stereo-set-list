@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { button, createHqWithoutItsPhoto, gone, holdAnswers, logIn, openStageTools, pickRecording, row, settled, takeTime, typeNewGigPlaylist } from "./chrome";
+import { button, createHqWithoutItsPhoto, gone, holdAnswers, logIn, openStageTools, pickPhoto, pickRecording, row, settled, takeTime, typeNewGigPlaylist } from "./chrome";
 import { app, open, openList, type Path, page, press } from "./coveredPhone";
 import { buttonsIn, pressNth } from "./pressed";
 import { deletedPerson, HQ_ID, INVITE_CODE, PERSON, personWithHq } from "./server";
@@ -60,6 +60,12 @@ async function fillInGig() {
   await page.locator("main form .input").fill("Made Up Gig");
   // Day and month alike, whichever this Chrome has first.
   await page.type('main form [type="date"]', "01012099");
+}
+
+async function photoNotSaved() {
+  await press(button("More actions"));
+  await pickPhoto(page);
+  await page.waitForSelector(`.gig-notes ${button("Try again")}`);
 }
 
 async function typePlaylist() {
@@ -127,7 +133,9 @@ export const GIGS_AND_SONGS: PageCase[] = [
   { what: "a new gig", path: "/", opens: fillInGig, within: FORM, off: ["Create gig"] },
   { what: "a new gig's playlist", path: "/", opens: () => typeNewGigPlaylist(page), within: ".playlist-import", off: ["Load"] },
   { what: "a gig", path: gig, before: withOffline, off: ["Save for offline"] },
-  { what: "a gig's details", path: gig, opens: () => fromMenu("Edit details"), within: FORM, off: ["Save"] },
+  { what: "a gig's details", path: gig, opens: () => fromMenu("Edit details").then(() => fill(`${FORM} .input`, "Another Made Up Gig")), within: FORM, off: ["Save"] },
+  { what: "a gig's photo that wasn't saved", path: gig, before: () => noSignalFor("POST", /\/covers$/), opens: photoNotSaved, within: ".gig-notes", off: [], makesWay: ["Try again"] },
+  { what: "a gig's Stage PDF sheet", path: gig, before: withOffline, opens: () => fromMenu("Save stage PDF"), within: ".stage-pdf-sheet", off: ["Save for offline"], makesWay: ["Save stage PDF"] },
   { what: "a gig's playlist", path: gig, opens: typePlaylist, within: ".playlist-panel", off: ["Load"] },
   { what: "a gig's pasted songs", path: gig, opens: pasteSongs, within: ".playlist-panel", off: ["Add 1 song"] },
   { what: "a gig's setlist", path: gig, opens: () => press(button("Edit setlist")).then(() => press(".add-break")), off: ["Save setlist"] },

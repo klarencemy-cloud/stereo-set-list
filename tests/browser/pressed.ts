@@ -11,15 +11,16 @@ export const buttonsIn = async (page: Page, within: string) =>
 type After = "lost" | "still off" | "left" | "fine";
 
 /**
- * Presses the `nth` of those with the keyboard. `off`: it was, at some time. `after`: "still off" when it isn't on again
+ * Presses the `nth` of those with the keyboard. `off`: it was, at some time, by `disabled` or `aria-disabled`. `after`: "still off" when it isn't on again
  * within three seconds, "lost" when it was off, or `makesWay` for something else, and nothing has the focus now, "left" when it loaded another page, and
  * "fine" otherwise.
  */
 export async function pressNth(page: Page, within: string, nth: number, makesWay = false): Promise<{ off: boolean; after: After }> {
   const pressed = await (await buttonsNow(page, within)).evaluateHandle((all, nth) => {
     const button = all[nth];
-    const seen = { button, off: false };
-    new MutationObserver(() => (seen.off ||= button.disabled)).observe(button, { attributeFilter: ["disabled"] });
+    const isOff = () => button.disabled || button.getAttribute("aria-disabled") === "true";
+    const seen = { button, isOff, off: false };
+    new MutationObserver(() => (seen.off ||= isOff())).observe(button, { attributeFilter: ["disabled", "aria-disabled"] });
     button.focus();
     return seen;
   }, nth);
@@ -34,7 +35,7 @@ export async function pressNth(page: Page, within: string, nth: number, makesWay
     const frames = async (n: number) => {
       while (n--) await new Promise(requestAnimationFrame);
     };
-    const isOff = () => button.isConnected && button.disabled;
+    const isOff = () => button.isConnected && pressed.isOff();
     await frames(3);
     for (let waited = 0; waited < 180 && isOff(); waited++) await frames(1);
     await frames(3);
