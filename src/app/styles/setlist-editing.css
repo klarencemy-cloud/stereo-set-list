@@ -39,3 +39,40 @@
   .setlist-edit .list-row.setlist-break { grid-template-areas: "g o o o o x"; }
   .setlist-edit .key-chip { justify-self: center; }
 }
+/* While the setlist is edited the page is headed by the gig, small, instead of its card. */
+.edit-lead { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; }
+.edit-lead > .gig-cover { --letter-size: 28px; flex: none; border: 0; border-radius: var(--radius-medium); }
+.edit-lead > div { min-width: 0; overflow-wrap: anywhere; }
+.edit-lead p { margin: 4px 0 0; font-size: var(--size-control); }
+.edit-lead-name { display: block; }
+.edit-lead .gig-facts { display: none; }
+/* The setlist, with Add songs above its rows (a phone) or beside them. */
+.setlist-columns > * { min-width: 0; }
+.add-open { width: 100%; margin-bottom: 12px; }
+.add-side h2 { margin: 0; font-size: var(--size-subheading); }
+.add-side .add-songs > .add-songs-list { min-height: 112px; max-height: none; }
+/* Beside the list the button is dark, so that Save stays the page's main one. */
+.add-side .add-songs > .btn:not([aria-disabled="true"]) { border-color: var(--text); background: var(--text); color: var(--bg); }
+/* In a sheet the list takes what height there is, and at least a few songs of it. */
+.add-sheet { display: flex; flex-direction: column; }
+.add-sheet > * { flex: none; }
+.add-sheet > .add-songs { flex: 0 1 auto; }
+.add-sheet .add-songs > .add-songs-list { min-height: min(44dvh, calc(var(--songs) * 57px)); max-height: none; }
+@media (max-height: 560px) { .add-sheet .add-songs > .add-songs-list { min-height: min(112px, calc(var(--songs) * 57px)); } }
+@media (min-width: 900px) {
+  .setlist-columns { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; gap: 32px; }
+  .add-side { --above: calc(var(--topbar-stays) + var(--access-bar-h) + var(--save-head-h)); position: sticky; top: calc(var(--above) + 12px); display: flex; flex-direction: column; gap: 12px; max-height: calc(100dvh - var(--above) - var(--floats-h) - 112px); padding: 16px; }
+  .save-head .edit-lead { flex-basis: 320px; }
+  .save-head .edit-lead h1 { font-size: 36px; }
+  .edit-lead-name { display: inline; }
+  .edit-lead-name::after { content: " · "; }
+  /* The time and place go on in the same line, as words. */
+  .edit-lead .gig-facts, .edit-lead .gig-facts > span { display: inline; margin: 0; }
+  .edit-lead .gig-facts > span::before { content: " · "; }
+  .edit-lead .gig-facts .icon { display: none; }
+}
+/* Too short a screen to hold it in sight: it goes by with the page, so that its button can be reached. */
+@media (min-width: 900px) and (max-height: 640px) {
+  .add-side { position: static; max-height: none; }
+  .add-side .add-songs > .add-songs-list { max-height: 50vh; }
+}

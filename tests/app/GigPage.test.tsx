@@ -165,11 +165,11 @@ describe("GigPage playlist import", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit setlist" }));
     fireEvent.click(screen.getByRole("checkbox", { name: /^Gamma/ }));
     expect(screen.getByText("This setlist is full, so no more songs fit.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add 1 song" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add 1 song" })).toHaveAttribute("aria-disabled", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Other 0" }));
     expect(screen.queryByText(/no more songs fit/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add 1 song" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("adds nothing while the ticked songs don't fit in the setlist, and says how many do", async () => {
@@ -820,15 +820,16 @@ describe("GigPage", () => {
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s2") }, "v1"));
   });
 
-  it("puts the add-songs box at the top of edit mode, under the Setlist heading and above the rows", async () => {
+  it("puts Add songs on a phone under the Edit setlist heading and above the rows", async () => {
+    fakeSwitch(PHONE_LAYOUT, true);
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
     const heading = screen.getByRole("heading", { name: "Edit setlist" });
-    const search = screen.getByLabelText("Find songs to add");
+    const addSongs = screen.getByRole("button", { name: "Add songs" });
     const firstRow = screen.getByRole("button", { name: "Drag Alpha" });
-    expect(heading.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(search.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.compareDocumentPosition(addSongs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(addSongs.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("adds several ticked songs at once, in the order ticked", async () => {
@@ -2840,9 +2841,76 @@ describe("GigPage: editing the setlist", () => {
     expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
     press("Save");
-    await screen.findByRole("heading", { name: "Winter Ball" });
+    // Under the Edit setlist heading, where the gig's name is once its details are shut.
+    await screen.findByText("Winter Ball");
+    expect(screen.getByRole("heading", { name: "Edit setlist" })).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Drag Alpha" })).toBeNull();
     press("Save setlist");
     await waitFor(() => expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s2") }, "v2"));
   });
+
+  const dialog = () => screen.queryByRole("dialog", { name: "Add songs" });
+  const tick = (name: string) => fireEvent.click(screen.getByRole("checkbox", { name }));
+  const fresh = () => [...document.querySelectorAll(".setlist-edit .fresh .setlist-title")].map((el) => el.textContent);
+  /** Whether the browser would ask before closing the tab. */
+  const closingAsks = () => !fireEvent(window, new Event("beforeunload", { cancelable: true }));
+
+  it("has Add songs beside the list on a computer", async () => {
+    await edit();
+    const side = screen.getByRole("complementary", { name: "Add songs" });
+    expect(within(side).getByLabelText("Find songs to add")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add songs", expanded: false })).toBeNull();
+    expect(dialog()).toBeNull();
+  });
+
+  it("opens Add songs as a sheet on a phone, which keeps what was ticked while it is shut", async () => {
+    fakeSwitch(PHONE_LAYOUT, true);
+    await edit({ ...gig, setlist: sl("s1") });
+    expect(screen.queryByLabelText("Find songs to add")).toBeNull();
+    press("Add songs");
+    tick("Gamma — Key: E");
+    fireEvent.click(within(dialog()!).getByRole("button", { name: "Close" }));
+    expect(dialog()).toBeNull();
+    press("Add songs");
+    expect(screen.getByRole("checkbox", { name: "Gamma — Key: E" })).toBeChecked();
+  });
+
+  it("shuts the sheet on adding, and shows the songs that came", async () => {
+    const shown: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { shown.push(this); };
+    fakeSwitch(PHONE_LAYOUT, true);
+    await edit({ ...gig, setlist: sl("s1") });
+    press("Add songs");
+    tick("Gamma — Key: E");
+    tick("Beta — Key: C");
+    press("Add 2 songs");
+    expect(dialog()).toBeNull();
+    expect(fresh()).toEqual(["Gamma", "Beta"]);
+    expect(shown.at(-1)).toBe(screen.getByRole("button", { name: "Drag Beta" }).closest(".list-row"));
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it("asks before the tab closes on a note that is typed and not yet left", async () => {
+    await edit();
+    expect(closingAsks()).toBe(false);
+    const note = screen.getByLabelText("Note for Alpha");
+    fireEvent.change(note, { target: { value: "Slow " } });
+    expect(note).toHaveValue("Slow ");
+    expect(closingAsks()).toBe(true);
+    fireEvent.change(note, { target: { value: "" } });
+    expect(closingAsks()).toBe(false);
+  });
+
+  it("counts a set break's name as typed, and keeps the old one when it is left empty", async () => {
+    await edit({ ...gig, setlist: [{ type: "break", id: "b1", label: "Set 2" }] });
+    const box = screen.getByLabelText("Label for Set 2");
+    fireEvent.change(box, { target: { value: "Encore" } });
+    expect(closingAsks()).toBe(true);
+    fireEvent.change(box, { target: { value: "" } });
+    expect(box).toHaveValue("");
+    expect(closingAsks()).toBe(false);
+    fireEvent.blur(box);
+    expect(box).toHaveValue("Set 2");
+  });
 });
+

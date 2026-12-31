@@ -155,7 +155,9 @@ export default function GigPage() {
   const menuRef = useRef<HTMLDivElement>(null);
   usePanelFocus(menuRef, menuOpen, () => setMenuOpen(false));
   // A phone turned with More open can be wide enough for the column: no menu then, which would hold the keyboard in it.
-  const besideSetlist = !useMedia(PHONE_LAYOUT);
+  const phone = useMedia(PHONE_LAYOUT);
+  // While the setlist is edited, Add songs has the side and the menu is a sheet on a computer too.
+  const besideSetlist = !phone && !editing;
   const moreButton = useRef<HTMLButtonElement>(null);
   /** Whether the column was the open menu before the phone was turned. */
   const wasMenu = useRef(false);
@@ -201,7 +203,8 @@ export default function GigPage() {
   // Safari doesn't focus what is pressed, so the focus isn't always lost: what opens comes into sight without that.
   useIntoSight([editingDetails], undefined, [gigHeading]);
   useFocusOnceGone(!editingDetails, gigHeading);
-  useFocusOnceGone(editingDetails, inSight(gigHeading));
+  // While the setlist is edited the gig's card isn't there, and the setlist's heading is the page's.
+  useFocusOnceGone(editingDetails, inSight(editing ? setlistHeading : gigHeading));
   const importPanel = useRef<HTMLElement>(null);
   useIntoSight([importing], undefined, [importPanel]);
   useFocusOnceGone(!importing, importPanel);
@@ -479,7 +482,7 @@ export default function GigPage() {
   const savingPhoto = coverChange === "saving" || (coverChange === "" && waitsForCover);
 
   return (
-    <main className="page wide-page gig-page">
+    <main className={editing ? "page wide-page gig-page editing-setlist" : "page wide-page gig-page"}>
       <div className="page-bar">
         {backLink}
         <button
@@ -495,6 +498,7 @@ export default function GigPage() {
         </button>
       </div>
       <OfflineNote />
+      {(!editing || editingDetails) && (
       <section className={editingDetails ? undefined : "gig-head deep"}>
         {editingDetails ? (
           <form className="card gig-details" onSubmit={saveDetails} noValidate>
@@ -551,6 +555,7 @@ export default function GigPage() {
         )}
         {!editingDetails && <Ring><BoltIcon /></Ring>}
       </section>
+      )}
       <div className="gig-notes">
         <IntoSight message={offline.report}>
           <OfflineReport report={offline.report} />
@@ -588,13 +593,35 @@ export default function GigPage() {
         {editing ? (
           <>
             <SaveBar
-              heading={<h2 ref={setlistHeading} tabIndex={-1}>Edit setlist</h2>}
+              heading={
+                editingDetails ? (
+                  <h2 ref={setlistHeading} tabIndex={-1}>Edit setlist</h2>
+                ) : (
+                  <div className="edit-lead">
+                    <GigCover
+                      key={gig.id}
+                      src={gigCoverSrc(gig)}
+                      size={phone ? 60 : 72}
+                      onSettled={() => setCoverToCome((toCome) => (toCome === gig.cover ? "" : toCome))}
+                    />
+                    <div>
+                      <h1 ref={setlistHeading} tabIndex={-1}>Edit setlist</h1>
+                      <p className="muted">
+                        <span className="edit-lead-name">{gig.name}</span>
+                        <span>{formatGigDate(gig.date)}</span>
+                        {" · "}
+                        <span>{songCountText(ids.length)}</span>
+                        <GigTimePlaceLine gig={gig} />
+                      </p>
+                    </div>
+                  </div>
+                )
+              }
               cancel={{ onPress: cancelEditing, label: "Cancel setlist changes", disabled: shown.saving }}
               save={{ onPress: () => void saveSetlist(), label: "Save setlist", disabled: shown.saving, plain: editingDetails }}
             >
               {saveNotice}
             </SaveBar>
-            <p className="muted edit-hint">Drag the handle to reorder. Nothing changes until Save works.</p>
             <SetlistEditor items={editorItems} songs={byId} busy={shown.saving} onChange={setDraft} />
           </>
         ) : (
