@@ -2134,6 +2134,32 @@ describe("GigPage menus and the keyboard", () => {
     expect(document.getElementById("gig-actions")).toHaveClass("bottom-sheet");
   });
 
+  it("stays when a button in it that is off is pressed: Remove photo while a photo is saved, Delete gig while it deletes", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: "11111111-1111-4111-8111-111111111111" });
+    mocked.uploadCover.mockReturnValue(later<string>().promise);
+    mocked.deleteGig.mockReturnValue(later<void>().promise);
+    const more = await open("");
+    const menu = document.getElementById("gig-actions")!;
+    /** Opens the menu again and presses the button, which is off. */
+    function pressOff(name: string) {
+      expect(menu).not.toHaveClass("bottom-sheet");
+      fireEvent.click(more);
+      const button = within(menu).getByRole("button", { name });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(button);
+      expect(menu).toHaveClass("bottom-sheet");
+      expect(asked()).toBeNull();
+    }
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(mocked.uploadCover).toHaveBeenCalled());
+    pressOff("Remove photo");
+    fireEvent.click(within(menu).getByRole("button", { name: "Delete gig" }));
+    await answer("Delete gig");
+    pressOff("Deleting...");
+    expect(mocked.updateGig).not.toHaveBeenCalled();
+    expect(mocked.deleteGig).toHaveBeenCalledTimes(1);
+  });
+
   // On a computer the menu always shows, so nothing closes that would give the focus back.
   it("goes to the form that Edit details opens, and to the gig's name after Cancel", async () => {
     renderGig();
@@ -2233,6 +2259,36 @@ describe("GigPage: the details form", () => {
     expect(form()).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("heading", { name: theirGig.name })).toBeInTheDocument();
+  });
+
+  it("keeps what was typed, and says so in the form, when a bandmate deleted the gig meanwhile", async () => {
+    await openDetails();
+    type("Name", "Winter Ball");
+    type(/^Location/, "Riverside Hall");
+    mocked.updateGig.mockRejectedValue(new ApiError(404, "gig not found"));
+    press("Save");
+    await waitFor(() => expect(said()).toEqual(["gig not found"]));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
+    expect(screen.getByLabelText(/^Location/)).toHaveValue("Riverside Hall");
+  });
+
+  it("says that the details didn't save in the form, also when a photo finished uploading meanwhile", async () => {
+    const [upload, save] = [later<string>(), later()];
+    mocked.uploadCover.mockReturnValue(upload.promise);
+    mocked.updateGig.mockReturnValue(save.promise);
+    renderGig();
+    await screen.findByRole("button", { name: "Edit details" });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(mocked.uploadCover).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    type("Name", "Winter Ball");
+    press("Save");
+    await upload.answer("11111111-1111-4111-8111-111111111111");
+    expect(await screen.findByText("Your new cover photo isn't saved.")).toBeInTheDocument();
+    expect(mocked.updateGig).toHaveBeenCalledTimes(1);
+    await save.fail(NO_SIGNAL);
+    expect(said()).toEqual([NO_SIGNAL.message]);
   });
 
   it("changes a gig that is over", async () => {

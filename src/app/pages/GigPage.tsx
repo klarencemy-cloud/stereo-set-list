@@ -254,8 +254,7 @@ export default function GigPage() {
 
   /** Every save of the gig. `ofDetails`: the form says it when it fails. */
   function saveGig(patch: Partial<GigInput>, failMessage: string, ofDetails = false): Promise<boolean> {
-    setSavedDetails(ofDetails);
-    return shown.save(patch, failMessage);
+    return shown.save(patch, failMessage, () => setSavedDetails(ofDetails));
   }
 
   async function saveEdits(...save: Parameters<typeof saveGig>): Promise<boolean> {
@@ -426,9 +425,9 @@ export default function GigPage() {
     });
 
   const stage = stageEntry({ id: gig.id, setlist: items });
-  /** Any button in the menu does its job and closes it (picking a photo closes it once the photo is picked). */
+  /** Any button in the menu does its job and closes it, unless it is off (picking a photo closes it once it is picked). */
   function closeMenuAfter(e: MouseEvent) {
-    if ((e.target as Element).closest("button")) setMenuOpen(false);
+    if ((e.target as Element).closest('button:not([aria-disabled="true"])')) setMenuOpen(false);
   }
 
   // No Reload during an import: its songs would be added to the setlist it started from, and saved over theirs.

@@ -121,13 +121,17 @@ export function useShownRecord<T extends Versioned, P extends Partial<T>>(id: st
     if (newest) arrive(newest);
   }, [id, held, saving, conflict, cancelled]);
 
-  /** Resolves true when the server stored the change. */
-  async function save(patch: P, failMessage: string): Promise<boolean> {
+  /**
+   * Resolves true when the server stored the change. While another save of the record runs, nothing is sent: it resolves
+   * false without calling `onStart`.
+   */
+  async function save(patch: P, failMessage: string, onStart?: () => void): Promise<boolean> {
     const r = latest.current;
     if (!r || busy.current.has(r.id)) return false;
     busy.current.add(r.id);
     setSavingIds(new Set(busy.current));
     clearFailure();
+    onStart?.();
     // Shown at once; the server's answer replaces it.
     show({ ...r, ...patch });
     try {
