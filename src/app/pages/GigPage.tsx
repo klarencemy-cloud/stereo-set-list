@@ -727,7 +727,7 @@ export default function GigPage() {
         // Solid: the PDF's pages are drawn underneath while it is made.
         <BottomSheet title="Stage PDF" className="stage-pdf-sheet" solid onClose={() => setStagePdfOpen(false)}>
           <p className="muted">Every song in the setlist, as stage mode shows it on this phone.</p>
-          <StageSavePanel hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
+          <StageSavePanel onGigPage hidden={false} gigId={gig.id} songId={ids[0]} title={gig.name} />
         </BottomSheet>
       )}
       {lyricsOf === id && ids.length > 0 && !editing && (
