@@ -1,7 +1,7 @@
 /* Songs from a playlist (PlaylistImport), in the form of a new gig or on a page of its own. */
 :is(.playlist-import, .playlist-found), :is(.playlist-import, .playlist-found) > .skeleton { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .playlist-import { margin: 14px 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-medium); background: var(--bg); }
-:is(.playlist-import, .playlist-found) :is(.field, .note, .list) { margin: 0; }
+.playlist-import :is(.field, .note, .list), .playlist-found .list { margin: 0; }
 .playlist-import > .btn { justify-self: start; }
 /* As wide while it says "Loading...". */
 .playlist-import .import-row .btn { min-width: 7em; border-radius: var(--radius-ctl); }
@@ -15,14 +15,15 @@
 .playlist-row.locked strong { color: var(--muted); font-weight: 400; }
 /* On its own page: what was found goes under the form, or beside it where there is room, and then has a place from the start. */
 .playlist-wait { display: none; }
+.playlist-columns .playlist-import { gap: 14px; margin: 0; }
 @media (max-width: 899px) {
   .import-page .save-head { margin-bottom: 18px; }
-  .playlist-columns .playlist-import { gap: 14px; margin: 0; padding: 0; border: 0; background: none; }
+  .playlist-columns .playlist-import { padding: 0; border: 0; background: none; }
   .playlist-found { margin-top: 22px; }
 }
 @media (min-width: 900px) {
   .playlist-columns { display: grid; grid-template-columns: 420px minmax(0, 1fr); align-items: start; gap: 32px; }
-  .playlist-columns .playlist-import { position: sticky; top: calc(var(--topbar-stays) + var(--access-bar-h) + var(--save-head-h)); gap: 14px; margin: 0; padding: 20px; border-radius: var(--radius-card); background: var(--surface); }
+  .playlist-columns .playlist-import { position: sticky; top: calc(var(--topbar-stays) + var(--access-bar-h) + var(--save-head-h)); padding: 20px; border-radius: var(--radius-card); background: var(--surface); }
   .playlist-columns textarea { min-height: 240px; }
   .playlist-wait { display: grid; place-content: center; justify-items: center; gap: 14px; min-height: 380px; border: 2px dashed var(--border); border-radius: var(--radius-card); color: var(--muted); }
   .playlist-wait p { margin: 0; }

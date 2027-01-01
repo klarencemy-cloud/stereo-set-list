@@ -10,6 +10,7 @@ import { monthWeeks } from "../calendarItems";
 import { capoText, chordsText, metronomeText, speedText, spellingText } from "../songTools";
 import { formatGigDate } from "../formatDate";
 import { photoButtons } from "./GigCover";
+import { useLeadPhotoSize } from "./GigLead";
 import { songCountText } from "./gigSongs";
 import { GigTimePlaceLine } from "./GigTimePlace";
 import HqPhoto, { PHOTO_HINT } from "./HqPhoto";
@@ -274,12 +275,12 @@ export function SongsSkeleton() {
   );
 }
 
-/** A playlist's name, and its songs, each with its box to tick. Whether a picture comes with it isn't known yet. */
 /** Heads a page about a gig this phone doesn't know yet, with the page's own heading, in the room the gig takes. */
 export function GigLeadSkeleton({ children }: { children: ReactNode }) {
+  const size = useLeadPhotoSize();
   return (
     <div className="gig-lead">
-      <div className="gig-lead-photo"><Shapes><Bone w="100%" h="100%" className="gig-cover" /></Shapes></div>
+      <div className="gig-lead-photo"><Shapes><Bone w={size} h={size} className="gig-cover" /></Shapes></div>
       <div>
         {children}
         <div className="gig-lead-words">
@@ -307,6 +308,7 @@ export function ImportPlaylistSkeleton() {
   );
 }
 
+/** A playlist's name, and its songs, each with its box to tick. Whether a picture comes with it isn't known yet. */
 export function PlaylistSkeleton() {
   return (
     <Skeleton>

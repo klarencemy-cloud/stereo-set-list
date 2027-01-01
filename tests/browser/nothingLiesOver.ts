@@ -446,7 +446,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         shows: ["Save event", "Couldn't play the recording.", ...PLAYER],
       },
       { what: "songs from a playlist", opens: playlistLoaded, shows: ["Import Playlist", "Cancel", "Add 12 songs", "Made Up Song 12", "Paste track list"], least: 12 },
-      { what: "pasted songs", opens: () => open(importPage).then(() => pasteSongs(UNBROKEN_NAME)), shows: ["Cancel", "Add 1 song", "Load"] },
+      { what: "pasted songs", opens: () => open(importPage).then(() => pasteSongs(UNBROKEN_NAME)), shows: ["Cancel", "Add 1 song", "Load"], least: 5 },
       { what: "songs from a playlist, while a recording plays", opens: () => loadPlaylist(12, { goes: () => editWhilePlaying(importPage()) }), shows: ["Add 12 songs", "Paste track list", ...PLAYER] },
       {
         what: "songs from a playlist that couldn't be added",

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Link, Outlet, RouterProvider, createMemoryRouter } from "react-router-dom";
 
@@ -13,9 +13,10 @@ vi.mock("../../src/app/api", async () => {
 import { UUID } from "../../netlify/functions/lib/checks";
 import { api, ApiError } from "../../src/app/api";
 import { FROM_CALENDAR } from "../../src/app/calendarPlace";
+import GigPage from "../../src/app/pages/GigPage";
 import ImportPlaylistPage from "../../src/app/pages/ImportPlaylistPage";
 import { clearLists } from "../../src/app/listCache";
-import { clearSongCache, rememberGig } from "../../src/app/songCache";
+import { clearSongCache, loadGigAndSongs, rememberGig } from "../../src/app/songCache";
 import type { Gig } from "../../src/shared/types";
 import { later } from "./later";
 import { fakeMedia } from "./media";
@@ -37,11 +38,11 @@ const NO_SIGNAL = "Can't reach the server. Check your connection.";
 const FRIDAY = [{ title: "Alpha", artist: "A" }, { title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }];
 
 /** The page under a link of the menu, opened from its gig. */
-function open({ from = ["/gigs/g1"], state }: { from?: string[]; state?: unknown } = {}) {
+function open({ from = ["/gigs/g1"], state, gigPage = <p>the gig</p> }: { from?: string[]; state?: unknown; gigPage?: JSX.Element } = {}) {
   const menu = <><Link to="/songs">Songs</Link><Outlet /></>;
   const children = [
     { path: "/gigs/:id/import", element: <ImportPlaylistPage /> },
-    { path: "/gigs/:id", element: <p>the gig</p> },
+    { path: "/gigs/:id", element: gigPage },
     { path: "/songs", element: <p>every song</p> },
   ];
   const entries = [...from, { pathname: "/gigs/g1/import", state }];
@@ -77,6 +78,8 @@ beforeEach(() => {
   mocked.importSongs.mockResolvedValue([songs[2], yellow]);
   mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v2" }));
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("Import Playlist, left with something to lose", () => {
   const LOSES = [
@@ -123,6 +126,26 @@ describe("Import Playlist, left with something to lose", () => {
     fireEvent.click(box("Gamma"));
     await paste("Yellow - Coldplay");
     await paste(" ");
+    await follow("Cancel");
+    expect(asked()).toBeNull();
+    expect(router.state.location.pathname).toBe("/gigs/g1");
+  });
+
+  it("asks about a pasted list that a playlist loaded since took the place of", async () => {
+    open();
+    await paste("Delta - Nobody");
+    await load();
+    expect(screen.queryByLabelText("Paste track list")).toBeNull();
+    await follow("Cancel");
+    expect(asked()).toContain("Leave without saving?");
+  });
+
+  it("doesn't ask once the list whose songs couldn't be added is empty again", async () => {
+    mocked.importSongs.mockRejectedValue(new ApiError(0, NO_SIGNAL));
+    const router = open();
+    await paste("Yellow - Coldplay");
+    await press("Add 1 song");
+    await paste("");
     await follow("Cancel");
     expect(asked()).toBeNull();
     expect(router.state.location.pathname).toBe("/gigs/g1");
@@ -196,7 +219,7 @@ describe("Import Playlist, adding the songs", () => {
     expect(mocked.updateGig.mock.calls[0][1]).toEqual({ setlist: sl("s1", "s8", "s2", "s3", "s9") });
   });
 
-  it("shows the playlist as it was ticked while its songs are being added, and lets nothing else be pressed", async () => {
+  it("shows the playlist as it was ticked while its songs are being added, with Add, Load and the ticks off", async () => {
     const imported = later();
     const saved = later();
     mocked.importSongs.mockReturnValue(imported.promise);
@@ -242,6 +265,23 @@ describe("Import Playlist, adding the songs", () => {
     expect(screen.getByText("This playlist's picture becomes the gig's photo.")).toBeInTheDocument();
     await press("Add 2 songs");
     expect(mocked.updateGig.mock.calls[0][1]).toHaveProperty("spotifyCover", cover);
+  });
+
+  it("leaves the playlist's picture out for a gig with a photo of its own", async () => {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: "11111111-1111-4111-8111-111111111111" });
+    open();
+    await load(FRIDAY, { cover: "https://i.scdn.co/image/playlist-cover" });
+    expect(screen.queryByText("This playlist's picture becomes the gig's photo.")).toBeNull();
+    await press("Add 2 songs");
+    expect(mocked.updateGig.mock.calls[0][1]).not.toHaveProperty("spotifyCover");
+  });
+
+  it("gives the keyboard its place on the gig's page once the songs are added", async () => {
+    open({ gigPage: <GigPage /> });
+    await load();
+    button("Add 2 songs").focus();
+    await press("Add 2 songs");
+    expect(screen.getByRole("heading", { level: 1, name: "Winter Show" })).toHaveFocus();
   });
 });
 
@@ -324,6 +364,36 @@ describe("Import Playlist, when adding didn't work", () => {
     fireEvent.click(box("Alpha"));
     await press("Add 1 song");
     expect(mocked.updateGig.mock.calls).toEqual([["g1", { setlist: sl("s3", "s8", "s9") }, "v2"]]);
+  });
+
+  it("says nothing of an older failure once their version is taken", async () => {
+    mocked.importSongs.mockResolvedValueOnce([yellow]).mockRejectedValueOnce(new ApiError(0, NO_SIGNAL));
+    mocked.updateGig.mockRejectedValueOnce(conflict());
+    open();
+    await load(YELLOW);
+    await press("Add 1 song");
+    await press("Add 1 song");
+    expect(alerts()).toContainEqual(expect.stringContaining(NO_SIGNAL));
+    await press("Reload");
+    expect(alerts()).toEqual([]);
+  });
+
+  it("holds back a newer copy of the gig while songs are added, and shows it once that failed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await loadGigAndSongs("g1");
+    vi.setSystemTime(Date.now() + 60_001);
+    const newer = later();
+    mocked.getGig.mockReturnValue(newer.promise);
+    const imported = later();
+    mocked.importSongs.mockReturnValue(imported.promise);
+    open();
+    await load(FRIDAY);
+    await press("Add 2 songs");
+    await newer.answer({ ...gig, name: "Spring Show", updatedAt: "v2" });
+    expect(screen.getByText("Winter Show")).toBeInTheDocument();
+    await imported.fail(new ApiError(500, "Import is down"));
+    expect(screen.getByText("Spring Show")).toBeInTheDocument();
+    expect(alerts()).toEqual([expect.stringContaining("Import is down")]);
   });
 
   it("offers Reload only once the songs being added have been answered for, so they can't be saved over the bandmate's setlist", async () => {

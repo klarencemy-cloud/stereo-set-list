@@ -7,13 +7,14 @@ import { cameFromCalendar } from "../calendarPlace";
 import { pressUnless } from "../off";
 import { LEAVE, THROW_AWAY_DETAILS, THROW_AWAY_PRINT, THROW_AWAY_SETLIST, askToDelete, replaceAfterAsking } from "../questions";
 import { PHONE_LAYOUT } from "../media";
-import { giveFocus, leavePanel } from "../keepFocus";
+import { focusIfLost, giveFocus, leavePanel } from "../keepFocus";
 import { NO_DETAILS, detailsOf, sameDetails, wrongDetails } from "../gigForm";
 import SetlistEditor from "../components/SetlistEditor";
 import NoSongsYet from "../components/NoSongsYet";
 import { songsToAdd, tickedAmong, useTicks } from "../components/AddSongsPicker";
 import { CoverButtons, GigCover, gigCoverSrc } from "../components/GigCover";
 import GigFields from "../components/GigFields";
+import { justAddedSongs } from "../components/gigSongs";
 import { GigTimePlaceLine } from "../components/GigTimePlace";
 import GigLead, { DateAndSongs } from "../components/GigLead";
 import { GigSkeleton } from "../components/Skeleton";
@@ -181,6 +182,10 @@ export default function GigPage() {
 
   const { state } = useLocation();
   const fromCalendar = cameFromCalendar(state);
+  // The button that added them went with its page.
+  useEffect(() => {
+    if (justAddedSongs(state)) focusIfLost(gigHeading.current);
+  }, []);
   const backTo = fromCalendar ? "/calendar" : "/";
   const backLink = (
     <Link className="back-link" to={backTo}>
@@ -383,9 +388,9 @@ export default function GigPage() {
     });
 
   const stage = stageEntry({ id: gig.id, setlist: items });
-  /** Any button in the menu does its job and closes it, unless it is off (picking a photo closes it once it is picked). */
+  /** Any button or link in the menu does its job and closes it, unless it is off (picking a photo closes it once it is picked). */
   function closeMenuAfter(e: MouseEvent) {
-    if ((e.target as Element).closest('button:not([aria-disabled="true"])')) setMenuOpen(false);
+    if ((e.target as Element).closest('a, button:not([aria-disabled="true"])')) setMenuOpen(false);
   }
 
   // No Reload while a cover photo uploads: it would then be saved over theirs. Nor while anything is saved: a failure

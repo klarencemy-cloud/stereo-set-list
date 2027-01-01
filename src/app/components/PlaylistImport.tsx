@@ -91,8 +91,9 @@ export default function PlaylistImport({ songs, setlist, hasPhoto, onTicked, onC
     onCoverRef.current?.(cover);
   }, [cover]);
 
-  const canLose = (t: PlaylistTrack) => statusOf(t) !== "in setlist" && unticked.has(songMatchKey(t.title, t.artist));
-  const chosen = (!!pasting && pasted.trim() !== "") || [...tracks, ...(loaded?.tracks ?? [])].some(canLose);
+  const untickedByHand = (t: PlaylistTrack) => statusOf(t) !== "in setlist" && unticked.has(songMatchKey(t.title, t.artist));
+  // Also what isn't on show: a pasted list stays in its box when a playlist loads after it.
+  const chosen = pasted.trim() !== "" || [...tracks, ...(loaded?.tracks ?? [])].some(untickedByHand);
   const onChosenRef = useRef(onChosen);
   onChosenRef.current = onChosen;
   useEffect(() => {

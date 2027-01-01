@@ -47,8 +47,7 @@
 /* What is done to a gig's setlist is headed by the gig, small (GigLead). */
 .gig-lead { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; }
 .gig-lead .gig-cover { --letter-size: 28px; flex: none; border: 0; border-radius: var(--radius-medium); }
-.gig-lead-photo { flex: none; width: 60px; height: 60px; }
-.gig-lead-photo > .skeleton { height: 100%; }
+.gig-lead-photo { flex: none; }
 .gig-lead > div { min-width: 0; overflow-wrap: anywhere; }
 .gig-lead p { margin: 4px 0 0; font-size: var(--size-control); }
 .gig-lead-name { display: block; }
@@ -83,8 +82,8 @@
   /* As specific as the Save bar's own padding, which it has to beat. */
   .editing-setlist .save-head:has(> .save-bar) { padding: 8px 0 12px; }
   .edit-hint { margin: 0 0 8px; }
+  /* With the :is() it beats that padding too. Its heading has no Save bar while the gig loads. */
   .import-page .save-head:is(:has(> .save-bar), *) { padding: 8px 0 16px; }
-  .gig-lead-photo { width: 72px; height: 72px; }
   .gig-lead-words { min-height: 1lh; }
   .save-head .gig-lead { flex-basis: 320px; }
   .save-head .gig-lead h1 { font-size: 36px; }

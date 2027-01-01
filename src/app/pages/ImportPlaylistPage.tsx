@@ -9,7 +9,7 @@ import { giveFocus } from "../keepFocus";
 import { touchScreen } from "../media";
 import { LEAVE_SONGS } from "../questions";
 import GigLead from "../components/GigLead";
-import { songCountText } from "../components/gigSongs";
+import { SONGS_ADDED, songCountText } from "../components/gigSongs";
 import { ChevronLeftIcon } from "../components/Icons";
 import Note from "../components/Note";
 import OfflineNote from "../components/OfflineNote";
@@ -42,14 +42,13 @@ function ImportPlaylistFor({ id }: { id: string }) {
   const [cover, setCover] = useState("");
   /** A list was pasted, or a tick changed. */
   const [chosen, setChosen] = useState(false);
-  /** Add was pressed: from then on leaving asks, until it worked. */
+  /** Add was pressed: from then on leaving asks while anything is ticked, until it worked. */
   const [tried, setTried] = useState(false);
   const [adding, setAdding] = useState(false);
   /** Why the songs themselves couldn't be made. Why the setlist didn't save is shown's own. */
   const [importFailed, setImportFailed] = useState({ error: "", times: 0 });
   const question = useQuestion(id);
   const { shown, gig, songs, setlist, items, refreshSongs, addSongs } = useShownGig(id, adding || question.open);
-  const { leaveSaved } = useUnsavedChanges(chosen || tried, question.ask, LEAVE_SONGS);
   const here = useHere();
 
   const heading = useRef<HTMLHeadingElement>(null);
@@ -62,6 +61,7 @@ function ImportPlaylistFor({ id }: { id: string }) {
   // A save shows its change at once: until it worked, the ticked songs stay as they were ticked.
   const setlistThere = useLastSaid(setlist, adding);
   const count = useLastSaid(ticked.length, adding);
+  const { leaveSaved } = useUnsavedChanges(chosen || (tried && count > 0), question.ask, LEAVE_SONGS);
   const failed = useLastSaid(
     [
       { from: "setlist", ...(shown.failures.setlist ?? { error: "", times: 0, conflict: null }) },
@@ -123,7 +123,7 @@ function ImportPlaylistFor({ id }: { id: string }) {
       // The server uses it only if the gig still has no photo by then.
       const offer = cover ? { spotifyCover: cover } : {};
       const saved = await shown.save({ setlist: next, ...offer }, "Could not save the setlist.", "setlist");
-      if (saved && here.current) leaveSaved(toGig, { replace: true, state });
+      if (saved && here.current) leaveSaved(toGig, { replace: true, state: { ...state, ...SONGS_ADDED } });
     } finally {
       setAdding(false);
     }
@@ -131,6 +131,7 @@ function ImportPlaylistFor({ id }: { id: string }) {
 
   function reload() {
     shown.reload();
+    setImportFailed(({ times }) => ({ error: "", times }));
     refreshSongs();
   }
 

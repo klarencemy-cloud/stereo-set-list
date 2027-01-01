@@ -1571,6 +1571,20 @@ describe("GigPage redesign: More menu, Stage mode, stage PDF", () => {
     expect(menu).not.toHaveClass("bottom-sheet");
   });
 
+  it("closes the menu with Import Playlist too, so it isn't over the page when leaving was only asked about", async () => {
+    renderGig();
+    await screen.findByText(setlistRow("1. Alpha — Key: A"));
+    const menu = screen.getByRole("group", { name: "More actions" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Another Show" } });
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(menu).toHaveClass("bottom-sheet");
+    fireEvent.click(within(menu).getByRole("link", { name: "Import Playlist" }));
+    await answer("Keep editing");
+    expect(menu).not.toHaveClass("bottom-sheet");
+    expect(screen.getByLabelText("Name")).toHaveValue("Another Show");
+  });
+
   it("keeps every gig action in the menu", async () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));

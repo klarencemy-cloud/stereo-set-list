@@ -18,6 +18,9 @@ export function DateAndSongs({ gig, count }: { gig: Gig; count: number }) {
   );
 }
 
+/** How big its photo is, in px. */
+export const useLeadPhotoSize = () => (useMedia(PHONE_LAYOUT) ? 60 : 72);
+
 interface Props {
   gig: Gig;
   /** What is being done to its setlist. */
@@ -31,10 +34,10 @@ interface Props {
 
 /** Heads what is done to a gig's setlist, for a Save bar: the gig, small, under the name of what is done. */
 export default function GigLead({ gig, title, heading, count, onPhoto }: Props) {
-  const phone = useMedia(PHONE_LAYOUT);
+  const size = useLeadPhotoSize();
   return (
     <div className="gig-lead">
-      <GigCover key={gig.id} src={gigCoverSrc(gig)} size={phone ? 60 : 72} onSettled={onPhoto} />
+      <GigCover key={gig.id} src={gigCoverSrc(gig)} size={size} onSettled={onPhoto} />
       <div>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         <p className="muted">

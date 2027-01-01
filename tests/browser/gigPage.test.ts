@@ -264,7 +264,8 @@ describe.each([
 });
 
 it("pressed in Safari beside the setlist, Edit details brings what it opens into sight", async () => {
-  const [name, part] = ["Edit details", ".gig-details h1"];
+  const name = "Edit details";
+  const part = ".gig-details h1";
   await setScreen(page, 1280, 800);
   await openLong(12);
   await nearTheTop(name);
