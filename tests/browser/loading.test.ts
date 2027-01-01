@@ -258,6 +258,12 @@ const PAGES: Case[] = [
   },
   { what: "Edit song", path: () => `${aSong()}/edit`, parts: ["h1", ".form-panel", ".field", ".danger-zone"], only: { "a phone": [".form-tabs"], "a computer": [".chords-switch", ".sheet-input", ".chords-hint", ".import-row", ".chords-preview"] } },
   {
+    what: "Import Playlist",
+    path: () => `${aGig()}/import`,
+    parts: [".back-link", "h1", ".gig-cover", ".playlist-import", ".playlist-import > .btn", ".import-row > *", ".playlist-found"],
+    known: [{ jump: /^h1 1: width/, why: "it is as wide as the line under it, and how long the gig's name is isn't known", on: "a computer" }],
+  },
+  {
     what: "Original Songs",
     path: "/tracks",
     parts: ["h1", ".page-head", ".track-card", ".track-play", ".track-title", ".track-card > .icon-btn"],

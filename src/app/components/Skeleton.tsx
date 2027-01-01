@@ -275,6 +275,38 @@ export function SongsSkeleton() {
 }
 
 /** A playlist's name, and its songs, each with its box to tick. Whether a picture comes with it isn't known yet. */
+/** Heads a page about a gig this phone doesn't know yet, with the page's own heading, in the room the gig takes. */
+export function GigLeadSkeleton({ children }: { children: ReactNode }) {
+  return (
+    <div className="gig-lead">
+      <div className="gig-lead-photo"><Shapes><Bone w="100%" h="100%" className="gig-cover" /></Shapes></div>
+      <div>
+        {children}
+        <div className="gig-lead-words">
+          <Shapes>
+            <p><span className="gig-lead-name"><Words w={110} /></span><Words w={170} /></p>
+          </Shapes>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ImportPlaylistSkeleton() {
+  return (
+    <Skeleton className="playlist-columns">
+      <div className="playlist-import">
+        <div className="import-row">
+          <div className="grow"><Field /></div>
+          <Bone className="btn" like="Load" />
+        </div>
+        <Bone className="btn" like="Paste track list" beside={ICON_BESIDE} />
+      </div>
+      <div className="playlist-found"><div className="playlist-wait" /></div>
+    </Skeleton>
+  );
+}
+
 export function PlaylistSkeleton() {
   return (
     <Skeleton>

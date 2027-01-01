@@ -7,8 +7,8 @@ import { useRoomFor } from "./useRoomFor";
 interface Props {
   /** What is being changed. Beside the bar on a wide screen, at the top of the form on a phone. */
   heading: ReactNode;
-  /** Leads away from the form (`to`), or closes it. `label` where a page has more than one Cancel. */
-  cancel: { to: string } | { onPress: () => void; label: string; disabled?: boolean };
+  /** Leads away from the form (`to`, with the `state` of that address), or closes it. `label` where a page has more than one Cancel. */
+  cancel: { to: string; state?: unknown } | { onPress: () => void; label: string; disabled?: boolean };
   save: { onPress: () => void; disabled: boolean; text?: string; label?: string; /** Another button is the main one. */ plain?: boolean };
   big?: boolean;
   unsaved?: boolean;
@@ -43,7 +43,7 @@ export default function SaveBar({ heading, cancel, save, big, unsaved, stops = [
         {children}
         <div className="save-buttons">
           {"to" in cancel ? (
-            <Link className={btn} to={cancel.to}>Cancel</Link>
+            <Link className={btn} to={cancel.to} state={cancel.state}>Cancel</Link>
           ) : (
             <button type="button" className={btn} aria-label={cancel.label} {...pressUnless(cancel.disabled, cancel.onPress)}>Cancel</button>
           )}

@@ -8,6 +8,9 @@ export const LEAVE: Question = {
   yes: "Leave without saving",
 };
 
+/** For Import Playlist, whose songs are chosen rather than changed. */
+export const LEAVE_SONGS: Question = { ...LEAVE, text: "The songs you chose aren't in the setlist yet." };
+
 /** Asks before something stored is deleted. */
 export function askToDelete(ask: Ask, { name, text, yes, onYes }: { name: string; text: string; yes: string; onYes: () => void }): void {
   ask({ kind: "delete", title: `Delete "${name}"?`, text, yes, onYes });

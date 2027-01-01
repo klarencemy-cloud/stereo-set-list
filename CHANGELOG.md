@@ -6,6 +6,7 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
+- **Import Playlist is a page of its own.** It begins with the gig's photo, name and date, and has Cancel and **Add songs** in sight all the time. On a computer the playlist's songs stand beside the link. After you pasted a list or changed a tick, leaving asks first. Add songs takes you back to the gig once the songs are in the setlist.
 - **The calendar has its new look.** On a phone the month is lighter: a block has its time in the middle with the title under it, a long word is split with a hyphen, and a week with more in it is higher than the others instead of making them all higher. The list has each month's days together in one box. On a computer the page is wider, and on a wide enough screen everything above the days is on one line with the title.
 - **The buttons above the calendar scroll away with the page**, which leaves more room for the days. Only above the list on a phone do they stay in sight, except on one held sideways.
 - **Edit setlist has its new look.** It begins with the gig's photo, name and date. Each song has its note under its title, or beside it where there is room, and a set break stands out from the songs. When you add a song or a break, the page goes to it. Removing one keeps the keyboard in the list.

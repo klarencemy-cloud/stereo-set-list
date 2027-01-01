@@ -44,13 +44,17 @@
   .setlist-edit .list-row.setlist-break { grid-template-areas: "g o o o o x"; }
   .setlist-edit .key-chip { justify-self: center; }
 }
-/* While the setlist is edited the page is headed by the gig, small, instead of its card. */
-.edit-lead { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; }
-.edit-lead > .gig-cover { --letter-size: 28px; flex: none; border: 0; border-radius: var(--radius-medium); }
-.edit-lead > div { min-width: 0; overflow-wrap: anywhere; }
-.edit-lead p { margin: 4px 0 0; font-size: var(--size-control); }
-.edit-lead-name { display: block; }
-.edit-lead .gig-facts { display: none; }
+/* What is done to a gig's setlist is headed by the gig, small (GigLead). */
+.gig-lead { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; }
+.gig-lead .gig-cover { --letter-size: 28px; flex: none; border: 0; border-radius: var(--radius-medium); }
+.gig-lead-photo { flex: none; width: 60px; height: 60px; }
+.gig-lead-photo > .skeleton { height: 100%; }
+.gig-lead > div { min-width: 0; overflow-wrap: anywhere; }
+.gig-lead p { margin: 4px 0 0; font-size: var(--size-control); }
+.gig-lead-name { display: block; }
+.gig-lead .gig-facts { display: none; }
+/* The room its lines take, before they are known. */
+.gig-lead-words { min-height: 2lh; margin-top: 4px; font-size: var(--size-control); }
 /* The setlist, with Add songs above its rows (a phone) or beside them. */
 .setlist-columns > * { min-width: 0; }
 .add-open { width: 100%; margin-bottom: 12px; }
@@ -75,18 +79,21 @@
   /* The setlist starts close under the page's bar, so that the button under a short one is in sight. */
   .editing-setlist .gig-setlist { margin-top: 0; }
   /* Clear of the links above it: its ground would cover their focus ring. */
-  .editing-setlist .save-head { margin: 4px 0 0; }
+  :is(.editing-setlist, .import-page) .save-head { margin: 4px 0 0; }
   /* As specific as the Save bar's own padding, which it has to beat. */
   .editing-setlist .save-head:has(> .save-bar) { padding: 8px 0 12px; }
   .edit-hint { margin: 0 0 8px; }
-  .save-head .edit-lead { flex-basis: 320px; }
-  .save-head .edit-lead h1 { font-size: 36px; }
-  .edit-lead-name { display: inline; }
-  .edit-lead-name::after { content: " · "; }
+  .import-page .save-head:is(:has(> .save-bar), *) { padding: 8px 0 16px; }
+  .gig-lead-photo { width: 72px; height: 72px; }
+  .gig-lead-words { min-height: 1lh; }
+  .save-head .gig-lead { flex-basis: 320px; }
+  .save-head .gig-lead h1 { font-size: 36px; }
+  .gig-lead-name { display: inline; }
+  .gig-lead-name::after { content: " · "; }
   /* The time and place go on in the same line, as words. */
-  .edit-lead .gig-facts, .edit-lead .gig-facts > span { display: inline; margin: 0; }
-  .edit-lead .gig-facts > span::before { content: " · "; }
-  .edit-lead .gig-facts .icon { display: none; }
+  .gig-lead .gig-facts, .gig-lead .gig-facts > span { display: inline; margin: 0; }
+  .gig-lead .gig-facts > span::before { content: " · "; }
+  .gig-lead .gig-facts .icon { display: none; }
 }
 /* Too short a screen to hold it in sight, sooner with a recording playing, which takes of it too: it goes by with the
    page, so that its songs and its button can be reached. */

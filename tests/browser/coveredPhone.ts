@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
 import { findBadButtons } from "./buttons";
-import { answers, button, logIn, newPhone, openChrome, settled } from "./chrome";
+import { answerPlaylist, answers, button, logIn, newPhone, openChrome, settled, typePlaylist } from "./chrome";
 
 import { findCovered } from "./covered";
 import { PERSON, startApp } from "./server";
@@ -189,6 +189,22 @@ export async function editWhilePlaying(path: string, opens = async () => {}) {
 /** What the server says of a song that isn't among the made-up ones, whose address is /songs/s1. */
 export const answerSong = (over: object) =>
   answers(page, "/songs/s1", JSON.stringify({ id: "s1", title: "Made Up Song", artist: "Nobody", sourceUrl: null, originalKey: "G", bandKey: "G", capo: 0, bpm: null, beatsPerBar: null, content: "", spotifyTrackId: "", referenceVideos: [], updatedAt: "x", ...over }));
+
+export const importPage = () => `/gigs/${app.gigId}/import`;
+
+/** Opens Import Playlist and loads a playlist of `count` songs there. Waits for them, or for what `waitsFor` finds. */
+export async function loadPlaylist(count: number, { waitsFor = ".import-page .playlist-row input", goes = () => open(importPage) as Promise<unknown>, ...over }: Parameters<typeof answerPlaylist>[2] & { waitsFor?: string; goes?: () => Promise<unknown> } = {}) {
+  await answerPlaylist(page, count, over);
+  await goes();
+  await typePlaylist(page);
+  await press(button("Load"));
+  await page.waitForSelector(waitsFor, { visible: true });
+}
+
+export async function pasteSongs(list = "A Made Up Song - Nobody") {
+  await press(button("Paste track list"));
+  await page.locator(".import-page textarea").fill(list);
+}
 
 export async function leaveSongForm() {
   await page.locator("#song-panel-details input").fill("Another Made Up Title");

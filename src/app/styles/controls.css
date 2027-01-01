@@ -5,7 +5,7 @@
 @media (hover: hover) { .text-button.topbar-end:hover, .scene-form .text-button:not(:disabled):hover, .track-changes .text-button:not([aria-disabled="true"]):hover { background: var(--raised); text-decoration: none; } }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-form > .row, .playlist-panel > .row { margin-top: 12px; }
+form > .row { margin-top: 12px; }
 .grow { flex: 1; min-width: 0; }
 .block { display: block; }
 .muted { color: var(--muted); }

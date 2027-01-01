@@ -18,7 +18,8 @@ paths:
 - `save` from `useShownRecord` resolves `true` or `false`.
 - A page whose sheets each change something uses `components/usePageSend.ts`: which sheet is open, one change at a time, where it is said how that went, and the focus once a sheet is closed.
 - A single form uses `useSend`, and keeps a conflict as one value: the message together with what is stored now.
-- The song form, the event form and Edit setlist save from `components/SaveBar.tsx`: a form's heading with its Cancel and Save, and what to do first when that isn't said at a field of its own. The two forms say at their top why a save failed; Edit setlist says it in its bar, since the top of the gig's page is out of sight there.
+- The song form, the event form, Edit setlist and Import Playlist save from `components/SaveBar.tsx`: a form's heading with its Cancel and Save, and what to do first when that isn't said at a field of its own. The two forms say at their top why a save failed; Edit setlist and Import Playlist say it in their bar, since the top of the page can be out of sight there.
+- The gig's page and Import Playlist both get the gig from `components/useShownGig.ts`.
 
 ## Questions
 

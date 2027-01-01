@@ -14,8 +14,6 @@ vi.mock("../../src/app/api", async () => {
       deleteGig: vi.fn(),
       listSongs: vi.fn(),
       getSong: vi.fn(),
-      importSongs: vi.fn(),
-      readPlaylist: vi.fn(),
       uploadCover: vi.fn(),
     },
   };
@@ -32,7 +30,6 @@ vi.mock("../../src/app/offline", async () => {
   return { ...actual, canSaveOffline: vi.fn(() => false), saveGigForOffline: vi.fn() };
 });
 
-import { UUID } from "../../netlify/functions/lib/checks";
 import { api, ApiError } from "../../src/app/api";
 import { shrinkPhoto } from "../../src/app/cover";
 import { NO_STORAGE, NOT_READY, canSaveOffline, saveGigForOffline } from "../../src/app/offline";
@@ -112,51 +109,7 @@ beforeEach(() => {
   mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch }));
 });
 
-describe("GigPage playlist import", () => {
-  const newSong = { ...mk("s9", "Yellow", ""), artist: "Coldplay" };
-
-  async function openAndLoad(tracks: { title: string; artist: string }[]) {
-    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks, truncated: false });
-    renderGig();
-    fireEvent.click(await screen.findByRole("button", { name: "Import Playlist" }));
-    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Load" }));
-    await screen.findByText("Friday");
-  }
-
-  it("marks tracks already in the setlist and adds the rest to the end, in order", async () => {
-    mocked.importSongs.mockResolvedValue([songs[2], newSong]);
-    await openAndLoad([
-      { title: "Alpha", artist: "A" },
-      { title: "Gamma", artist: "A" },
-      { title: "Yellow", artist: "Coldplay" },
-    ]);
-    const alpha = within(screen.getByRole("region", { name: "Import Playlist" })).getByText("Alpha").closest("label")!;
-    expect(within(alpha).getByText("in setlist")).toBeInTheDocument();
-    expect(within(alpha).getByRole("checkbox")).toBeDisabled();
-    fireEvent.click(await screen.findByRole("button", { name: "Add 2 songs" }));
-    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
-    expect(mocked.importSongs).toHaveBeenCalledWith([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }], expect.stringMatching(UUID));
-    expect(mocked.updateGig.mock.calls[0][1]).toEqual({ setlist: sl("s1", "s2", "s3", "s9") });
-    expect(await screen.findByText(setlistRow("4. Yellow — Key: ?"))).toBeInTheDocument();
-    expect(screen.queryByLabelText("Spotify playlist")).not.toBeInTheDocument();
-  });
-
-  it("can't add when nothing is ticked", async () => {
-    await openAndLoad([{ title: "Alpha", artist: "A" }]);
-    expect(screen.getByRole("button", { name: "Add songs" })).toBeDisabled();
-  });
-
-  it("keeps the panel and its ticks when the setlist can't be saved", async () => {
-    mocked.importSongs.mockResolvedValue([newSong]);
-    mocked.updateGig.mockRejectedValue(new ApiError(400, "a setlist can hold at most 100 songs"));
-    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    expect(await screen.findByText("a setlist can hold at most 100 songs")).toBeInTheDocument();
-    expect(within(screen.getByText("Yellow").closest("label")!).getByRole("checkbox")).toBeChecked();
-    expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled();
-  });
-
+describe("GigPage with a setlist that is full", () => {
   it("counts the songs taken out in Edit setlist, not saved yet, when more are added", async () => {
     const others = Array.from({ length: 99 }, (_, i) => mk(`o${i}`, `Other ${i}`, "C"));
     mocked.listSongs.mockResolvedValue([...songs, ...others]);
@@ -170,123 +123,6 @@ describe("GigPage playlist import", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove Other 0" }));
     expect(screen.queryByText(/no more songs fit/)).toBeNull();
     expect(screen.getByRole("button", { name: "Add 1 song" })).not.toHaveAttribute("aria-disabled");
-  });
-
-  it("adds nothing while the ticked songs don't fit in the setlist, and says how many do", async () => {
-    // Alpha and Beta are in the setlist, with 96 other songs: room for two more.
-    const others = Array.from({ length: 96 }, (_, i) => mk(`o${i}`, `Other ${i}`, "C"));
-    mocked.listSongs.mockResolvedValue([...songs, ...others]);
-    mocked.getGig.mockResolvedValue({ ...gig, setlist: sl("s1", "s2", ...others.map((s) => s.id)) });
-    mocked.importSongs.mockResolvedValue([songs[2], newSong]);
-    await openAndLoad([
-      { title: "Alpha", artist: "A" },
-      { title: "Gamma", artist: "A" },
-      { title: "Yellow", artist: "Coldplay" },
-      { title: "Clocks", artist: "Coldplay" },
-    ]);
-    const box = (text: string) => within(screen.getByText(text).closest("label")!).getByRole("checkbox");
-    fireEvent.click(screen.getByRole("button", { name: "Add 3 songs" }));
-    expect(mocked.importSongs).not.toHaveBeenCalled();
-    expect(mocked.updateGig).not.toHaveBeenCalled();
-    expect(screen.getByText("Only 2 more songs fit in this setlist. Untick 1 to go on.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add 3 songs" })).toBeDisabled();
-    for (const text of ["Gamma", "Yellow", "Clocks"]) expect(box(text)).toBeChecked();
-
-    fireEvent.click(box("Clocks"));
-    expect(screen.queryByText(/to go on/)).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: "Add 2 songs" }));
-    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
-    expect(mocked.importSongs.mock.calls[0][0]).toEqual([{ title: "Gamma", artist: "A" }, { title: "Yellow", artist: "Coldplay" }]);
-  });
-
-  it("keeps the panel when the songs can't be imported", async () => {
-    mocked.importSongs.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
-    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    expect(await screen.findByText("Can't reach the server. Check your connection.")).toBeInTheDocument();
-    expect(mocked.updateGig).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Spotify playlist")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("tells the server which tries are of the same import, and starts anew once the panel is opened again", async () => {
-    mocked.importSongs.mockRejectedValue(new ApiError(500, "Import is down"));
-    const tracks = [{ title: "Yellow", artist: "Coldplay" }];
-    await openAndLoad(tracks);
-    const send = async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-      await waitFor(() => expect(screen.getByRole("button", { name: "Add 1 song" })).toBeEnabled());
-      return mocked.importSongs.mock.lastCall![1];
-    };
-    const first = await send();
-    expect(await send()).toBe(first);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
-    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Load" }));
-    await screen.findByText("Friday");
-    expect(await send()).not.toBe(first);
-  });
-
-  it("keeps the setlist from being edited while songs are being added, until the import fails", async () => {
-    let fail = () => {};
-    mocked.importSongs.mockReturnValue(new Promise((_, reject) => (fail = () => reject(new ApiError(500, "Import is down")))));
-    await openAndLoad([{ title: "Gamma", artist: "A" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    expect(screen.getByRole("button", { name: "Edit setlist" })).toHaveAttribute("aria-disabled", "true");
-    await act(async () => fail());
-    expect(screen.getByRole("button", { name: "Edit setlist" })).not.toHaveAttribute("aria-disabled");
-  });
-
-  it("Cancel in the setlist editor clears the message of an import that failed, too", async () => {
-    mocked.importSongs.mockRejectedValue(new ApiError(500, "Import is down"));
-    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    await screen.findByText("Import is down");
-    fireEvent.click(screen.getByRole("button", { name: "Edit setlist" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel setlist changes" }));
-    expect(screen.queryByText("Import is down")).toBeNull();
-  });
-
-  it("says only why the last try to add the songs failed", async () => {
-    mocked.importSongs.mockResolvedValueOnce([newSong]).mockRejectedValueOnce(new ApiError(500, "Import is down"));
-    mocked.updateGig.mockRejectedValueOnce(new ApiError(500, "The server is down."));
-    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    await screen.findByText("The server is down.");
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    await screen.findByText("Import is down");
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-  });
-
-  it("says why the songs weren't added only until something else is saved, and keeps their ticks", async () => {
-    mocked.importSongs.mockResolvedValue([newSong]);
-    mocked.updateGig.mockRejectedValueOnce(new ApiError(500, "The server is down."));
-    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    await screen.findByText("The server is down.");
-    mocked.updateGig.mockImplementation(async (_id: string, patch: object) => ({ ...gig, ...patch, updatedAt: "v2" }));
-    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Winter Ball" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByRole("heading", { name: "Winter Ball" });
-    expect(screen.queryByText("The server is down.")).toBeNull();
-    expect(within(screen.getByText("Yellow").closest("label")!).getByRole("checkbox")).toBeChecked();
-  });
-
-  it("after a conflict, keeps the panel and its ticks with Reload on offer, and Cancel shows their version", async () => {
-    mocked.importSongs.mockResolvedValue([newSong]);
-    mocked.updateGig.mockRejectedValue(conflict(theirGig));
-    await openAndLoad([{ title: "Yellow", artist: "Coldplay" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    expect(await screen.findByRole("button", { name: "Reload" })).toBeInTheDocument();
-    expect(within(screen.getByText("Yellow").closest("label")!).getByRole("checkbox")).toBeChecked();
-    expect(screen.getByText(setlistRow("1. Alpha — Key: A"))).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
@@ -767,11 +603,11 @@ describe("GigPage", () => {
     expect(screen.getByRole("button", { name: "Edit setlist" })).not.toHaveClass("primary");
   });
 
-  it.each(["Edit details", "Import Playlist"])("makes Stage mode the main button, but not while %s is open", async (action) => {
+  it("makes Stage mode the main button, but not while Edit details is open", async () => {
     renderGig();
     const stage = await screen.findByRole("link", { name: "Stage mode" });
     expect(stage).toHaveClass("primary");
-    fireEvent.click(screen.getByRole("button", { name: action }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     expect(stage).not.toHaveClass("primary");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(stage).toHaveClass("primary");
@@ -1259,7 +1095,6 @@ describe("GigPage setlist items", () => {
     expect(screen.getByRole("button", { name: "Drag Set 2" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Drag Beta" })).toBeInTheDocument();
   });
-
 });
 
 describe("GigPage when a bandmate edits the gig at the same time", () => {
@@ -1418,19 +1253,15 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
     expect(mocked.updateGig).toHaveBeenCalledTimes(1);
   });
 
-  /** Adds Gamma from a playlist into a conflict with theirGig, then tries again with no signal: their gig shows by itself. */
-  async function theirsShowsAfterImport() {
-    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
-    mocked.importSongs.mockResolvedValue([songs[2]]);
-    mocked.updateGig.mockRejectedValue(conflict(theirGig));
+  /** Takes the photo off into a conflict with theirGig, then tries again with no signal: their gig shows by itself. */
+  async function theirsShowsAfterPhoto() {
+    mocked.getGig.mockResolvedValue({ ...gig, cover: "old-photo" });
+    mocked.updateGig.mockRejectedValue(conflict({ ...theirGig, cover: "old-photo" }));
     renderGig();
-    fireEvent.click(await screen.findByRole("button", { name: "Import Playlist" }));
-    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Load" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove photo" }));
     await screen.findByRole("button", { name: "Reload" });
     mocked.updateGig.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
     expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
     expect(screen.getByText(/Can't reach the server/)).toBeInTheDocument();
   }
@@ -1439,41 +1270,22 @@ describe("GigPage when a bandmate edits the gig at the same time", () => {
   it("shows a song this phone doesn't know yet when their version shows by itself", async () => {
     mocked.listSongs.mockResolvedValueOnce(songs.map((s) => ({ ...s })));
     mocked.listSongs.mockResolvedValue(withTheirSong);
-    await theirsShowsAfterImport();
+    await theirsShowsAfterPhoto();
     expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
   });
 
   it("asks for that song once, and again on Cancel, when the songs couldn't be reached", async () => {
     mocked.listSongs.mockResolvedValueOnce(songs.map((s) => ({ ...s })));
     mocked.listSongs.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
-    await theirsShowsAfterImport();
+    await theirsShowsAfterPhoto();
     await act(async () => {});
     expect(mocked.listSongs).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(setlistRow("2. Brand New — Key: D"))).toBeNull();
 
     mocked.listSongs.mockResolvedValue(withTheirSong);
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await screen.findByText(setlistRow("2. Brand New — Key: D"))).toBeInTheDocument();
-  });
-
-  it("Reload waits for an import that is still running, so its songs can't be saved over the bandmate's setlist", async () => {
-    await conflictFromDetails(theirGig);
-    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
-    let imported = () => {};
-    mocked.importSongs.mockReturnValue(new Promise((resolve) => (imported = () => resolve([songs[2]]))));
-    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
-    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Load" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
-    const reload = screen.getByRole("button", { name: "Reload" });
-    expect(reload).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(reload);
-    expect(screen.getByLabelText("Name")).toHaveValue("Winter Ball");
-
-    await act(async () => imported());
-    // Saved from the version on show, so the server reports the conflict again.
-    expect(mocked.updateGig).toHaveBeenLastCalledWith("g1", { setlist: sl("s1", "s2", "s3") }, "v1");
-    expect(screen.getByRole("button", { name: "Reload" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("Cancel waits for a save that is still running, so its answer can't bring the old gig back", async () => {
@@ -1516,7 +1328,7 @@ describe("GigPage with two changes under way at once", () => {
     again: (() => unknown)[];
   }
   type Stored = typeof gig & { cover: string };
-  type Request = "songs" | "photo" | "gig";
+  type Request = "photo" | "gig";
 
   let stored: Stored;
   let current: Change;
@@ -1552,23 +1364,6 @@ describe("GigPage with two changes under way at once", () => {
   const type = (label: string, value: string) => fireEvent.change(box(label)!, { target: { value } });
 
   const CHANGES: Change[] = [
-    {
-      name: "Import Playlist",
-      steps: [
-        async () => {
-          if (!box("Spotify playlist") && press("Import Playlist")() === false) return false;
-          if (box("Spotify playlist")!.disabled) return false;
-          type("Spotify playlist", "https://open.spotify.com/playlist/x");
-          await act(async () => void press("Load")());
-          return press("Add 1 song")();
-        },
-        answer("songs"),
-        answer("gig"),
-      ],
-      isStored: (g) => g.setlist.some((item) => item.songId === "s3"),
-      isKept: () => box("Spotify playlist") !== null,
-      again: [press("Add 1 song"), answer("songs"), answer("gig")],
-    },
     {
       name: "Edit setlist",
       steps: [
@@ -1681,9 +1476,7 @@ describe("GigPage with two changes under way at once", () => {
   );
 
   it.each(pairs)("loses neither: %s and %s", async (_a, _b, a, b) => {
-    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
     mocked.getGig.mockImplementation(async () => stored);
-    mocked.importSongs.mockImplementation(hold("songs", () => [songs[2]]));
     mocked.uploadCover.mockImplementation(hold("photo", () => "new-photo"));
     mocked.updateGig.mockImplementation(
       hold("gig", (_id: string, patch: Partial<Stored>, baseVersion?: string) => {
@@ -1782,10 +1575,11 @@ describe("GigPage redesign: More menu, Stage mode, stage PDF", () => {
     renderGig();
     await screen.findByText(setlistRow("1. Alpha — Key: A"));
     const menu = screen.getByRole("group", { name: "More actions" });
-    for (const name of ["Edit details", "Import Playlist", "Print setlist", "Print lyrics", "Save stage PDF", "Delete gig"]) {
+    for (const name of ["Edit details", "Print setlist", "Print lyrics", "Save stage PDF", "Delete gig"]) {
       expect(within(menu).getByRole("button", { name })).toBeInTheDocument();
     }
     expect(within(menu).getByLabelText("Add photo")).toBeInTheDocument();
+    expect(within(menu).getByRole("link", { name: "Import Playlist" })).toHaveAttribute("href", "/gigs/g1/import");
   });
 
   it("has a Stage mode link to the first song, in stage, inside the gig", async () => {
@@ -1852,22 +1646,6 @@ describe("GigPage when a newer copy arrives while it is being edited", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", expect.objectContaining({ name: "Winter Ball" }), "v1"));
   });
-
-  it("shows the newer copy after a playlist import that failed, and still says why it failed", async () => {
-    const arrive = await openOldCopy({ setlist: sl("s3"), songIds: ["s3"] });
-    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Delta", artist: "A" }], truncated: false });
-    let fail = () => {};
-    mocked.importSongs.mockReturnValue(new Promise((_, reject) => (fail = () => reject(new ApiError(500, "Import is down")))));
-    fireEvent.click(screen.getByRole("button", { name: "Import Playlist" }));
-    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Load" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
-    await arrive();
-    expect(screen.queryByText(setlistRow("1. Gamma — Key: E"))).toBeNull();
-    await act(async () => fail());
-    expect(await screen.findByText(setlistRow("1. Gamma — Key: E"))).toBeInTheDocument();
-    expect(screen.getByText("Import is down")).toBeInTheDocument();
-  });
 });
 
 describe("GigPage coming back to a gig", () => {
@@ -1910,18 +1688,6 @@ describe("GigPage when the gig has a song this phone's Songs list doesn't know",
     fireEvent.click(within(rowOf("Drag Alpha")).getByRole("button", { name: "Remove Alpha" }));
     saveSetlist();
     await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s9", "s2") }, "v1"));
-  });
-
-  it("keeps it when a playlist is added too", async () => {
-    mocked.getGig.mockResolvedValue(withNew);
-    mocked.readPlaylist.mockResolvedValue({ name: "Friday", tracks: [{ title: "Gamma", artist: "A" }], truncated: false });
-    mocked.importSongs.mockResolvedValue([songs[2]]);
-    renderGig();
-    fireEvent.click(await screen.findByRole("button", { name: "Import Playlist" }));
-    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Load" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add 1 song" }));
-    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledWith("g1", { setlist: sl("s1", "s9", "s2", "s3") }, "v1"));
   });
 });
 
@@ -2215,19 +1981,6 @@ describe("GigPage menus and the keyboard", () => {
     screen.getByRole("button", { name: "Save" }).focus();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Autumn Show" })).toHaveFocus());
-  });
-
-  it("goes to the panel that Import Playlist opens, and to the setlist after Cancel", async () => {
-    renderGig();
-    await screen.findByText(setlistRow("1. Alpha — Key: A"));
-    const button = screen.getByRole("button", { name: "Import Playlist" });
-    button.focus();
-    fireEvent.click(button);
-    const panel = screen.getByRole("region", { name: "Import Playlist" });
-    expect(panel).toHaveFocus();
-    within(panel).getByRole("button", { name: "Cancel" }).focus();
-    fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
-    expect(screen.getAllByRole("heading", { name: "Setlist" })[0]).toHaveFocus();
   });
 });
 

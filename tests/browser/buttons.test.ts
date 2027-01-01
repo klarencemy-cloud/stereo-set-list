@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { answerPlaylist, answers, blockCopying, button, createHqWithoutItsPhoto, failToStartTuner, hearTone, holdAnswers, logIn, loseSignal, neverSends, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, pickRecording, refuseMicrophone, row, settled, startTuner, typeNewGigPlaylist } from "./chrome";
+import { answerPlaylist, answers, blockCopying, button, createHqWithoutItsPhoto, failToStartTuner, hearTone, holdAnswers, logIn, loseSignal, neverSends, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, pickRecording, refuseMicrophone, row, settled, startTuner, typeNewGigPlaylist, typePlaylist } from "./chrome";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
@@ -42,10 +42,10 @@ async function sendRecording(shows: string) {
   await page.waitForSelector(shows);
 }
 
-async function loadPlaylist(shows: string) {
-  await typeNewGigPlaylist(page);
+async function loadPlaylist(shows: string, type = typeNewGigPlaylist) {
+  await type(page);
   await press("Load");
-  await page.waitForSelector(`.playlist-import ${shows}`);
+  await page.waitForSelector(`main ${shows}`);
 }
 
 async function newCategory() {
@@ -113,6 +113,7 @@ async function signUp() {
 
 const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
+const importPage = () => `${gig()}/import`;
 
 /** The song bar has a piece of the redesign of its own. */
 const LATER = ".song-bar";
@@ -160,7 +161,8 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "a gig", path: gig, shows: "Save for offline" },
   { what: "a gig's menu", path: gig, opens: () => press("More actions"), shows: "Delete gig" },
   { what: "a gig's details being edited", path: gig, opens: () => press("More actions").then(() => press("Edit details")), shows: "Save" },
-  { what: "songs from a playlist for a gig", path: gig, opens: () => press("More actions").then(() => press("Import Playlist")), shows: "Paste track list" },
+  { what: "Import Playlist", path: importPage, shows: "Paste track list" },
+  { what: "Import Playlist, with its songs", path: importPage, before: () => answerPlaylist(page, 3), opens: () => loadPlaylist(".playlist-row input", typePlaylist), shows: "Add 3 songs" },
   { what: "a new gig with songs from a playlist", path: () => "/", before: () => answerPlaylist(page, 3, { cover: `/api/hq/${HQ_ID}/covers/wide` }), opens: () => loadPlaylist(".playlist-row input"), shows: "Paste track list" },
   { what: "a new gig with a playlist that couldn't load", path: () => "/", before: () => answers(page, "/playlist"), opens: () => loadPlaylist("textarea"), shows: "Load" },
   { what: "a gig's setlist being edited", path: gig, opens: () => press("Edit setlist"), shows: "Save setlist" },

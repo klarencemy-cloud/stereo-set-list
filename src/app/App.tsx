@@ -14,6 +14,7 @@ import SongFormPage from "./pages/SongFormPage";
 import SongPage from "./pages/SongPage";
 import GigsPage from "./pages/GigsPage";
 import GigPage from "./pages/GigPage";
+import ImportPlaylistPage from "./pages/ImportPlaylistPage";
 import CalendarPage from "./pages/CalendarPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import EventFormPage from "./pages/EventFormPage";
@@ -120,6 +121,7 @@ export function AppRoutes() {
               <>
                 <Route path="/" element={<GigsPage />} />
                 <Route path="/gigs/:id" element={<GigPage />} />
+                <Route path="/gigs/:id/import" element={<ImportPlaylistPage />} />
                 <Route path="/calendar" element={<CalendarPage />} />
                 <Route path="/calendar/new" element={<EventFormPage />} />
                 <Route path="/calendar/events/:id" element={<EventFormPage />} />

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { answers, button, openRehearsal, openStageTools, openToday, pickRecording, row, settled } from "./chrome";
-import { answerSong, app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, editWhilePlaying, hiddenFromKeyboard, leaveSongForm, LONG_NAME, look, open, openGigSong, page, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
+import { answerSong, app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, editWhilePlaying, hiddenFromKeyboard, importPage, leaveSongForm, loadPlaylist, LONG_NAME, look, open, openGigSong, page, pasteSongs, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
 import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME, personWithHq } from "./server";
 
 /** Every page and sheet on one screen size. Each size has a file of its own (nothingCovered.*.test.ts), so they run at the same time. */
@@ -422,6 +422,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await pressTab("chords");
       if (phone) await press(button("Preview"));
     };
+    const playlistLoaded = () => loadPlaylist(12);
     /** What Now playing shows with a Save bar: one line on a phone. */
     const PLAYER = ["Pause", "Made Up Recording 1", "Stop and close player", ...(phone ? [] : ["Mute"])];
     it.each<{ what: string; opens: () => Promise<unknown>; lost?: true; shows: string[]; least?: number }>([
@@ -443,6 +444,19 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
           await page.$eval(".now-playing audio", (audio) => audio.dispatchEvent(new Event("error")));
         },
         shows: ["Save event", "Couldn't play the recording.", ...PLAYER],
+      },
+      { what: "songs from a playlist", opens: playlistLoaded, shows: ["Import Playlist", "Cancel", "Add 12 songs", "Made Up Song 12", "Paste track list"], least: 12 },
+      { what: "pasted songs", opens: () => open(importPage).then(() => pasteSongs(UNBROKEN_NAME)), shows: ["Cancel", "Add 1 song", "Load"] },
+      { what: "songs from a playlist, while a recording plays", opens: () => loadPlaylist(12, { goes: () => editWhilePlaying(importPage()) }), shows: ["Add 12 songs", "Paste track list", ...PLAYER] },
+      {
+        what: "songs from a playlist that couldn't be added",
+        opens: async () => {
+          await answers(page, "/songs/batch");
+          await playlistLoaded();
+          await press(button("Add 12 songs"));
+          await page.waitForSelector(".save-bar .note");
+        },
+        shows: ["Can't reach the server", "Add 12 songs"],
       },
       // While the setlist is being changed, a computer has it in More too.
       { what: "a gig's details and setlist both being edited", opens: () => editGig().then(() => press(button("More actions"))).then(() => press(button("Edit details"))), shows: ["Save setlist", "Cancel setlist changes"] },
