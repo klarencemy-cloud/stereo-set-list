@@ -3,13 +3,15 @@ import { giveFocus } from "../keepFocus";
 import { panelIsOpen } from "./usePanelFocus";
 
 /** How far a finger goes up or down the bar before it opens or folds. */
-export const FOLD_SWIPE_PX = 28;
+const FOLD_SWIPE_PX = 28;
 /** How far the page scrolls from where the bar was opened before it folds. */
-export const FOLD_SCROLL_PX = 40;
+const FOLD_SCROLL_PX = 40;
+
+const place = () => ({ y: window.scrollY, height: document.documentElement.scrollHeight });
 
 /**
- * A bar with a part that folds away: by its button (`handle`), a swipe, Escape, and scrolling the page. While `held` it
- * is folded and stays so.
+ * A bar with a part that folds away: by its button (`handle`), a swipe, Escape, scrolling the page, and the focus going
+ * back to the page, which it lies over. While `held` it is folded and stays so.
  */
 export function useFolding(held: boolean) {
   const [wanted, setWanted] = useState(false);
@@ -18,6 +20,8 @@ export function useFolding(held: boolean) {
   const handle = useRef<HTMLButtonElement>(null);
   /** What folds away. */
   const part = useRef<HTMLDivElement>(null);
+  /** Where the page was when it was opened. */
+  const from = useRef({ y: 0, height: 0 });
   const finger = useRef<{ x: number; y: number } | null>(null);
 
   // Held, it was folded: it doesn't open by itself afterwards.
@@ -32,25 +36,31 @@ export function useFolding(held: boolean) {
 
   useEffect(() => {
     if (!open) return;
-    const place = () => ({ y: window.scrollY, height: document.documentElement.scrollHeight });
-    let from = place();
+    from.current = place();
+    const bar = part.current?.closest("[role=toolbar]");
+    const page = bar?.closest("main");
     function onScroll() {
       if (panelIsOpen()) return;
       const now = place();
       // A tool that made the song longer or shorter moved the page, not the person.
-      if (now.height !== from.height) from = now;
-      else if (Math.abs(now.y - from.y) > FOLD_SCROLL_PX) setWanted(false);
+      if (now.height !== from.current.height) from.current = now;
+      else if (Math.abs(now.y - from.current.y) > FOLD_SCROLL_PX) setWanted(false);
     }
     function onKey(e: KeyboardEvent) {
       if (e.key !== "Escape" || panelIsOpen()) return;
       setWanted(false);
       giveFocus(handle.current);
     }
+    function onFocus(e: FocusEvent) {
+      if (!panelIsOpen() && page?.contains(e.target as Node) && !bar?.contains(e.target as Node)) setWanted(false);
+    }
     window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("focusin", onFocus);
     // Before a sheet hears the key and closes: that press was for the sheet.
     document.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("focusin", onFocus);
       document.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
@@ -78,6 +88,8 @@ export function useFolding(held: boolean) {
     swipe,
     toggle: () => setWanted(!open),
     fold: () => setWanted(false),
+    /** Call it right after the app scrolled the page: that doesn't fold it. */
+    pageMoved: () => void (from.current = place()),
   };
 }
 

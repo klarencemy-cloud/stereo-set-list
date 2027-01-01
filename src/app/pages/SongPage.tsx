@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { loadSong, peekSong, peekSongRow, rememberSong } from "../songCache";
-import { capoText } from "../songTools";
+import { capoText, KEY_UNKNOWN } from "../songTools";
 import type { Song, SongInput } from "../../shared/types";
 import { keyText, spellKey, transposeKey } from "../../shared/transpose";
 import { shownBandKey, useSpelling } from "../components/useSpelling";
@@ -47,8 +47,6 @@ import { webLinkFrom } from "../../shared/webLink";
 import Note from "../components/Note";
 import OfflineNote from "../components/OfflineNote";
 
-const KEY_UNKNOWN = "Key unknown. Fix it in Edit.";
-
 /** One list, not a new one per draw: stage cuts its slides again when it is handed a new list. */
 const NO_BREAKS: string[] = [];
 
@@ -87,9 +85,9 @@ export default function SongPage() {
   const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
   const printing = usePrintEditor(id, question);
-  // The choice that opened it is gone by the time it closes, and the tools are folded.
   const [running, setRunning] = useState(false);
   const folding = useFolding(running);
+  // The choice that opened it is gone by the time it closes, and the tools are folded.
   useFocusOnceGone(printing.isOpen, folding.handle);
   useUnsavedChanges(printing.changed, question.ask, THROW_AWAY_PRINT);
   const [showMetronome, setShowMetronome] = useState(false);
@@ -101,7 +99,8 @@ export default function SongPage() {
   const messages = useRef<HTMLDivElement>(null);
   useIntoSight([showMetronome], undefined, [metronomeRef]);
   useIntoSight([choosingPrint], undefined, [printRef]);
-  useIntoSight([shown.error, keyTries, printer.error], undefined, [messages]);
+  useIntoSight([shown.error, printer.error], undefined, [messages]);
+  useEffect(folding.pageMoved, [shown.error]);
   useEffect(() => {
     if (showMetronome) giveFocus(metronomeRef.current);
   }, [showMetronome]);
@@ -294,7 +293,7 @@ export default function SongPage() {
         {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
         <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />
         <Note kind="bad">{printer.error}</Note>
-        {(keyUnknown || keyTries > 0) && <Note key={keyTries} kind={keyTries ? "bad" : "plain"}>{KEY_UNKNOWN}</Note>}
+        {keyUnknown && <Note>{KEY_UNKNOWN}</Note>}
       </div>
       {place?.note && <p className="note setlist-note" role="note">{place.note}</p>}
       {choosingPrint && (
@@ -371,6 +370,7 @@ export default function SongPage() {
           shownKey={shownKey}
           onTranspose={transpose}
           transposing={shown.saving}
+          keyTries={keyTries}
           font={font}
           speed={speed.speed}
           onSpeed={speed.cycle}

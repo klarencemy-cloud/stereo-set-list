@@ -379,6 +379,7 @@ describe("SongPage", () => {
       renderPage("/songs/s1?gig=g1");
       expect(await screen.findByText("1 of 1")).toBeInTheDocument();
       expect(screen.queryByText(/(Start|End) of set/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("navigation", { name: "Setlist" })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Autoscroll" })).toBeInTheDocument();
     });
 
@@ -1337,6 +1338,7 @@ describe("SongPage redesign", () => {
   it("has the songs around it beside Autoscroll when opened from a gig", async () => {
     renderPage("/songs/s1?gig=g1");
     const bar = await screen.findByRole("toolbar", { name: "Song tools" });
+    expect(await within(within(bar).getByRole("navigation", { name: "Setlist" })).findAllByRole("link")).toHaveLength(2);
     expect(within(bar).getByRole("button", { name: "Autoscroll" })).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: /^Speed 1$/ })).toBeInTheDocument();
     expect(await within(bar).findByRole("link", { name: "Previous song: Song sA" })).toHaveAttribute("href", "/songs/sA?gig=g1");
@@ -1350,6 +1352,7 @@ describe("SongPage redesign", () => {
   it("has the same tools for a song on its own", async () => {
     renderPage("/songs/s1");
     await screen.findByText("[Intro]");
+    expect(screen.queryByRole("navigation", { name: "Setlist" })).not.toBeInTheDocument();
     const tools = screen.getByRole("toolbar", { name: "Song tools" });
     expect(within(tools).getByRole("button", { name: "Autoscroll" })).toBeInTheDocument();
     expect(within(tools).getByRole("button", { name: /^Speed 1$/ })).toBeInTheDocument();

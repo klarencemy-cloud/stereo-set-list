@@ -41,6 +41,11 @@ export function scrollingPage(height: number) {
     },
     /** The person scrolls the page there. */
     to: (y: number) => act(() => to(y)),
+    /** The app scrolls it there: the browser tells of that afterwards. */
+    jump: (y: number) => {
+      page.y = y;
+      queueMicrotask(() => window.dispatchEvent(new Event("scroll")));
+    },
     /** The page gets longer or shorter. */
     grow: (to: number) => void (page.height = to),
     /** Lets this many seconds go by, ten frames in each. */

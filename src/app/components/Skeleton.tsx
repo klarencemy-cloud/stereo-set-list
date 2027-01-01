@@ -8,6 +8,7 @@ import type { Gig, SetlistItem, SongSummary } from "../../shared/types";
 import { webLinkFrom } from "../../shared/webLink";
 import { monthWeeks } from "../calendarItems";
 import { capoText } from "../songTools";
+import { keyChipClass } from "./KeyChip";
 import { formatGigDate } from "../formatDate";
 import { photoButtons } from "./GigCover";
 import { useLeadPhotoSize } from "./GigLead";
@@ -442,7 +443,7 @@ interface SongSkeletonProps {
 }
 
 export function SongSkeleton({ known, inSet, hasNote, fontSize }: SongSkeletonProps) {
-  const key = known ? keyText(shownBandKey(known)) : "G";
+  const key = known ? shownBandKey(known) : "G";
   return (
     <Skeleton>
       <div className="song-head">
@@ -450,7 +451,7 @@ export function SongSkeleton({ known, inSet, hasNote, fontSize }: SongSkeletonPr
           <h1 className="song-title"><Words w="65%" /></h1>
           <p className="song-by"><Bone className="words" like={`${known?.artist ? `by ${known.artist} · ` : ""}${capoText(known?.capo ?? 0)}${webLinkFrom(known?.sourceUrl ?? "") ? " · Source" : ""}`} /></p>
         </div>
-        <Bone className={key === "?" ? "key-chip unknown" : "key-chip"} like={key} />
+        <Bone className={keyChipClass(key)} like={keyText(key)} />
       </div>
       {known && keyIsUnknown(known) && <div className="song-messages"><p className="note"><span><Words w={190} /></span></p></div>}
       {hasNote && <p className="note setlist-note"><span className="grow"><Words w="50%" /></span></p>}

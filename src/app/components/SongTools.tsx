@@ -13,6 +13,7 @@ import {
   PlayIcon,
   PrintIcon,
 } from "./Icons";
+import { KEY_UNKNOWN } from "../songTools";
 import type { Place } from "./songInGig";
 import type { Folding } from "./useFolding";
 import { useFocusOnceGone } from "./useFocusOnceGone";
@@ -71,9 +72,11 @@ export default function SongTools({ folding, around, waiting, nextKey, running, 
   useFocusOnceGone(!running, handle);
   const prev = around?.prev;
   const next = around?.next;
+  // From a gig, a screen reader can go straight to the songs around it.
+  const Row = around ? "nav" : "div";
   return (
     <div className={open ? "song-tools deep open" : "song-tools deep"} role="toolbar" aria-label="Song tools" {...swipe}>
-      <div className={around ? "song-tools-bar" : "song-tools-bar solo"}>
+      <Row className={around ? "song-tools-bar" : "song-tools-bar solo"} aria-label={around ? "Setlist" : undefined}>
         {prev ? (
           <Link className="song-prev" to={prev.to} aria-label={`Previous song: ${prev.title}`}>
             <ChevronLeftIcon size={24} />
@@ -104,7 +107,7 @@ export default function SongTools({ folding, around, waiting, nextKey, running, 
         ) : (
           around && <span className="song-next song-set-end">{!waiting && "End of set"}</span>
         )}
-      </div>
+      </Row>
       <div id="song-pads" ref={part} className="song-pads" {...(!open && { inert: "" })}>
         {children}
       </div>
@@ -117,6 +120,8 @@ interface PadsProps {
   shownKey: string;
   onTranspose: (semitones: number) => void;
   transposing: boolean;
+  /** How often transposing was tried without a known key: each try says so again. */
+  keyTries: number;
   font: { canShrink: boolean; canGrow: boolean; smaller: () => void; bigger: () => void };
   speed: number;
   onSpeed: () => void;
@@ -132,7 +137,7 @@ interface PadsProps {
 }
 
 /** A song's tools but Autoscroll. */
-export function SongPads({ shownKey, onTranspose, transposing, font, speed, onSpeed, spelling, onSpelling, chords, onChords, listen, metronome, onStage, print }: PadsProps) {
+export function SongPads({ shownKey, onTranspose, transposing, keyTries, font, speed, onSpeed, spelling, onSpelling, chords, onChords, listen, metronome, onStage, print }: PadsProps) {
   const flats = usesFlats(spelling);
   const { bpm, playing } = metronome;
   return (
@@ -151,7 +156,11 @@ export function SongPads({ shownKey, onTranspose, transposing, font, speed, onSp
           <button type="button" aria-label="Bigger text" disabled={!font.canGrow} onClick={font.bigger}>A+</button>
         </div>
       </div>
-      <p className="transpose-note">Changes the key for the whole band.</p>
+      {keyTries > 0 ? (
+        <p key={keyTries} className="transpose-note" role="alert">{KEY_UNKNOWN}</p>
+      ) : (
+        <p className="transpose-note">Changes the key for the whole band.</p>
+      )}
       <div className="song-pads-view">
         <button type="button" className="pad" onClick={onSpeed}>
           <span>Speed <b>{speed}</b></span>

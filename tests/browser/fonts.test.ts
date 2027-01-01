@@ -47,6 +47,7 @@ it("a page is in Rubik, which comes from the site itself, in the colours the pho
 it("a chord sheet, and stage's slides, keep letters of one width", async () => {
   await open(`/songs/${app.songIds[0]}`);
   expect((await writing(".sheet-line:not(.sheet-section)")).font).toBe("ui-monospace");
+  expect((await writing(".sheet-section")).font).toBe("Rubik");
   await pressSongTool(page, "Stage");
   expect(await writing(".stage-slide")).toEqual({ font: "ui-monospace", lineHeight: 1.3, letterSpacing: "normal" });
   expect(await writing(".stage-title")).toEqual({ font: "ui-monospace", lineHeight: 1.4, letterSpacing: "normal" });

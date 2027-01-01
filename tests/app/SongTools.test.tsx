@@ -5,7 +5,7 @@ vi.mock("../../src/app/api", async () => ({
   ...(await vi.importActual<object>("../../src/app/api")),
   api: { getSong: vi.fn(), updateSong: vi.fn() },
 }));
-import { api } from "../../src/app/api";
+import { api, ApiError } from "../../src/app/api";
 import { clearLists } from "../../src/app/listCache";
 import { clearSongCache } from "../../src/app/songCache";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
@@ -101,6 +101,31 @@ describe("a song's tools, folding", () => {
     expect(toolsButton()).toHaveFocus();
   });
 
+  it("stay open when the app goes to why the new key wasn't saved", async () => {
+    const page = scrollingPage(3000);
+    await openSong();
+    mocked.updateSong.mockRejectedValue(new ApiError(500, "The server is down."));
+    page.to(1000);
+    openTools();
+    scrollsWhenAsked().mockImplementation(() => page.jump(0));
+    fireEvent.click(screen.getByRole("button", { name: "Transpose up" }));
+    await screen.findByText("The server is down.");
+    await act(async () => {});
+    expect(page.y).toBe(0);
+    expect(isOpen()).toBe(true);
+    page.to(100);
+    expect(isOpen()).toBe(false);
+  });
+
+  it("fold once the keyboard goes back to the song, which they can lie over", async () => {
+    await openSong();
+    openTools();
+    const edit = screen.getByRole("link", { name: "Edit" });
+    act(() => edit.focus());
+    expect(isOpen()).toBe(false);
+    expect(edit).toHaveFocus();
+  });
+
   it("stay open behind the Listen sheet, which Escape closes first", async () => {
     await openSong({ spotifyTrackId: "a".repeat(22) });
     openTools();
@@ -179,18 +204,25 @@ describe("what a song's tools open", () => {
 });
 
 describe("a song with something missing", () => {
-  it("says its key is unknown, and again in red each time it is transposed", async () => {
+  it("says its key is unknown, and again in the tools each time it is transposed, without losing the place", async () => {
+    const scrolled = scrollsWhenAsked();
+    const page = scrollingPage(3000);
     await openSong({ originalKey: "", bandKey: "" });
     const said = "Key unknown. Fix it in Edit.";
     expect(screen.getByText(said)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    page.to(1000);
     openTools();
+    expect(within(pads()).getByText("Changes the key for the whole band.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Transpose up" }));
-    const first = screen.getByText(said);
-    expect(screen.getByRole("alert")).toContainElement(first);
+    const first = within(pads()).getByRole("alert");
+    expect(first).toHaveTextContent(said);
     fireEvent.click(screen.getByRole("button", { name: "Transpose up" }));
     // A new one, so a screen reader says it again.
-    expect(screen.getByText(said)).not.toBe(first);
+    expect(within(pads()).getByRole("alert")).not.toBe(first);
+    expect(scrolled).not.toHaveBeenCalled();
+    expect(page.y).toBe(1000);
+    expect(isOpen()).toBe(true);
     expect(mocked.updateSong).not.toHaveBeenCalled();
   });
 

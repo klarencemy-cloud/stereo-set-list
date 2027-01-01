@@ -84,6 +84,7 @@ button.pad, .pad-pair > button { cursor: pointer; }
 .song-pads-open > .pad { flex-direction: column; gap: 2px; font-size: var(--size-tiny); }
 .song-pads .live-dot { display: inline-block; margin-right: 4px; }
 .transpose-note { margin: 0; font-size: var(--size-tiny); font-weight: 400; line-height: 14px; text-align: center; }
+.transpose-note[role="alert"] { font-weight: 700; }
 /* A phone held sideways, a tablet, a computer: two rows of tools beside each other. */
 @media (min-width: 700px) {
   :root { --song-pads-h: 132px; }

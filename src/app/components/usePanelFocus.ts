@@ -25,9 +25,10 @@ export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEs
     const el = panel.current;
     giveFocusBack();
     const opener = document.activeElement as HTMLElement | null;
-    (el?.querySelector<HTMLElement>("[data-first-focus]") ?? el)?.focus({ preventScroll: true });
     const me = {};
+    // Before it takes the focus: that it is open tells what hears of that why.
     openPanels.push(me);
+    (el?.querySelector<HTMLElement>("[data-first-focus]") ?? el)?.focus({ preventScroll: true });
 
     function onKey(e: KeyboardEvent) {
       if (openPanels[openPanels.length - 1] !== me) return;

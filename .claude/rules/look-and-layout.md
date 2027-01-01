@@ -15,7 +15,7 @@ paths:
 - Colours, corners and the usual text sizes (12 to 20 px and titles) are variables in `src/app/styles/tokens.css`, the dark ones in the `prefers-color-scheme: dark` block right after. One written elsewhere in the stylesheets fails `tests/shared/styles.test.ts`, except colours on paper and Stage.
 - The font, Rubik, is in `src/app/fonts/` (licence in `public/fonts/`). `index.html` names its files, which is how the service worker keeps them for offline.
 - A chord sheet's look on screen, the song form's preview too, is in `chord-sheet.css`.
-- Chord sheets, Stage's slides and printed pages have fonts of their own, checked by `tests/browser/fonts.test.ts`.
+- Chord sheets (but for their section labels), Stage's slides and printed pages have fonts of their own, checked by `tests/browser/fonts.test.ts`.
 
 ## Something new that floats or stays in sight
 
