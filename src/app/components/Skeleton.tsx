@@ -452,8 +452,8 @@ export function SongSkeleton({ known, inSet, hasNote, fontSize }: SongSkeletonPr
         </div>
         <Bone className={key === "?" ? "key-chip unknown" : "key-chip"} like={key} />
       </div>
-      {known && keyIsUnknown(known) && <div className="song-messages"><p className="note"><Words w={190} /></p></div>}
-      {hasNote && <p className="note setlist-note"><Words w="50%" /></p>}
+      {known && keyIsUnknown(known) && <div className="song-messages"><p className="note"><span><Words w={190} /></span></p></div>}
+      {hasNote && <p className="note setlist-note"><span className="grow"><Words w="50%" /></span></p>}
       {known?.trackId && (
         <div className="track-player">
           <div className="actions">
@@ -462,7 +462,7 @@ export function SongSkeleton({ known, inSet, hasNote, fontSize }: SongSkeletonPr
           </div>
         </div>
       )}
-      <div className="sheet sheet-full" style={{ fontSize }}>
+      <div className="sheet" style={{ fontSize }}>
         {[1, 2].map((verse) => (
           <Fragment key={verse}>
             <div className="sheet-line sheet-section"><Words w="22%" /></div>

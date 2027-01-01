@@ -55,7 +55,7 @@ it("a page opened by a link starts at its top, and Back is where the page before
   const before = await toTheEnd();
   expect(before).toBeGreaterThan(50);
   await page.evaluate(() => document.querySelector<HTMLElement>(".song-row:last-child a, a.song-row:last-child")!.click());
-  await page.waitForSelector(".song-info");
+  await page.waitForSelector(".song-head");
   expect(await place()).toBe(0);
   await page.goBack();
   await page.waitForSelector(".song-row");

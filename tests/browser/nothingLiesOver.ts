@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
-import { answers, button, openRehearsal, openStageTools, openToday, pickRecording, row, settled } from "./chrome";
+import { answers, button, pressSongTool, openRehearsal, openStageTools, openToday, pickRecording, row, settled } from "./chrome";
 import { answerSong, app, badButtons, bandmateSaved, barStays, changeFloorSheet, editSetlist, editWhilePlaying, hiddenFromKeyboard, importPage, leaveSongForm, loadPlaylist, LONG_NAME, look, open, openGigSong, page, pasteSongs, type Path, placeOf, playRecording, press, sayOnCalendar, sideways, smallestGap, STATUS, SWITCHER } from "./coveredPhone";
 import { HQ_ID, INVITE_CODE, PERSON, UNBROKEN_NAME, personWithHq } from "./server";
 
@@ -21,7 +21,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await page.waitForSelector(".sheet-line");
       const { checked, problems } = await look();
       expect(problems).toEqual([]);
-      expect(checked).toEqual(expect.arrayContaining(["Autoscroll", "Stage", "Made up words for line number 24"]));
+      expect(checked).toEqual(expect.arrayContaining(["Autoscroll", "Song tools", "Made up words for line number 24"]));
     });
 
     it("a gig's song, with the bar for the songs around it", async () => {
@@ -29,7 +29,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await openGigSong();
       const { checked, problems } = await look();
       expect(problems).toEqual([]);
-      expect(checked).toEqual(expect.arrayContaining(["Autoscroll", "Speed: 1", "Made up words for line number 24"]));
+      expect(checked).toEqual(expect.arrayContaining(["Autoscroll", "Song tools", "Next song: Made Up Song With A Long Title 2, in F#m", "Made up words for line number 24"]));
     });
 
     it("Original Songs, while a recording plays", async () => {
@@ -45,7 +45,34 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await openGigSong();
       const { checked, problems } = await look();
       expect(problems).toEqual([]);
-      expect(checked).toEqual(expect.arrayContaining(["Mute", "Speed: 1", "Made up words for line number 24"]));
+      expect(checked).toEqual(expect.arrayContaining(["Mute", "Autoscroll", "Song tools", "Made up words for line number 24"]));
+    });
+
+    // They lie over the song on purpose, so only the tools themselves are looked at, and the player that moves up for them.
+    it.each([false, true])("a song's tools, open (while a recording plays: %s)", async (playing) => {
+      await (playing ? playRecording() : open("/"));
+      if (playing) await press('nav a[href="/"]');
+      await openGigSong();
+      /** Looking at a part scrolls the page, which folds them. */
+      const openTools = async () => {
+        await page.waitForSelector(`${button("Song tools")}[aria-expanded="false"]`);
+        await press(button("Song tools"));
+        await settled(page);
+      };
+      await openTools();
+      const { checked, problems } = await look(".song-tools");
+      expect(problems).toEqual([]);
+      expect(checked).toEqual(expect.arrayContaining(["Autoscroll", "Song tools", "Transpose up", "Changes the key for the whole band.", "Bigger text", "Speed 1", "Spelling: sharps", "Chords", "Stage", "Print lyrics"]));
+      expect(await badButtons(".song-tools")).toEqual([]);
+      expect(await sideways()).toBe(0);
+      if (!playing) return;
+
+      await openTools();
+      // On a phone on its side there is no room for both.
+      if (height <= 560) return expect(await page.$eval(".now-playing", (player) => getComputedStyle(player).visibility)).toBe("hidden");
+      const player = await look(".now-playing");
+      expect(player.problems).toEqual([]);
+      expect(player.checked).toContain("Mute");
     });
 
     it("a song, with the bar that says access was lost, which stays in sight", async () => {
@@ -56,7 +83,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       const { checked, problems } = await look();
       expect(problems).toEqual([]);
       // What was looked at is named by its first 60 letters.
-      expect(checked).toEqual(expect.arrayContaining(["Continue", `You're no longer in ${PERSON.hqs[0].name}.`.slice(0, 60), "Stage", "Made up words for line number 24"]));
+      expect(checked).toEqual(expect.arrayContaining(["Continue", `You're no longer in ${PERSON.hqs[0].name}.`.slice(0, 60), "Song tools", "Made up words for line number 24"]));
 
       const top = await page.evaluate(() => {
         window.scrollTo(0, document.documentElement.scrollHeight);
@@ -69,7 +96,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
 
       // Not on stage: there it waits until stage closes.
       const shown = () => page.$eval(".access-bar", (bar) => getComputedStyle(bar).display !== "none");
-      await press(button("Stage"));
+      await pressSongTool(page, "Stage");
       await page.waitForSelector("body.stage");
       expect(await shown()).toBe(false);
       await page.keyboard.press("Escape");
@@ -89,7 +116,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
 
     it("stage's lines, with Notes on", async () => {
       await open(`/songs/${app.songIds[0]}`);
-      await press(button("Stage"));
+      await pressSongTool(page, "Stage");
       await press(button("Notes"));
       await page.waitForSelector(".stage-note-panel");
       const { checked, problems } = await look();
@@ -100,7 +127,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
     // They lie over the slide's lines on purpose, so only the controls themselves are looked at.
     it("stage's tools and panels", async () => {
       await open(`/songs/${app.songIds[0]}?gig=${app.gigId}`);
-      await press(button("Stage"));
+      await pressSongTool(page, "Stage");
       const shown = async (...names: string[]) => {
         const { checked, problems } = await look(".stage-controls");
         expect(problems).toEqual([]);
@@ -335,10 +362,10 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       {
         what: "replacing a bandmate's tempo",
         path: () => `/songs/${app.songIds[0]}`,
-        ready: ".tool-row",
+        ready: ".song-tools",
         opens: async () => {
           await bandmateSaved("/songs/", { bpm: 88 });
-          await press(button("Metronome · 120"));
+          await pressSongTool(page, "Metronome, 120 BPM");
           await press(button("Faster"));
           await press(button("Save as song tempo"));
           await press(button("Reload"));
@@ -375,7 +402,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         },
         shows: ["Made Up Recording.mp3", "Title", "Retry upload", "Play Made Up Recording 1"],
       },
-      { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, ready: ".tool-row", opens: () => press(button("Listen")), sheet: ".listen-sheet", shows: ["Close", "Reference video"] },
+      { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, ready: ".song-tools", opens: () => pressSongTool(page, "Listen"), sheet: ".listen-sheet", shows: ["Close", "Reference video"] },
       { what: "a new gig with its time wheel open", path: "/", ready: ".next-gig", opens: () => press(button("New gig")).then(() => press(".time-field")), shows: ["Start time: 19:00", "Remove time"] },
     ])("$what", async ({ path = "/calendar", ready, opens, sheet, inside = sheet ?? "main", shows }) => {
       await open(path);

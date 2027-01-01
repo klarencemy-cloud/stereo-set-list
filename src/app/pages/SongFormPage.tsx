@@ -303,7 +303,7 @@ function SongFormFor({ id }: {
           <h2>Preview</h2>
           {/* A song can be longer than its box: the arrow keys scroll it once it has the focus. */}
           <div data-testid="preview" className="chords-scroll" tabIndex={0} role="region" aria-label="Preview">
-            <ChordSheet content={content} full={false} />
+            <ChordSheet content={content} />
           </div>
         </>
       ) : (

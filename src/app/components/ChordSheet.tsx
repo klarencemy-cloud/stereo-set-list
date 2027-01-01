@@ -8,14 +8,11 @@ export default function ChordSheet({
   onTap,
   fontSize,
   sheetRef,
-  full = true,
   chords = true,
 }: {
   content: string;
   /** False shows lyrics only: chord lines dropped and the gaps closed up, section labels kept. */
   chords?: boolean;
-  /** Run edge to edge (song view). False keeps it inside the page padding, e.g. the form preview. */
-  full?: boolean;
   onTap?: () => void;
   fontSize?: number;
   sheetRef?: Ref<HTMLDivElement>;
@@ -53,7 +50,7 @@ export default function ChordSheet({
   return (
     <div
       ref={setRefs}
-      className={`${full ? "sheet sheet-full" : "sheet"}${chords ? "" : " sheet-lyrics"}`}
+      className={chords ? "sheet" : "sheet sheet-lyrics"}
       onClick={onTap}
       data-testid="sheet"
       style={fontSize ? { fontSize } : undefined}

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { button, createHqWithoutItsPhoto, gone, holdAnswers, logIn, openStageTools, pickPhoto, pickRecording, row, settled, takeTime, typeNewGigPlaylist, typePlaylist } from "./chrome";
+import { button, pressSongTool, createHqWithoutItsPhoto, gone, holdAnswers, logIn, openStageTools, pickPhoto, pickRecording, row, settled, takeTime, typeNewGigPlaylist, typePlaylist } from "./chrome";
 import { app, importPage, open, openList, type Path, page, pasteSongs, press } from "./coveredPhone";
 import { buttonsIn, pressNth } from "./pressed";
 import { deletedPerson, HQ_ID, INVITE_CODE, PERSON, personWithHq } from "./server";
@@ -74,8 +74,8 @@ async function openRename() {
   await page.locator(".action-sheet input").fill("Another Made Up Title");
 }
 
-const openMetronome = () => press(button("Metronome · 120")).then(() => press(button("Faster")));
-export const openStage = () => press(button("Stage")).then(() => openStageTools(page));
+const openMetronome = () => pressSongTool(page, "Metronome, 120 BPM").then(() => press(button("Faster")));
+export const openStage = () => pressSongTool(page, "Stage").then(() => openStageTools(page));
 
 const FORM = "main form";
 
@@ -130,7 +130,7 @@ export const GIGS_AND_SONGS: PageCase[] = [
   { what: "a gig's setlist", path: gig, opens: () => press(button("Edit setlist")).then(() => press(".add-break")), off: ["Save setlist"] },
   { what: "a gig's Add songs sheet", path: gig, opens: () => press(button("Edit setlist")).then(() => press(button("Add songs"))).then(() => press(".add-sheet .tick-row")), within: ".add-sheet", off: [] },
   { what: "a gig's lyrics to print", path: gig, before: () => noSignalFor("GET", /\/songs\/./), opens: () => fromMenu("Print lyrics"), within: ".print-lyrics-sheet", off: ["Lyrics + chords", "Lyrics only"] },
-  { what: "a song", path: song, before: songHasRecording, off: ["Transpose down", "Transpose up", "Download"] },
+  { what: "a song", path: song, before: songHasRecording, opens: () => press(button("Song tools")), off: ["Download", "Transpose down", "Transpose up"] },
   // Save as song tempo goes away at once: the new tempo is shown before it is saved.
   { what: "a song's metronome", path: song, opens: openMetronome, within: ".song-metronome", off: [] },
   { what: "a song on stage", path: song, opens: openStage, off: [] },

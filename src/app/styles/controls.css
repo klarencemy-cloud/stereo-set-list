@@ -37,16 +37,6 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 
 .sheet-input { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 
-.sheet {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  padding: 12px;
-  margin: 0;
-}
-
 .btn {
   display: inline-flex;
   align-items: center;

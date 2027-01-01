@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from "vitest";
-import { button, logIn, newPhone, openChrome } from "./chrome";
+import { button, pressSongTool, logIn, newPhone, openChrome } from "./chrome";
 import { startApp } from "./server";
 
 // The site is in Rubik. Chord sheets, stage's slides and printed pages are not: there, another font or line height moves
@@ -46,15 +46,15 @@ it("a page is in Rubik, which comes from the site itself, in the colours the pho
 
 it("a chord sheet, and stage's slides, keep letters of one width", async () => {
   await open(`/songs/${app.songIds[0]}`);
-  expect((await writing(".sheet-line")).font).toBe("ui-monospace");
-  await press(button("Stage"));
+  expect((await writing(".sheet-line:not(.sheet-section)")).font).toBe("ui-monospace");
+  await pressSongTool(page, "Stage");
   expect(await writing(".stage-slide")).toEqual({ font: "ui-monospace", lineHeight: 1.3, letterSpacing: "normal" });
   expect(await writing(".stage-title")).toEqual({ font: "ui-monospace", lineHeight: 1.4, letterSpacing: "normal" });
 });
 
 it("stage's controls are in Rubik, the slide counter with them", async () => {
   await open(`/songs/${app.songIds[0]}`);
-  await press(button("Stage"));
+  await pressSongTool(page, "Stage");
   for (const part of [".stage-count", ".stage-controls button", ".stage-tools-btn"]) expect((await writing(part)).font, part).toBe("Rubik");
 });
 
@@ -62,7 +62,7 @@ it("stage's controls are in Rubik, the slide counter with them", async () => {
 it("the slide counter in stage's PDF isn't in Rubik", async () => {
   await page.setViewport({ width: 390, height: 844 });
   await open(`/songs/${app.songIds[0]}`);
-  await press(button("Stage"));
+  await pressSongTool(page, "Stage");
   await press(button("Stage tools"));
   await press(button("Save"));
   // Each page is on the site only while it is being pictured.
@@ -92,7 +92,7 @@ it("a song's key is on pale blue on its own page, as it is in a setlist", async 
   const inSetlist = await ground(".key-chip");
   expect(inSetlist).toBe({ light: "rgb(222, 243, 249)", dark: "rgb(33, 65, 75)" }[inject("look")]);
   await open(`/songs/${app.songIds[0]}?gig=${app.gigId}`);
-  expect(await ground(".song-info .key-chip")).toBe(inSetlist);
+  expect(await ground(".song-head .key-chip")).toBe(inSetlist);
 });
 
 it("a floor sheet keeps its own letters", async () => {
@@ -104,7 +104,7 @@ it("a floor sheet keeps its own letters", async () => {
 
 it("a printed lyric sheet's title keeps its own letters", async () => {
   await open(`/songs/${app.songIds[0]}`);
-  await press(button("Print lyrics"));
+  await pressSongTool(page, "Print lyrics");
   await press(button("Lyrics only"));
   expect(await writing(".print-song-title")).toEqual({ font: "Arial", lineHeight: 1.15, letterSpacing: "normal" });
 });

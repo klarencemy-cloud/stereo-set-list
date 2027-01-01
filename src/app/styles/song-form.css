@@ -42,12 +42,8 @@
 .form-panel .chords-preview h2 { margin-bottom: 12px; }
 .chords-preview .empty { padding: 28px 20px; color: var(--muted); }
 /* The box scrolls, not the sheet in it: it is what the keyboard can reach. */
-.chords-scroll { --line: 1.42; overflow: auto; padding: 16px 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
-.chords-scroll .sheet { overflow: visible; max-width: none; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--size-small); line-height: var(--line); }
-.chords-scroll .chord { background: none; color: var(--accent-ink); }
-/* The lines are as close as they are written: what is above a section is the blank line before it. */
-.chords-scroll .sheet-line { min-height: calc(1em * var(--line)); }
-.chords-scroll .sheet-section { margin-top: 0; color: var(--muted); font-family: var(--font); font-weight: 600; }
+.chords-scroll { overflow: auto; padding: 16px 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.chords-scroll .sheet { overflow: visible; max-width: none; font-size: var(--size-small); }
 .reference-videos-editor { display: grid; gap: 16px; min-width: 0; padding: 0; border: 0; }
 .reference-videos-editor legend { margin-bottom: 6px; padding: 0; }
 .reference-videos-editor legend:has(+ div) { margin-bottom: 22px; }

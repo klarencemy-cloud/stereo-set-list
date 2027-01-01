@@ -15,6 +15,7 @@
 .bone-icon { flex: none; display: flex; justify-content: center; width: 20px; }
 .skeleton .form-tabs { justify-items: center; align-items: center; box-sizing: content-box; }
 /* These have the shapes' own grey, or the brand blue. */
+.skeleton .note .bone { background: var(--border); }
 .skeleton .next-gig { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 .skeleton .ring, .skeleton .ring > .bone { border-radius: 50%; }
 :is(.skeleton.deep, .skeleton .deep) .bone { background: var(--on-blue); }

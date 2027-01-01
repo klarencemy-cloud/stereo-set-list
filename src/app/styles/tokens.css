@@ -34,7 +34,6 @@
   --key-bg: #def3f9;
   /* Behind a break in a setlist. */
   --break-bg: #f4f9fb;
-  --chord-bg: #e9e9e9;
   --light-error: #b00020;
   --error: var(--light-error);
   --error-hover: #8f001a;
@@ -134,7 +133,6 @@
     --pdf-ring: var(--brand-yellow);
     --key-bg: #21414b;
     --break-bg: #1a272d;
-    --chord-bg: #3a3a3a;
     --error: #ff8a9b;
     --error-hover: #ffa3b0;
     --error-text: #2a0a10;

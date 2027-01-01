@@ -117,6 +117,10 @@ _Avoid_: Page, screen, card
 A short note on one song in one gig's setlist, written by whoever makes the setlist and seen by the whole band. It shows above the song on the song page opened from that gig, but not in stage, where the slides keep the whole screen.
 _Avoid_: Gig note, song note
 
+**Song tools**:
+All that can be done on a song's page besides reading it: Autoscroll and its speed, transpose, text size, spelling, chords, Listen, Metronome, Stage and Print. Autoscroll is always in the bar at the bottom, with the songs around it in a gig; a button named Song tools opens the others above the edge of the screen, and folds them again.
+_Avoid_: Toolbar, drawer
+
 **Stage tools**:
 Stage's settings, together: lyrics and chords, columns, text size, Colours and Save. A screen too narrow for them, such as a phone's, opens them with a button of that name, above the bar that is always there (the slide counter, Notes, that button and Exit); a wide screen has them in the bar itself, without the button.
 _Avoid_: Toolbar, drawer

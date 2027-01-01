@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
-import { logIn, setScreen } from "./chrome";
+import { logIn, pressSongTool, setScreen } from "./chrome";
 import { app, importPage, look, open, page, type Path, press, usePhone } from "./coveredPhone";
 import { addressesLeftOut, pagesLeftOut } from "./pagesWith";
 import { PERSON, personWithHq } from "./server";
@@ -25,8 +25,8 @@ const PAGES: { what: string; path: Path; shows: string; /** A form has nothing o
   { what: "a gig", path: () => `/gigs/${app.gigId}`, shows: ".setlist-row" },
   { what: "Import Playlist", path: importPage, shows: ".import-row" },
   { what: "Songs", path: "/songs", shows: ".song-row" },
-  { what: "a song", path: aSong, shows: ".tool-row" },
-  { what: "a song from a gig", path: () => `${aSong()}?gig=${app.gigId}`, shows: ".song-bar" },
+  { what: "a song", path: aSong, shows: ".song-tools-bar.solo" },
+  { what: "a song from a gig", path: () => `${aSong()}?gig=${app.gigId}`, shows: ".song-next" },
   { what: "Original Songs", path: "/tracks", shows: ".track-card" },
   { what: "the calendar", path: "/calendar", shows: ".cal-day" },
   { what: "Categories", path: "/calendar/categories", shows: ".category-row" },
@@ -118,7 +118,7 @@ describe("without internet", () => {
 
   it("stage never says so", async () => {
     await open(aSong);
-    await press("::-p-xpath(//button[normalize-space()='Stage'])");
+    await pressSongTool(page, "Stage");
     await page.waitForSelector(".stage-bar");
     await page.setOfflineMode(true);
     await page.waitForFunction(() => !navigator.onLine);

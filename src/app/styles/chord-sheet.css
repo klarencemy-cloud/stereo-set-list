@@ -13,24 +13,19 @@
 .reference-videos > a { display: inline-block; }
 .sheet {
   position: relative;
-  overflow-x: auto; max-width: 100%;
+  overflow-x: auto; max-width: 100%; overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  font-size: var(--size-control); line-height: 1.5;
+  font-size: var(--size-control); line-height: 1.42;
 }
-/* Song view: run edge to edge, cancelling .page's 16px side padding */
-.sheet-full {
-  margin: 0 -16px; max-width: none;
-  padding: 12px 8px;
-  border-left: 0; border-right: 0; border-radius: 0;
-}
-.sheet-line { white-space: pre; min-height: 1.5em; }
-.sheet-section { font-weight: 700; margin-top: 12px; }
+/* The lines are as close as they are written: what is above a section is the blank line before it. */
+.sheet-line { white-space: pre; min-height: 1.42em; }
+.sheet-section { font-weight: 700; }
 /* Lyrics only: no chord columns to keep lined up, so long lines wrap instead of scrolling sideways. */
 .sheet-lyrics .sheet-line { white-space: pre-wrap; }
-.chord {
-  display: inline-block; background: var(--chord-bg); border-radius: var(--radius-tiny);
-  font-weight: 700; padding: 0; color: var(--text);
-}
+.chord { display: inline-block; font-weight: 700; }
+/* On screen only: a printed sheet is black, in its own font. */
+.sheet .chord { color: var(--accent-ink); }
+.sheet .sheet-section { color: var(--muted); font-family: var(--font); font-weight: 600; }
 .list-row.editing { flex-wrap: wrap; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }

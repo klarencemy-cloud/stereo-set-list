@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ElementHandle, Target } from "puppeteer-core";
-import { answers, blockCopying, button, createHqWithoutItsPhoto, dropFile, gone, logIn, loseSignal, neverSends, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, pickRecording, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
+import { answers, blockCopying, button, pressSongTool, createHqWithoutItsPhoto, dropFile, gone, logIn, loseSignal, neverSends, openRehearsal, openToday, PHOTO_BUTTON, pickPhoto, pickRecording, row, setMotion, setScreen, settled, takeTime, wordLines } from "./chrome";
 import { app, badButtons, barStays, editSetlist, failsInSight, goTo, hasFocus, hiddenFromKeyboard, inSight, LAST_RECORDING, LONG_NAME, look, open, openGigSong, openList, page, type Path, playRecording, press, recordingsShown, sayOnCalendar, sideways, SWITCHER, usePhone, wholePhoto } from "./coveredPhone";
 import { COULD_NOT_READ_PHOTO } from "../../src/shared/types";
 import { INVITE_CODE, PERSON, UNBROKEN_NAME, deletedPerson, personWithHq } from "./server";
@@ -21,7 +21,7 @@ const LOW_WINDOW = { where: "a low window on a computer", width: 1280, height: 4
 it.each<{ what: string; where: string; width: number; height: number; path: Path; opens: () => Promise<void>; sheet: string }>([
   ...[SIDEWAYS, LOW_WINDOW].flatMap((screen) => [
     { what: "a day", ...screen, path: "/calendar", opens: () => openToday(page), sheet: ".calendar-sheet" },
-    { what: "Listen", ...screen, path: () => `/songs/${app.songIds[1]}`, opens: () => press(button("Listen")), sheet: ".listen-sheet" },
+    { what: "Listen", ...screen, path: () => `/songs/${app.songIds[1]}`, opens: () => pressSongTool(page, "Listen"), sheet: ".listen-sheet" },
     { what: "Switch HQ", ...screen, path: "/", opens: () => press(SWITCHER), sheet: ".hq-list" },
   ]),
   // On a computer More isn't a sheet.
@@ -1114,18 +1114,18 @@ it.each([
   { what: "an empty box that takes the taps", css: `.in-the-way { ${LAYER} }`, by: '<div class="in-the-way">' },
   { what: "a solid black box that lets taps through", css: `.in-the-way { ${LAYER} background: #000; pointer-events: none; }`, by: '<div class="in-the-way">' },
   { what: "words that let taps through", words: "In the way", css: `.in-the-way { ${LAYER} pointer-events: none; }`, by: "In the way" },
-  { what: "an empty ::after that takes the taps", css: `.tool-row::after { content: ""; ${LAYER} }`, by: "Song tools (its ::before or ::after)" },
-  { what: "a coloured ::before that lets taps through", css: `.tool-row::before { content: ""; ${LAYER} z-index: 1; background: red; pointer-events: none; }`, by: "Song tools (its ::before or ::after)" },
+  { what: "an empty ::after that takes the taps", css: `.song-tools-bar::after { content: ""; ${LAYER} }`, by: "Autoscroll Song tools (its ::before or ::after)" },
+  { what: "a coloured ::before that lets taps through", css: `.song-tools-bar::before { content: ""; ${LAYER} z-index: 1; background: red; pointer-events: none; }`, by: "Autoscroll Song tools (its ::before or ::after)" },
 ])("notices $what over a button", async ({ words = "", css, by }) => {
   await page.setViewport({ width: 375, height: 667 });
   await open(`/songs/${app.songIds[0]}`);
   await page.waitForSelector(".sheet-line");
-  await page.addStyleTag({ content: `.tool-row { position: relative; } ${css}` });
+  await page.addStyleTag({ content: `.song-tools-bar { position: relative; } ${css}` });
   await page.evaluate((words) => {
     const box = document.createElement("div");
     box.className = "in-the-way";
     box.textContent = words;
-    document.querySelector(".tool-row")!.append(box);
+    document.querySelector(".song-tools-bar")!.append(box);
   }, words);
   expect((await look()).problems).toContain(`"Autoscroll" is covered by "${by}"`);
 });

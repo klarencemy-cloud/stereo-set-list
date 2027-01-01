@@ -51,7 +51,7 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 .print-sheet { line-height: 1.35; color: #000; }
 .print-sheet .sheet-line { white-space: pre-wrap; min-height: 1.35em; }
 .print-sheet .sheet-section { margin-top: 10pt; }
-.print-sheet .chord { background: none; color: #000; font-weight: 800; }
+.print-sheet .chord { color: #000; font-weight: 800; }
 /* A chord line and its lyric, in pieces that wrap together at the same word, each chord over its word. */
 .print-sheet .pe-pair { white-space: normal; }
 .pe-seg { display: inline-flex; flex-direction: column; vertical-align: top; white-space: pre; }

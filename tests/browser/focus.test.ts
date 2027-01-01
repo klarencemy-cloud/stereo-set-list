@@ -1,6 +1,6 @@
 import type { HTTPRequest } from "puppeteer-core";
 import { expect, it } from "vitest";
-import { button, gone, PHOTO_BUTTON, pickPhoto, takeTime } from "./chrome";
+import { button, pressSongTool, gone, PHOTO_BUTTON, pickPhoto, takeTime } from "./chrome";
 import { app, hasFocus, open, type Path, page, press, usePhone } from "./coveredPhone";
 import { asOwner, changed, fromMenu, gig, GIGS_AND_SONGS, loggedOut, noButtonLosesTheFocus, noSignalFor, openStage, OTHER_PAGES, song } from "./focusPages";
 import { insteadLeftOut, pagesLeftOut } from "./pagesWith";
@@ -88,10 +88,10 @@ it("a button doesn't have the focus back once an empty place on the page was cli
   await page.setRequestInterception(true);
   page.on("request", (request) => void (request.method() === "GET" ? request.continue() : sent.push(request)));
   await open(song);
-  await press(button("Transpose up"));
+  await pressSongTool(page, "Transpose up");
   await page.waitForSelector('[aria-label="Transpose up"]:disabled');
   await expect.poll(focusIsNowhere).toBe(true);
-  await page.mouse.click(5, 500);
+  await page.mouse.click(5, 300);
   await sent[0].respond({ status: 500 });
   await page.waitForSelector('[aria-label="Transpose up"]:enabled');
   expect(await focusIsNowhere()).toBe(true);
@@ -126,7 +126,7 @@ it("stage's controls stay hidden after a break, where the columns pressed before
 });
 
 it.each<{ what: string; path: Path; opens: () => Promise<unknown>; focus: string }>([
-  { what: "a song", path: song, opens: () => press(button("Print lyrics")), focus: button("Print lyrics") },
+  { what: "a song", path: song, opens: () => pressSongTool(page, "Print lyrics"), focus: button("Song tools") },
   { what: "a gig", path: gig, opens: () => fromMenu("Print lyrics"), focus: button("More actions") },
 ])("once the lyrics of $what to print are closed, the focus is back on the page", async ({ path, opens, focus }) => {
   await takeTime(page);

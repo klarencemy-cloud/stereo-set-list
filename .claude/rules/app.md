@@ -31,6 +31,10 @@ paths:
 - The exception is `StageSavePanel`, which asks inside its own panel.
 - Tests answer with `tests/app/question.ts`.
 
+## Song tools
+
+`components/SongTools.tsx` is the bar at the bottom of a song's page (`SongTools`) and what opens in it (`SongPads`). `useFolding.ts` opens and folds it; `songInGig.ts` finds the songs around it. Scrolling the page folds it, so a Chrome check presses what is inside through `pressSongTool` and looks at the open bar alone.
+
 ## Embedded players
 
 The Spotify original recording and the YouTube reference video share one look and one set of rules: the same "needs internet" line when offline, a link to open it on the service itself whenever the player is showing, the same card spacing. The reference video bar starts closed, and its link opens with it.

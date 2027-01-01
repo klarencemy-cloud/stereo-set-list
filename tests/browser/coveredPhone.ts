@@ -155,7 +155,7 @@ export const SWITCHER = button(`${LONG_NAME}. Switch HQ`);
 export async function openGigSong() {
   await press(`.next-gig-actions a[href="/gigs/${app.gigId}"]`);
   await press(`.setlist-row[href="/songs/${app.songIds[0]}?gig=${app.gigId}"]`);
-  await page.waitForSelector(".song-bar .bar-next-title");
+  await page.waitForSelector(".song-next b");
 }
 
 export const LAST_RECORDING = button("Play Made Up Recording 8");

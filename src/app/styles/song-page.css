@@ -12,12 +12,14 @@
 /* To press, the link is as high as a button; its line isn't. */
 .song-by a { position: relative; display: inline-block; min-height: 0; }
 .song-by a::after { content: ""; position: absolute; inset: -11px -8px; }
-.song-head .key-chip { padding: 9px 15px; font-size: 21px; line-height: 1.2; }
+.song-head .key-chip { padding: 9px 15px; border-radius: var(--radius-pill); font-size: 21px; line-height: 1.2; }
 .song-head .key-chip.unknown { font-size: var(--size-text); }
-.song-page :is(.song-messages, .track-player) .note, .song-page > .note, .song-page > .track-player, .song-panel { margin: 12px 0 0; }
-.song-page > .setlist-note { font-weight: 600; }
+.song-page :is(.song-messages .note, .track-player .note, .setlist-note, .track-player), .song-panel { margin: 12px 0 0; }
+.song-page .setlist-note { font-weight: 600; }
 .song-panel:focus { outline: none; }
-.song-page > .sheet, .song-page > .empty { margin-top: 20px; }
+/* Of its skeleton too, which has a box of its own around it. */
+:is(.song-page, .song-page > .skeleton) > .sheet { margin-top: 14px; }
+.song-page > .empty { margin-top: 20px; }
 @media (min-width: 900px) {
   .song-title { font-size: 42px; }
   .song-by { font-size: var(--size-text); }
@@ -60,8 +62,8 @@
 
 .pad { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: var(--on-blue); color: inherit; font: inherit; text-align: center; }
 button.pad, .pad-pair > button { cursor: pointer; }
-.song-tools-button { font-size: var(--size-small); white-space: nowrap; }
-.song-tools-button .icon { transition: transform .22s; }
+.song-tools-button { font-size: var(--size-small); }
+.song-tools-button .icon { flex: none; transition: transform .22s; }
 .song-tools.open .song-tools-button .icon { transform: rotate(180deg); }
 .pad[aria-pressed="true"] { background: var(--accent-text); color: var(--on-accent-text); }
 .pad-pair { display: grid; grid-template-columns: 1fr 1fr; }
