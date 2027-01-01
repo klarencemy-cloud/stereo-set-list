@@ -1,5 +1,5 @@
 /* Gig page: the gig on the band's blue, how things went, then the setlist with what can be done beside it, or in More. */
-.gig-page :is(h1, h2, .playlist-panel):focus { outline: none; }
+.gig-page :is(h1, h2):focus { outline: none; }
 main.gig-page { padding-top: 8px; }
 .gig-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; overflow: hidden; padding: 14px; border-radius: var(--radius-card); }
 .gig-head > .gig-cover { --letter-size: 40px; border: 0; border-radius: var(--radius-medium); background-color: var(--on-blue); }
@@ -23,8 +23,6 @@ main.gig-page { padding-top: 8px; }
 .gig-setlist.card { overflow: hidden; }
 .gig-setlist.card > .list { border-width: 1px 0 0; border-radius: 0; }
 .gig-setlist > .empty { margin: 4px 16px 16px; }
-.gig-setlist > .playlist-panel { padding: 0 16px 16px; }
-.playlist-panel > .playlist-import { margin-top: 4px; }
 .setlist-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 16px; }
 .setlist-head h2 { margin: 0; }
 .setlist-line { display: flex; align-items: center; gap: 12px; min-width: 0; }

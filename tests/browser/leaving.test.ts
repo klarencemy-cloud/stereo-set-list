@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import { button, settled } from "./chrome";
-import { app, open, page, type Path, press, usePhone } from "./coveredPhone";
+import { app, importPage, open, page, pasteSongs, type Path, press, usePhone } from "./coveredPhone";
 
 // jsdom lays nothing out, so only here can a page lose its place.
 usePhone();
@@ -13,23 +13,28 @@ async function toTheEnd() {
   return place();
 }
 
-const CANCEL_SONG = '::-p-aria([name="Cancel"][role="link"])';
+const CANCEL_LINK = '::-p-aria([name="Cancel"][role="link"])';
 const CANCEL_EVENT = button("Cancel without saving");
 const MENU = '.bottom-nav a[href="/tracks"]';
+const PASTE_BOX = ".import-page textarea";
+const LONG_LIST = Array.from({ length: 30 }, (_, i) => `Made Up Song ${i} - Nobody`).join("\n");
 const songForm = () => `/songs/${app.songIds[0]}/edit`;
 const eventForm = () => `/calendar/events/${app.eventId}`;
 
-it.each<{ what: string; path: Path; box: string; leave: string }>([
-  { what: "Cancel on the song form", path: songForm, box: "#song-panel-details input", leave: CANCEL_SONG },
+it.each<{ what: string; path: Path; opens?: () => Promise<unknown>; box: string; leave: string; typed?: string }>([
+  { what: "Cancel on the song form", path: songForm, box: "#song-panel-details input", leave: CANCEL_LINK },
   { what: "the menu on the song form", path: songForm, box: "#song-panel-details input", leave: MENU },
   { what: "Cancel on the event form", path: eventForm, box: '[data-box="title"] input', leave: CANCEL_EVENT },
   { what: "the menu on the event form", path: eventForm, box: '[data-box="title"] input', leave: MENU },
-])("$what asks about what isn't saved without moving the page", async ({ path, box, leave }) => {
+  { what: "Cancel on Import Playlist", path: importPage, opens: () => pasteSongs(), box: PASTE_BOX, leave: CANCEL_LINK, typed: LONG_LIST },
+  { what: "the menu on Import Playlist", path: importPage, opens: () => pasteSongs(), box: PASTE_BOX, leave: MENU, typed: LONG_LIST },
+])("$what asks about what isn't saved without moving the page", async ({ path, opens, box, leave, typed = "Another Made Up Title" }) => {
   // The page this tab had before leaves its place behind, under the key that every page opened by its address has.
   await open("/songs");
   await page.waitForSelector(".song-row");
   await open(path);
-  await page.locator(box).fill("Another Made Up Title");
+  await opens?.();
+  await page.locator(box).fill(typed);
   const before = await toTheEnd();
   expect(before).toBeGreaterThan(50);
   await press(leave);

@@ -10,6 +10,7 @@ import { monthWeeks } from "../calendarItems";
 import { capoText, chordsText, metronomeText, speedText, spellingText } from "../songTools";
 import { formatGigDate } from "../formatDate";
 import { photoButtons } from "./GigCover";
+import { useLeadPhotoSize } from "./GigLead";
 import { songCountText } from "./gigSongs";
 import { GigTimePlaceLine } from "./GigTimePlace";
 import HqPhoto, { PHOTO_HINT } from "./HqPhoto";
@@ -270,6 +271,39 @@ export function SongsSkeleton() {
           <Chevron />
         </Row>
       ))}
+    </Skeleton>
+  );
+}
+
+/** Heads a page about a gig this phone doesn't know yet, with the page's own heading, in the room the gig takes. */
+export function GigLeadSkeleton({ children }: { children: ReactNode }) {
+  const size = useLeadPhotoSize();
+  return (
+    <div className="gig-lead">
+      <div className="gig-lead-photo"><Shapes><Bone w={size} h={size} className="gig-cover" /></Shapes></div>
+      <div>
+        {children}
+        <div className="gig-lead-words">
+          <Shapes>
+            <p><span className="gig-lead-name"><Words w={110} /></span><Words w={170} /></p>
+          </Shapes>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ImportPlaylistSkeleton() {
+  return (
+    <Skeleton className="playlist-columns">
+      <div className="playlist-import">
+        <div className="import-row">
+          <div className="grow"><Field /></div>
+          <Bone className="btn" like="Load" />
+        </div>
+        <Bone className="btn" like="Paste track list" beside={ICON_BESIDE} />
+      </div>
+      <div className="playlist-found"><div className="playlist-wait" /></div>
     </Skeleton>
   );
 }

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Gig, SongSummary } from "../../src/shared/types";
 import type { ElementHandle } from "puppeteer-core";
-import { answers, button, gone, holdAddress, neverSends, PHOTO_BUTTON, pickPhoto, setMotion, setScreen, settled, wordLines } from "./chrome";
+import { answers, button, neverSends, PHOTO_BUTTON, pickPhoto, setMotion, setScreen, settled, wordLines } from "./chrome";
 import { editSetlist, failsInSight, goTo, hasFocus, inSight, open, page, playRecording, press, pressInSafari, sideways, usePhone } from "./coveredPhone";
-import { changed, fromMenu, gig, noSignalFor, pasteSongs } from "./focusPages";
+import { changed, fromMenu, gig, noSignalFor } from "./focusPages";
 import { UNBROKEN_NAME } from "./server";
 
 usePhone();
@@ -230,7 +230,6 @@ describe.each([
   { width: 1280, height: 800 },
 ])("what More opens on the page, at $width x $height px", ({ width, height }) => {
   const NAME = ".gig-head h1";
-  const PANEL = ".playlist-panel";
   const computer = width >= 900;
 
   beforeEach(async () => {
@@ -262,19 +261,11 @@ describe.each([
     if (done === "Cancel") await page.waitForSelector(button("Throw away")).then((yes) => yes!.evaluate((yes) => (yes as HTMLElement).click()));
     await goesTo(NAME);
   });
-
-  it("Import Playlist gets the focus, and the setlist after Cancel", async () => {
-    await choose("Import Playlist");
-    await goesTo(PANEL, `${PANEL} [type="url"]`);
-    await press(`${PANEL} ${button("Cancel")}`);
-    await goesTo(".gig-setlist h2");
-  });
 });
 
-it.each([
-  { name: "Edit details", part: ".gig-details h1" },
-  { name: "Import Playlist", part: '.playlist-panel [type="url"]' },
-])("pressed in Safari beside the setlist, $name brings what it opens into sight", async ({ name, part }) => {
+it("pressed in Safari beside the setlist, Edit details brings what it opens into sight", async () => {
+  const name = "Edit details";
+  const part = ".gig-details h1";
   await setScreen(page, 1280, 800);
   await openLong(12);
   await nearTheTop(name);
@@ -284,30 +275,6 @@ it.each([
   // The focus isn't lost there, so nothing else moves the page.
   expect(await hasFocus("#gig-actions")).toBe(true);
   expect(await inSight(part)).toEqual([true]);
-});
-
-it.each([
-  { width: 390, height: 500 },
-  { width: 844, height: 390 },
-])("an import that is done leaves the page and the focus where someone is typing, at $width x $height px", async ({ width, height }) => {
-  const NAME = ".gig-details input";
-  await setScreen(page, width, height);
-  await answers(page, "/songs/batch", JSON.stringify([{ id: "new", title: "A Made Up Song", artist: "Nobody", content: "" }]));
-  const come = await holdAddress(page, "/songs/batch");
-  await openLong(12);
-  await pasteSongs();
-  await fromMenu("Edit details");
-  await press(button("Add 1 song"));
-  await page.locator(NAME).fill("Another Made Up Gig");
-  await settled(page);
-  expect((await inSight(NAME))[0]).toBe(true);
-  const top = () => page.$eval(NAME, (name) => Math.round(name.getBoundingClientRect().top));
-  const before = await top();
-  await come();
-  await gone(page, ".playlist-panel");
-  await settled(page);
-  expect(await top()).toBe(before);
-  expect(await hasFocus(NAME)).toBe(true);
 });
 
 it.each([

@@ -133,8 +133,10 @@ export const answerPlaylist = (page: Page, count: number, over: Partial<Playlist
 export async function typeNewGigPlaylist(page: Page) {
   await page.locator(button("New gig")).click();
   await page.locator(button("Import Playlist")).click();
-  await page.locator(".playlist-import .input").fill("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M");
+  await typePlaylist(page);
 }
+
+export const typePlaylist = (page: Page) => page.locator(".playlist-import .input").fill("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M");
 
 /** On every page opened from now on, a change that is sent stays on its way. */
 export const neverSends = (page: Page) =>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Me } from "../../src/shared/hq";
 import { logIn, setScreen } from "./chrome";
-import { app, look, open, page, type Path, press, usePhone } from "./coveredPhone";
+import { app, importPage, look, open, page, type Path, press, usePhone } from "./coveredPhone";
 import { addressesLeftOut, pagesLeftOut } from "./pagesWith";
 import { PERSON, personWithHq } from "./server";
 
@@ -23,6 +23,7 @@ const aSong = () => `/songs/${app.songIds[0]}`;
 const PAGES: { what: string; path: Path; shows: string; /** A form has nothing on show that can be old. */ form?: true; /** Who is logged in, when it is about them. */ me?: Me }[] = [
   { what: "Gigs", path: "/", shows: ".next-gig" },
   { what: "a gig", path: () => `/gigs/${app.gigId}`, shows: ".setlist-row" },
+  { what: "Import Playlist", path: importPage, shows: ".import-row" },
   { what: "Songs", path: "/songs", shows: ".song-row" },
   { what: "a song", path: aSong, shows: ".tool-row" },
   { what: "a song from a gig", path: () => `${aSong()}?gig=${app.gigId}`, shows: ".song-bar" },
@@ -76,6 +77,7 @@ describe.each([
 const LOADING: { what: string; path: Path }[] = [
   { what: "Gigs", path: "/" },
   { what: "a gig", path: () => `/gigs/${app.gigId}` },
+  { what: "Import Playlist", path: importPage },
   { what: "Songs", path: "/songs" },
   { what: "a song", path: aSong },
   { what: "Original Songs", path: "/tracks" },

@@ -49,7 +49,7 @@ beforeEach(() => {
 describe("PlaylistImport", () => {
   it("loads the playlist and lists every track, ticked, marked as in Songs or new", async () => {
     renderIt();
-    expect(screen.getByRole("button", { name: "Load" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Load" })).toHaveAttribute("aria-disabled", "true");
     await load([{ title: "WONDERWALL", artist: "oasis" }, { title: "Yellow", artist: "Coldplay" }]);
     expect(mocked.readPlaylist).toHaveBeenCalledWith(LINK);
     expect(within(rowOf("WONDERWALL")).getByText("in Songs")).toBeInTheDocument();
@@ -227,7 +227,7 @@ describe("PlaylistImport", () => {
     await load([{ title: "Yellow", artist: "Coldplay" }]);
     mocked.readPlaylist.mockReturnValue(new Promise(() => {}));
     fireEvent.click(screen.getByRole("button", { name: "Load" }));
-    expect(screen.getByRole("button", { name: "Loading..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Loading..." })).toHaveAttribute("aria-disabled", "true");
     expect(within(rowOf("Yellow")).getByRole("checkbox")).toBeChecked();
   });
 });

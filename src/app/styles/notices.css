@@ -9,4 +9,4 @@
 @media print { .access-bar, .joined-note { display: none; } }
 
 /* Always there, for screen readers: empty, it takes no room. */
-:is(.offline-note, .cal-status):empty, :is(.form-box, .reference-videos-editor, .upload-form, .playlist-import, .new-gig) [role="status"]:empty { position: absolute; }
+:is(.offline-note, .cal-status):empty, :is(.form-box, .reference-videos-editor, .upload-form, .playlist-import, .new-gig, .save-bar) [role="status"]:empty { position: absolute; }

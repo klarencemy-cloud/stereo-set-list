@@ -351,32 +351,6 @@ describe("Gig page cover photo", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
 
-  async function importPlaylist() {
-    fireEvent.click(await screen.findByRole("button", { name: "Import Playlist" }));
-    fireEvent.change(screen.getByLabelText("Spotify playlist"), { target: { value: "https://open.spotify.com/playlist/x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Load" }));
-    await screen.findByText("Yellow");
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 song" }));
-    await waitFor(() => expect(mocked.updateGig).toHaveBeenCalledTimes(1));
-    return mocked.updateGig.mock.calls[0][1];
-  }
-
-  it("Import Playlist says a gig without a photo gets the playlist's picture, and sends it with the setlist", async () => {
-    // Held back, so that the panel is still there to look at.
-    mocked.updateGig.mockReturnValue(new Promise(() => {}));
-    renderAt("/gigs/g1");
-    expect(await importPlaylist()).toMatchObject({ spotifyCover: SPOTIFY_COVER });
-    expect(screen.getByText(PICTURE_LINE)).toBeInTheDocument();
-  });
-
-  it("Import Playlist leaves the playlist's picture out for a gig with a photo of its own", async () => {
-    mocked.getGig.mockResolvedValue({ ...gig, cover: ID });
-    mocked.updateGig.mockReturnValue(new Promise(() => {}));
-    renderAt("/gigs/g1");
-    expect(await importPlaylist()).not.toHaveProperty("spotifyCover");
-    expect(screen.queryByText(PICTURE_LINE)).toBeNull();
-  });
-
   it.each([
     { ends: "it has loaded", event: "load" as const },
     { ends: "it can't be shown", event: "error" as const },
