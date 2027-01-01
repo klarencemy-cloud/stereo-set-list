@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it, onTestFinished } from "vitest";
 import { findBadButtons } from "./buttons";
-import { button, gone, logIn, newPhone, openChrome, openStageTools, settled } from "./chrome";
+import { button, pressSongTool, gone, logIn, newPhone, openChrome, openStageTools, settled } from "./chrome";
 import { startApp } from "./server";
 
 // What stage does only in a real browser: how a song is cut into slides goes by measured letters, and what the mouse is
@@ -44,7 +44,7 @@ async function openStage({ width, height, textSize = null, gig = false, kept = {
     for (const [name, value] of Object.entries(all)) localStorage.setItem(`stereo-set:stage-${name}`, JSON.stringify(value));
   }, settings);
   await page.goto(`${app.url}/songs/${app.songIds[0]}${gig ? `?gig=${app.gigId}` : ""}`);
-  await press(button("Stage"));
+  await pressSongTool(page, "Stage");
   await page.waitForSelector(".stage-row");
   await settled(page);
 }

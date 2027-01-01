@@ -14,6 +14,11 @@ export interface StageState {
   openStage?: true;
 }
 
+/** Navigation state the song form reads on arrival: the tab a phone shows first. */
+export interface SongFormState {
+  tab?: "details" | "chords" | "links";
+}
+
 const inGig = (path: string, gigId: string | null) => (gigId ? `${path}?gig=${encodeURIComponent(gigId)}` : path);
 
 /** A song's page, inside the gig it is opened from (null: outside any gig). */
@@ -42,7 +47,7 @@ export interface Place {
   /** The labels of the breaks between this song and the next. */
   breaks: string[];
   /** The song before; null at the start of the set. */
-  prev: { id: string; to: string } | null;
+  prev: { id: string; title: string; to: string } | null;
   /** The song after; null at the end of the set. */
   next: { id: string; title: string; to: string } | null;
 }
@@ -59,7 +64,7 @@ function placeIn({ ids, notes, breaksAfter, titles }: LoadedSetlist, songId: str
     title: titles[songId],
     note: notes[songId] ?? null,
     breaks: breaksAfter[songId] ?? [],
-    prev: prev ? { id: prev, to: songPath(prev, gigId) } : null,
+    prev: prev ? { id: prev, title: titles[prev], to: songPath(prev, gigId) } : null,
     next: next ? { id: next, title: titles[next], to: songPath(next, gigId) } : null,
   };
 }

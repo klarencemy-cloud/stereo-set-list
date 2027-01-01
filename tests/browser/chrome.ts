@@ -250,6 +250,14 @@ export async function failToStartTuner(page: Page) {
   await page.waitForSelector('.tuner [role="alert"]');
 }
 
+/** On a song's page: presses one of its tools, in the part of the bar that opens. */
+export async function pressSongTool(page: Page, name: string) {
+  const opener = button("Song tools");
+  await page.waitForSelector(opener);
+  if (await page.$eval(opener, (tools) => tools.getAttribute("aria-expanded") === "false")) await page.locator(opener).click();
+  await page.locator(button(name)).click();
+}
+
 /** On stage: opens Stage tools, where the screen isn't so wide that they are in the bar. */
 export async function openStageTools(page: Page) {
   await page.waitForSelector(".stage-bar");

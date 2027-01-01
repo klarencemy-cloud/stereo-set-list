@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { loadSong, peekSong, peekSongRow, rememberSong } from "../songCache";
-import { capoText, chordsText, metronomeText, speedText, spellingText } from "../songTools";
+import { capoText, KEY_UNKNOWN } from "../songTools";
 import type { Song, SongInput } from "../../shared/types";
-import { keyText, spellKey, transposeKey, usesFlats } from "../../shared/transpose";
+import { keyText, spellKey, transposeKey } from "../../shared/transpose";
 import { shownBandKey, useSpelling } from "../components/useSpelling";
 import ChordSheet from "../components/ChordSheet";
 import TrackPlayer from "../components/TrackPlayer";
@@ -12,7 +12,7 @@ import { useNowPlaying } from "../components/NowPlaying";
 import ExternalLink from "../components/ExternalLink";
 import OriginalRecording from "../components/OriginalRecording";
 import ReferenceVideos from "../components/ReferenceVideos";
-import TransposeControl from "../components/TransposeControl";
+import SongTools, { SongPads } from "../components/SongTools";
 import { SongSkeleton } from "../components/Skeleton";
 import SaveNotice from "../components/SaveNotice";
 import { useAutoscroll } from "../components/useAutoscroll";
@@ -20,19 +20,14 @@ import { useWakeLock } from "../components/useWakeLock";
 import { useSongSpeed } from "../components/useSongSpeed";
 import { useStageMode } from "../components/useStageMode";
 import { editSongPath, gigIdFrom, useSongPlace } from "../components/songInGig";
-import type { StageState } from "../components/songInGig";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  HeadphonesIcon,
-  MonitorIcon,
-  PauseIcon,
-  PencilIcon,
-  PlayIcon,
-} from "../components/Icons";
+import type { SongFormState, StageState } from "../components/songInGig";
+import { ChevronLeftIcon, PencilIcon } from "../components/Icons";
 import { usePageTitle } from "../components/usePageTitle";
+import { giveFocus } from "../keepFocus";
 import { useFocusOnceGone } from "../components/useFocusOnceGone";
+import { useFolding } from "../components/useFolding";
 import { useFontSize } from "../components/useFontSize";
+import { useIntoSight } from "../components/useIntoSight";
 import { useShownRecord } from "../components/useShownRecord";
 import { useOtherHq } from "../components/useOtherHq";
 import { usePanelFocus } from "../components/usePanelFocus";
@@ -52,12 +47,8 @@ import { webLinkFrom } from "../../shared/webLink";
 import Note from "../components/Note";
 import OfflineNote from "../components/OfflineNote";
 
-const KEY_UNKNOWN = "Key unknown \u2014 fix it in Edit";
-
 /** One list, not a new one per draw: stage cuts its slides again when it is handed a new list. */
 const NO_BREAKS: string[] = [];
-
-const pageClass = (hasBar: boolean) => (hasBar ? "page song-page has-song-bar" : "page song-page");
 
 export default function SongPage() {
   const { id = "" } = useParams();
@@ -77,9 +68,9 @@ export default function SongPage() {
   });
   const song = shown.record;
   usePageTitle(song?.title ?? place?.title);
-  // A key that can't be transposed. Load and save errors (and any conflict) are shown's own.
-  const [error, setError] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
+  // Transposing a key that can't be. Load and save errors (and any conflict) are shown's own.
+  // How often that was tried, so each try says so again.
+  const [keyTries, setKeyTries] = useState(0);
   const speed = useSongSpeed(id);
   const stage = useStageMode();
   const [stageToolsOpen, setStageToolsOpen] = useState(false);
@@ -88,31 +79,47 @@ export default function SongPage() {
   const [listening, setListening] = useState(false);
   const listenRef = useRef<HTMLElement>(null);
   usePanelFocus(listenRef, listening, () => setListening(false));
-  // Opened from a gig, the bar is expected (most songs in a gig have one before or after), so the controls start there.
-  const lastHadBar = useRef(!!gigId);
+  // Opened from a gig, they are expected (most songs in a gig have one before or after), so the bar starts with their places.
+  const lastInSet = useRef(!!gigId);
   const chords = useShowChords();
   const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
   const printing = usePrintEditor(id, question);
-  // The choice that opened it is gone by the time it closes.
-  const printButton = useRef<HTMLButtonElement>(null);
-  useFocusOnceGone(printing.isOpen, printButton);
+  const [running, setRunning] = useState(false);
+  const folding = useFolding(running);
+  // The choice that opened it is gone by the time it closes, and the tools are folded.
+  useFocusOnceGone(printing.isOpen, folding.handle);
   useUnsavedChanges(printing.changed, question.ask, THROW_AWAY_PRINT);
   const [showMetronome, setShowMetronome] = useState(false);
-  // For the pill's live dot: the open panel is playing.
+  // For the live dot on its button: the open panel is playing.
   const [metroPlaying, setMetroPlaying] = useState(false);
+  // What a tool opens, and why one failed, is at the top of the song: the tools are at hand anywhere on it.
+  const metronomeRef = useRef<HTMLDivElement>(null);
+  const printRef = useRef<HTMLDivElement>(null);
+  const messages = useRef<HTMLDivElement>(null);
+  useIntoSight([showMetronome], undefined, [metronomeRef]);
+  useIntoSight([choosingPrint], undefined, [printRef]);
+  useIntoSight([shown.error, printer.error], undefined, [messages]);
+  useEffect(folding.pageMoved, [shown.error]);
+  useEffect(() => {
+    if (showMetronome) giveFocus(metronomeRef.current);
+  }, [showMetronome]);
+  useEffect(() => {
+    if (choosingPrint) giveFocus(printRef.current);
+  }, [choosingPrint]);
 
   useEffect(() => {
     // Moving between songs reuses this component: start each one fresh. (App's ScrollRestoration does the scrolling.)
-    setError(null);
+    setKeyTries(0);
     setRunning(false);
+    folding.fold();
     setListening(false);
     setChoosingPrint(false);
     setShowMetronome(false);
     setMetroPlaying(false);
   }, [id]);
 
-  useAutoscroll(speed.speed, running);
+  useAutoscroll(speed.speed, running, () => setRunning(false));
   useWakeLock(true);
   const font = useFontSize();
   const { spelling, toggle: toggleSpelling } = useSpelling(id);
@@ -133,10 +140,10 @@ export default function SongPage() {
     try {
       next = transposeKey(song.bandKey, semitones);
     } catch {
-      setError(KEY_UNKNOWN);
+      setKeyTries((n) => n + 1);
       return;
     }
-    setError(null);
+    setKeyTries(0);
     await shown.save({ bandKey: next }, "Could not save the new key.");
   }
 
@@ -165,13 +172,14 @@ export default function SongPage() {
   useEffect(() => {
     if (!stage.on) return;
     setRunning(false);
+    folding.fold();
     nowPlaying.stop();
   }, [stage.on]);
 
-  // The floating bar: only when opened from a gig and there is a song before or after (as the old Previous / Next row).
-  // While this song's place is waited for, the bar keeps its last answer, so the controls don't jump about.
-  const hasBar = waiting ? lastHadBar.current : !!(prev || next);
-  lastHadBar.current = hasBar;
+  // The bar has the songs around it only when opened from a gig, with a song before or after. While this song's place is
+  // waited for, it keeps its last answer, so the controls don't jump about.
+  const inSet = waiting ? lastInSet.current : !!(prev || next);
+  lastInSet.current = inSet;
 
   const goNext = next ? () => navigate(next.to) : null;
   const goPrev = prev ? () => navigate(prev.to, { state: { stageAt: "end" } satisfies StageState }) : null;
@@ -210,7 +218,7 @@ export default function SongPage() {
       );
     }
     return (
-      <main className={pageClass(hasBar && !shown.loadError)}>
+      <main className={shown.loadError ? "page" : "page song-page"}>
         <div className="page-bar">{backLink}</div>
         <OfflineNote loaded={!shown.loadError} />
         {shown.loadError ? (
@@ -218,12 +226,9 @@ export default function SongPage() {
         ) : (
           <SongSkeleton
             known={peekSongRow(id)}
-            hasBar={hasBar}
+            inSet={inSet}
             hasNote={!!place?.note}
             fontSize={font.size}
-            speed={speed.speed}
-            spelling={spelling}
-            showsChords={chords.on}
           />
         )}
       </main>
@@ -233,7 +238,6 @@ export default function SongPage() {
   const { content, keyUnknown } = shownSheet(song, spelling);
   const bandKey = spellKey(song.bandKey, song.originalKey, spelling);
   const shownKey = keyText(bandKey);
-  const showsFlats = usesFlats(spelling);
   const source = webLinkFrom(song.sourceUrl ?? "");
   // An older copy may lack these: that reads as not filled in, so no tempo and no players.
   const { bpm, spotifyTrackId, referenceVideos } = fillMissingFields(song);
@@ -253,23 +257,17 @@ export default function SongPage() {
   const canListen = hasListen(song);
   // The next song's key, from the songs list its title came from: this phone's copy of the song itself may be older.
   const nextSong = next && peekSongRow(next.id);
-  const nextKey = nextSong ? keyText(shownBandKey(nextSong)) : "";
+  const nextKey = nextSong ? shownBandKey(nextSong) : "";
 
-  const autoscroll = (
-    <button type="button" className={hasBar ? "bar-play" : "tool-btn tool-yellow"} aria-label="Autoscroll" aria-pressed={running} onClick={() => setRunning((r) => !r)}>
-      {running ? <PauseIcon size={hasBar ? 22 : 16} /> : <PlayIcon size={hasBar ? 22 : 16} />}
-      {!hasBar && <span aria-hidden="true">Autoscroll</span>}
-    </button>
-  );
-  const speedButton = (
-    <button type="button" className={hasBar ? "bar-speed" : "tool-btn"} onClick={speed.cycle}>
-      {speedText(speed.speed)}
-    </button>
-  );
+  /** Opens or closes what a tool has at the top of the song, out of the bar's way. */
+  const openAbove = (set: typeof setShowMetronome) => () => {
+    folding.fold();
+    set((v) => !v);
+  };
 
   return (
-    <main className={pageClass(hasBar)}>
-      <div className="page-bar song-bar-top">
+    <main className="page song-page">
+      <div className="page-bar">
         {backLink}
         {place && <span className="song-place muted">{`${place.at} of ${place.of}`}</span>}
         <Link className="icon-btn" aria-label="Edit" to={editSongPath(song.id, gigId)}>
@@ -277,101 +275,52 @@ export default function SongPage() {
         </Link>
       </div>
       <OfflineNote />
-      <h1 className="song-title">{song.title}</h1>
-      {song.artist && (
-        <p className="song-by">
-          <span className="muted">by</span> <strong>{song.artist}</strong>
-        </p>
-      )}
-      <p className="song-info">
-        <KeyBox bandKey={bandKey}>Key: <strong>{shownKey}</strong></KeyBox>
-        <span className="info-chip">{capoText(song.capo)}</span>
-        {source && <ExternalLink href={source}>Source</ExternalLink>}
-      </p>
-      {keyUnknown && <p className="muted key-note">{KEY_UNKNOWN}</p>}
-      {place?.note && <p className="setlist-note" role="note">{place.note}</p>}
-      <div className="tool-scroll">
-        <div className="tool-row" role="toolbar" aria-label="Song tools">
-          {!hasBar && autoscroll}
-          {!hasBar && speedButton}
-          <TransposeControl bandKey={shownKey} onChange={transpose} busy={shown.saving} />
-          <div className="tool-group" role="group" aria-label="Text size">
-            <button type="button" aria-label="Smaller text" disabled={!font.canShrink} onClick={font.smaller}>
-              {"A−"}
-            </button>
-            <button type="button" aria-label="Bigger text" disabled={!font.canGrow} onClick={font.bigger}>
-              A+
-            </button>
-          </div>
-          {/* Shows this phone's spelling for the song; only this phone changes, so it never saves. */}
-          <button
-            type="button"
-            className="tool-btn"
-            aria-label={showsFlats ? "Show sharps" : "Show flats"}
-            onClick={toggleSpelling}
-          >
-            {spellingText(spelling)}
-          </button>
-          <button type="button" className={chords.on ? "tool-btn tool-on" : "tool-btn"} aria-pressed={!chords.on} onClick={chords.toggle}>
-            {chordsText(chords.on)}
-          </button>
-          {canListen && (
-            <button
-              type="button"
-              className="tool-btn"
-              aria-expanded={listening}
-              aria-controls="listen-sheet"
-              onClick={() => setListening((v) => !v)}
-            >
-              <HeadphonesIcon size={16} />
-              Listen
-            </button>
-          )}
-          <button
-            type="button"
-            className="tool-btn"
-            aria-expanded={showMetronome}
-            onClick={() => setShowMetronome((v) => !v)}
-          >
-            {metroPlaying && <span className="live-dot" aria-hidden="true" />}
-            {metronomeText(bpm)}
-            {metroPlaying && <span className="sr-only"> (playing)</span>}
-          </button>
-          <button type="button" className="tool-btn" aria-pressed={stage.on} onClick={stage.toggle}>
-            <MonitorIcon size={16} />
-            Stage
-          </button>
-          <button type="button" ref={printButton} className="tool-btn" aria-expanded={choosingPrint} onClick={() => setChoosingPrint((v) => !v)}>
-            Print lyrics
-          </button>
+      <div className="song-head">
+        <div className="grow">
+          <h1 className="song-title">{song.title}</h1>
+          <p className="song-by">
+            {song.artist && `by ${song.artist} · `}
+            {capoText(song.capo)}
+            {source && <>{" · "}<ExternalLink href={source}>Source</ExternalLink></>}
+          </p>
         </div>
+        <KeyBox bandKey={bandKey}>
+          <span className="sr-only">{"Key: "}</span>
+          {shownKey}
+        </KeyBox>
       </div>
-      <p className="muted transpose-note">Changes the key for the whole band.</p>
+      <div className="song-messages" ref={messages}>
+        {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
+        <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />
+        <Note kind="bad">{printer.error}</Note>
+        {keyUnknown && <Note>{KEY_UNKNOWN}</Note>}
+      </div>
+      {place?.note && <p className="note setlist-note" role="note">{place.note}</p>}
       {choosingPrint && (
-        <PrintLyricsChoice
-          busy={printer.busy}
-          onPick={async (withChords) => {
-            const current = song;
-            const loaded = await printer.load(async () => [current], withChords);
-            if (!loaded) return;
-            setChoosingPrint(false);
-            printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded }, id);
-          }}
-        />
+        <div ref={printRef} className="song-panel" tabIndex={-1}>
+          <PrintLyricsChoice
+            busy={printer.busy}
+            onPick={async (withChords) => {
+              const current = song;
+              const loaded = await printer.load(async () => [current], withChords);
+              if (!loaded) return;
+              setChoosingPrint(false);
+              printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded }, id);
+            }}
+          />
+        </div>
       )}
-      <Note kind="bad">{printer.error}</Note>
       {showMetronome && (
-        <SongMetronome
-          song={song}
-          ask={question.ask}
-          onRunning={setMetroPlaying}
-          onSaveTempo={(tempo) => shown.save(tempo, "Could not save the tempo.")}
-          saving={shown.saving}
-        />
+        <div ref={metronomeRef} className="song-panel" tabIndex={-1}>
+          <SongMetronome
+            song={song}
+            ask={question.ask}
+            onRunning={setMetroPlaying}
+            onSaveTempo={(tempo) => shown.save(tempo, "Could not save the tempo.")}
+            saving={shown.saving}
+          />
+        </div>
       )}
-      {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
-      <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />
-      <Note kind="bad">{error}</Note>
       {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
       {/* The players live in the Listen sheet, mounted while the song is open (closing only hides it, so a preview
           keeps playing). On stage only the chords show: neither player (stage returns before this). */}
@@ -394,7 +343,10 @@ export default function SongPage() {
         </>
       )}
       {song.content.trim() === "" ? (
-        <p className="muted">No lyrics or chords yet {"—"} tap Edit to add them.</p>
+        <div className="empty">
+          <p>No lyrics or chords yet.</p>
+          <Link className="btn primary" to={editSongPath(song.id, gigId)} state={{ tab: "chords" } satisfies SongFormState}>Add them in Edit</Link>
+        </div>
       ) : (
         <ChordSheet
           content={content}
@@ -404,43 +356,34 @@ export default function SongPage() {
           onTap={() => setRunning(false)}
         />
       )}
-      {hasBar && (
-        <nav className="song-bar" aria-label="Setlist">
-          {prev ? (
-            <Link className="bar-prev" to={prev.to}>
-              <ChevronLeftIcon size={20} />
-              Previous song
-            </Link>
-          ) : waiting ? (
-            <span className="bar-prev" />
-          ) : (
-            <span className="bar-prev bar-end">
-              <ChevronLeftIcon size={20} />
-              Start of set
-            </span>
-          )}
-          <span className="bar-middle">
-            {autoscroll}
-            {speedButton}
-          </span>
-          {next ? (
-            <Link className="bar-next" to={next.to}>
-              <span className="bar-next-text">
-                <span className="bar-next-cap">{nextKey ? `Next song · ${nextKey}` : "Next song"}</span>
-                <span className="bar-next-title">{next.title}</span>
-              </span>
-              <ChevronRightIcon />
-            </Link>
-          ) : waiting ? (
-            <span className="bar-next" />
-          ) : (
-            <span className="bar-next bar-end">
-              End of set
-              <ChevronRightIcon />
-            </span>
-          )}
-        </nav>
-      )}
+      <SongTools
+        folding={folding}
+        around={inSet ? { prev: prev ?? null, next: next ?? null } : null}
+        waiting={waiting}
+        nextKey={nextKey}
+        running={running}
+        onRunning={setRunning}
+        speed={speed.speed}
+        onSpeed={speed.cycle}
+      >
+        <SongPads
+          shownKey={shownKey}
+          onTranspose={transpose}
+          transposing={shown.saving}
+          keyTries={keyTries}
+          font={font}
+          speed={speed.speed}
+          onSpeed={speed.cycle}
+          spelling={spelling}
+          onSpelling={toggleSpelling}
+          chords={chords.on}
+          onChords={chords.toggle}
+          listen={canListen ? { open: listening, onPress: () => setListening((v) => !v) } : undefined}
+          metronome={{ bpm, open: showMetronome, playing: metroPlaying, onPress: openAbove(setShowMetronome) }}
+          onStage={stage.toggle}
+          print={{ open: choosingPrint, onPress: openAbove(setChoosingPrint) }}
+        />
+      </SongTools>
       {printing.editor}
       {question.sheet}
     </main>

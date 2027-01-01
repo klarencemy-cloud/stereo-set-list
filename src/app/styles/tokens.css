@@ -14,6 +14,8 @@
   /* The main action. Yellow can't be seen on a light page by itself, so a button in it has a line around it. */
   --accent: var(--brand-yellow);
   --accent-text: #1c1c1e;
+  /* What is pressed in on the blue has the text's colour for its ground, and this for its text. */
+  --on-accent-text: #ffffff;
   --accent-line: #a89a00;
   --accent-hover: #ffe81a;
   /* On the brand blue: other buttons, and the line around anything yellow drawn there, which is only 1.3:1 by itself
@@ -32,7 +34,6 @@
   --key-bg: #def3f9;
   /* Behind a break in a setlist. */
   --break-bg: #f4f9fb;
-  --chord-bg: #e9e9e9;
   --light-error: #b00020;
   --error: var(--light-error);
   --error-hover: #8f001a;
@@ -92,8 +93,9 @@
   --menu-h: 62px;
   /* How much of the screen the menu takes at the bottom, with the iPhone home bar where the browser reports it. */
   --menu-stays: calc(var(--menu-h) + env(safe-area-inset-bottom, 0px));
-  /* The song bar with the gap over it, and what stays in sight over the calendar's list on a phone: its buttons, and the name of the month. */
-  --song-bar-h: 74px;
+  /* A song's tools while they are folded and what opens under that, and what stays in sight over the calendar's list on a phone: its buttons, and the name of the month. */
+  --song-bar-h: 60px;
+  --song-pads-h: 182px;
   --cal-tools-h: 64px;
   --cal-month-h: 36px;
   /* Now playing, which measures itself: on a narrow screen the volume, and why it couldn't play, take lines of their own. Under it a gap. */
@@ -131,7 +133,6 @@
     --pdf-ring: var(--brand-yellow);
     --key-bg: #21414b;
     --break-bg: #1a272d;
-    --chord-bg: #3a3a3a;
     --error: #ff8a9b;
     --error-hover: #ffa3b0;
     --error-text: #2a0a10;

@@ -7,6 +7,9 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
 /** The open panels, the one on top last. */
 const openPanels: object[] = [];
 
+/** Whether one is open: the keys and the page's own scrolling are its business then. */
+export const panelIsOpen = () => openPanels.length > 0;
+
 /**
  * What every menu, sheet and dialog laid over the page does with the keyboard's (and screen reader's) focus while
  * `open`: it moves onto the panel, or onto what is marked `data-first-focus` in it, Tab goes round inside it, Escape
@@ -22,9 +25,10 @@ export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEs
     const el = panel.current;
     giveFocusBack();
     const opener = document.activeElement as HTMLElement | null;
-    (el?.querySelector<HTMLElement>("[data-first-focus]") ?? el)?.focus({ preventScroll: true });
     const me = {};
+    // Before it takes the focus: that it is open tells what hears of that why.
     openPanels.push(me);
+    (el?.querySelector<HTMLElement>("[data-first-focus]") ?? el)?.focus({ preventScroll: true });
 
     function onKey(e: KeyboardEvent) {
       if (openPanels[openPanels.length - 1] !== me) return;

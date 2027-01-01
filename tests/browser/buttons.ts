@@ -5,7 +5,7 @@
  */
 export function findBadButtons(within = "body"): string[] {
   /** Rows made to be swiped sideways: what doesn't fit there is reached that way. */
-  const SWIPED = ".tool-row, .chip-row";
+  const SWIPED = ".chip-row";
   const screen = document.documentElement.clientWidth;
   return [...document.querySelectorAll(within)]
     .flatMap((part) => [...part.querySelectorAll("button, .btn, .bottom-nav a")])
@@ -30,10 +30,10 @@ export function findBadButtons(within = "body"): string[] {
 /**
  * Runs inside the page, like findBadButtons. One line for each thing to press that is under 44px tall (a tick box counts
  * as tall as its label, a link inside a sentence isn't one), each box to type in with text under 16px, which makes an
- * iPhone zoom in, and each text under 12px. `not` is what a later piece of the redesign still has to do.
+ * iPhone zoom in, and each text under 12px.
  */
-export function findSmall(not: string): string[] {
-  const seen = (part: Element) => part.checkVisibility({ visibilityProperty: true }) && !part.closest(`.sr-only, [aria-hidden="true"], ${not}`);
+export function findSmall(): string[] {
+  const seen = (part: Element) => part.checkVisibility({ visibilityProperty: true }) && !part.closest('.sr-only, [aria-hidden="true"]');
   const height = (part: Element) => part.getBoundingClientRect().height;
   const name = (part: Element) => part.getAttribute("aria-label") ?? (part.textContent?.trim() || part.className);
   const size = (part: Element) => parseFloat(getComputedStyle(part).fontSize);
@@ -53,12 +53,12 @@ export function findSmall(not: string): string[] {
 
 /**
  * Runs inside the page, like findBadButtons. The names of yellow buttons beside another one: yellow is for the one main
- * action of a screen, or of the question or sheet on top of it. The play buttons of a recording that plays don't count:
- * they are yellow as signs of what is playing. Log in, at the top of a page that needs no login, doesn't count either.
+ * action of a screen, or of the question or sheet on top of it. The play buttons of a recording that plays, and the one of
+ * Autoscroll, don't count: they are yellow as signs of what plays or moves. Log in, at the top of a page that needs no login, doesn't count either.
  */
 export function findSecondYellow(): string[] {
   const places = new Set<Element | null>();
-  return [...document.querySelectorAll(".btn.primary, .tool-yellow, .bar-play")]
+  return [...document.querySelectorAll(".btn.primary")]
     .filter((button) => button.checkVisibility() && !button.matches(".topbar-end"))
     .filter((button) => {
       const place = button.closest('[role="dialog"], [role="alertdialog"]');

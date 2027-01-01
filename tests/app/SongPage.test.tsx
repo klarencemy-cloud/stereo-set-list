@@ -51,6 +51,9 @@ function openAt(at: string | { pathname: string; state: unknown }, beside?: Reac
 }
 const renderPage = (path = "/songs/s1") => openAt(path);
 
+/** The key in the song's head. */
+const keyBox = async () => (await screen.findByText("Key:")).parentElement;
+
 beforeEach(() => {
   document.body.className = "";
   localStorage.clear();
@@ -64,10 +67,10 @@ beforeEach(() => {
 describe("SongPage", () => {
   it("shows chords in the band key and the key line", async () => {
     renderPage();
-    expect((await screen.findByText("No capo")).parentElement).toHaveTextContent("Key: A");
+    expect(await keyBox()).toHaveTextContent(/^Key: A$/);
     const chords = Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
     expect(chords).toEqual(["A", "D"]);
-    expect(screen.getByText("No capo")).toBeInTheDocument();
+    expect(screen.getByText(/No capo$/)).toBeInTheDocument();
   });
 
   it("renders a section label on its own line", async () => {
@@ -94,23 +97,22 @@ describe("SongPage", () => {
     mocked.getSong.mockResolvedValue({ ...song, bandKey: "Bb" });
     const chords = () => Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
     const view = renderPage();
-    expect((await screen.findByText("No capo")).parentElement).toHaveTextContent("Key: A#");
+    expect(await keyBox()).toHaveTextContent(/^Key: A#$/);
     expect(chords()).toEqual(["A#", "D#"]);
-    // In the main row: no need to open Transpose.
-    const pill = screen.getByRole("button", { name: "Show flats" });
+    const pill = screen.getByRole("button", { name: "Spelling: sharps" });
     expect(pill).toHaveTextContent("♯");
     fireEvent.click(pill);
     expect(chords()).toEqual(["Bb", "Eb"]);
     expect(document.querySelector(".transpose-key")).toHaveTextContent("Bb");
-    expect(screen.getByText("No capo").parentElement).toHaveTextContent("Key: Bb");
-    expect(screen.getByRole("button", { name: "Show sharps" })).toHaveTextContent("♭");
+    expect(await keyBox()).toHaveTextContent(/^Key: Bb$/);
+    expect(screen.getByRole("button", { name: "Spelling: flats" })).toHaveTextContent("♭");
     expect(mocked.updateSong).not.toHaveBeenCalled();
     // Remembered on this phone for the next visit.
     view.unmount();
     clearSongCache();
     clearLists();
     renderPage();
-    await screen.findByText("No capo");
+    await screen.findByText(/No capo$/);
     expect(chords()).toEqual(["Bb", "Eb"]);
   });
 
@@ -118,13 +120,13 @@ describe("SongPage", () => {
     mocked.getSong.mockResolvedValue({ ...song, bandKey: "G", content: "[ch]G[/ch] [ch]Bb[/ch] [ch]Gb[/ch]" });
     const chords = () => Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
     renderPage();
-    await screen.findByText("No capo");
+    await screen.findByText(/No capo$/);
     expect(chords()).toEqual(["G", "Bb", "Gb"]);
-    fireEvent.click(screen.getByRole("button", { name: "Show flats" }));
+    fireEvent.click(screen.getByRole("button", { name: "Spelling: sharps" }));
     expect(chords()).toEqual(["G", "Bb", "Gb"]);
-    fireEvent.click(screen.getByRole("button", { name: "Show sharps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Spelling: flats" }));
     expect(chords()).toEqual(["G", "A#", "F#"]);
-    expect(screen.getByRole("button", { name: "Show flats" })).toHaveTextContent("♯");
+    expect(screen.getByRole("button", { name: "Spelling: sharps" })).toHaveTextContent("♯");
   });
 
   it("disables the transpose buttons while a save is pending", async () => {
@@ -143,20 +145,20 @@ describe("SongPage", () => {
 
   it("cycles the speed", async () => {
     renderPage();
-    const btn = await screen.findByRole("button", { name: /Speed: 1$/ });
+    const btn = await screen.findByRole("button", { name: /^Speed 1$/ });
     fireEvent.click(btn);
-    expect(screen.getByRole("button", { name: "Speed: 1.5" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Speed 1.5" })).toBeInTheDocument();
   });
 
   it("starts at the speed saved for this song on this device", async () => {
     localStorage.setItem("stereo-set:scroll-speed:s1", "2");
     renderPage();
-    expect(await screen.findByRole("button", { name: "Speed: 2" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Speed 2" })).toBeInTheDocument();
   });
 
   it("remembers a changed speed for the next visit", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Speed: 1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Speed 1" }));
     expect(localStorage.getItem("stereo-set:scroll-speed:s1")).toBe("1.5");
   });
 
@@ -169,19 +171,18 @@ describe("SongPage", () => {
       id === "s1" ? { ...song } : { ...song, id, title: `Song ${id}` },
     );
     renderPage("/songs/s1?gig=g1");
-    expect(await screen.findByRole("button", { name: "Speed: 3" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Speed 3" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
     await screen.findByRole("heading", { name: "Song sC" });
-    expect(screen.getByRole("button", { name: "Speed: 0.5" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Speed 0.5" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
     await screen.findByRole("heading", { name: "Song sD" });
-    expect(screen.getByRole("button", { name: "Speed: 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Speed 1" })).toBeInTheDocument();
   });
 
   it("has a Stage toggle that adds the stage class, with an Exit stage button", async () => {
     renderPage();
     const stage = await screen.findByRole("button", { name: "Stage" });
-    expect(stage).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("button", { name: "Exit stage" })).not.toBeInTheDocument();
     fireEvent.click(stage);
     expect(document.body.classList.contains("stage")).toBe(true);
@@ -196,7 +197,7 @@ describe("SongPage", () => {
     expect(document.body.classList.contains("stage")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Exit stage" }));
     // Left stage stays left: the request was forgotten once used.
-    expect(await screen.findByRole("button", { name: "Stage" })).toHaveAttribute("aria-pressed", "false");
+    expect(await screen.findByRole("button", { name: "Stage" })).toBeInTheDocument();
     expect(document.body.classList.contains("stage")).toBe(false);
   });
 
@@ -220,7 +221,7 @@ describe("SongPage", () => {
   it("shows the untransposed sheet and a note when the key is unknown", async () => {
     mocked.getSong.mockResolvedValue({ ...song, originalKey: "H", bandKey: "A" });
     renderPage();
-    expect(await screen.findByText("Key unknown \u2014 fix it in Edit")).toBeInTheDocument();
+    expect(await screen.findByText("Key unknown. Fix it in Edit.")).toBeInTheDocument();
     const chords = Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
     expect(chords).toEqual(["G", "C"]);
   });
@@ -228,8 +229,8 @@ describe("SongPage", () => {
   it("shows a ? for the key, and the note, when the song has no key yet", async () => {
     mocked.getSong.mockResolvedValue({ ...song, originalKey: "", bandKey: "", trackId: "t1" });
     renderPage();
-    expect((await screen.findByText("No capo")).parentElement).toHaveTextContent("Key: ?");
-    expect(screen.getByText("Key unknown — fix it in Edit")).toBeInTheDocument();
+    expect(await keyBox()).toHaveTextContent(/^Key: \?$/);
+    expect(screen.getByText("Key unknown. Fix it in Edit.")).toBeInTheDocument();
     const chords = Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent);
     expect(chords).toEqual(["G", "C"]);
     expect(document.querySelector(".transpose-key")).toHaveTextContent("?");
@@ -241,7 +242,7 @@ describe("SongPage", () => {
   it("shows an error instead of crashing when transposing an unknown key", async () => {
     mocked.getSong.mockResolvedValue({ ...song, originalKey: "H", bandKey: "H" });
     renderPage();
-    await screen.findByText("Key unknown \u2014 fix it in Edit");
+    await screen.findByText("Key unknown. Fix it in Edit.");
     fireEvent.click(screen.getByRole("button", { name: "Transpose up" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/key/i);
     expect(mocked.updateSong).not.toHaveBeenCalled();
@@ -307,7 +308,7 @@ describe("SongPage", () => {
     it("shows ? for the next song's key while it isn't known", async () => {
       mocked.listSongs.mockResolvedValue([summary("s1"), { ...summary("sC"), bandKey: "", originalKey: "" }]);
       renderPage("/songs/s1?gig=g1");
-      expect(await screen.findByRole("link", { name: /Next song · \?/ })).toBeInTheDocument();
+      expect(await screen.findByRole("link", { name: /^Next song: .*, key unknown$/ })).toHaveTextContent("Next · ?");
     });
 
     it("opens the next song at once", async () => {
@@ -351,8 +352,8 @@ describe("SongPage", () => {
       fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
       await screen.findByRole("heading", { name: "Song sC" });
       fireEvent.click(await screen.findByRole("link", { name: /Previous song/ }));
-      expect(await screen.findByText("No capo")).toBeInTheDocument();
-      expect(screen.getByText("No capo").parentElement).toHaveTextContent("Key: A#");
+      expect(await screen.findByText(/No capo$/)).toBeInTheDocument();
+      expect(await keyBox()).toHaveTextContent(/^Key: A#$/);
       expect(mocked.getSong.mock.calls.filter(([id]) => id === "s1")).toHaveLength(1);
     });
 
@@ -373,12 +374,13 @@ describe("SongPage", () => {
       expect(await screen.findByRole("link", { name: "Edit" })).toHaveAttribute("href", "/songs/s1/edit");
     });
 
-    it("shows a gig's only song as 1 of 1, with no bar", async () => {
+    it("shows a gig's only song as 1 of 1, with no songs around it", async () => {
       mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["s1"] });
       renderPage("/songs/s1?gig=g1");
       expect(await screen.findByText("1 of 1")).toBeInTheDocument();
+      expect(screen.queryByText(/(Start|End) of set/)).not.toBeInTheDocument();
       expect(screen.queryByRole("navigation", { name: "Setlist" })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Autoscroll" })).toHaveTextContent("Autoscroll");
+      expect(screen.getByRole("button", { name: "Autoscroll" })).toBeInTheDocument();
     });
 
     it("has no Previous button on the first song and no Next on the last", async () => {
@@ -399,24 +401,23 @@ describe("SongPage", () => {
     });
 
     describe("opened from a gig with no setlist on this phone yet", () => {
-      const bar = () => screen.queryByRole("navigation", { name: "Setlist" });
-
       it("doesn't call the song the start or end of the set before the setlist arrives", async () => {
         mocked.getGig.mockReturnValue(new Promise(() => {}));
         renderPage("/songs/s1?gig=g1");
         await screen.findByRole("heading", { name: "Test Song" });
-        expect(bar()).toBeInTheDocument();
+        // Their places are kept, so nothing in the bar moves once they are known.
+        expect(document.querySelector(".song-tools-bar")).not.toHaveClass("solo");
         expect(screen.queryByText("Start of set")).not.toBeInTheDocument();
         expect(screen.queryByText("End of set")).not.toBeInTheDocument();
       });
 
-      it("drops the bar when the setlist can't be loaded, leaving autoscroll on the toolbar", async () => {
+      it("has the bar of a song on its own when the setlist can't be loaded", async () => {
         mocked.getGig.mockRejectedValue(new ApiError(0, "Network error"));
         renderPage("/songs/s1?gig=g1");
         await screen.findByRole("heading", { name: "Test Song" });
-        await waitFor(() => expect(bar()).not.toBeInTheDocument());
+        await waitFor(() => expect(document.querySelector(".song-tools-bar")).toHaveClass("solo"));
         expect(screen.queryByText("End of set")).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Autoscroll" })).toHaveTextContent("Autoscroll");
+        expect(screen.getByRole("button", { name: "Autoscroll" })).toBeInTheDocument();
       });
     });
   });
@@ -562,7 +563,7 @@ describe("SongPage original songs", () => {
   it("streams an original song: Play points the player at the track's audio, downloading nothing first", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
     renderPage();
-    const playButton = await screen.findByRole("button", { name: "Play" });
+    const playButton = await screen.findByRole("button", { name: "Play recording" });
     expect(document.querySelector("audio")).toBeNull();
     fireEvent.click(playButton);
     // It plays here, in the same card as Now playing, but not as the floating Now playing.
@@ -594,7 +595,7 @@ describe("SongPage original songs", () => {
     openAt("/songs/s1", <StartElsewhere />);
     fireEvent.click(screen.getByRole("button", { name: "start other" }));
     expect(await screen.findByRole("region", { name: "Now playing" })).toHaveTextContent("Other Demo");
-    fireEvent.click(await screen.findByRole("button", { name: "Play" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Play recording" }));
     await screen.findByRole("region", { name: "Recording" });
     expect(screen.queryByRole("region", { name: "Now playing" })).not.toBeInTheDocument();
     expect(document.querySelectorAll("audio")).toHaveLength(1);
@@ -603,7 +604,7 @@ describe("SongPage original songs", () => {
   it("going on stage stops the song", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Play" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Play recording" }));
     await screen.findByRole("region", { name: "Recording" });
     fireEvent.click(screen.getByRole("button", { name: "Stage" }));
     expect(screen.queryByRole("region", { name: "Recording" })).not.toBeInTheDocument();
@@ -613,13 +614,13 @@ describe("SongPage original songs", () => {
   it("has no player for a regular song", async () => {
     renderPage();
     await screen.findByText("Test Song");
-    expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Play recording" })).not.toBeInTheDocument();
   });
 
   it("keeps the chord sheet when the recording can't load", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1" });
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Play" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Play recording" }));
     const player = await screen.findByRole("region", { name: "Recording" });
     fireEvent.error(player.querySelector("audio")!);
     // The card says why, and its X still closes it.
@@ -631,7 +632,7 @@ describe("SongPage original songs", () => {
   it("hints how to add lyrics when the sheet is empty", async () => {
     mocked.getSong.mockResolvedValue({ ...song, artist: "", content: "" });
     renderPage();
-    expect(await screen.findByText("No lyrics or chords yet — tap Edit to add them.")).toBeInTheDocument();
+    expect(await screen.findByText("No lyrics or chords yet.")).toBeInTheDocument();
     expect(screen.queryByText("by")).not.toBeInTheDocument();
   });
 });
@@ -647,20 +648,20 @@ describe("SongPage lyrics mode", () => {
     });
     renderPage();
     await screen.findByText("[Verse 1]");
-    fireEvent.click(screen.getByRole("button", { name: "Chords: on" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chords" }));
     expect(document.querySelectorAll(".chord")).toHaveLength(0);
     expect(sheetText()).toEqual(["[Verse 1]", "la la", "lo lo", "", "[Instrumental]"]);
-    expect(screen.getByRole("button", { name: "Chords: off" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Chords" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("brings the chords back in the current band key", async () => {
     mocked.updateSong.mockResolvedValue({ ...song, bandKey: "Bb" });
     renderPage();
     await screen.findByText("[Intro]");
-    fireEvent.click(screen.getByRole("button", { name: "Chords: on" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chords" }));
     fireEvent.click(screen.getByRole("button", { name: "Transpose up" }));
     await waitFor(() => expect(mocked.updateSong).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "Chords: off" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chords" }));
     await waitFor(() =>
       expect(Array.from(document.querySelectorAll(".chord")).map((c) => c.textContent)).toEqual(["A#", "D#"]),
     );
@@ -669,13 +670,13 @@ describe("SongPage lyrics mode", () => {
   it("remembers the choice on this device for every song", async () => {
     const first = renderPage();
     await screen.findByText("[Intro]");
-    fireEvent.click(screen.getByRole("button", { name: "Chords: on" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chords" }));
     first.unmount();
     clearSongCache();
     clearLists();
     mocked.getSong.mockResolvedValue({ ...song, id: "s2" });
     renderPage("/songs/s2");
-    expect(await screen.findByRole("button", { name: "Chords: off" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Chords" })).toHaveAttribute("aria-pressed", "false");
     expect(document.querySelectorAll(".chord")).toHaveLength(0);
   });
 
@@ -683,7 +684,7 @@ describe("SongPage lyrics mode", () => {
     localStorage.setItem("stereo-set:show-chords", "off");
     mocked.getSong.mockResolvedValue({ ...song, content: "" });
     renderPage();
-    expect(await screen.findByText("No lyrics or chords yet — tap Edit to add them.")).toBeInTheDocument();
+    expect(await screen.findByText("No lyrics or chords yet.")).toBeInTheDocument();
   });
 });
 
@@ -799,7 +800,7 @@ describe("SongPage metronome pill", () => {
     mocked.getSong.mockResolvedValue({ ...song, bpm: 96, beatsPerBar: 3 });
     renderPage();
     await screen.findByText("[Intro]");
-    expect(pill()).toHaveTextContent("Metronome · 96");
+    expect(pill()).toHaveTextContent(/^96$/);
   });
 
   it("shows a live dot while it plays on this phone", async () => {
@@ -810,7 +811,7 @@ describe("SongPage metronome pill", () => {
     expect(pill().querySelector(".live-dot")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(pill().querySelector(".live-dot")).not.toBeNull());
-    expect(pill()).toHaveAccessibleName("Metronome (playing)");
+    expect(pill()).toHaveAccessibleName("Metronome, playing");
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(pill().querySelector(".live-dot")).toBeNull());
   });
@@ -830,13 +831,13 @@ describe("SongPage metronome pill", () => {
     mocked.getSong.mockResolvedValue({ ...song, originalKey: "H", bandKey: "H" });
     mocked.updateSong.mockRejectedValue(new ApiError(500, "The server is down."));
     renderPage();
-    await screen.findByText("Key unknown — fix it in Edit");
+    await screen.findByText("Key unknown. Fix it in Edit.");
     fireEvent.click(pill());
     fireEvent.click(screen.getByRole("button", { name: "Faster" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     expect(await screen.findByText("The server is down.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Transpose up" }));
-    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toContain("Key unknown — fix it in Edit");
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toContain("Key unknown. Fix it in Edit.");
   });
 
   it("shows a conflict from Save as song tempo in the page's notice, and Reload shows their version", async () => {
@@ -849,7 +850,7 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     expect(await screen.findByText(/Someone else changed this song/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
-    expect(pill()).toHaveTextContent("Metronome · 88");
+    expect(pill()).toHaveTextContent(/^88$/);
     expect(peekSong("s1")).toEqual(theirs);
 
     // Their tempo is the one on the page now: replacing it is asked about first.
@@ -878,7 +879,7 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
     fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
     await arrive({ ...song, bpm: 99, updatedAt: "z" });
-    expect(pill()).toHaveTextContent("Metronome · 88");
+    expect(pill()).toHaveTextContent(/^88$/);
     await answer("Replace tempo");
     expect(mocked.updateSong).toHaveBeenLastCalledWith("s1", { bpm: 121, beatsPerBar: 4 }, "y");
   });
@@ -892,7 +893,7 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(screen.getByRole("button", { name: "Faster" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     expect(mocked.updateSong.mock.calls[0][1]).toEqual({ bpm: 121, beatsPerBar: 4 });
-    await waitFor(() => expect(pill()).toHaveTextContent("Metronome · 121"));
+    await waitFor(() => expect(pill()).toHaveTextContent(/^121$/));
     expect(peekSong("s1")?.bpm).toBe(121);
   });
 });
@@ -1027,7 +1028,7 @@ describe("SongPage original recording", () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1", spotifyTrackId: ID });
     renderPage();
     const frame = await screen.findByTitle("Original recording on Spotify");
-    const play = screen.getByRole("button", { name: "Play" });
+    const play = screen.getByRole("button", { name: "Play recording" });
     expect(play.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(frame.compareDocumentPosition(screen.getByText("la la")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -1334,26 +1335,27 @@ describe("SongPage redesign", () => {
     );
   });
 
-  it("puts Previous, Autoscroll, Speed and the next song's title in a floating bar when opened from a gig", async () => {
+  it("has the songs around it beside Autoscroll when opened from a gig", async () => {
     renderPage("/songs/s1?gig=g1");
-    const bar = await screen.findByRole("navigation", { name: "Setlist" });
+    const bar = await screen.findByRole("toolbar", { name: "Song tools" });
+    expect(await within(within(bar).getByRole("navigation", { name: "Setlist" })).findAllByRole("link")).toHaveLength(2);
     expect(within(bar).getByRole("button", { name: "Autoscroll" })).toBeInTheDocument();
-    expect(within(bar).getByRole("button", { name: /^Speed: 1$/ })).toBeInTheDocument();
-    expect(within(bar).getByRole("link", { name: /Previous song/ })).toHaveAttribute("href", "/songs/sA?gig=g1");
+    expect(within(bar).getByRole("button", { name: /^Speed 1$/ })).toBeInTheDocument();
+    expect(await within(bar).findByRole("link", { name: "Previous song: Song sA" })).toHaveAttribute("href", "/songs/sA?gig=g1");
     const next = within(bar).getByRole("link", { name: /Next song/ });
     await waitFor(() => expect(next).toHaveTextContent("Song sC"));
     // The next song's key comes from the songs list, as its title does.
-    await waitFor(() => expect(next).toHaveTextContent("Next song · E"));
-    expect(document.querySelector(".song-page")).toHaveClass("has-song-bar");
+    await waitFor(() => expect(next).toHaveTextContent("Next · E"));
+    expect(next).toHaveAccessibleName("Next song: Song sC, in E");
   });
 
-  it("keeps Autoscroll and Speed in the tool row when there is no floating bar", async () => {
+  it("has the same tools for a song on its own", async () => {
     renderPage("/songs/s1");
     await screen.findByText("[Intro]");
     expect(screen.queryByRole("navigation", { name: "Setlist" })).not.toBeInTheDocument();
     const tools = screen.getByRole("toolbar", { name: "Song tools" });
     expect(within(tools).getByRole("button", { name: "Autoscroll" })).toBeInTheDocument();
-    expect(within(tools).getByRole("button", { name: /^Speed: 1$/ })).toBeInTheDocument();
+    expect(within(tools).getByRole("button", { name: /^Speed 1$/ })).toBeInTheDocument();
   });
 
   it("shows where the song is in the gig, and a back link to the gig or to Songs", async () => {
@@ -1367,11 +1369,11 @@ describe("SongPage redesign", () => {
     expect(screen.queryByText(/ of \d/)).not.toBeInTheDocument();
   });
 
-  it("transposes straight from the tool row, with no panel to open", async () => {
+  it("says beside Transpose that it is for the whole band", async () => {
     renderPage("/songs/s1");
     await screen.findByText("[Intro]");
-    expect(screen.queryByRole("button", { name: "Transpose" })).not.toBeInTheDocument();
     const tools = screen.getByRole("toolbar", { name: "Song tools" });
+    expect(within(tools).getByText("Changes the key for the whole band.")).toBeInTheDocument();
     expect(within(tools).getByRole("button", { name: "Transpose up" })).toBeInTheDocument();
     expect(within(tools).getByRole("button", { name: "Transpose down" })).toBeInTheDocument();
   });
@@ -1398,12 +1400,6 @@ describe("SongPage redesign", () => {
     await screen.findByText("[Intro]");
     expect(screen.queryByRole("button", { name: "Listen" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Listen" })).not.toBeInTheDocument();
-  });
-
-  it("shows the key and capo as chips", async () => {
-    renderPage("/songs/s1");
-    const info = (await screen.findByText("No capo")).parentElement!;
-    expect(info.querySelector(".key-chip")).toHaveTextContent("Key: A");
   });
 });
 
@@ -1457,14 +1453,14 @@ describe("SongPage next song's key, changed by a bandmate", () => {
     mocked.listSongs.mockImplementation(async () => [song, nextSong]);
     mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["s1", "sC"] });
     const first = renderPage("/songs/s1?gig=g1");
-    expect(await screen.findByText("Next song · G")).toBeInTheDocument();
+    expect(await screen.findByText(/^Next · G/)).toBeInTheDocument();
     await waitFor(() => expect(peekSong("sC")).toBeDefined());
     first.unmount();
 
     nextSong = { ...nextSong, bandKey: "A", updatedAt: "2026-12-02T00:00:00.000Z" };
     vi.setSystemTime(Date.now() + 5 * 60_000);
     renderPage("/songs/s1?gig=g1");
-    expect(await screen.findByText("Next song · A")).toBeInTheDocument();
+    expect(await screen.findByText(/^Next · A/)).toBeInTheDocument();
     await waitFor(() => expect(peekSong("sC")?.bandKey).toBe("A"));
   });
 });

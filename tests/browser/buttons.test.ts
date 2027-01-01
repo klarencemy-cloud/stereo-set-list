@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "puppeteer-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { findBadButtons, findSmall, findSecondYellow, findSameWhenOff } from "./buttons";
-import { answerPlaylist, answers, blockCopying, button, createHqWithoutItsPhoto, failToStartTuner, hearTone, holdAnswers, logIn, loseSignal, neverSends, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, pickRecording, refuseMicrophone, row, settled, startTuner, typeNewGigPlaylist, typePlaylist } from "./chrome";
+import { answerPlaylist, answers, blockCopying, button, pressSongTool, createHqWithoutItsPhoto, failToStartTuner, hearTone, holdAnswers, logIn, loseSignal, neverSends, newPhone, openChrome, openRehearsal, openStageTools, openToday, pickPhoto, pickRecording, refuseMicrophone, row, settled, startTuner, typeNewGigPlaylist, typePlaylist } from "./chrome";
 import type { HqDetails, HqSummary, Me } from "../../src/shared/hq";
 import { HQ_ID, INVITE_CODE, PERSON, deletedPerson, personWithHq, startApp } from "./server";
 
@@ -31,7 +31,8 @@ afterEach(() => context.close());
 const setWidth = (width: number) => page.setViewport({ width, height: 667, isMobile: true, hasTouch: true });
 const press = (name: string) => page.locator(button(name)).click();
 const pressTab = (name: string) => page.locator(`::-p-aria([name="${name}"][role="tab"])`).click();
-const openStageWithTools = () => press("Stage").then(() => openStageTools(page));
+const pressTool = (name: string) => pressSongTool(page, name);
+const openStageWithTools = () => pressTool("Stage").then(() => openStageTools(page));
 
 /** Phones and computers differ in how wide the site's font is. Space between the letters stands in for a wide one. */
 const FONTS = { "this computer's font": "normal", "a wide font": "0.15em" };
@@ -115,9 +116,6 @@ const song = () => `/songs/${app.songIds[0]}`;
 const gig = () => `/gigs/${app.gigId}`;
 const importPage = () => `${gig()}/import`;
 
-/** The song bar has a piece of the redesign of its own. */
-const LATER = ".song-bar";
-
 /** An HQ that isn't the made-up one this phone has open, so whoever has only it finds theirs gone. */
 const OTHER_HQ = { ...PERSON.hqs[0], id: "h2", name: "Another Made Up Band With A Very Long Name HQ" };
 const TAKEN_OUT = { ...PERSON, hqs: [OTHER_HQ] };
@@ -188,16 +186,18 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   { what: "a new song's chords in the form", path: () => "/songs/new", opens: () => pressTab("Chords"), shows: "Import from link" },
   { what: "a song's videos in the form", path: () => `/songs/${app.songIds[1]}/edit`, opens: () => pressTab("Links"), shows: "Remove video 1" },
   { what: "a song's links in the form", path: () => `${song()}/edit`, opens: () => pressTab("Links"), shows: "Save" },
-  { what: "a song", path: song, shows: "Print lyrics" },
-  { what: "a song's lyrics to print", path: song, opens: () => press("Print lyrics"), shows: "Lyrics only" },
-  { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, opens: () => press("Listen"), shows: "Close" },
-  { what: "a song's metronome", path: song, opens: () => press("Metronome · 120"), shows: "Tap tempo" },
+  { what: "a song", path: song, shows: "Autoscroll" },
+  { what: "a song with its tools open", path: () => `/songs/${app.songIds[1]}`, opens: () => press("Song tools"), shows: "Print lyrics" },
+  { what: "a song's lyrics to print", path: song, opens: () => pressTool("Print lyrics"), shows: "Lyrics only" },
+  { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, opens: () => pressTool("Listen"), shows: "Close" },
+  { what: "a song's metronome", path: song, opens: () => pressTool("Metronome, 120 BPM"), shows: "Tap tempo" },
   { what: "a gig's song", path: () => `${song()}?gig=${app.gigId}`, shows: "Autoscroll" },
-  { what: "a song on stage", path: song, opens: () => press("Stage"), shows: "Notes" },
+  { what: "a gig's song with its tools open", path: () => `${song()}?gig=${app.gigId}`, opens: () => press("Song tools"), shows: "Transpose up" },
+  { what: "a song on stage", path: song, opens: () => pressTool("Stage"), shows: "Notes" },
   { what: "Stage tools", path: song, opens: openStageWithTools, shows: "Bigger text" },
   { what: "stage's Colours", path: song, opens: () => openStageWithTools().then(() => press("Colours")), shows: "Automatic" },
   { what: "stage's Save panel", path: () => `${song()}?gig=${app.gigId}`, opens: () => openStageWithTools().then(() => press("Save")), shows: "Save stage PDF" },
-  { what: "a note on stage", path: song, opens: () => press("Stage").then(() => press("Notes")).then(() => page.locator(".stage-row:nth-child(3)").click()), shows: "Done" },
+  { what: "a note on stage", path: song, opens: () => pressTool("Stage").then(() => press("Notes")).then(() => page.locator(".stage-row:nth-child(3)").click()), shows: "Done" },
   { what: "Original Songs", path: () => "/tracks", shows: "Upload recording" },
   { what: "Original Songs, with none yet", path: () => "/tracks", before: () => answers(page, "/tracks", "[]"), shows: "Upload recording" },
   { what: "Original Songs that couldn't load", path: () => "/tracks", before: () => answers(page, "/tracks"), shows: "Upload recording" },
@@ -274,7 +274,7 @@ it.each<{ what: string; path: () => string; before?: () => Promise<unknown>; ope
   await opens?.();
   await page.waitForSelector(button(shows, role));
   expect(await badButtons()).toEqual([]);
-  expect(await page.evaluate(findSmall, LATER)).toEqual([]);
+  expect(await page.evaluate(findSmall)).toEqual([]);
   expect(await page.evaluate(findSecondYellow)).toEqual([]);
   expect(await page.evaluate(findSameWhenOff)).toEqual([]);
 });
@@ -322,7 +322,7 @@ it("the menu and the account button keep their room beside a long HQ name, also 
   await page.waitForSelector(button("No chords"));
   // Where the menu has the least room: a narrow phone, and in the top bar with its tight spacing (900) and its usual one (960).
   expect(await badButtons([360, 900, 960])).toEqual([]);
-  expect(await page.evaluate(findSmall, LATER)).toEqual([]);
+  expect(await page.evaluate(findSmall)).toEqual([]);
 });
 
 // So the check of every page can't pass just because something isn't noticed.

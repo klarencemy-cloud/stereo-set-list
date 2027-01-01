@@ -181,7 +181,7 @@ function SizeControl({
   const down = value === null ? undefined : [...sizes].reverse().find((s) => s < value);
   const up = value === null ? undefined : sizes.find((s) => s > value);
   return (
-    <div className="tool-group pe-size-control" role="group" aria-label={label}>
+    <div className="pe-size-control" role="group" aria-label={label}>
       <button
         type="button"
         aria-label={smaller}
