@@ -11,12 +11,6 @@ const px = (v: string | undefined) => {
   return parseFloat(v!);
 };
 
-describe("the floating song bar", () => {
-  it("keeps the next song's title inside its own side, clear of the Speed button", () => {
-    expect(styleOf(".bar-next-title")["max-width"]).toBe("min(120px, 100%)");
-  });
-});
-
 describe("stage's controls", () => {
   it("change their shape at the widths where what is in them changes", () => {
     expect(styleOf(".stage-tools", TOOLS_IN_BAR)["flex-wrap"]).toBe("nowrap");
@@ -75,7 +69,7 @@ describe("Tools", () => {
 
 describe("room under a page while a band recording plays", () => {
   it("is a variable, which what the keyboard moves to keeps clear of too", () => {
-    for (const page of [".has-player main.page", ".song-page.has-song-bar"]) expect(styleOf(page)["padding-bottom"]).toBe("var(--floats-h)");
+    for (const page of [".has-player main.page", ".song-page"]) expect(styleOf(page)["padding-bottom"]).toBe("var(--floats-h)");
   });
 });
 

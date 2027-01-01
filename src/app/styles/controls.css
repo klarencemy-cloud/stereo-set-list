@@ -32,7 +32,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 2
 .field small { display: block; margin-top: 6px; color: var(--muted); font-size: var(--size-small); font-weight: 400; line-height: 1.4; }
 
 /* Whatever is switched off fades ("Add photo" is a label). As strong as two classes, to win over rules such as
-   .tool-group button. */
+   .pe-size-control button. */
 :is(button:disabled, button[aria-disabled="true"], .file-btn.disabled) { opacity: 0.45; cursor: default; }
 
 .sheet-input { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }

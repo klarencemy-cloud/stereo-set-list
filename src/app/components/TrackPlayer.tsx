@@ -3,6 +3,7 @@ import { api } from "../api";
 import { failureOf } from "../noSignal";
 import { downloadTrack, trackAudioUrl } from "../upload";
 import AudioCard from "./AudioCard";
+import { DownloadIcon, PlayIcon } from "./Icons";
 import { useNowPlaying } from "./NowPlaying";
 import { useHere } from "./useHere";
 import Note from "./Note";
@@ -43,9 +44,11 @@ export default function TrackPlayer({ trackId }: { trackId: string }) {
     <div className="track-player">
       <div className="actions">
         <button type="button" className="btn" onClick={play}>
-          Play
+          <PlayIcon size={18} />
+          Play recording
         </button>
         <button type="button" className="btn" disabled={busy} onClick={download}>
+          <DownloadIcon size={18} />
           {busy ? "Downloading…" : "Download"}
         </button>
       </div>

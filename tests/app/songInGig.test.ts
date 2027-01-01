@@ -65,7 +65,7 @@ describe("a song's place in its gig", () => {
         title: "Song sB",
         note: null,
         breaks: [],
-        prev: { id: "sA", to: "/songs/sA?gig=g1" },
+        prev: { id: "sA", title: "Song sA", to: "/songs/sA?gig=g1" },
         next: { id: "sC", title: "Song sC", to: "/songs/sC?gig=g1" },
       },
       waiting: false,

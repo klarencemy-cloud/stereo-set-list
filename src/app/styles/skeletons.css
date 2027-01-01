@@ -14,16 +14,13 @@
 /* As wide as the icon in it, which is drawn narrower. */
 .bone-icon { flex: none; display: flex; justify-content: center; width: 20px; }
 .skeleton .form-tabs { justify-items: center; align-items: center; box-sizing: content-box; }
-.skeleton .tool-row { overflow: hidden; }
 /* These have the shapes' own grey, or the brand blue. */
-.skeleton .song-bar .bone { background: var(--border); }
 .skeleton .next-gig { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 .skeleton .ring, .skeleton .ring > .bone { border-radius: 50%; }
 :is(.skeleton.deep, .skeleton .deep) .bone { background: var(--on-blue); }
 /* As high as the link or button a title is. */
 .skeleton .track-title { line-height: 44px; }
 :is(.skeleton.deep, .skeleton .deep) .words { background: var(--blue-line); }
-.skeleton .tool-scroll::after { content: none; }
 .skeleton .event-main { --kind: var(--raised); }
 @media (min-width: 900px) {
   /* Its parts are placed in the gig page's two columns, as the page's own are. */

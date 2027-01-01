@@ -2,12 +2,12 @@ import { Fragment, useEffect, useState } from "react";
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { can, hqChoices, type HqSummary } from "../../shared/hq";
 import { setlistOf, songIdsOf } from "../../shared/setlist";
-import { hasListen, keyIsUnknown, songTempo } from "../../shared/song";
-import { keyText, type Spelling } from "../../shared/transpose";
+import { keyIsUnknown } from "../../shared/song";
+import { keyText } from "../../shared/transpose";
 import type { Gig, SetlistItem, SongSummary } from "../../shared/types";
 import { webLinkFrom } from "../../shared/webLink";
 import { monthWeeks } from "../calendarItems";
-import { capoText, chordsText, metronomeText, speedText, spellingText } from "../songTools";
+import { capoText } from "../songTools";
 import { formatGigDate } from "../formatDate";
 import { photoButtons } from "./GigCover";
 import { useLeadPhotoSize } from "./GigLead";
@@ -433,54 +433,32 @@ export function GigSkeleton({ known, offline }: { known: Gig | undefined; offlin
 interface SongSkeletonProps {
   /** The song in this phone's Songs list, if it is there. */
   known: SongSummary | undefined;
-  /** Whether the song bar will be there, with Autoscroll and Speed in it. */
-  hasBar: boolean;
+  /** Whether the bar will have the songs around it. */
+  inSet: boolean;
   /** Whether the setlist has a note for it. */
   hasNote: boolean;
-  /** What this phone is set to, for this song or for all. */
+  /** What this phone is set to. */
   fontSize: number;
-  speed: number;
-  spelling: Spelling | null;
-  showsChords: boolean;
 }
 
-export function SongSkeleton({ known, hasBar, hasNote, fontSize, speed, spelling, showsChords }: SongSkeletonProps) {
+export function SongSkeleton({ known, inSet, hasNote, fontSize }: SongSkeletonProps) {
   const key = known ? keyText(shownBandKey(known)) : "G";
-  const bpm = known ? songTempo(known).bpm : null;
-  // A tool's icon, with the room beside it.
-  const ICON = 22;
   return (
     <Skeleton>
-      <h1 className="song-title"><Words w="65%" /></h1>
-      {(!known || known.artist) && <p className="song-by"><Words w="35%" /></p>}
-      <p className="song-info">
-        <Bone className="key-chip" like={`Key: ${key}`} />
-        <Bone className="info-chip" like={capoText(known?.capo ?? 0)} />
-        {webLinkFrom(known?.sourceUrl ?? "") && <span className="source-link"><Bone className="words" like="Source" /></span>}
-      </p>
-      {known && keyIsUnknown(known) && <p className="key-note"><Words w={190} /></p>}
-      {hasNote && <p className="setlist-note"><Words w="50%" /></p>}
-      <div className="tool-scroll">
-        <div className="tool-row">
-          {!hasBar && <Bone className="tool-btn" like="Autoscroll" beside={ICON} />}
-          {!hasBar && <Bone className="tool-btn" like={speedText(speed)} />}
-          {/* Beside its label, two buttons of 44 px and two gaps of 6. */}
-          <Bone className="tool-group transpose-label" like="Transpose " bold={key} beside={100} h={46} />
-          <Bone className="tool-btn" w={96} />
-          <Bone className="tool-btn" like={spellingText(spelling)} />
-          <Bone className="tool-btn" like={chordsText(showsChords)} />
-          {known && hasListen(known) && <Bone className="tool-btn" like="Listen" beside={ICON} />}
-          <Bone className="tool-btn" like={metronomeText(bpm)} />
-          <Bone className="tool-btn" like="Stage" beside={ICON} />
-          <Bone className="tool-btn" like="Print lyrics" />
+      <div className="song-head">
+        <div className="grow">
+          <h1 className="song-title"><Words w="65%" /></h1>
+          <p className="song-by"><Bone className="words" like={`${known?.artist ? `by ${known.artist} · ` : ""}${capoText(known?.capo ?? 0)}${webLinkFrom(known?.sourceUrl ?? "") ? " · Source" : ""}`} /></p>
         </div>
+        <Bone className={key === "?" ? "key-chip unknown" : "key-chip"} like={key} />
       </div>
-      <p className="transpose-note"><Words w={210} /></p>
+      {known && keyIsUnknown(known) && <div className="song-messages"><p className="note"><Words w={190} /></p></div>}
+      {hasNote && <p className="note setlist-note"><Words w="50%" /></p>}
       {known?.trackId && (
         <div className="track-player">
           <div className="actions">
-            <Bone className="btn" like="Play" />
-            <Bone className="btn" like="Download" />
+            <Bone className="btn" like="Play recording" beside={26} />
+            <Bone className="btn" like="Download" beside={26} />
           </div>
         </div>
       )}
@@ -494,16 +472,16 @@ export function SongSkeleton({ known, hasBar, hasNote, fontSize, speed, spelling
           </Fragment>
         ))}
       </div>
-      {hasBar && (
-        <div className="song-bar">
-          <span className="bar-prev"><Words w={70} /></span>
-          <span className="bar-middle">
-            <Bone className="bar-play" />
-            <Bone className="bar-speed" like={speedText(speed)} />
-          </span>
-          <span className="bar-next"><Words w={84} /></span>
+      <div className="song-tools deep">
+        <div className={inSet ? "song-tools-bar" : "song-tools-bar solo"}>
+          {inSet && <span className="song-prev"><Words w={24} /></span>}
+          <Bone className="song-play" />
+          {!inSet && <b className="song-play-name"><Bone className="words" like="Autoscroll" /></b>}
+          <Bone className="pad" h={44} />
+          {inSet && <span className="song-next"><Words w={84} /></span>}
         </div>
-      )}
+        <div className="song-pads" />
+      </div>
     </Skeleton>
   );
 }

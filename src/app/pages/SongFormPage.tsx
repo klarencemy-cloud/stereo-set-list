@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import { PHONE_LAYOUT } from "../media";
 import { failureOf } from "../noSignal";
@@ -7,7 +7,7 @@ import {
   changesOf, contentOf, formOf, inputOf, isUnsaved, newForm, problemsOf, withImport, withOriginalKey,
   type SongForm, type SongFormBoxes,
 } from "../songForm";
-import { gigIdFrom, songPath } from "../components/songInGig";
+import { gigIdFrom, songPath, type SongFormState } from "../components/songInGig";
 import { useHere } from "../components/useHere";
 import { usePageTitle } from "../components/usePageTitle";
 import { useOtherHq } from "../components/useOtherHq";
@@ -74,7 +74,8 @@ function SongFormFor({ id }: {
   const importing = useSend();
   const [deleting, setDeleting] = useState(false);
   // Phones show one tab of the form at a time (all stay mounted); wide screens show all of it.
-  const [tab, setTab] = useState<"details" | "chords" | "links">("details");
+  const arrival = useLocation().state as SongFormState | null;
+  const [tab, setTab] = useState(arrival?.tab ?? "details");
   const [chordsView, setChordsView] = useState<"write" | "preview">("write");
   // For this visit only.
   const [editorSize, setEditorSize] = useState(EDITOR_SIZE.start);

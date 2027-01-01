@@ -17,11 +17,15 @@
 }
 .audio-card .note { gap: 10px; margin: 2px 0 0; padding: 10px 0 4px; border-top: 1px solid var(--blue-line); border-radius: 0; background: none; color: inherit; font-size: var(--size-control); font-weight: 500; line-height: 1.35; }
 
-/* Now playing: the card floating over every page while a band recording plays (the X stops it). It is over the song bar
-   on a song opened from a gig, and on a phone one line right on top of the Save bar. */
+/* Now playing: the card floating over every page while a band recording plays (the X stops it). It is over a song's tools
+   on the song page, and on a phone one line right on top of the Save bar. */
 .now-playing { position: fixed; z-index: 15; left: 12px; right: 12px; bottom: calc(var(--menu-stays) + var(--player-gap)); box-shadow: var(--shadow-float); }
 @media (min-width: 900px) { .now-playing { left: 50%; right: auto; width: 640px; transform: translateX(-50%); } }
-.has-song-bar ~ .now-playing { bottom: calc(var(--menu-stays) + var(--player-gap) + var(--song-bar-h)); }
+.song-page ~ .now-playing { bottom: calc(var(--menu-stays) + var(--player-gap) + var(--song-bar-h)); transition: bottom .22s ease-out; }
+/* Open, the tools lift it. On a phone held sideways there is no room for both: it is out of sight until they fold. */
+.song-page:has(.song-tools.open) ~ .now-playing { bottom: calc(var(--menu-stays) + var(--player-gap) + var(--song-bar-h) + var(--song-pads-h)); }
+@media (max-height: 560px) { .song-page:has(.song-tools.open) ~ .now-playing { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .song-page ~ .now-playing { transition: none; } }
 .now-playing.one-line { left: 0; right: 0; bottom: calc(var(--menu-stays) + var(--save-bar-h)); padding: 4px 4px 4px 12px; border-radius: 0; box-shadow: 0 -1px 0 var(--border); }
 /* A smaller circle, still 44px to press. */
 .one-line .audio-card-toggle { position: relative; z-index: 0; border: 0; background: none; }

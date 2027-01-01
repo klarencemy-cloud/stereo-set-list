@@ -22,6 +22,8 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 .pe-tool { padding: 0 12px; }
 .pe-select { width: auto; min-height: 44px; }
 /* A− [14 pt ▾] A+: the size list sits between the two buttons. */
+.pe-size-control { flex: none; display: inline-flex; align-items: center; min-height: 44px; border: 1px solid var(--outline); border-radius: var(--radius-button); background: var(--surface); }
+.pe-size-control button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: var(--size-large); font-weight: 600; cursor: pointer; }
 .pe-size-select {
   min-height: 44px; padding: 0 4px; border: 0; border-left: 1px solid var(--border); border-right: 1px solid var(--border);
   background: var(--surface); color: var(--text); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
