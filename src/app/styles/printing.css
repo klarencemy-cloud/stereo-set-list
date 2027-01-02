@@ -33,26 +33,25 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 .pe-active { overflow-wrap: anywhere; }
 .pe-font-row { grid-template-columns: minmax(0, 1fr) auto; }
 .pe-styles { margin-top: 8px; grid-template-columns: repeat(6, 44px); justify-content: space-between; }
-.pe-tools .pe-tool, .pe-tools select, .pe-size-control button {
+.pe-tools .pe-tool[hidden] { display: none; }
+.pe-tools .pe-tool, .pe-tools select {
   min-height: 44px; min-width: 0; padding: 0 12px; border: 0; border-radius: var(--radius-ctl);
   color: inherit; font: inherit; font-size: var(--size-control); font-weight: 500; cursor: pointer; gap: 6px;
 }
 .pe-styles .pe-tool { padding: 0; font-size: var(--size-subheading); }
-.pe-tools select { width: 100%; text-overflow: ellipsis; background: var(--on-blue); }
+.pe-tools select { appearance: none; width: 100%; padding-right: 30px; text-overflow: ellipsis; background: var(--on-blue); }
+/* The open list takes its colours from these, not from what it is in: set both so it reads in dark mode too. */
 .pe-tools option { color: var(--text); background: var(--surface); }
-.pe-size-control {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px;
-  border-radius: var(--radius-ctl); background: var(--on-blue);
-}
-.pe-size-control button, .pe-size-control select { background: none; padding: 0; }
-.pe-size-control select { appearance: none; font-weight: 600; text-align: center; text-align-last: center; }
-@media (hover: hover) {
-  .pe-size-control button:enabled:hover { background: var(--on-blue); }
-}
+.pe-pick { position: relative; min-width: 0; }
+.pe-pick > .icon { position: absolute; top: calc(50% - 8px); right: 8px; pointer-events: none; }
+.pe-tools .pe-size-control { grid-column: auto; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0; }
+.pe-tools .pe-size-control > button { font-size: var(--size-control); font-weight: 500; }
+.pe-tools .pe-size-control select { padding: 0; background: none; font-weight: 600; text-align: center; text-align-last: center; }
+.pe-size-control .icon { display: none; }
 @media (max-width: 350px) {
   .pe-bar .btn .icon { display: none; }
   .pe-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .pe-row > .pe-size-control { grid-column: 1 / -1; order: 1; }
+  .pe-tools .pe-size-control { grid-column: 1 / -1; order: 1; }
   .pe-lyrics > div:first-child { grid-column: 1 / -1; }
   .pe-styles { gap: 4px; }
 }
@@ -77,7 +76,8 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
   .pe-lyrics > button { margin-top: 8px; }
   .pe-font-row { grid-template-columns: 1fr 1fr; }
   .pe-styles { grid-template-columns: repeat(3, 1fr); margin-top: 10px; }
-  .pe-size-control select { appearance: auto; }
+  .pe-tools .pe-size-control select { padding-right: 18px; }
+  .pe-size-control .icon { display: block; top: calc(50% - 7px); right: 0; }
   .pe-output { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--blue-line); }
   .pe-output .btn { font-size: var(--size-text); min-height: 50px; border-radius: var(--radius-pill); }
 }
