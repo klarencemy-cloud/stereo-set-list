@@ -11,6 +11,7 @@ import { clearSongCache } from "../../src/app/songCache";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 import SongPage from "../../src/app/pages/SongPage";
 import { PHONE_LAYOUT } from "../../src/app/media";
+import { fakeAudio } from "./fakeAudio";
 import { fakeSwitch } from "./media";
 import { scrollingPage } from "./scrolling";
 
@@ -207,17 +208,22 @@ describe("what a song's tools open", () => {
     expect(screen.getByRole("button", { name: "Song tools" })).toHaveFocus();
   });
 
-  it("Metronome folds the tools and comes into sight with the focus", async () => {
-    const scrolled = scrollsWhenAsked();
+  it("folds for the metronome sheet and announces playback on the folded controls", async () => {
+    fakeAudio();
+    scrollingPage(3000);
     await openSong();
     openTools();
     const button = screen.getByRole("button", { name: /^Metronome/ });
     button.focus();
     fireEvent.click(button);
     expect(isOpen()).toBe(false);
-    const panel = document.querySelector(".song-metronome")!.closest(".song-panel");
-    expect(panel).toHaveFocus();
-    expect(scrolled.mock.contexts).toContain(panel);
+    const sheet = screen.getByRole("dialog", { name: "Metronome" });
+    expect(sheet).toHaveFocus();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Start" }));
+    fireEvent.keyDown(sheet, { key: "Escape" });
+    expect(screen.getByRole("button", { name: /Song tools.*metronome playing/ })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Autoscroll" }));
+    expect(screen.getByRole("button", { name: /Speed 1.*metronome playing/ })).toBeVisible();
   });
 });
 
@@ -269,10 +275,10 @@ describe("a song's tools on a computer", () => {
     const onPhone = names().filter((name) => name !== "Song tools");
     expect([...onPhone].sort()).toEqual([...ALL].sort());
     const tempo = screen.getByRole("button", { name: "Metronome, 96 BPM" });
-    expect(tempo).toHaveTextContent(/^96$/);
+    expect(tempo).toHaveTextContent(/^Metronome · 96$/);
     widen();
     expect(names()).toEqual(ALL);
-    expect(tempo).toHaveTextContent(/^96 BPM$/);
+    expect(tempo).toHaveTextContent(/^Metronome · 96$/);
     expect(pads()).not.toHaveAttribute("inert");
   });
 
@@ -381,7 +387,7 @@ describe("a song's tools as the window gets wider or narrower", () => {
     fireEvent.click(play);
     act(() => play.focus());
     narrow();
-    expect(document.querySelector(".song-metronome")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Metronome" })).toBeVisible();
     expect(play).toHaveFocus();
     expect(play).toHaveAttribute("aria-pressed", "true");
     widen();

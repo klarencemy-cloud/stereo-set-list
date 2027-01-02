@@ -379,6 +379,17 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         shows: ["This also deletes its song page, lyrics and chords.", "Delete", "Cancel"],
       },
       {
+        what: "the song's metronome",
+        path: () => `/songs/${app.songIds[0]}`,
+        ready: ".song-tools",
+        opens: async () => {
+          await pressSongTool(page, "Metronome, 120 BPM");
+          await press(button("Faster"));
+        },
+        sheet: ".song-metronome",
+        shows: ["Close", "Slower", "Faster", "Tap tempo", "Start", "Save as song tempo"],
+      },
+      {
         what: "replacing a bandmate's tempo",
         path: () => `/songs/${app.songIds[0]}`,
         ready: ".song-tools",

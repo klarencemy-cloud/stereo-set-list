@@ -66,13 +66,20 @@
 .metro-bpm { font-size: calc(36 * var(--u)); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 .metro-unit { font-size: max(var(--size-small), 7 * var(--u)); font-weight: 500; }
 .metro-tempo { display: flex; align-items: center; gap: 8px; }
-.metro-tempo .step { width: 48px; height: 48px; }
+.tool .metro-tempo .step { width: 48px; height: 48px; }
 .metro-slider { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent-ink); }
 .metro-beats { display: grid; gap: 6px; }
 .metro-beats .seg { margin: 0; }
 .metro-beats .seg > button { padding: 0; }
 .metro-go { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.song-metronome { margin: 8px 0 16px; }
+.song-metronome > .btn { width: 100%; }
+.metro-readout { text-align: center; line-height: 1; }
+.metro-readout .metro-bpm { display: block; font-size: 64px; font-weight: 600; }
+.metro-readout .metro-unit { color: var(--muted); font-size: var(--size-small); font-weight: 400; }
+.metro-dots { display: flex; justify-content: center; align-items: center; gap: 12px; list-style: none; padding: 0; margin: 12px 0 0; }
+.metro-dots li { width: 14px; height: 14px; border-radius: 50%; background: var(--raised); border: 2px solid var(--outline); }
+.metro-dots li:first-child { width: 18px; height: 18px; }
+.metro-dots [aria-current] { background: var(--brand-yellow); border-color: var(--accent-text); }
 
 @media (prefers-reduced-motion: no-preference) {
   .tuner .tool-show { transition: background-color 0.15s; }

@@ -6,6 +6,7 @@ What's new on Stereo Set, newest first.
 
 ### Changed
 
+- **The metronome keeps playing when you close its sheet.** Tap Stop in Song tools to stop it. It also stops when you change songs, leave the song page or open Stage. A dot on Song tools or Speed shows when it is playing.
 - **Print lyrics** opens a sheet with Lyrics + chords and Lyrics only. **Listen** groups the original recording and reference videos in a sheet. Closing it keeps a preview playing.
 - **On a phone a song's tools are in a blue bar at the bottom, by your thumb.** It has Autoscroll, and from a gig the song before and the one after, with its key. **Song tools** opens the rest: transpose, text size, speed, spelling, chords, Listen, Metronome, Stage and Print. Swipe up opens them too. They fold again with that button, a swipe down, Escape, or by scrolling the song, and when you start Autoscroll.
 - **On a computer a song's tools stand in a blue panel beside it, and stay in view while you scroll.** They are all there at once, and from a gig the song before and the one after too. In a low window, or while a recording plays, the panel gets smaller; when it still doesn't fit, it scrolls. Autoscroll, Listen, the metronome and the place of the keyboard stay as they were when you make the window wider or narrower.

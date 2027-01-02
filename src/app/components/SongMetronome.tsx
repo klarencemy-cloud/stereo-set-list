@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { songTempo } from "../../shared/song";
 import type { Song } from "../../shared/types";
 import { replaceAfterAsking } from "../questions";
@@ -6,6 +6,12 @@ import { useMetronome } from "../metronome/useMetronome";
 import { DEFAULT_TEMPO, MetronomeControls, mergeTempo, type Tempo } from "./Metronome";
 import { useFocusOnceGone } from "./useFocusOnceGone";
 import type { Ask } from "./useQuestion";
+import BottomSheet from "./BottomSheet";
+
+export interface Playback {
+  bpm: number;
+  stop: () => void;
+}
 
 interface Props {
   song: Song;
@@ -15,8 +21,11 @@ interface Props {
   onSaveTempo: (tempo: Tempo) => Promise<boolean>;
   /** A save of this song (tempo or key) is running. */
   saving: boolean;
-  /** Whether it is playing, for the pill's live dot. */
-  onRunning?: (running: boolean) => void;
+  open: boolean;
+  onClose: () => void;
+  standIn?: RefObject<HTMLElement>;
+  notice?: ReactNode;
+  onPlayback?: (playback: Playback | null) => void;
 }
 
 /**
@@ -28,7 +37,7 @@ export default function SongMetronome(props: Props) {
   return <SongMetronomePanel key={props.song.id} {...props} />;
 }
 
-function SongMetronomePanel({ song, ask, onSaveTempo, saving, onRunning }: Props) {
+function SongMetronomePanel({ song, ask, onSaveTempo, saving, onPlayback, open, onClose, standIn, notice }: Props) {
   const songT = songTempo(song);
   const [tempo, setTempo] = useState<Tempo>(() => ({
     bpm: songT.bpm ?? DEFAULT_TEMPO.bpm,
@@ -39,13 +48,13 @@ function SongMetronomePanel({ song, ask, onSaveTempo, saving, onRunning }: Props
   /** The song's tempo this one was chosen over: a bandmate's may arrive while the panel is open. */
   const [over, setOver] = useState(songT);
   const metro = useMetronome(tempo.bpm, tempo.beatsPerBar);
-  const { running } = metro;
+  const { running, stop } = metro;
 
   useEffect(() => {
     if (running) setChosen(true);
-    onRunning?.(running);
-  }, [running, onRunning]);
-  useEffect(() => () => onRunning?.(false), [onRunning]);
+    onPlayback?.(running ? { bpm: tempo.bpm, stop } : null);
+  }, [running, tempo.bpm, stop, onPlayback]);
+  useEffect(() => () => onPlayback?.(null), [onPlayback]);
 
   function change(next: Partial<Tempo>) {
     setTempo(mergeTempo(tempo, next));
@@ -62,17 +71,19 @@ function SongMetronomePanel({ song, ask, onSaveTempo, saving, onRunning }: Props
   }
 
   const differs = chosen && (tempo.bpm !== songT.bpm || tempo.beatsPerBar !== songT.beatsPerBar);
-  const panel = useRef<HTMLElement>(null);
-  useFocusOnceGone(differs, panel);
-
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusOnceGone(open && differs, panel);
+  if (!open) return null;
   return (
-    <section ref={panel} tabIndex={-1} className="card tool song-metronome" aria-label="Metronome">
-      <MetronomeControls tempo={tempo} onChange={change} metro={metro} quiet />
-      {differs && (
-        <button type="button" className="btn big" disabled={saving} onClick={saveTempo}>
-          Save as song tempo
-        </button>
-      )}
-    </section>
+    <BottomSheet panelRef={panel} title="Metronome" className="song-metronome" onClose={onClose} standIn={standIn}>
+      <MetronomeControls tempo={tempo} onChange={change} metro={metro} compact>
+        {differs && (
+          <button type="button" className="btn" disabled={saving} onClick={saveTempo}>
+            Save as song tempo
+          </button>
+        )}
+        {notice}
+      </MetronomeControls>
+    </BottomSheet>
   );
 }

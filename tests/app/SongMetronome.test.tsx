@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import BeatDisplay from "../../src/app/components/BeatDisplay";
-import SongMetronome from "../../src/app/components/SongMetronome";
+import SongMetronome, { type Playback } from "../../src/app/components/SongMetronome";
 import { useQuestion } from "../../src/app/components/useQuestion";
 import { METRONOME_KEY } from "../../src/app/components/Metronome";
 import { BEATS_PER_BAR } from "../../src/app/metronome/schedule";
@@ -19,17 +19,17 @@ const bpm = () => document.querySelector(".metro-bpm")!.textContent;
 const save = () => screen.queryByRole("button", { name: "Save as song tempo" });
 
 /** The panel on a page that shows its question, as the song page does. */
-function Panel({ song: s, saving = false, onRunning }: { song: Song; saving?: boolean; onRunning?: (r: boolean) => void }) {
+function Panel({ song: s, saving = false, onPlayback }: { song: Song; saving?: boolean; onPlayback?: (r: Playback | null) => void }) {
   const question = useQuestion(s.id);
   return (
     <>
-      <SongMetronome song={s} ask={question.ask} onSaveTempo={onSaveTempo} saving={saving} onRunning={onRunning} />
+      <SongMetronome open onClose={() => {}} song={s} ask={question.ask} onSaveTempo={onSaveTempo} saving={saving} onPlayback={onPlayback} />
       {question.sheet}
     </>
   );
 }
 
-function renderPanel(s: Song = song, extra: { saving?: boolean; onRunning?: (r: boolean) => void } = {}) {
+function renderPanel(s: Song = song, extra: { saving?: boolean; onPlayback?: (r: Playback | null) => void } = {}) {
   return render(<Panel song={s} {...extra} />);
 }
 
@@ -71,15 +71,15 @@ describe("SongMetronome", () => {
   it("plays on this phone only: a looped bar at the song's tempo, with no network calls, until Stop", () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
-    const onRunning = vi.fn();
-    renderPanel(song, { onRunning });
+    const onPlayback = vi.fn();
+    renderPanel(song, { onPlayback });
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     const loop = FakeAudioContext.instances[0].loops[0];
     expect(loop.loopEnd).toBeCloseTo((3 * 60) / 96);
-    expect(onRunning).toHaveBeenLastCalledWith(true);
+    expect(onPlayback).toHaveBeenLastCalledWith(expect.objectContaining({ bpm: 96 }));
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     expect(loop.stoppedAt).toBeDefined();
-    expect(onRunning).toHaveBeenLastCalledWith(false);
+    expect(onPlayback).toHaveBeenLastCalledWith(null);
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
@@ -154,7 +154,7 @@ describe("SongMetronome", () => {
       await answer("Replace tempo");
       rerender(panel({ ...song, bpm: 97, updatedAt: "z" }));
       expect(save()).toBeNull();
-      expect(screen.getByRole("region", { name: "Metronome" })).toHaveFocus();
+      expect(screen.getByRole("dialog", { name: "Metronome" })).toHaveFocus();
     });
 
     it("doesn't ask about the tempo this phone saved itself, or a change to something else", async () => {

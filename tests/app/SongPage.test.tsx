@@ -16,7 +16,7 @@ import SongPage from "../../src/app/pages/SongPage";
 import { clearSongCache, loadSong, peekSong, rememberSong } from "../../src/app/songCache";
 import { clearLists } from "../../src/app/listCache";
 import { CACHE_TTL_MS } from "../../src/app/cache";
-import { fakeAudio } from "./fakeAudio";
+import { FakeAudioContext, fakeAudio } from "./fakeAudio";
 import { fakeMedia } from "./media";
 import { fakeResizeObserver, key, longVerse, press, pressed, serveGig, serveInstead, servedSong, slide, slideAreaIs } from "./stageHelpers";
 import { answer, asked } from "./question";
@@ -800,31 +800,57 @@ describe("SongPage metronome pill", () => {
     mocked.getSong.mockResolvedValue({ ...song, bpm: 96, beatsPerBar: 3 });
     renderPage();
     await screen.findByText("[Intro]");
-    expect(pill()).toHaveTextContent(/^96 BPM$/);
+    expect(pill()).toHaveTextContent(/^Metronome · 96$/);
   });
 
-  it("shows a live dot while it plays on this phone", async () => {
+  async function playAndClose() {
     fakeAudio();
-    renderPage();
-    await screen.findByText("[Intro]");
+    const view = renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /^Metronome/ }));
+    const sheet = screen.getByRole("dialog", { name: "Metronome" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Faster" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Start" }));
+    const loop = FakeAudioContext.instances[0].loops[0];
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+    expect(sheet).not.toBeVisible();
+    expect(loop.stoppedAt).toBeUndefined();
+    return { ...view, loop };
+  }
+
+  it("plays after closing, stops in one tap and reopens at the chosen tempo on the next", async () => {
+    mocked.getSong.mockResolvedValue({ ...song, bpm: 96, beatsPerBar: 3 });
+    const { loop } = await playAndClose();
+    const stop = screen.getByRole("button", { name: "Stop metronome, 97 BPM" });
+    expect(stop).toHaveTextContent("Stop · 97");
+    fireEvent.click(stop);
+    expect(loop.stoppedAt).toBeDefined();
+    expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(pill());
-    expect(pill().querySelector(".live-dot")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    await waitFor(() => expect(pill().querySelector(".live-dot")).not.toBeNull());
-    expect(pill()).toHaveAccessibleName("Metronome, playing");
-    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
-    await waitFor(() => expect(pill().querySelector(".live-dot")).toBeNull());
+    expect(screen.getByRole("slider", { name: "Tempo" })).toHaveValue("97");
+    expect(screen.getByRole("button", { name: "Start" })).toBeVisible();
   });
 
-  it("opens and closes the metronome panel", async () => {
+  it.each(["Stage", "another song", "Edit"])("stops the click when opening %s", async (where) => {
+    const { router, loop } = await playAndClose();
+    if (where === "another song") {
+      mocked.getSong.mockResolvedValue({ ...song, id: "s2", bpm: 88 });
+      await act(() => router.navigate("/songs/s2"));
+      expect(await screen.findByRole("button", { name: "Metronome, 88 BPM" })).toBeVisible();
+    } else {
+      fireEvent.click(screen.getByRole(where === "Stage" ? "button" : "link", { name: where }));
+    }
+    await waitFor(() => expect(loop.stoppedAt).toBeDefined());
+  });
+
+  it("keeps a failed save and the retry in the sheet", async () => {
+    mocked.updateSong.mockRejectedValue(new Error());
     renderPage();
-    await screen.findByText("[Intro]");
-    expect(screen.queryByRole("region", { name: "Metronome" })).toBeNull();
-    fireEvent.click(pill());
-    expect(pill()).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByRole("button", { name: "Start" })).toBeInTheDocument();
-    fireEvent.click(pill());
-    expect(screen.queryByRole("region", { name: "Metronome" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /^Metronome/ }));
+    const sheet = within(screen.getByRole("dialog", { name: "Metronome" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Faster" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Save as song tempo" }));
+    expect(await sheet.findByRole("alert")).toHaveTextContent("Could not save the tempo.");
+    expect(sheet.getByRole("button", { name: "Save as song tempo" })).toBeEnabled();
   });
 
   it("still says the key is unknown after a failed tempo save", async () => {
@@ -850,7 +876,7 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     expect(await screen.findByText(/Someone else changed this song/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
-    expect(pill()).toHaveTextContent(/^88 BPM$/);
+    expect(pill()).toHaveTextContent(/^Metronome · 88$/);
     expect(peekSong("s1")).toEqual(theirs);
 
     // Their tempo is the one on the page now: replacing it is asked about first.
@@ -879,7 +905,7 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
     fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
     await arrive({ ...song, bpm: 99, updatedAt: "z" });
-    expect(pill()).toHaveTextContent(/^88 BPM$/);
+    expect(pill()).toHaveTextContent(/^Metronome · 88$/);
     await answer("Replace tempo");
     expect(mocked.updateSong).toHaveBeenLastCalledWith("s1", { bpm: 121, beatsPerBar: 4 }, "y");
   });
@@ -893,7 +919,7 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(screen.getByRole("button", { name: "Faster" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     expect(mocked.updateSong.mock.calls[0][1]).toEqual({ bpm: 121, beatsPerBar: 4 });
-    await waitFor(() => expect(pill()).toHaveTextContent(/^121 BPM$/));
+    await waitFor(() => expect(pill()).toHaveTextContent(/^Metronome · 121$/));
     expect(peekSong("s1")?.bpm).toBe(121);
   });
 });
