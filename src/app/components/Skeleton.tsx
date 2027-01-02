@@ -106,11 +106,11 @@ function Row({ className = "", children }: { className?: string; children: React
   );
 }
 
-function Field({ h = 48 }: { h?: number | string }) {
+function Field() {
   return (
     <div className="field">
       <Words w={84} />
-      <Bone w="100%" h={h} className="input" />
+      <Bone w="100%" h={48} className="input" />
     </div>
   );
 }

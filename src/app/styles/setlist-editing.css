@@ -1,7 +1,5 @@
 /* Setlist editing */
 .edit-hint { margin: 8px 0 12px; font-size: var(--size-small); }
-.list-row.editing { gap: 6px; padding: 6px; }
-.remove-btn { flex: none; }
 .add-break { width: 100%; margin-top: 12px; border-style: dashed; }
 /* A row of the setlist being changed: the handle down its side, the note under the title, and beside it where there is room. */
 .setlist-edit .list-row { display: grid; grid-template-columns: 44px minmax(24px, max-content) minmax(0, 1fr) auto 44px; grid-template-areas: "g n t k x" "g o o o o"; gap: 0 4px; padding: 6px 6px 10px 4px; }
@@ -78,7 +76,7 @@
   /* The setlist starts close under the page's bar, so that the button under a short one is in sight. */
   .editing-setlist .gig-setlist { margin-top: 0; }
   /* Clear of the links above it: its ground would cover their focus ring. */
-  :is(.editing-setlist, .import-page) .save-head { margin: 4px 0 0; }
+  :is(.editing-setlist, .import-page) .save-head { margin: 6px 0 0; }
   /* As specific as the Save bar's own padding, which it has to beat. */
   .editing-setlist .save-head:has(> .save-bar) { padding: 8px 0 12px; }
   .edit-hint { margin: 0 0 8px; }
