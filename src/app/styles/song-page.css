@@ -14,9 +14,8 @@
 .song-by a::after { content: ""; position: absolute; inset: -11px -8px; }
 .song-head .key-chip { padding: 9px 15px; border-radius: var(--radius-pill); font-size: 21px; line-height: 1.2; }
 .song-head .key-chip.unknown { font-size: var(--size-text); }
-.song-page :is(.song-messages .note, .track-player .note, .setlist-note, .track-player), .song-panel { margin: 12px 0 0; }
+.song-page :is(.song-messages .note, .track-player .note, .setlist-note, .track-player) { margin: 12px 0 0; }
 .song-page .setlist-note { font-weight: 600; }
-.song-panel:focus { outline: none; }
 /* Of its skeleton too, which has a box of its own around it. */
 :is(.song-main, .song-main > .skeleton) > .sheet { margin-top: 14px; }
 .song-main > .empty { margin-top: 20px; }
@@ -47,14 +46,17 @@
 
 .pad { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: var(--on-blue); color: inherit; font: inherit; text-align: center; }
 button.pad, .pad-pair > button { cursor: pointer; }
-.pad[aria-pressed="true"] { background: var(--accent-text); color: var(--on-accent-text); }
+.pad[aria-pressed="true"], .pad.metro-stop { background: var(--accent-text); color: var(--on-accent-text); }
 .pad-pair { display: grid; grid-template-columns: 1fr 1fr; }
 .pad-pair > button { min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: none; color: inherit; font: inherit; font-size: var(--size-text); }
 @media (hover: hover) {
-  button.pad:not([aria-pressed="true"]):hover, .pad-pair > button:not(:disabled):hover { background: var(--on-blue-hover); }
+  button.pad:not([aria-pressed="true"], .metro-stop):hover, .pad-pair > button:not(:disabled):hover { background: var(--on-blue-hover); }
 }
 .song-pads { display: grid; }
-.song-pads .live-dot { display: inline-block; margin-right: 4px; }
+.metro-open { line-height: 1.05; }
+.metro-open .icon { flex: none; }
+.song-tools-bar .pad { position: relative; }
+.metro-live { position: absolute; top: -3px; right: 0; width: 14px; height: 14px; border: 2px solid var(--accent-text); border-radius: 50%; background: var(--brand-yellow); }
 .transpose-note { margin: 0; font-weight: 400; }
 .transpose-note[role="alert"] { font-weight: 700; }
 
@@ -91,6 +93,8 @@ button.pad, .pad-pair > button { cursor: pointer; }
   .song-pads-key { grid-template-columns: 1.25fr 1fr; }
   .song-pads-view { grid-template-columns: repeat(3, 1fr); }
   .song-pads-open { grid-auto-flow: column; grid-auto-columns: 1fr; }
+  /* Give the tempo label room for a wide font alongside Listen, Stage and Print. */
+  .song-pads-open .metro-open { min-width: max-content; padding-inline: 5px; }
   .song-pads-open > .pad { flex-direction: column; gap: 2px; font-size: var(--size-tiny); }
   .transpose-note { font-size: var(--size-tiny); line-height: 14px; text-align: center; }
 }
@@ -143,6 +147,7 @@ button.pad, .pad-pair > button { cursor: pointer; }
   .pad-pair > button { font-size: inherit; }
   .transpose-note { grid-area: 2 / 1 / 3 / 3; font-size: var(--size-note); line-height: 1.5; }
   :is(.song-pads-view, .song-pads-open) > .pad { justify-content: flex-start; gap: 10px; padding: 0 12px; text-align: left; }
+  .song-pads-open > .metro-open { gap: 5px; padding-inline: 8px; font-size: var(--size-note); }
   .spelling-sign { width: 20px; text-align: center; }
   .song-turn { display: grid; gap: 2px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--blue-line); }
   .song-turn > * { gap: 12px; min-height: 52px; border-radius: var(--radius-ctl); line-height: 1.25; }

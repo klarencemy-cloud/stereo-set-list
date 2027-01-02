@@ -4,6 +4,7 @@ import { usePanelFocus } from "./usePanelFocus";
 
 interface Props {
   title: string;
+  panelRef?: RefObject<HTMLDivElement>;
   /** A player can stay mounted while its sheet is hidden. */
   open?: boolean;
   id?: string;
@@ -34,8 +35,9 @@ interface Props {
 const DOUBLE_TAP = 400;
 
 /** A sheet over the page: from the bottom on a phone, in the middle on a computer. Pressing beside it or Escape closes it too. */
-export default function BottomSheet({ title, open = true, id, standIn, heading, text, className, solid = false, ignoreDoubleTap = false, onClose, children }: Props) {
-  const panel = useRef<HTMLDivElement>(null);
+export default function BottomSheet({ title, panelRef, open = true, id, standIn, heading, text, className, solid = false, ignoreDoubleTap = false, onClose, children }: Props) {
+  const ownPanel = useRef<HTMLDivElement>(null);
+  const panel = panelRef ?? ownPanel;
   const textId = useId();
   const openedAt = useRef(performance.now());
 

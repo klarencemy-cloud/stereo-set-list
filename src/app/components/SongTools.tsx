@@ -12,6 +12,7 @@ import {
   PauseIcon,
   PlayIcon,
   PrintIcon,
+  StopIcon,
 } from "./Icons";
 import { focusIfLost } from "../keepFocus";
 import { KEY_UNKNOWN } from "../songTools";
@@ -50,6 +51,7 @@ function PlayRing({ running, onRunning }: { running: boolean; onRunning: (on: bo
 
 interface ToolsProps {
   folding: Folding;
+  metroPlaying: boolean;
   /** The songs around it in the gig it was opened from, null for a song on its own. */
   around: Pick<Place, "prev" | "next"> | null;
   /** Whether `around` isn't known yet: neither end of the set is claimed. */
@@ -68,8 +70,9 @@ interface ToolsProps {
  * A song's tools. On a phone a bar at the bottom: the songs around it, Autoscroll, and a button that opens the rest. On a
  * computer all of them in a panel beside the song, which `folding.stands` says.
  */
-export default function SongTools({ folding, around, waiting, nextKey, running, onRunning, speed, onSpeed, children }: ToolsProps) {
+export default function SongTools({ folding, metroPlaying, around, waiting, nextKey, running, onRunning, speed, onSpeed, children }: ToolsProps) {
   const { open, stands, folded, handle, part, swipe, toggle } = folding;
+  const live = folded && metroPlaying && <span className="metro-live"><span className="sr-only">, metronome playing</span></span>;
   /** Whether Speed has the Song tools button's place. */
   const speedHere = running || stands;
   // What goes away with the focus gives it to what is in that place then: one of those two, or a song around it that
@@ -116,10 +119,10 @@ export default function SongTools({ folding, around, waiting, nextKey, running, 
         <PlayRing running={running} onRunning={onRunning} />
         {(stands || !around) && <b className="song-play-name" aria-hidden="true">Autoscroll</b>}
         {speedHere ? (
-          <SpeedPad key="speed" buttonRef={handle} speed={speed} onSpeed={onSpeed} />
+          <SpeedPad key="speed" buttonRef={handle} live={live} speed={speed} onSpeed={onSpeed} />
         ) : (
           <button key="tools" ref={handle} type="button" className="pad song-tools-button" aria-expanded={open} aria-controls="song-pads" onClick={toggle}>
-            Song tools
+            Song tools{live}
             <ChevronUpIcon size={16} />
           </button>
         )}
@@ -133,10 +136,10 @@ export default function SongTools({ folding, around, waiting, nextKey, running, 
   );
 }
 
-function SpeedPad({ speed, onSpeed, buttonRef }: { speed: number; onSpeed: () => void; buttonRef?: Ref<HTMLButtonElement> }) {
+function SpeedPad({ speed, onSpeed, buttonRef, live }: { live?: ReactNode; speed: number; onSpeed: () => void; buttonRef?: Ref<HTMLButtonElement> }) {
   return (
     <button ref={buttonRef} type="button" className="pad" onClick={onSpeed}>
-      <span>Speed <b>{speed}</b></span>
+      <span>Speed <b>{speed}</b></span>{live}
     </button>
   );
 }
@@ -168,7 +171,7 @@ interface PadsProps {
 export function SongPads({ stands, shownKey, onTranspose, transposing, keyTries, font, speed, onSpeed, spelling, onSpelling, chords, onChords, listen, metronome, onStage, print }: PadsProps) {
   const flats = usesFlats(spelling);
   const { bpm, playing } = metronome;
-  const tempo = bpm === null ? "Metronome" : `${bpm}${stands ? " BPM" : ""}`;
+  const tempo = bpm === null ? "Metronome" : `Metronome ·\u00a0${bpm}`;
   const sign = <b className="spelling-sign">{flats ? "♭" : "♯"}</b>;
   // This phone's spelling for the song: only this phone changes, so it never saves.
   const spellingPad = (
@@ -217,13 +220,13 @@ export function SongPads({ stands, shownKey, onTranspose, transposing, keyTries,
         )}
         <button
           type="button"
-          className="pad"
-          aria-label={`Metronome${bpm === null ? "" : `, ${bpm} BPM`}${playing ? ", playing" : ""}`}
-          aria-expanded={metronome.open}
+          className={playing ? "pad metro-stop" : "pad metro-open"}
+          aria-label={`${playing ? "Stop metronome" : "Metronome"}${bpm === null ? "" : `, ${bpm} BPM`}`}
+          aria-expanded={playing ? undefined : metronome.open}
           onClick={metronome.onPress}
         >
-          <MetronomeIcon size={18} />
-          <span>{playing && <i className="live-dot" />}{tempo}</span>
+          {playing ? <StopIcon size={18} /> : <MetronomeIcon size={18} />}
+          <span>{playing ? `Stop · ${bpm}` : tempo}</span>
         </button>
         <button type="button" className="pad" onClick={onStage}>
           <MonitorIcon size={18} />

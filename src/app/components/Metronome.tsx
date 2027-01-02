@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM, bpmFromTaps, clampBpm } from "../metronome/schedule";
 import { useMetronome } from "../metronome/useMetronome";
 import { useWakeLock } from "./useWakeLock";
@@ -52,13 +52,14 @@ export function MetronomeControls({
   tempo,
   onChange,
   metro,
-  quiet = false,
+  compact = false,
+  children,
 }: {
   tempo: Tempo;
   onChange: (next: Partial<Tempo>) => void;
   metro: ReturnType<typeof useMetronome>;
-  /** Start isn't the main action of the page it is on. */
-  quiet?: boolean;
+  compact?: boolean;
+  children?: ReactNode;
 }) {
   const taps = useRef<number[]>([]);
   const { bpm, beatsPerBar } = tempo;
@@ -72,7 +73,7 @@ export function MetronomeControls({
 
   return (
     <>
-      <BeatDisplay bpm={bpm} beatsPerBar={beatsPerBar} beat={metro.beat} />
+      <BeatDisplay compact={compact} bpm={bpm} beatsPerBar={beatsPerBar} beat={metro.beat} />
       <div className="metro-tempo">
         <StepButton label="Slower" atLimit={bpm <= MIN_BPM} onStep={() => onChange({ bpm: bpm - 1 })}>−</StepButton>
         <input
@@ -89,7 +90,7 @@ export function MetronomeControls({
         <StepButton label="Faster" atLimit={bpm >= MAX_BPM} onStep={() => onChange({ bpm: bpm + 1 })}>+</StepButton>
       </div>
       <div className="metro-beats">
-        <span id={beatsLabel}>Beats per bar</span>
+        <span id={beatsLabel} className={compact ? "sr-only" : undefined}>Beats per bar</span>
         <div className="seg" role="group" aria-labelledby={beatsLabel}>
           {BEATS_PER_BAR.map((n) => (
             <button key={n} type="button" aria-pressed={n === beatsPerBar} onClick={() => onChange({ beatsPerBar: n })}>
@@ -100,11 +101,12 @@ export function MetronomeControls({
       </div>
       <Note kind="bad">{metro.error}</Note>
       <div className="metro-go">
-        <button type="button" className="btn big" onClick={tap}>Tap tempo</button>
-        <button type="button" className={`btn big${metro.running || quiet ? "" : " primary"}`} onClick={metro.running ? metro.stop : metro.start}>
+        <button type="button" className={compact ? "btn" : "btn big"} onClick={tap}>Tap tempo</button>
+        <button type="button" className={`btn${compact ? "" : " big"}${metro.running ? "" : " primary"}`} onClick={metro.running ? metro.stop : metro.start}>
           {metro.running ? "Stop" : "Start"}
         </button>
       </div>
+      {children}
       <p className="muted tool-note">
         On iPhone, if you hear nothing, check the silent switch. Bluetooth headphones lag the click a little.
       </p>
