@@ -51,7 +51,7 @@ async function loadPlaylist(shows: string, type = typeNewGigPlaylist) {
 
 async function newCategory() {
   await page.locator(".event-category").click();
-  await page.locator(".event-menu .choice-list + .choice-list button").click();
+  await press("Add a category");
 }
 
 async function badButtons(widths = [360, 375]) {

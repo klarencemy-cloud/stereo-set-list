@@ -40,21 +40,23 @@ export default function CategoryMenu({ categories, chosen, button, onChoose, onA
   }
 
   return (
-    <div className="field">
-      <span id={labelId}>Category</span>
-      <button
-        ref={button}
-        type="button"
-        className="input event-category"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-labelledby={`${labelId} ${valueId}`}
-        onClick={() => setOpen(true)}
-      >
-        <Dot colour={chosen.colour} />
-        <span className="choice-text" id={valueId}>{chosen.name}</span>
-        <UpDownIcon size={18} />
-      </button>
+    <div className="event-choice">
+      <div className="field">
+        <span id={labelId}>Category</span>
+        <button
+          ref={button}
+          type="button"
+          className="input event-category"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-labelledby={`${labelId} ${valueId}`}
+          onClick={() => setOpen(true)}
+        >
+          <Dot colour={chosen.colour} />
+          <span className="choice-text" id={valueId}>{chosen.name}</span>
+          <UpDownIcon size={18} />
+        </button>
+      </div>
       {open && (
         <BottomSheet title="Category" className="event-menu" onClose={() => setOpen(false)}>
           <div className="choice-list" ref={menu} role="radiogroup" aria-label="Category" onKeyDown={onKeyDown}>

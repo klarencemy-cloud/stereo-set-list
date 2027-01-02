@@ -421,11 +421,10 @@ function EventFormFor({ id }: {
         <div className="card event-card event-info">
           <label className="field" htmlFor="event-location">
             Location
-            <span className="event-place">
+            <span className="input event-place">
               <PinIcon size={20} />
               <input
                 id="event-location"
-                className="input"
                 placeholder="Where it is"
                 maxLength={LIMITS.location}
                 autoComplete="off"
@@ -436,11 +435,10 @@ function EventFormFor({ id }: {
           </label>
           <label className="field" htmlFor="event-notes">
             Notes
-            <span className="event-place">
+            <span className="input event-place">
               <ListIcon size={20} />
               <textarea
                 id="event-notes"
-                className="input"
                 placeholder="Anything the band should know"
                 maxLength={LIMITS.eventNotes}
                 value={form.notes}

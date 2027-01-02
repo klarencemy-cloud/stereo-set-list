@@ -303,7 +303,7 @@ const PAGES: Case[] = [
     path: () => `/calendar/events/${app.eventId}`,
     answers: { events: allDay },
     parts: ["h1", ".event-card", ".event-row", ".event-card .field"],
-    known: [NO_X, howMany(".event-row", "times"), { jump: /^\.(event-card|event-card .field) \d: (top|height)/, why: "whether it lasts all day isn't known" }],
+    known: [NO_X, howMany(".event-row", "times"), { jump: /^\.event-card( \.field)? \d: (top|height)/, why: "whether it lasts all day isn't known" }],
   },
   { what: "Categories", path: "/calendar/categories", parts: ["h1", ".category-row", ".category-name"], known: [howMany(".category-row", "categories"), howMany(".category-name", "categories")] },
   { what: "the HQ, as a member", path: "/hq", parts: [...HQ_PARTS, ...INVITE_PARTS] },

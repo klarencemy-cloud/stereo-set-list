@@ -215,7 +215,7 @@ export function EventFormSkeleton({ allDay }: { allDay: boolean }) {
       <div className="event-main">
         <div className="card event-card event-details">
           <span className="field"><Words w={40} /><Bone className="input event-title" w="52%" /></span>
-          <span className="field"><Words w={76} /><Bone className="input" w="38%" /></span>
+          <span className="field event-choice"><Words w={76} /><Bone className="input" w="38%" /></span>
         </div>
         <div className="card event-card event-when">
           <EventRow w={40} end={130} />

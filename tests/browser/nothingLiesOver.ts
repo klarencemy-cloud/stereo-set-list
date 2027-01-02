@@ -297,7 +297,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         ready: ".event-main",
         opens: async () => {
           await press(".event-category");
-          await press(".event-menu .choice-list + .choice-list button");
+          await press(button("Add a category"));
         },
         shows: ["Name of the new category", "Cancel", "Save event"],
       },
