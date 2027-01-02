@@ -1,6 +1,6 @@
 /*
  * A sheet: from the bottom on a phone, in the middle on a computer. Its parts have the same room between them, except lists of
- * choices and the gig's More menu. That menu and Listen are in their page all along, and are a sheet only while open.
+ * choices and the gig's More menu. That menu is a sheet only on a phone.
  */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: var(--backdrop); }
 .bottom-sheet {

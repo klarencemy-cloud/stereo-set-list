@@ -6,7 +6,7 @@ import Note from "./Note";
 import { readSpelling } from "./useSpelling";
 
 /** Loads the songs for lyric sheets, laid out with or without their chords, for the print editor to open. */
-export function usePrintLyrics() {
+function usePrintLyrics() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,23 +30,7 @@ export function usePrintLyrics() {
   return { busy, error, load };
 }
 
-/** Asks "Lyrics + chords" or "Lyrics only" before the print editor opens. Pressing Print lyrics again closes it. */
-export function PrintLyricsChoice({ busy, onPick }: { busy: boolean; onPick: (withChords: boolean) => void }) {
-  return (
-    <div className="print-choice" role="group" aria-label="Print lyrics">
-      <span className="print-choice-label">Print lyrics:</span>
-      <button type="button" className="btn" disabled={busy} onClick={() => onPick(true)}>
-        Lyrics + chords
-      </button>
-      <button type="button" className="btn" disabled={busy} onClick={() => onPick(false)}>
-        Lyrics only
-      </button>
-      {busy && <span className="muted">Preparing…</span>}
-    </div>
-  );
-}
-
-/** The same question in a sheet, which also says why the lyrics couldn't load. Closing it lets go of what is still loading. */
+/** Asks whether to include chords and shows any loading error. Closing it lets go of what is still loading. */
 export function PrintLyricsSheet({ songs, onLoaded, onClose }: {
   songs: () => Promise<PrintSource[]>;
   /** With the sheet still open: whoever opens the print editor closes it. */

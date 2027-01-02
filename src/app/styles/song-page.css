@@ -163,7 +163,15 @@ button.pad, .pad-pair > button { cursor: pointer; }
 }
 @media (min-width: 900px) and (hover: hover) { .song-turn > a:hover { background: var(--on-blue); } }
 
-/* Listen sheet: always mounted while the song is open; closing only hides it. */
-.listen-sheet { display: none; }
-.listen-sheet.bottom-sheet { display: block; }
 .source-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-ink); font-weight: 500; }
+
+/* Listen */
+.original-recording, .reference-videos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.original-recording h3 { margin: 0; font-size: var(--size-text); font-weight: 600; }
+.full-song-hint { margin: 0; }
+.listen-sheet .source-link { justify-self: start; }
+.listen-sheet iframe { display: block; border: 0; border-radius: var(--radius-medium); }
+.reference-videos iframe { aspect-ratio: 16 / 9; height: auto; }
+.reference-video-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A long YouTube title is cut short on its chip; the edit form is where to shorten it. */
+.reference-video-chips .chip { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: inline-block; line-height: 42px; }

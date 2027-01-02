@@ -18,12 +18,13 @@ export default function OriginalRecording({ spotifyTrackId }: { spotifyTrackId: 
   // A new key gives a fresh player, which asks Spotify again whether this browser is logged in.
   const [playerLoads, setPlayerLoads] = useState(0);
   if (!online) {
-    return <p className="muted original-recording">Original recording: needs internet.</p>;
+    return <p className="muted">Original recording: needs internet.</p>;
   }
   const route = thisDevicesRoute();
   const trackUrl = spotifyTrackUrl(spotifyTrackId);
   return (
     <div className="original-recording">
+      <h3>Original recording</h3>
       <iframe
         key={playerLoads}
         title="Original recording on Spotify"
@@ -42,25 +43,24 @@ export default function OriginalRecording({ spotifyTrackId }: { spotifyTrackId: 
           <ExternalLink href={trackUrl}>Play the full song on spotify.com</ExternalLink>
         </p>
       ) : (
-        <div className="full-song-links">
+        <>
           <ExternalLink href={trackUrl}>Open in Spotify</ExternalLink>
-          <span className="full-song-login">
-            <ExternalLink href={spotifyLoginUrl(spotifyTrackId)} onClick={() => setWentToLogIn(true)}>
-              Log in to Spotify to hear the full song
-            </ExternalLink>
-            {wentToLogIn && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPlayerLoads((n) => n + 1);
-                  setWentToLogIn(false);
-                }}
-              >
-                Logged in? Reload the player
-              </button>
-            )}
-          </span>
-        </div>
+          <ExternalLink href={spotifyLoginUrl(spotifyTrackId)} onClick={() => setWentToLogIn(true)}>
+            Log in to Spotify to hear the full song
+          </ExternalLink>
+          {wentToLogIn && (
+            <button
+              className="btn"
+              type="button"
+              onClick={() => {
+                setPlayerLoads((n) => n + 1);
+                setWentToLogIn(false);
+              }}
+            >
+              Logged in? Reload the player
+            </button>
+          )}
+        </>
       )}
     </div>
   );

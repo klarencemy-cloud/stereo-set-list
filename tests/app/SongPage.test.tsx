@@ -898,6 +898,10 @@ describe("SongPage metronome pill", () => {
   });
 });
 
+async function openListen() {
+  fireEvent.click(await screen.findByRole("button", { name: "Listen" }));
+}
+
 describe("SongPage original recording", () => {
   const ID = "4uLU6hMCjMI75M1A2tKUQC";
   const player = () => screen.queryByTitle("Original recording on Spotify");
@@ -924,6 +928,7 @@ describe("SongPage original recording", () => {
     setDevice(true, ANDROID);
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
     renderPage();
+    await openListen();
     await screen.findByTitle("Original recording on Spotify");
     const app = screen.getByRole("link", { name: "Play the full song in the Spotify app" });
     expect(app).toHaveAttribute("href", `https://open.spotify.com/track/${ID}`);
@@ -936,6 +941,7 @@ describe("SongPage original recording", () => {
     setDevice(false, SAFARI);
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
     renderPage();
+    await openListen();
     await screen.findByTitle("Original recording on Spotify");
     expect(screen.getByText(/your browser only plays a preview here/i)).toBeInTheDocument();
     const web = screen.getByRole("link", { name: "Play the full song on spotify.com" });
@@ -949,6 +955,7 @@ describe("SongPage original recording", () => {
     setDevice(false, CHROME);
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
     renderPage();
+    await openListen();
     await screen.findByTitle("Original recording on Spotify");
     expect(screen.getByRole("link", { name: "Open in Spotify" })).toBeInTheDocument();
     const login = screen.getByRole("link", { name: "Log in to Spotify to hear the full song" });
@@ -965,6 +972,7 @@ describe("SongPage original recording", () => {
     setDevice(false, CHROME);
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
     renderPage();
+    await openListen();
     const before = await screen.findByTitle("Original recording on Spotify");
     fireEvent.click(screen.getByRole("link", { name: "Log in to Spotify to hear the full song" }));
     fireEvent.click(screen.getByRole("button", { name: "Logged in? Reload the player" }));
@@ -985,11 +993,14 @@ describe("SongPage original recording", () => {
       id === "s1" ? { ...song, spotifyTrackId: ID } : { ...song, id, title: `Song ${id}`, spotifyTrackId: OTHER },
     );
     renderPage("/songs/s1?gig=g1");
+    await openListen();
     await screen.findByTitle("Original recording on Spotify");
     fireEvent.click(screen.getByRole("link", { name: "Log in to Spotify to hear the full song" }));
     expect(screen.getByRole("button", { name: "Logged in? Reload the player" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(await screen.findByRole("link", { name: /Next song/ }));
     await screen.findByRole("heading", { name: "Song sC" });
+    await openListen();
     expect((screen.getByTitle("Original recording on Spotify") as HTMLIFrameElement).src).toBe(
       `https://open.spotify.com/embed/track/${OTHER}`,
     );
@@ -1015,6 +1026,7 @@ describe("SongPage original recording", () => {
     setDevice(false, CHROME);
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
     renderPage();
+    await openListen();
     const frame = (await screen.findByTitle("Original recording on Spotify")) as HTMLIFrameElement;
     expect(frame.src).toBe(`https://open.spotify.com/embed/track/${ID}`);
     // Without encrypted-media Spotify only ever plays a preview.
@@ -1027,6 +1039,7 @@ describe("SongPage original recording", () => {
   it("sits under the band recording when the song has both", async () => {
     mocked.getSong.mockResolvedValue({ ...song, trackId: "t1", spotifyTrackId: ID });
     renderPage();
+    await openListen();
     const frame = await screen.findByTitle("Original recording on Spotify");
     const play = screen.getByRole("button", { name: "Play recording" });
     expect(play.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1037,6 +1050,7 @@ describe("SongPage original recording", () => {
     setOnline(false);
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: ID });
     renderPage();
+    await openListen();
     expect(await screen.findByText(/needs internet/i)).toBeInTheDocument();
     expect(player()).toBeNull();
     setOnline(true);
@@ -1050,12 +1064,13 @@ describe("SongPage reference videos", () => {
   const live = { videoId: "dQw4w9WgXcQ", start: 0, title: "Live 1986" };
   const lesson = { videoId: "9bZkp7q19f0", start: 95, title: "" };
   const player = () => screen.queryByTitle("Reference video on YouTube") as HTMLIFrameElement | null;
-  const bar = () => screen.getByRole("button", { name: /^[▶▾] Reference video/ });
+  const videoBarName = /^Reference videos?(?: \(\d+\))?$/;
+  const bar = () => screen.getByRole("button", { name: videoBarName });
 
   it("starts as a closed bar that opens YouTube's player on the first video", async () => {
     mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live, lesson] });
     renderPage();
-    await screen.findByText("Test Song");
+    await openListen();
     expect(player()).toBeNull();
     expect(bar()).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(bar());
@@ -1066,7 +1081,7 @@ describe("SongPage reference videos", () => {
   it("switches videos with chips named by title, numbering a video with no title", async () => {
     mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live, lesson] });
     renderPage();
-    await screen.findByText("Test Song");
+    await openListen();
     fireEvent.click(bar());
     const first = screen.getByRole("button", { name: "Live 1986" });
     const second = screen.getByRole("button", { name: "Reference video 2" });
@@ -1081,7 +1096,7 @@ describe("SongPage reference videos", () => {
   it("shows no chips for a single video", async () => {
     mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live] });
     renderPage();
-    await screen.findByText("Test Song");
+    await openListen();
     fireEvent.click(bar());
     expect(player()).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Live 1986" })).not.toBeInTheDocument();
@@ -1090,7 +1105,7 @@ describe("SongPage reference videos", () => {
   it("always offers Watch on YouTube for the video showing, at its start time, in a new tab", async () => {
     mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live, lesson] });
     renderPage();
-    await screen.findByText("Test Song");
+    await openListen();
     fireEvent.click(bar());
     const watch = () => screen.getByRole("link", { name: "Watch on YouTube" });
     expect(watch()).toHaveAttribute("href", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
@@ -1103,14 +1118,14 @@ describe("SongPage reference videos", () => {
     mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [] });
     renderPage();
     await screen.findByText("Test Song");
-    expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: videoBarName })).not.toBeInTheDocument();
     cleanup();
     clearSongCache();
     clearLists();
     mocked.getSong.mockResolvedValue({ ...song });
     renderPage();
     await screen.findByText("Test Song");
-    expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: videoBarName })).not.toBeInTheDocument();
   });
 
   it("says it needs internet while offline, the same as the original recording", async () => {
@@ -1118,8 +1133,9 @@ describe("SongPage reference videos", () => {
     try {
       mocked.getSong.mockResolvedValue({ ...song, referenceVideos: [live] });
       renderPage();
+      await openListen();
       expect(await screen.findByText("Reference video: needs internet.")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: videoBarName })).not.toBeInTheDocument();
     } finally {
       Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
     }
@@ -1128,14 +1144,17 @@ describe("SongPage reference videos", () => {
   it("hides both players in stage mode, and brings them back after", async () => {
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: "4uLU6hMCjMI75M1A2tKUQC", referenceVideos: [live] });
     renderPage();
+    await openListen();
     await screen.findByTitle("Original recording on Spotify");
     fireEvent.click(bar());
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: "Stage" }));
     expect(screen.queryByTitle("Original recording on Spotify")).toBeNull();
     expect(player()).toBeNull();
-    expect(screen.queryByRole("button", { name: /^[▶▾] Reference video/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: videoBarName })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Exit stage" }));
     expect(screen.getByTitle("Original recording on Spotify")).toBeInTheDocument();
+    await openListen();
     expect(bar()).toBeInTheDocument();
   });
 });
@@ -1382,24 +1401,26 @@ describe("SongPage redesign", () => {
     mocked.getSong.mockResolvedValue({ ...song, spotifyTrackId: "4uLU6hMCjMI75M1A2tKUQC" });
     renderPage("/songs/s1");
     const listen = await screen.findByRole("button", { name: "Listen" });
-    const sheet = screen.getByRole("region", { name: "Listen" });
     expect(listen).toHaveAttribute("aria-expanded", "false");
-    expect(sheet).not.toHaveClass("bottom-sheet");
+    expect(screen.queryByRole("dialog", { name: "Listen" })).toBeNull();
     fireEvent.click(listen);
     expect(listen).toHaveAttribute("aria-expanded", "true");
-    expect(sheet).toHaveClass("bottom-sheet");
+    const sheet = screen.getByRole("dialog", { name: "Listen" });
+    expect(within(sheet).getByRole("heading", { name: "Original recording" })).toBeVisible();
     const player = within(sheet).getByTitle("Original recording on Spotify");
     fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
-    expect(sheet).not.toHaveClass("bottom-sheet");
+    expect(sheet).not.toBeVisible();
     // Still there, so a playing preview keeps playing.
     expect(player).toBeInTheDocument();
+    fireEvent.click(listen);
+    expect(screen.getByTitle("Original recording on Spotify")).toBe(player);
   });
 
   it("has no Listen button for a song with neither a Spotify track nor reference videos", async () => {
     renderPage("/songs/s1");
     await screen.findByText("[Intro]");
     expect(screen.queryByRole("button", { name: "Listen" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Listen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Listen" })).not.toBeInTheDocument();
   });
 });
 
@@ -1435,10 +1456,10 @@ describe("SongPage Listen sheet and the keyboard", () => {
     const listen = await screen.findByRole("button", { name: "Listen" });
     listen.focus();
     fireEvent.click(listen);
-    const sheet = screen.getByRole("region", { name: "Listen" });
+    const sheet = screen.getByRole("dialog", { name: "Listen" });
     expect(sheet).toHaveFocus();
     fireEvent.keyDown(sheet, { key: "Escape" });
-    expect(sheet).not.toHaveClass("bottom-sheet");
+    expect(sheet).not.toBeVisible();
     expect(listen).toHaveFocus();
   });
 });
