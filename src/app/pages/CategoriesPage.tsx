@@ -41,7 +41,7 @@ export default function CategoriesPage() {
   const error = categoriesError || eventsError;
 
   return (
-    <main className="page categories-page">
+    <main className="page wide-page categories-page">
       <div className="page-bar">
         <Link className="back-link" to="/calendar">
           <ChevronLeftIcon />
@@ -150,6 +150,7 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
     const says = changeText(base, input);
     if (base && !says) return onClose();
     setConflict(null);
+    setNameProblem("");
     let saved: Category;
     void sending.send({
       toDo: base ? "change a category" : "add a category",
@@ -173,6 +174,7 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
         onOutdated();
         if (!stillOpen) return DELETED;
         setNameProblem(DELETED);
+        box.current?.focus();
         return null;
       },
       failed: base ? `Could not change ${base.name}.` : `Could not add ${input.name}.`,

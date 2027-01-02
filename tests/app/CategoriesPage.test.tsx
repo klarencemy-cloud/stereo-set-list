@@ -78,6 +78,20 @@ describe("CategoriesPage", () => {
     expect(await sheet().findByRole("alert")).toHaveTextContent("Someone else deleted this category.");
     expect(sheet().getByLabelText("Name")).toHaveAccessibleDescription("Someone else deleted this category.");
     expect(sheet().getByLabelText("Name")).toHaveValue("Practice");
+    expect(sheet().getByLabelText("Name")).toHaveFocus();
+  });
+
+  it("takes away that the category was deleted when saving it is tried again", async () => {
+    mocked.updateCategory.mockRejectedValueOnce(new ApiError(404, "Not found"));
+    mocked.updateCategory.mockRejectedValueOnce(new ApiError(500, "The server had a problem."));
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    typeName("Practice");
+    press("Save");
+    await sheet().findByText("Someone else deleted this category.");
+    press("Save");
+    expect(await sheet().findByText("The server had a problem.")).toBeInTheDocument();
+    expect(sheet().queryByText("Someone else deleted this category.")).toBeNull();
   });
 
   it("offers someone else's version instead of writing over it", async () => {
