@@ -4,11 +4,11 @@ import {
   categoryNameProblem,
   categoryOf,
   FIRST_CATEGORIES,
-  isDate,
   MAX_CATEGORIES,
   MAX_MORE_WEEKS,
   timesProblem,
   weeklyDates,
+  weeklyDatesProblem,
   type CalendarEvent,
   type Category,
   type CategoryInput,
@@ -144,7 +144,8 @@ export function calendarPart(kv: KV) {
     async createEvents(input: NewEvents): Promise<CalendarEvent[]> {
       const clean = cleanEvent(input, MAY_BE_LEFT_OUT);
       const dates = weeklyDates(clean.date, checkWeeks(input));
-      if (!dates.every(isDate)) throw new ValidationError("The last of these dates is too far away.");
+      const problem = weeklyDatesProblem(dates);
+      if (problem) throw new ValidationError(problem);
       assertCategoryExists(clean.categoryId, await listCategories());
       const updatedAt = nextStamp();
       const events = dates.map((date) => ({ id: crypto.randomUUID(), ...clean, date, updatedAt }));

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { categoryNameProblem, categoryOf, isDate, MAX_MORE_WEEKS, type CalendarEvent, type Category } from "../../shared/calendar";
+import { categoryNameProblem, categoryOf, isDate, MAX_MORE_WEEKS, weeklyDates, weeklyDatesProblem, type CalendarEvent, type Category } from "../../shared/calendar";
 import { LIMITS } from "../../shared/types";
 import { api, conflictOf, messageOf, saysNotFound } from "../api";
 import { isNextDay } from "../calendarItems";
@@ -153,8 +153,8 @@ function EventFormFor({ id }: {
   const isPast = (date: string, now: string) => !id && date < now;
   const inPast = isPast(form.date, today);
   const wrongEnd = endProblem(form);
-  const until = lastDate(form);
-  const tooFar = !isDate(until);
+  const dates = weeklyDates(form.date, form.weeks);
+  const weeksProblem = weeklyDatesProblem(dates);
   const nextDay = !wrongEnd && isNextDay(form.start, form.end);
 
   function firstProblem(boxes: EventForm, now: string): Problem | null {
@@ -162,7 +162,7 @@ function EventFormFor({ id }: {
     if (!boxes.title.trim()) return "title";
     if (isPast(boxes.date, now)) return "date";
     if (wrongEnd) return "end";
-    return tooFar ? "weeks" : null;
+    return weeksProblem ? "weeks" : null;
   }
 
   function save(boxes: EventForm) {
@@ -398,8 +398,8 @@ function EventFormFor({ id }: {
                 <select
                   id="event-weeks"
                   className="event-pill"
-                  aria-invalid={tooFar}
-                  aria-describedby={tooFar ? "event-weeks-problem" : undefined}
+                  aria-invalid={!!weeksProblem}
+                  aria-describedby={weeksProblem ? "event-weeks-problem" : undefined}
                   value={form.weeks}
                   onChange={(e) => change({ weeks: Number(e.target.value) })}
                 >
@@ -408,18 +408,19 @@ function EventFormFor({ id }: {
                   ))}
                 </select>
               </div>
-              {tooFar ? (
-                <FieldError id="event-weeks-problem">The last of these dates is too far away.</FieldError>
+              {weeksProblem ? (
+                <FieldError id="event-weeks-problem">{weeksProblem}</FieldError>
               ) : (
                 <p className="event-makes muted" aria-live="polite">
-                  {form.weeks ? `Makes ${form.weeks + 1} separate events, up to ${formatDayMonth(until)}.` : "Makes 1 event."}
+                  {form.weeks ? `Makes ${form.weeks + 1} separate events, up to ${formatDayMonth(dates[form.weeks])}.` : "Makes 1 event."}
                 </p>
               )}
             </>
           )}
         </div>
         <div className="card event-card event-info">
-          <label className="field" htmlFor="event-location">Location
+          <label className="field" htmlFor="event-location">
+            Location
             <span className="event-place">
               <PinIcon size={20} />
               <input
@@ -433,7 +434,8 @@ function EventFormFor({ id }: {
               />
             </span>
           </label>
-          <label className="field" htmlFor="event-notes">Notes
+          <label className="field" htmlFor="event-notes">
+            Notes
             <span className="event-place">
               <ListIcon size={20} />
               <textarea

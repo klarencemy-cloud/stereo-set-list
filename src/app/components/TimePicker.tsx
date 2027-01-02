@@ -10,7 +10,8 @@ const COPIES = 5; // of the numbers under each other, so a column can be rolled 
 const MIDDLE = Math.floor(COPIES / 2);
 
 /** One column of the wheel: `count` numbers, `step` apart. */
-function Column({ rowHeight, label, count, step, value, onPick }: { rowHeight: number; label: string; count: number; step: number; value: number; onPick: (value: number) => void }) {
+function Column({ sheet, label, count, step, value, onPick }: { sheet?: boolean; label: string; count: number; step: number; value: number; onPick: (value: number) => void }) {
+  const rowHeight = sheet ? SHEET_ROW : INLINE_ROW;
   const box = useRef<HTMLDivElement>(null);
   const index = Math.floor(value / step);
   const shown = useRef(-1);
@@ -22,7 +23,7 @@ function Column({ rowHeight, label, count, step, value, onPick }: { rowHeight: n
     const el = box.current;
     if (!el) return;
     const now = el.scrollTop / rowHeight;
-    if (rowHeight === SHEET_ROW) {
+    if (sheet) {
       el.querySelector(".selected")?.classList.remove("selected");
       el.children[Math.round(now)]?.classList.add("selected");
       return;
@@ -174,11 +175,10 @@ export function TimePicker({ label, value, onChange, first, none, open, onOpen, 
     leave();
   }
 
-  const rowHeight = sheet ? SHEET_ROW : INLINE_ROW;
   const columns = open && (
     <div className="time-columns">
-      <Column rowHeight={rowHeight} label={`${label}, hour`} count={24} step={1} value={hours} onPick={(h) => pick({ hours: h })} />
-      <Column rowHeight={rowHeight} label={`${label}, minutes`} count={12} step={5} value={minutes} onPick={(m) => pick({ minutes: m })} />
+      <Column sheet={sheet} label={`${label}, hour`} count={24} step={1} value={hours} onPick={(h) => pick({ hours: h })} />
+      <Column sheet={sheet} label={`${label}, minutes`} count={12} step={5} value={minutes} onPick={(m) => pick({ minutes: m })} />
     </div>
   );
   const clear = none && (
@@ -190,7 +190,18 @@ export function TimePicker({ label, value, onChange, first, none, open, onOpen, 
   return (
     <>
       {row(
-        <button ref={button} type="button" className={buttonClass} aria-label={`${label}: ${value || unset}`} aria-describedby={describedBy} aria-haspopup={sheet ? "dialog" : undefined} aria-invalid={invalid} aria-expanded={open} onClick={toggle} onKeyDown={onKeyDown}>
+        <button
+          ref={button}
+          type="button"
+          className={buttonClass}
+          aria-label={`${label}: ${value || unset}`}
+          aria-describedby={describedBy}
+          aria-haspopup={sheet ? "dialog" : undefined}
+          aria-invalid={invalid}
+          aria-expanded={open}
+          onClick={toggle}
+          onKeyDown={onKeyDown}
+        >
           <span>{value || unset}</span>
           {icon}
         </button>,
