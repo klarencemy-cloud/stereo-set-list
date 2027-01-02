@@ -57,11 +57,11 @@ export function ItemFace({ item, more }: { item: ItemLooks; more?: string }) {
   );
 }
 
-/** The six colours to choose from; `named` shows their names too. */
-export function ColourChoice({ value, onChange, named = false }: { value: CategoryColour; onChange: (colour: CategoryColour) => void; named?: boolean }) {
+/** The six colours to choose from. */
+export function ColourChoice({ value, onChange }: { value: CategoryColour; onChange: (colour: CategoryColour) => void }) {
   const group = useId();
   return (
-    <fieldset className={named ? "colours named" : "colours"}>
+    <fieldset className="colours">
       <legend>Colour</legend>
       <div>
         {CATEGORY_COLOURS.map((colour) => (
@@ -70,7 +70,7 @@ export function ColourChoice({ value, onChange, named = false }: { value: Catego
             <span className="colour-face">
               <CheckIcon size={18} />
             </span>
-            <span className={named ? undefined : "sr-only"}>{wordOf(colour)}</span>
+            <span>{wordOf(colour)}</span>
           </label>
         ))}
       </div>

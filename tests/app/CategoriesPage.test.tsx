@@ -54,6 +54,7 @@ describe("CategoriesPage", () => {
     typeName("recording");
     press("Add category");
     expect(sheet().getByRole("alert")).toBeInTheDocument();
+    expect(sheet().getByLabelText("Name")).toHaveAccessibleDescription('The band already has "Recording". Choose another name.');
     expect(sheet().getByLabelText("Name")).toHaveValue("recording");
     expect(mocked.createCategory).not.toHaveBeenCalled();
   });

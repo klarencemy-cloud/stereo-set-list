@@ -237,8 +237,8 @@ export function CategoriesSkeleton() {
     <Skeleton className="list">
       {TITLES.slice(0, 2).map((w) => (
         <Row key={w} className="category-row">
-          <span className="cal-dot bone" />
-          <span className="category-name">
+          <span className="cal-tile bone" />
+          <span className="category-name cal-item-text">
             <b><Words w={w} /></b>
             <small><Words w="32%" /></small>
           </span>
