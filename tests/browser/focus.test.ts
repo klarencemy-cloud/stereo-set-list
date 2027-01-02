@@ -140,6 +140,64 @@ it.each<{ what: string; path: Path; opens: () => Promise<unknown>; focus: string
   await expect.poll(() => hasFocus(focus)).toBe(true);
 });
 
+const COMPUTER = { width: 1280, height: 800 };
+const PHONE = { width: 390, height: 844 };
+const PRINT = ".print-editor .btn.primary";
+const MORE = '[aria-controls="pe-format"]';
+const FONT = '.print-editor [aria-label="Font"]';
+
+async function openFloorSheet(at: typeof PHONE) {
+  await page.setViewport(at);
+  await open(gig);
+  // A phone has it in the menu.
+  await (at === PHONE ? fromMenu("Print setlist") : press(button("Print setlist")));
+  await page.waitForSelector(".print-editor");
+}
+
+/** Changes the window's width, and waits for the page to have drawn that. */
+async function resizeTo(size: typeof PHONE) {
+  await page.setViewport(size);
+  await page.waitForFunction((width) => innerWidth === width, {}, size.width);
+  await focusIsNowhere();
+}
+
+it.each([PRINT, button("Download PDF")])("on a computer, %s still has the focus after printing", async (pressed) => {
+  await openFloorSheet(COMPUTER);
+  await page.focus(pressed);
+  // Paper is narrower than the window.
+  await page.pdf({ format: "A4" });
+  await focusIsNowhere();
+  expect(await hasFocus(pressed)).toBe(true);
+});
+
+it("the print editor's buttons keep the focus as its tools move", async () => {
+  await openFloorSheet(COMPUTER);
+  await page.focus(PRINT);
+  await resizeTo(PHONE);
+  expect(await hasFocus(PRINT), "Print, on a phone").toBe(true);
+  await resizeTo(COMPUTER);
+  expect(await hasFocus(PRINT), "Print, on a computer").toBe(true);
+  await page.focus(FONT);
+  await resizeTo(PHONE);
+  expect(await hasFocus(MORE), "from Font to More").toBe(true);
+  await resizeTo(COMPUTER);
+  expect(await hasFocus(FONT), "from More to Font").toBe(true);
+});
+
+it("folding the print editor's tools gives the focus to More, and they stay folded once it was wide", async () => {
+  await openFloorSheet(PHONE);
+  await press(MORE);
+  await page.focus(FONT);
+  await press(MORE);
+  await page.waitForSelector(FONT, { hidden: true });
+  expect(await hasFocus(MORE)).toBe(true);
+  await press(MORE);
+  await page.waitForSelector(FONT, { visible: true });
+  await resizeTo(COMPUTER);
+  await resizeTo(PHONE);
+  await page.waitForSelector(FONT, { hidden: true, timeout: 5000 });
+});
+
 it("every page with buttons that can be off is among those checked", () => {
   const pages = [...GIGS_AND_SONGS, ...OTHER_PAGES];
   const part = /<button|<\w+Button/;

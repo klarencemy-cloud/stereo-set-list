@@ -41,9 +41,12 @@ export type PrintSource = Pick<Song, "id" | "title" | "artist" | "originalKey" |
 /** What a print editor is printing, which names the PDF it saves. */
 export type PrintFile = { kind: "floor" | "gigLyrics" | "songLyrics"; name: string };
 
+export function sheetName(kind: PrintFile["kind"]): string {
+  return kind === "floor" ? "Floor sheet" : kind === "gigLyrics" ? "Lyric sheets" : "Lyric sheet";
+}
+
 export function printFileName({ kind, name }: PrintFile): string {
-  const what = kind === "floor" ? "Floor sheet" : kind === "gigLyrics" ? "Lyric sheets" : "Lyric sheet";
-  return `${name} – ${what}`;
+  return `${name} – ${sheetName(kind)}`;
 }
 
 /** Cuts a chord line and its lyric into segments, each starting where a lyric word (or, past the lyric, a chord) starts. */

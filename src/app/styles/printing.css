@@ -5,40 +5,93 @@
 html.print-editor-open, html.print-editor-open body { overflow: hidden; }
 .print-editor {
   position: fixed; inset: 0; z-index: 100;
-  display: flex; flex-direction: column;
-  background: var(--bg); color: var(--text);
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr);
+  background: var(--desk); color: var(--text);
 }
 .pe-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px; grid-column: 1 / -1;
+  padding: 8px 12px 8px 6px; background: var(--bg); border-bottom: 1px solid var(--border);
 }
-.pe-bar-title { flex: 1 1 8em; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pe-tools {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
-}
-.pe-tool { padding: 0 12px; }
-.pe-select { width: auto; min-height: 44px; }
-/* A− [14 pt ▾] A+: the size list sits between the two buttons. */
-.pe-size-control { flex: none; display: inline-flex; align-items: center; min-height: 44px; border: 1px solid var(--outline); border-radius: var(--radius-button); background: var(--surface); }
-.pe-size-control button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: var(--size-large); font-weight: 600; cursor: pointer; }
-.pe-size-select {
-  min-height: 44px; padding: 0 4px; border: 0; border-left: 1px solid var(--border); border-right: 1px solid var(--border);
-  background: var(--surface); color: var(--text); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
-}
-/* The open list takes its colours from these, not from what it is in: set both so it reads in dark mode too. */
-.pe-size-select option { background: var(--surface); color: var(--text); }
-.pe-active { flex-basis: 100%; font-size: var(--size-small); }
-.pe-note { margin: 0; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
-.pe-desk { flex: 1; overflow: auto; padding: 16px 8px; background: var(--desk); }
+.pe-bar .btn { padding-inline: 14px; }
+.pe-bar h1 { flex: 1; min-width: 0; margin: 0; font-size: var(--size-control); line-height: 1.2; letter-spacing: normal; overflow-wrap: anywhere; }
+.pe-bar b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: inherit; }
+.pe-bar span { display: block; font-size: var(--size-note); font-weight: 400; color: var(--muted); }
+.note.pe-note { grid-column: 1 / -1; flex-wrap: nowrap; padding: 10px 16px; margin: 0; border-radius: 0; }
+.pe-desk { grid-row: 3; overflow: auto; padding: 14px 8px; background: var(--desk); }
 .pe-pages { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+.pe-tools {
+  grid-row: 4; display: grid; gap: 8px; overflow: auto; max-height: 50dvh;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-stage) var(--radius-stage) 0 0;
+  font-size: var(--size-small);
+}
+.pe-row, .pe-font-row, .pe-styles, .pe-output { display: grid; gap: 8px; }
+.pe-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+.pe-lyrics { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; }
+.pe-lyrics > div > span { display: none; }
+.pe-active { overflow-wrap: anywhere; }
+.pe-font-row { grid-template-columns: minmax(0, 1fr) auto; }
+.pe-styles { margin-top: 8px; grid-template-columns: repeat(6, 44px); justify-content: space-between; }
+.pe-tools .pe-tool[hidden] { display: none; }
+.pe-tools .pe-tool, .pe-tools select {
+  min-height: 44px; min-width: 0; padding: 0 12px; border: 0; border-radius: var(--radius-ctl);
+  color: inherit; font: inherit; font-size: var(--size-control); font-weight: 500; cursor: pointer; gap: 6px;
+}
+.pe-styles .pe-tool { padding: 0; font-size: var(--size-subheading); }
+.pe-tools select { position: relative; appearance: none; width: 100%; padding-right: 30px; text-overflow: ellipsis; background: none; }
+/* The open list takes its colours from these, not from what it is in: set both so it reads in dark mode too. */
+.pe-tools option { color: var(--text); background: var(--surface); }
+/* The arrow lies under the list, which is see-through, so a tap on it opens the list. */
+.pe-pick { position: relative; min-width: 0; border-radius: var(--radius-ctl); background: var(--on-blue); }
+.pe-pick > .icon { position: absolute; top: calc(50% - 8px); right: 8px; }
+.pe-tools .pe-size-control { grid-column: auto; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0; }
+.pe-tools .pe-size-control > button { font-size: var(--size-control); font-weight: 500; }
+.pe-size-control > .pe-pick { background: none; }
+.pe-tools .pe-size-control select { padding: 0; font-weight: 600; text-align: center; text-align-last: center; }
+.pe-size-control .icon { display: none; }
+@media (max-width: 350px) {
+  .pe-bar .btn .icon { display: none; }
+  .pe-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .pe-tools .pe-size-control { grid-column: 1 / -1; order: 1; }
+  .pe-lyrics > div:first-child { grid-column: 1 / -1; }
+  .pe-styles { gap: 4px; }
+}
+@media (max-width: 310px) {
+  .pe-styles { grid-template-columns: repeat(3, 1fr); }
+  .pe-bar { flex-wrap: wrap; }
+  .pe-bar h1 { flex-basis: 100%; order: 1; }
+}
+@media not all and (max-width: 899px) {
+  .print-editor { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 340px; background: var(--bg); }
+  .pe-bar { padding: 10px 28px 10px 20px; gap: 18px; }
+  .pe-bar h1 { font-size: var(--size-heading); }
+  .pe-bar b, .pe-bar span { display: inline; font: inherit; color: inherit; }
+  .pe-desk { padding-block: 28px; }
+  .pe-pages { gap: 28px; }
+  .pe-tools {
+    grid-area: 3 / 2; align-self: start; max-height: calc(100% - 40px);
+    margin: 20px; padding: 20px; gap: 10px; border-radius: var(--radius-card);
+  }
+  .pe-row { grid-template-columns: minmax(0, 1fr); }
+  .pe-lyrics > div > span { display: block; margin-top: 4px; }
+  .pe-lyrics > button { margin-top: 8px; }
+  .pe-font-row { grid-template-columns: 1fr 1fr; }
+  .pe-styles { grid-template-columns: repeat(3, 1fr); margin-top: 10px; }
+  .pe-tools .pe-size-control select { padding-right: 18px; }
+  .pe-size-control .icon { display: block; top: calc(50% - 7px); right: 0; }
+  .pe-output { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--blue-line); }
+  .pe-output .btn { font-size: var(--size-text); min-height: 50px; border-radius: var(--radius-pill); }
+}
+
 .pe-page {
   box-sizing: border-box; width: 210mm; min-height: 297mm; padding: 15mm;
   background: #fff; color: #000; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   outline: none; overflow-wrap: anywhere; line-height: 1.4;
 }
 .pe-page :is(b, strong) { font-weight: bolder; }
-.pe-active-page { box-shadow: 0 0 0 4px var(--brand-yellow), 0 0 0 6px var(--accent-text), 0 2px 10px rgba(0, 0, 0, 0.35); }
+.pe-page::selection, .pe-page ::selection { background: var(--brand-blue); color: var(--accent-text); }
+.pe-active-page { box-shadow: 0 0 0 7px var(--brand-yellow), 0 0 0 9px var(--accent-text), 0 2px 10px rgba(0, 0, 0, 0.35); }
 /* Floor sheet: as it always printed, song titles huge, black on white. */
 .pe-floor { font: 900 34pt/1.15 "Arial Black", Arial, Helvetica, sans-serif; }
 .pe-floor > div { margin: 0 0 0.35em; break-inside: avoid; page-break-inside: avoid; }

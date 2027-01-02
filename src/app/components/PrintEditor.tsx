@@ -1,7 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ReactNode, Ref, RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { printFileName } from "../../shared/print";
+import { focusIfLost, giveFocus } from "../keepFocus";
+import { PHONE_LAYOUT } from "../media";
+import { useMedia } from "./useMedia";
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon, DownloadIcon, InfoIcon, PrintIcon } from "./Icons";
+import { printFileName, sheetName } from "../../shared/print";
 import type { PrintableSong, PrintFile, PrintRow } from "../../shared/print";
 import type { SheetPart } from "../../shared/sheet";
 import { applyStyle, selectAll, sizeAt, useKeptSelection } from "./richText";
@@ -102,29 +106,50 @@ export default function PrintEditor({ job, ask, changed, onChanged, onClose }: {
     ask({ ...THROW_AWAY_PRINT, onYes: onClose });
   }
 
+  const phone = useMedia(PHONE_LAYOUT);
+  const pdfRef = useRef<HTMLButtonElement>(null);
+  const printRef = useRef<HTMLButtonElement>(null);
+  // These two are in the bar on a phone and under the tools on a computer: the one with the focus keeps it as they move.
+  const focused = useRef<RefObject<HTMLButtonElement> | null>(null);
+  const keepsFocus = (ref: RefObject<HTMLButtonElement>) => ({
+    ref,
+    onFocus: () => void (focused.current = ref),
+    onBlur: () => void (focused.current = null),
+  });
+  useEffect(() => {
+    if (focused.current) focusIfLost(focused.current.current);
+  }, [phone]);
+  const pdfButton = (
+    <button {...keepsFocus(pdfRef)} type="button" className="btn" aria-label="Download PDF" onClick={() => print(true)}>
+      <DownloadIcon size={18} />{phone ? "PDF" : "Download PDF"}
+    </button>
+  );
+  const printButton = (
+    <button {...keepsFocus(printRef)} type="button" className="btn primary" onClick={() => print(false)}>
+      {!phone && <PrintIcon size={18} />}Print
+    </button>
+  );
+  const printButtons = !phone && <div className="pe-output">{printButton}{pdfButton}</div>;
+
   return createPortal(
     <div ref={dialog} tabIndex={-1} className="print-editor" role="dialog" aria-modal="true" aria-label="Print editor">
       <div className="pe-bar">
-        <button type="button" className="btn" onClick={close}>
-          Close
+        <button type="button" className={phone ? "icon-btn" : "btn"} aria-label="Close" onClick={close}>
+          <CloseIcon size={phone ? 22 : 18} />{!phone && "Close"}
         </button>
-        <span className="pe-bar-title">{printFileName(job.file)}</span>
-        <button type="button" className="btn" onClick={() => print(true)}>
-          Download PDF
-        </button>
-        <button type="button" className="btn primary" onClick={() => print(false)}>
-          Print
-        </button>
+        <h1><b>{job.file.name}</b> <span>{!phone && "– "}{sheetName(job.file.kind)}</span></h1>
+        {phone && pdfButton}
+        {phone && printButton}
       </div>
       {pdfNote && (
-        <p role="status" className="pe-note">
-          In the print window, choose <strong>Save as PDF</strong> as the printer, then save.
+        <p role="status" className="note pe-note">
+          <InfoIcon /><span>In the print window, choose <strong>Save as PDF</strong> as the printer, then save.</span>
         </p>
       )}
       {job.kind === "floor" ? (
-        <FloorSheet titles={job.titles} onChanged={onChanged} />
+        <FloorSheet titles={job.titles} onChanged={onChanged} phone={phone} printButtons={printButtons} />
       ) : (
-        <LyricSheets songs={job.songs} withChords={job.withChords} onChanged={onChanged} />
+        <LyricSheets songs={job.songs} withChords={job.withChords} onChanged={onChanged} printButtons={printButtons} />
       )}
     </div>,
     document.body,
@@ -157,6 +182,19 @@ function Desk({ children }: { children: ReactNode }) {
   );
 }
 
+/** A list to pick from, with the app's own arrow. */
+function PickList({ selectRef, arrow = 16, ...select }: ComponentPropsWithoutRef<"select"> & {
+  selectRef?: Ref<HTMLSelectElement>;
+  arrow?: number;
+}) {
+  return (
+    <div className="pe-pick">
+      <ChevronDownIcon size={arrow} />
+      <select ref={selectRef} {...select} />
+    </div>
+  );
+}
+
 /**
  * A− and A+ either side of a list of sizes: the buttons step through the list, the list jumps straight to one.
  * `value` null shows "Size" (nothing selected yet).
@@ -181,7 +219,7 @@ function SizeControl({
   const down = value === null ? undefined : [...sizes].reverse().find((s) => s < value);
   const up = value === null ? undefined : sizes.find((s) => s > value);
   return (
-    <div className="pe-size-control" role="group" aria-label={label}>
+    <div className="pad pad-pair pe-size-control" role="group" aria-label={label}>
       <button
         type="button"
         aria-label={smaller}
@@ -191,8 +229,8 @@ function SizeControl({
       >
         {"A−"}
       </button>
-      <select
-        className="pe-size-select"
+      <PickList
+        arrow={14}
         aria-label={label}
         value={value === null ? "" : String(value)}
         onChange={(e) => {
@@ -206,7 +244,7 @@ function SizeControl({
             {`${pt} pt`}
           </option>
         ))}
-      </select>
+      </PickList>
       <button
         type="button"
         aria-label={bigger}
@@ -234,7 +272,7 @@ const SHORT_START: Record<Align, number> = {
 function AlignIcon({ to }: { to: Align }) {
   const start = SHORT_START[to];
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+    <svg width="22" height="22" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
       <g stroke="currentColor" strokeWidth="2" strokeLinecap="round">
         {[3, 7, 11, 15].map((y, i) =>
           i % 2 === 0 ? (
@@ -248,7 +286,28 @@ function AlignIcon({ to }: { to: Align }) {
   );
 }
 
-function FloorSheet({ titles, onChanged }: { titles: string[]; onChanged: (changed: boolean) => void }) {
+function FloorSheet({ titles, onChanged, phone, printButtons }: {
+  titles: string[];
+  onChanged: (changed: boolean) => void;
+  phone: boolean;
+  printButtons: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const folded = phone && !expanded;
+  const more = useRef<HTMLButtonElement>(null);
+  const format = useRef<HTMLDivElement>(null);
+  const fontList = useRef<HTMLSelectElement>(null);
+  // It doesn't open by itself afterwards.
+  useEffect(() => {
+    if (!phone) setExpanded(false);
+  }, [phone]);
+  // Kept here: the browser can take the focus from a tool as soon as it is hidden.
+  const focused = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (!focused.current) return;
+    if (folded && format.current?.contains(focused.current)) giveFocus(more.current);
+    if (!phone && focused.current === more.current) giveFocus(fontList.current);
+  }, [folded, phone]);
   const ref = useRef<HTMLDivElement>(null);
   // The size of the selected words, shown between A− and A+; null until words are selected.
   const [size, setSize] = useState<number | null>(null);
@@ -280,57 +339,6 @@ function FloorSheet({ titles, onChanged }: { titles: string[]; onChanged: (chang
 
   return (
     <>
-      <div className="pe-tools" role="toolbar" aria-label="Floor sheet tools">
-        <select
-          className="input pe-select"
-          aria-label="Font"
-          value=""
-          onChange={(e) => {
-            const font = FLOOR_FONTS.find((f) => f.css === e.target.value);
-            if (font) style({ kind: "font", family: font.css });
-          }}
-        >
-          <option value="">Font</option>
-          {FLOOR_FONTS.map((f) => (
-            <option key={f.label} value={f.css}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-        <SizeControl
-          label="Size"
-          smaller="Smaller text"
-          bigger="Bigger text"
-          sizes={FLOOR_SIZES}
-          value={size}
-          onChange={(pt) => style({ kind: "size", pt })}
-        />
-        {tool("Bold", { kind: "bold" }, <b>B</b>)}
-        {tool("Italic", { kind: "italic" }, <i>I</i>)}
-        {tool("Underline", { kind: "underline" }, <u>U</u>)}
-        {tool("Align left", { kind: "align", to: "left" }, <AlignIcon to="left" />)}
-        {tool("Align centre", { kind: "align", to: "center" }, <AlignIcon to="center" />)}
-        {tool("Align right", { kind: "align", to: "right" }, <AlignIcon to="right" />)}
-        <button
-          type="button"
-          className="btn pe-tool"
-          {...keepSelection}
-          onClick={() => ref.current && selectAll(ref.current)}
-        >
-          Select all
-        </button>
-        <button
-          type="button"
-          className="btn pe-tool"
-          onClick={() => {
-            setVersion((v) => v + 1);
-            setSize(null);
-            onChanged(false);
-          }}
-        >
-          Reset
-        </button>
-      </div>
       <Desk>
         <div
           key={version}
@@ -349,6 +357,85 @@ function FloorSheet({ titles, onChanged }: { titles: string[]; onChanged: (chang
           ))}
         </div>
       </Desk>
+      <div
+        className="pe-tools deep"
+        role="toolbar"
+        aria-label="Floor sheet tools"
+        onFocus={(e) => void (focused.current = e.target)}
+        onBlur={() => void (focused.current = null)}
+      >
+        <div className="pe-row">
+          <button
+            type="button"
+            className="btn pe-tool"
+            {...keepSelection}
+            onClick={() => ref.current && selectAll(ref.current)}
+          >
+            Select all
+          </button>
+          <SizeControl
+            label="Size"
+            smaller="Smaller text"
+            bigger="Bigger text"
+            sizes={FLOOR_SIZES}
+            value={size}
+            onChange={(pt) => style({ kind: "size", pt })}
+          />
+          <button
+            ref={more}
+            type="button"
+            className="btn pe-tool"
+            hidden={!phone}
+            aria-expanded={expanded}
+            aria-controls="pe-format"
+            {...keepSelection}
+            onClick={() => setExpanded(!expanded)}
+          >
+            More {expanded ? <ChevronDownIcon size={16} /> : <ChevronUpIcon size={16} />}
+          </button>
+        </div>
+        <div id="pe-format" ref={format} hidden={folded}>
+          <div className="pe-font-row">
+            <PickList
+              className="input"
+              selectRef={fontList}
+              aria-label="Font"
+              value=""
+              onChange={(e) => {
+                const font = FLOOR_FONTS.find((f) => f.css === e.target.value);
+                if (font) style({ kind: "font", family: font.css });
+              }}
+            >
+              <option value="">Font</option>
+              {FLOOR_FONTS.map((f) => (
+                <option key={f.label} value={f.css}>
+                  {f.label}
+                </option>
+              ))}
+            </PickList>
+            <button
+              type="button"
+              className="btn pe-tool"
+              onClick={() => {
+                setVersion((v) => v + 1);
+                setSize(null);
+                onChanged(false);
+              }}
+            >
+              Reset
+            </button>
+          </div>
+          <div className="pe-styles">
+            {tool("Bold", { kind: "bold" }, <b>B</b>)}
+            {tool("Italic", { kind: "italic" }, <i>I</i>)}
+            {tool("Underline", { kind: "underline" }, <u>U</u>)}
+            {tool("Align left", { kind: "align", to: "left" }, <AlignIcon to="left" />)}
+            {tool("Align centre", { kind: "align", to: "center" }, <AlignIcon to="center" />)}
+            {tool("Align right", { kind: "align", to: "right" }, <AlignIcon to="right" />)}
+          </div>
+        </div>
+        {printButtons}
+      </div>
     </>
   );
 }
@@ -358,10 +445,12 @@ type Look = { size: number; font: string };
 function LyricSheets({
   songs,
   withChords,
+  printButtons,
   onChanged,
 }: {
   songs: PrintableSong[];
   withChords: boolean;
+  printButtons: ReactNode;
   onChanged: (changed: boolean) => void;
 }) {
   const fonts = withChords ? CHORD_FONTS : LYRIC_FONTS;
@@ -382,44 +471,6 @@ function LyricSheets({
 
   return (
     <>
-      <div className="pe-tools" role="toolbar" aria-label="Lyric sheet tools">
-        {songs.length > 1 && (
-          <span className="pe-active">
-            Changing: <strong>{songs[active].title}</strong>
-          </span>
-        )}
-        <SizeControl
-          label="Lyrics size"
-          smaller="Smaller lyrics"
-          bigger="Bigger lyrics"
-          sizes={LYRIC_SIZES}
-          value={look.size}
-          onChange={(size) => setLook({ size })}
-        />
-        <select
-          className="input pe-select"
-          aria-label="Lyrics font"
-          value={look.font}
-          onChange={(e) => setLook({ font: e.target.value })}
-        >
-          {fonts.map((f) => (
-            <option key={f.label} value={f.css}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className="btn pe-tool"
-          onClick={() => {
-            setLooks((ls) => setAt(ls, fresh));
-            setEdited((es) => setAt(es, false));
-            setVersions((vs) => setAt(vs, vs[active] + 1));
-          }}
-        >
-          Reset
-        </button>
-      </div>
       <Desk>
         {songs.map((song, i) => {
           return (
@@ -461,6 +512,53 @@ function LyricSheets({
           );
         })}
       </Desk>
+      <div className="pe-tools deep" role="toolbar" aria-label="Lyric sheet tools">
+        {songs.length > 1 && (
+          <span className="pe-active">
+            Changing: <strong>{songs[active].title}</strong>
+          </span>
+        )}
+        <div className="pe-row pe-lyrics">
+          <div>
+            <span aria-hidden="true">Lyrics size</span>
+            <SizeControl
+              label="Lyrics size"
+              smaller="Smaller lyrics"
+              bigger="Bigger lyrics"
+              sizes={LYRIC_SIZES}
+              value={look.size}
+              onChange={(size) => setLook({ size })}
+            />
+          </div>
+          <div>
+            <span aria-hidden="true">Lyrics font</span>
+            <PickList
+              className="input"
+              aria-label="Lyrics font"
+              value={look.font}
+              onChange={(e) => setLook({ font: e.target.value })}
+            >
+              {fonts.map((f) => (
+                <option key={f.label} value={f.css}>
+                  {f.label}
+                </option>
+              ))}
+            </PickList>
+          </div>
+          <button
+            type="button"
+            className="btn pe-tool"
+            onClick={() => {
+              setLooks((ls) => setAt(ls, fresh));
+              setEdited((es) => setAt(es, false));
+              setVersions((vs) => setAt(vs, vs[active] + 1));
+            }}
+          >
+            Reset
+          </button>
+        </div>
+        {printButtons}
+      </div>
     </>
   );
 }

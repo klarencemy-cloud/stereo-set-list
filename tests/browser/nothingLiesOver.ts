@@ -262,6 +262,33 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       if (phone) await press(button("More actions"));
       await press(button(what));
     };
+    it.each(["Print setlist", "Print lyrics"])("the print editor and its tools for %s", async (action) => {
+      await open(`/gigs/${app.gigId}`);
+      await pressInMore(action);
+      const floor = action === "Print setlist";
+      if (!floor) await press(button("Lyrics + chords"));
+      await page.waitForSelector(".pe-page");
+      if (floor && phone) {
+        const folded = await look(".print-editor");
+        expect(folded.problems).toEqual([]);
+        expect(folded.checked).toContain("More");
+        expect(folded.checked).not.toContain("Bold");
+        await press(button("Select all"));
+        await press(button("More"));
+        await press(button("Bigger text"));
+        await expect.poll(() => page.$eval('select[aria-label="Size"]', (el) => (el as HTMLSelectElement).value)).toBe("40");
+      }
+      const { checked, problems } = await look(".print-editor");
+      expect(problems).toEqual([]);
+      expect(checked).toEqual(expect.arrayContaining(["Close", "Print", "Download PDF", "Reset", ...(floor ? ["Bold", "Font"] : ["Lyrics font", "Lyrics size"])]));
+      const { below, beside } = await page.evaluate(() => {
+        const desk = document.querySelector(".pe-desk")!.getBoundingClientRect();
+        const tools = document.querySelector(".pe-tools")!.getBoundingClientRect();
+        return { below: desk.bottom <= tools.top, beside: desk.right <= tools.left };
+      });
+      expect(phone ? below : beside).toBe(true);
+    });
+
     const changeGigName = async () => {
       await pressInMore("Edit details");
       await page.locator("main .field input").fill("Another Made Up Show");
