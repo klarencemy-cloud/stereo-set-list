@@ -1,22 +1,21 @@
-import type { RefObject } from "react";
+import { useId, type RefObject } from "react";
 import type { CategoryInput } from "../../shared/calendar";
 import { LIMITS } from "../../shared/types";
+import FieldError from "./FieldError";
 import { ColourChoice } from "./CalendarBits";
 
 /** The name and colour of a category in a form. */
-export default function CategoryFields({ label, box, value, onChange, named, describedBy, onEnter }: {
+export default function CategoryFields({ label, box, value, onChange, problem, onEnter }: {
   /** What the name's box is called. */
   label: string;
   box: RefObject<HTMLInputElement>;
   value: CategoryInput;
   onChange: (value: CategoryInput) => void;
-  /** Shows the names of the colours too. */
-  named?: boolean;
-  /** The id of what is wrong with the name. */
-  describedBy?: string;
+  problem: string;
   /** For where Enter would send another form. */
   onEnter?: () => void;
 }) {
+  const problemId = useId();
   return (
     <>
       <label className="field">
@@ -26,8 +25,8 @@ export default function CategoryFields({ label, box, value, onChange, named, des
           className="input"
           maxLength={LIMITS.categoryName}
           autoComplete="off"
-          aria-invalid={!!describedBy}
-          aria-describedby={describedBy}
+          aria-invalid={!!problem}
+          aria-describedby={problem ? problemId : undefined}
           value={value.name}
           onChange={(e) => onChange({ ...value, name: e.target.value })}
           onKeyDown={(e) => {
@@ -37,7 +36,8 @@ export default function CategoryFields({ label, box, value, onChange, named, des
           }}
         />
       </label>
-      <ColourChoice named={named} value={value.colour} onChange={(colour) => onChange({ ...value, colour })} />
+      {problem && <FieldError id={problemId}>{problem}</FieldError>}
+      <ColourChoice value={value.colour} onChange={(colour) => onChange({ ...value, colour })} />
     </>
   );
 }

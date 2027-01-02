@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -54,6 +54,7 @@ describe("CategoriesPage", () => {
     typeName("recording");
     press("Add category");
     expect(sheet().getByRole("alert")).toBeInTheDocument();
+    expect(sheet().getByLabelText("Name")).toHaveAccessibleDescription('The band already has "Recording". Choose another name.');
     expect(sheet().getByLabelText("Name")).toHaveValue("recording");
     expect(mocked.createCategory).not.toHaveBeenCalled();
   });
@@ -66,6 +67,36 @@ describe("CategoriesPage", () => {
     press("Save");
     expect(await screen.findByText("Rehearsal is now called Practice.")).toBeInTheDocument();
     expect(mocked.updateCategory).toHaveBeenCalledWith("c1", { name: "Practice", colour: "green" }, "c1-v1");
+  });
+
+  it("keeps the draft and explains at Name, brought into sight, that the category was deleted", async () => {
+    const moved = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      moved(this);
+    };
+    onTestFinished(() => void Reflect.deleteProperty(Element.prototype, "scrollIntoView"));
+    mocked.updateCategory.mockRejectedValue(new ApiError(404, "Not found"));
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    typeName("Practice");
+    press("Save");
+    expect(await sheet().findByRole("alert")).toHaveTextContent("Someone else deleted this category.");
+    expect(sheet().getByLabelText("Name")).toHaveAccessibleDescription("Someone else deleted this category.");
+    expect(sheet().getByLabelText("Name")).toHaveValue("Practice");
+    expect(moved).toHaveBeenLastCalledWith(sheet().getByLabelText("Name"));
+  });
+
+  it("takes away that the category was deleted when saving it is tried again", async () => {
+    mocked.updateCategory.mockRejectedValueOnce(new ApiError(404, "Not found"));
+    mocked.updateCategory.mockRejectedValueOnce(new ApiError(500, "The server had a problem."));
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    typeName("Practice");
+    press("Save");
+    await sheet().findByText("Someone else deleted this category.");
+    press("Save");
+    expect(await sheet().findByText("The server had a problem.")).toBeInTheDocument();
+    expect(sheet().queryByText("Someone else deleted this category.")).toBeNull();
   });
 
   it("offers someone else's version instead of writing over it", async () => {
@@ -124,7 +155,10 @@ describe("CategoriesPage", () => {
     expect(screen.getByText(/Someone else changed this category/)).toBeInTheDocument();
   });
 
-  it("says which change failed on the page, not in a sheet opened meanwhile", async () => {
+  it.each([
+    [500, "The server had a problem.", "The server had a problem."],
+    [404, "Not found", "Someone else deleted this category."],
+  ] as const)("says which change failed (%i) on the page, not in a sheet opened meanwhile", async (status, message, explanation) => {
     let refuse!: (e: unknown) => void;
     mocked.updateCategory.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
     open();
@@ -133,9 +167,9 @@ describe("CategoriesPage", () => {
     press("Save");
     press("Cancel");
     fireEvent.click(await row("Recording"));
-    await act(async () => refuse(new ApiError(500, "The server had a problem.")));
-    expect(sheet().queryByText(/The server had a problem/)).toBeNull();
-    expect(screen.getByText("Could not change Rehearsal. The server had a problem.")).toBeInTheDocument();
+    await act(async () => refuse(new ApiError(status, message)));
+    expect(sheet().queryByText(explanation)).toBeNull();
+    expect(screen.getByText("Could not change Rehearsal. " + explanation)).toBeInTheDocument();
   });
 
   it("moves the events of a category in use before deleting it", async () => {

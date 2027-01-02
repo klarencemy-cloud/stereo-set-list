@@ -484,7 +484,6 @@ function NewCategory({ categories, name, problem, onName, onAdded, onCancel }: {
   return (
     <div className="new-category" data-box="newCategory">
       <CategoryFields
-        named
         label="Name of the new category"
         box={box}
         value={{ name, colour }}
@@ -493,10 +492,9 @@ function NewCategory({ categories, name, problem, onName, onAdded, onCancel }: {
           setColour(next.colour);
           refuse("");
         }}
-        describedBy={wrong ? "new-category-problem" : undefined}
+        problem={wrong}
         onEnter={add}
       />
-      {wrong && <FieldError id="new-category-problem">{wrong}</FieldError>}
       <div className="new-category-buttons">
         <button type="button" className="btn" disabled={busy} onClick={add}>Add category</button>
         <button type="button" className="text-button" onClick={onCancel}>Cancel</button>

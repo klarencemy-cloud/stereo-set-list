@@ -7,10 +7,10 @@ import ActionSheet from "../components/ActionSheet";
 import { colourAs, Dot, freeColour, ItemBar, ItemFace, NeedsInternet } from "../components/CalendarBits";
 import CategoryFields from "../components/CategoryFields";
 import ConflictNotice from "../components/ConflictNotice";
-import { ChevronLeftIcon, PencilIcon, PlusIcon } from "../components/Icons";
+import { ChevronLeftIcon, DotIcon, PencilIcon, PlusIcon } from "../components/Icons";
 import Outcome from "../components/Outcome";
 import { CategoriesSkeleton } from "../components/Skeleton";
-import { useHere } from "../components/useHere";
+import { useIntoSight } from "../components/useIntoSight";
 import { useOnline } from "../components/useOnline";
 import { usePageSend, type PageSending } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
@@ -42,7 +42,7 @@ export default function CategoriesPage() {
   const error = categoriesError || eventsError;
 
   return (
-    <main className="page categories-page">
+    <main className="page wide-page categories-page">
       <div className="page-bar">
         <Link className="back-link" to="/calendar">
           <ChevronLeftIcon />
@@ -56,7 +56,7 @@ export default function CategoriesPage() {
           Add a category
         </button>
       </div>
-      <p className="muted">Every event has a category. Any member can change them. Gigs don't need one.</p>
+      <p className="category-intro muted">Every event has a category. Any member can change them. Gigs don't need one.</p>
       <OfflineNote loaded={!error} />
       <Outcome sending={at("page")} />
       <Note kind="bad">{error}</Note>
@@ -66,8 +66,8 @@ export default function CategoriesPage() {
           {categories.map((c) => (
             <li key={c.id}>
               <button type="button" className="list-row category-row" data-id={c.id} disabled={!online} onClick={() => open({ asks: "edit", category: c })}>
-                <Dot colour={c.colour} />
-                <span className="category-name">
+                <span className="cal-tile" {...colourAs(c.colour)}><DotIcon size={24} /></span>
+                <span className="category-name cal-item-text">
                   <b>{c.name}</b>
                   <small>{usedBy(c.id) ? eventsText(usedBy(c.id)) : "Not used yet"}</small>
                 </span>
@@ -131,10 +131,12 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
 }) {
   const [base, setBase] = useState(category);
   const [fields, setFields] = useState<CategoryInput>({ name: category?.name ?? "", colour: category?.colour ?? freeColour(categories) });
+  const [nameProblem, setNameProblem] = useState("");
   const [conflict, setConflict] = useState<{ message: string; theirs: Category } | null>(null);
-  const here = useHere();
   const online = useOnline();
   const box = useRef<HTMLInputElement>(null);
+  // What is wrong stands right under it, and Save can be far below.
+  useIntoSight([nameProblem], undefined, [box]);
 
   useEffect(() => {
     if (!category) box.current?.focus();
@@ -144,13 +146,14 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
     const input = { ...fields, name: fields.name.trim() };
     const problem = categoryNameProblem(input.name, categories, base?.id);
     if (problem) {
-      sending.refuse(problem);
+      setNameProblem(problem);
       box.current?.focus();
       return;
     }
     const says = changeText(base, input);
     if (base && !says) return onClose();
     setConflict(null);
+    setNameProblem("");
     let saved: Category;
     void sending.send({
       toDo: base ? "change a category" : "add a category",
@@ -159,11 +162,11 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
         onSaved(saved);
       },
       says,
-      explain: (e) => {
+      explain: (e, stillOpen) => {
         const theirs = conflictOf<Category>(e);
         if (theirs) {
           const message = messageOf(e, "");
-          if (!here.current) {
+          if (!stillOpen) {
             onOutdated();
             return message;
           }
@@ -172,7 +175,9 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
         }
         if (!saysNotFound(e)) return undefined;
         onOutdated();
-        return DELETED;
+        if (!stillOpen) return DELETED;
+        setNameProblem(DELETED);
+        return null;
       },
       failed: base ? `Could not change ${base.name}.` : `Could not add ${input.name}.`,
       goTo: () => rowOf(saved.id),
@@ -181,6 +186,7 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
 
   function takeTheirs(theirs: Category) {
     setBase(theirs);
+    setNameProblem("");
     setFields({ name: theirs.name, colour: theirs.colour });
     setConflict(null);
     onOutdated();
@@ -197,7 +203,7 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
       more={
         base &&
         (only ? (
-          <p className="muted">{only} Every event needs one. Add another first.</p>
+          <p className="muted category-hint">{only} Every event needs one. Add another first.</p>
         ) : (
           <button type="button" className="btn danger" disabled={sending.busy || !online} onClick={() => onDelete(base)}>
             Delete category
@@ -213,14 +219,15 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
         value={fields}
         onChange={(next) => {
           setFields(next);
+          setNameProblem("");
           sending.refuse("");
         }}
-        named
+        problem={nameProblem}
       />
       <p className="group-label">How its events look</p>
       <div className="category-preview" aria-hidden="true">
         <ItemBar item={looks} />
-        <span className="cal-item" {...colourAs(fields.colour)}>
+        <span className="list-row" {...colourAs(fields.colour)}>
           <ItemFace item={looks} />
         </span>
       </div>
