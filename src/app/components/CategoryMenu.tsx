@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { Category } from "../../shared/calendar";
+import BottomSheet from "./BottomSheet";
 import { Dot } from "./CalendarBits";
 import { CheckIcon, PlusIcon, UpDownIcon } from "./Icons";
 
@@ -19,16 +20,8 @@ export default function CategoryMenu({ categories, chosen, button, onChoose, onA
 
   useEffect(() => {
     if (!open) return;
-    const el = menu.current;
-    el?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
-    el?.scrollIntoView?.({ block: "nearest" });
-    function onPress(e: MouseEvent) {
-      const at = e.target as Node;
-      if (!el?.contains(at) && !button.current?.contains(at)) setOpen(false);
-    }
-    document.addEventListener("click", onPress);
-    return () => document.removeEventListener("click", onPress);
-  }, [open, button]);
+    menu.current?.querySelector('[aria-checked="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [open]);
 
   function choose(what: () => void) {
     setOpen(false);
@@ -43,43 +36,56 @@ export default function CategoryMenu({ categories, chosen, button, onChoose, onA
     if (e.key in to) {
       e.preventDefault();
       all[to[e.key]].focus();
-    } else if (e.key === "Escape") {
-      choose(() => {});
-    } else if (e.key === "Tab") {
-      setOpen(false);
     }
   }
 
   return (
-    <div className="event-row">
+    <div className="field">
       <span id={labelId}>Category</span>
       <button
         ref={button}
         type="button"
-        className="event-category"
-        aria-haspopup="menu"
+        className="input event-category"
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-labelledby={`${labelId} ${valueId}`}
-        onClick={() => setOpen(!open)}
+        onClick={() => setOpen(true)}
       >
         <Dot colour={chosen.colour} />
-        <span id={valueId}>{chosen.name}</span>
+        <span className="choice-text" id={valueId}>{chosen.name}</span>
         <UpDownIcon size={18} />
       </button>
       {open && (
-        <div ref={menu} className="event-menu" role="menu" aria-label="Category" onKeyDown={onKeyDown}>
-          {categories.map((c) => (
-            <button key={c.id} type="button" role="menuitemradio" tabIndex={-1} aria-checked={c.id === chosen.id} onClick={() => choose(() => onChoose(c.id))}>
-              <CheckIcon size={18} />
-              <Dot colour={c.colour} />
-              <span>{c.name}</span>
+        <BottomSheet title="Category" className="event-menu" onClose={() => setOpen(false)}>
+          <div className="choice-list" ref={menu} role="radiogroup" aria-label="Category" onKeyDown={onKeyDown}>
+            {categories.map((c) => {
+              const selected = c.id === chosen.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="choice"
+                  role="radio"
+                  tabIndex={selected ? 0 : -1}
+                  aria-checked={selected}
+                  aria-current={selected || undefined}
+                  data-first-focus={selected || undefined}
+                  onClick={() => choose(() => onChoose(c.id))}
+                >
+                  <Dot colour={c.colour} />
+                  <span className="choice-text">{c.name}</span>
+                  {selected && <CheckIcon />}
+                </button>
+              );
+            })}
+          </div>
+          <div className="choice-list">
+            <button type="button" className="choice" onClick={() => choose(onAdd)}>
+              <PlusIcon />
+              Add a category
             </button>
-          ))}
-          <button type="button" role="menuitem" tabIndex={-1} className="add" onClick={() => choose(onAdd)}>
-            <PlusIcon size={18} />
-            Add a category
-          </button>
-        </div>
+          </div>
+        </BottomSheet>
       )}
     </div>
   );

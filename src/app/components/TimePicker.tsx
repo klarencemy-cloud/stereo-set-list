@@ -1,14 +1,16 @@
 import { useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { formatTime, twoDigits } from "../formatDate";
+import BottomSheet from "./BottomSheet";
 import { reducedMotion } from "../media";
 
-const ROW = 40; // px, as in styles.css
+const INLINE_ROW = 40;
+const SHEET_ROW = 50;
 const COPIES = 5; // of the numbers under each other, so a column can be rolled round without reaching an end
 const MIDDLE = Math.floor(COPIES / 2);
 
 /** One column of the wheel: `count` numbers, `step` apart. */
-function Column({ label, count, step, value, onPick }: { label: string; count: number; step: number; value: number; onPick: (value: number) => void }) {
+function Column({ rowHeight, label, count, step, value, onPick }: { rowHeight: number; label: string; count: number; step: number; value: number; onPick: (value: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const index = Math.floor(value / step);
   const shown = useRef(-1);
@@ -16,10 +18,15 @@ function Column({ label, count, step, value, onPick }: { label: string; count: n
   const held = useRef(false);
   const typed = useRef({ digits: "", at: 0 });
 
-  function curve() {
+  function highlight() {
     const el = box.current;
     if (!el) return;
-    const now = el.scrollTop / ROW;
+    const now = el.scrollTop / rowHeight;
+    if (rowHeight === SHEET_ROW) {
+      el.querySelector(".selected")?.classList.remove("selected");
+      el.children[Math.round(now)]?.classList.add("selected");
+      return;
+    }
     for (let i = Math.max(0, Math.floor(now) - 5); i < Math.min(el.children.length, now + 6); i++) {
       const face = el.children[i].firstElementChild as HTMLElement;
       const far = i - now;
@@ -30,8 +37,8 @@ function Column({ label, count, step, value, onPick }: { label: string; count: n
 
   function jump(to: number) {
     shown.current = to;
-    if (box.current) box.current.scrollTop = (MIDDLE * count + to) * ROW;
-    curve();
+    if (box.current) box.current.scrollTop = (MIDDLE * count + to) * rowHeight;
+    highlight();
   }
 
   useLayoutEffect(() => {
@@ -46,8 +53,8 @@ function Column({ label, count, step, value, onPick }: { label: string; count: n
   }
 
   function onScroll() {
-    curve();
-    const next = Math.round((box.current?.scrollTop ?? 0) / ROW) % count;
+    highlight();
+    const next = Math.round((box.current?.scrollTop ?? 0) / rowHeight) % count;
     if (next !== shown.current) {
       shown.current = next;
       onPick(next * step);
@@ -101,7 +108,7 @@ function Column({ label, count, step, value, onPick }: { label: string; count: n
       onKeyDown={onKeyDown}
     >
       {Array.from({ length: count * COPIES }, (_, i) => (
-        <div key={i} aria-hidden="true" onClick={() => box.current?.scrollTo({ top: i * ROW, behavior: reducedMotion() ? "auto" : "smooth" })}>
+        <div key={i} aria-hidden="true" onClick={() => box.current?.scrollTo({ top: i * rowHeight, behavior: reducedMotion() ? "auto" : "smooth" })}>
           <span>{twoDigits((i % count) * step)}</span>
         </div>
       ))}
@@ -127,12 +134,15 @@ interface TimePickerProps {
   /** The id of what is said about the time. */
   describedBy?: string;
   icon?: ReactNode;
-  /** The button in its row; the wheel opens under it. */
+  /** Opens in a sheet instead of below the button. */
+  sheet?: boolean;
+  hint?: string;
+  invalid?: boolean;
   row: (button: ReactNode) => ReactNode;
 }
 
 /** A button that opens a wheel of hours and minutes, in steps of five minutes, like an iPhone's. */
-export function TimePicker({ label, value, onChange, first, none, open, onOpen, buttonClass, unset = "", describedBy, icon, row }: TimePickerProps) {
+export function TimePicker({ label, value, onChange, first, none, open, onOpen, buttonClass, unset = "", describedBy, icon, row, sheet, hint, invalid }: TimePickerProps) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const partsOf = (time: string) => time.split(":").map(Number);
@@ -164,34 +174,42 @@ export function TimePicker({ label, value, onChange, first, none, open, onOpen, 
     leave();
   }
 
+  const rowHeight = sheet ? SHEET_ROW : INLINE_ROW;
+  const columns = open && (
+    <div className="time-columns">
+      <Column rowHeight={rowHeight} label={`${label}, hour`} count={24} step={1} value={hours} onPick={(h) => pick({ hours: h })} />
+      <Column rowHeight={rowHeight} label={`${label}, minutes`} count={12} step={5} value={minutes} onPick={(m) => pick({ minutes: m })} />
+    </div>
+  );
+  const clear = none && (
+    <button type="button" className="btn" onClick={() => { onChange(""); leave(); }}>
+      {none}
+    </button>
+  );
+
   return (
     <>
       {row(
-        <button ref={button} type="button" className={buttonClass} aria-label={`${label}: ${value || unset}`} aria-describedby={describedBy} aria-expanded={open} onClick={toggle} onKeyDown={onKeyDown}>
+        <button ref={button} type="button" className={buttonClass} aria-label={`${label}: ${value || unset}`} aria-describedby={describedBy} aria-haspopup={sheet ? "dialog" : undefined} aria-invalid={invalid} aria-expanded={open} onClick={toggle} onKeyDown={onKeyDown}>
           <span>{value || unset}</span>
           {icon}
         </button>,
       )}
-      {open && (
-        <div ref={panel} className="time-wheel" onKeyDown={onKeyDown}>
-          <div className="time-columns">
-            <Column label={`${label}, hour`} count={24} step={1} value={hours} onPick={(h) => pick({ hours: h })} />
-            <Column label={`${label}, minutes`} count={12} step={5} value={minutes} onPick={(m) => pick({ minutes: m })} />
+      {open && (sheet ? (
+        <BottomSheet className="time-sheet" title={label} onClose={leave}>
+          {columns}
+          <p className={invalid ? "error" : "muted"} aria-live="polite">{hint}</p>
+          <div className="row">
+            {clear}
+            <button type="button" className="btn" onClick={leave}>Close</button>
           </div>
-          {none && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                onChange("");
-                leave();
-              }}
-            >
-              {none}
-            </button>
-          )}
+        </BottomSheet>
+      ) : (
+        <div ref={panel} className="time-wheel" onKeyDown={onKeyDown}>
+          {columns}
+          {clear}
         </div>
-      )}
+      ))}
     </>
   );
 }

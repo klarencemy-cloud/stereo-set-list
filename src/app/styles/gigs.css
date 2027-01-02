@@ -74,6 +74,15 @@
   user-select: none;
 }
 .time-wheel .btn { margin-top: 8px; }
+
+/* In a sheet, five full rows with the selected time across the middle. */
+.time-sheet .time-columns { max-width: 320px; margin-inline: auto; }
+.time-sheet .time-columns::before { top: 100px; height: 50px; border-radius: var(--radius-pill); }
+.time-sheet .time-columns::after { content: ":"; position: absolute; top: 100px; line-height: 46px; font-size: 28px; font-weight: 600; pointer-events: none; }
+.time-sheet .time-column { flex: 1; height: 250px; padding-block: 100px; }
+.time-sheet .time-column > div { height: 50px; font-size: 21px; color: var(--muted); }
+.time-sheet .time-column > .selected { font-size: 28px; font-weight: 600; color: var(--text); }
+.time-sheet p { min-height: 20px; text-align: center; font-size: var(--size-small); }
 .show-past { width: 100%; margin: 6px 0; }
 .gigs-page .show-past { margin: 16px 0 0; }
 @media (min-width: 900px) {

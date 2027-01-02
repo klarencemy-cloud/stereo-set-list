@@ -29,7 +29,7 @@ import Note from "../components/Note";
 import OfflineNote from "../components/OfflineNote";
 
 /** What is still wrong with one of the boxes. */
-type Problem = "title" | "date" | "end" | "newCategory";
+type Problem = "title" | "date" | "end" | "weeks" | "newCategory";
 
 const DELETED = "This event was deleted.";
 
@@ -153,12 +153,16 @@ function EventFormFor({ id }: {
   const isPast = (date: string, now: string) => !id && date < now;
   const inPast = isPast(form.date, today);
   const wrongEnd = endProblem(form);
+  const until = lastDate(form);
+  const tooFar = !isDate(until);
+  const nextDay = !wrongEnd && isNextDay(form.start, form.end);
 
   function firstProblem(boxes: EventForm, now: string): Problem | null {
     if (newName !== null) return "newCategory";
     if (!boxes.title.trim()) return "title";
     if (isPast(boxes.date, now)) return "date";
-    return wrongEnd ? "end" : null;
+    if (wrongEnd) return "end";
+    return tooFar ? "weeks" : null;
   }
 
   function save(boxes: EventForm) {
@@ -169,7 +173,7 @@ function EventFormFor({ id }: {
     if (problem) {
       if (problem === "title") setTitleMissing(true);
       if (problem === "newCategory") setNewProblem("Add this category or cancel it first.");
-      page.current?.querySelector<HTMLElement>(`[data-box="${problem}"] :is(input, button)`)?.focus();
+      page.current?.querySelector<HTMLElement>(`[data-box="${problem}"] :is(input, button, select)`)?.focus();
       return;
     }
     setConflict(null);
@@ -252,26 +256,26 @@ function EventFormFor({ id }: {
         busy={sending.busy}
         onReload={() => said.conflict && takeTheirs(said.conflict.theirs)}
       />
-      <div className="event-main" {...colourAs(category.colour)}>
-        <div className="event-card" data-box="title">
-          <input
-            className="event-text event-title"
-            aria-label="Title"
-            placeholder="Title"
-            aria-required="true"
-            aria-invalid={titleMissing}
-            aria-describedby={titleMissing ? "event-title-problem" : undefined}
-            maxLength={LIMITS.eventTitle}
-            autoComplete="off"
-            value={form.title}
-            onChange={(e) => {
-              change({ title: e.target.value });
-              setTitleMissing(false);
-            }}
-          />
-          {titleMissing && <FieldError id="event-title-problem">Enter a title.</FieldError>}
-        </div>
-        <div className="event-card">
+      <div className="event-main">
+        <div className="card event-card event-details" {...colourAs(category.colour)}>
+          <div className="field" data-box="title">
+            <label htmlFor="event-title">Title</label>
+            <input
+              id="event-title"
+              className="input event-title"
+              aria-required="true"
+              aria-invalid={titleMissing}
+              aria-describedby={titleMissing ? "event-title-problem" : undefined}
+              maxLength={LIMITS.eventTitle}
+              autoComplete="off"
+              value={form.title}
+              onChange={(e) => {
+                change({ title: e.target.value });
+                setTitleMissing(false);
+              }}
+            />
+            {titleMissing && <FieldError id="event-title-problem">Enter a title.</FieldError>}
+          </div>
           <CategoryMenu
             categories={categories}
             chosen={category}
@@ -298,7 +302,7 @@ function EventFormFor({ id }: {
             />
           )}
         </div>
-        <div className="event-card">
+        <div className="card event-card event-when">
           <div className="event-row" data-box="date">
             <span aria-hidden="true">Date</span>
             <span className="event-pill">
@@ -345,6 +349,7 @@ function EventFormFor({ id }: {
           {!form.allDay && (
             <>
               <TimePicker
+                sheet
                 label="Starts"
                 value={form.start}
                 onChange={(time) => setForm((now) => now && withStart(now, time))}
@@ -360,10 +365,13 @@ function EventFormFor({ id }: {
                 )}
               />
               <TimePicker
+                sheet
                 label="Ends"
                 value={form.end}
                 onChange={(end) => change({ end })}
                 first={firstEnd(form)}
+                hint={wrongEnd || (nextDay ? "the next day" : "")}
+                invalid={!!wrongEnd}
                 none="No end"
                 unset="No end"
                 describedBy={wrongEnd ? "event-end-problem" : "event-end-note"}
@@ -374,7 +382,7 @@ function EventFormFor({ id }: {
                   <div className="event-row" data-box="end">
                     <span aria-hidden="true">Ends</span>
                     <span className="event-end">
-                      <span className="muted" id="event-end-note">{!wrongEnd && isNextDay(form.start, form.end) && "the next day"}</span>
+                      <span className="muted" id="event-end-note">{nextDay && "the next day"}</span>
                       {button}
                     </span>
                   </div>
@@ -385,45 +393,60 @@ function EventFormFor({ id }: {
           )}
           {!id && (
             <>
-              <div className="event-row">
+              <div className="event-row" data-box="weeks">
                 <label htmlFor="event-weeks">Also add for the next</label>
-                <select id="event-weeks" className="event-pill" value={form.weeks} onChange={(e) => change({ weeks: Number(e.target.value) })}>
+                <select
+                  id="event-weeks"
+                  className="event-pill"
+                  aria-invalid={tooFar}
+                  aria-describedby={tooFar ? "event-weeks-problem" : undefined}
+                  value={form.weeks}
+                  onChange={(e) => change({ weeks: Number(e.target.value) })}
+                >
                   {Array.from({ length: MAX_MORE_WEEKS + 1 }, (_, n) => (
                     <option key={n} value={n}>{n === 0 ? "None" : n === 1 ? "1 week" : `${n} weeks`}</option>
                   ))}
                 </select>
               </div>
-              <p className="event-makes muted" aria-live="polite">
-                {form.weeks ? `Makes ${form.weeks + 1} separate events, up to ${formatDayMonth(lastDate(form))}.` : "Makes 1 event."}
-              </p>
+              {tooFar ? (
+                <FieldError id="event-weeks-problem">The last of these dates is too far away.</FieldError>
+              ) : (
+                <p className="event-makes muted" aria-live="polite">
+                  {form.weeks ? `Makes ${form.weeks + 1} separate events, up to ${formatDayMonth(until)}.` : "Makes 1 event."}
+                </p>
+              )}
             </>
           )}
         </div>
-      </div>
-      <label className="section-label" htmlFor="event-location">Location</label>
-      <div className="event-card with-icon">
-        <PinIcon size={20} />
-        <input
-          id="event-location"
-          className="event-text"
-          placeholder="Where it is"
-          maxLength={LIMITS.location}
-          autoComplete="off"
-          value={form.location}
-          onChange={(e) => change({ location: e.target.value })}
-        />
-      </div>
-      <label className="section-label" htmlFor="event-notes">Notes</label>
-      <div className="event-card with-icon">
-        <ListIcon size={20} />
-        <textarea
-          id="event-notes"
-          className="event-text"
-          placeholder="Anything the band should know"
-          maxLength={LIMITS.eventNotes}
-          value={form.notes}
-          onChange={(e) => change({ notes: e.target.value })}
-        />
+        <div className="card event-card event-info">
+          <label className="field" htmlFor="event-location">Location
+            <span className="event-place">
+              <PinIcon size={20} />
+              <input
+                id="event-location"
+                className="input"
+                placeholder="Where it is"
+                maxLength={LIMITS.location}
+                autoComplete="off"
+                value={form.location}
+                onChange={(e) => change({ location: e.target.value })}
+              />
+            </span>
+          </label>
+          <label className="field" htmlFor="event-notes">Notes
+            <span className="event-place">
+              <ListIcon size={20} />
+              <textarea
+                id="event-notes"
+                className="input"
+                placeholder="Anything the band should know"
+                maxLength={LIMITS.eventNotes}
+                value={form.notes}
+                onChange={(e) => change({ notes: e.target.value })}
+              />
+            </span>
+          </label>
+        </div>
       </div>
       {question.sheet}
     </main>
@@ -461,6 +484,7 @@ function NewCategory({ categories, name, problem, onName, onAdded, onCancel }: {
   return (
     <div className="new-category" data-box="newCategory">
       <CategoryFields
+        named
         label="Name of the new category"
         box={box}
         value={{ name, colour }}
@@ -475,7 +499,7 @@ function NewCategory({ categories, name, problem, onName, onAdded, onCancel }: {
       {wrong && <FieldError id="new-category-problem">{wrong}</FieldError>}
       <div className="new-category-buttons">
         <button type="button" className="btn" disabled={busy} onClick={add}>Add category</button>
-        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <button type="button" className="text-button" onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );
