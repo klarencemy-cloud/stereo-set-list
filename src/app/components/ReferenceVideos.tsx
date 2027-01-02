@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReferenceVideo } from "../../shared/types";
 import { youtubeEmbedUrl, youtubeWatchUrl } from "../../shared/youtube";
+import { ChevronDownIcon } from "./Icons";
 import ExternalLink from "./ExternalLink";
 import { useOnline } from "./useOnline";
 
@@ -8,9 +9,7 @@ import { useOnline } from "./useOnline";
 const nameOf = (v: ReferenceVideo, i: number) => v.title || `Reference video ${i + 1}`;
 
 /**
- * A song's reference videos, in YouTube's own player. It starts as a closed bar, so the chords stay near
- * the top and YouTube isn't loaded until someone wants it; opened, it plays the first video, and chips
- * switch to the others.
+ * YouTube loads only when the bar opens. The chips switch videos.
  */
 export default function ReferenceVideos({ videos }: { videos: ReferenceVideo[] }) {
   const online = useOnline();
@@ -18,12 +17,13 @@ export default function ReferenceVideos({ videos }: { videos: ReferenceVideo[] }
   const [picked, setPicked] = useState(0);
   const current = videos[Math.min(picked, videos.length - 1)];
   if (!online) {
-    return <p className="muted reference-videos">Reference video: needs internet.</p>;
+    return <p className="muted">Reference video: needs internet.</p>;
   }
   return (
     <div className="reference-videos">
-      <button type="button" className="reference-videos-bar" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {open ? "▾" : "▶"} Reference video{videos.length > 1 ? `s (${videos.length})` : ""}
+      <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <ChevronDownIcon size={18} />
+        Reference video{videos.length > 1 ? `s (${videos.length})` : ""}
       </button>
       {open && (
         <>

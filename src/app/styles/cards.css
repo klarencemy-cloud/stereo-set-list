@@ -4,7 +4,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
 }
-.chip, .reference-videos-bar {
+.chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;

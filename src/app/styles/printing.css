@@ -1,7 +1,5 @@
 /* The floor sheet for the browser's own Print, when the print editor isn't open. Hidden on screen. */
 .print-setlist { display: none; }
-.print-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
-.print-choice-label { font-weight: 500; }
 
 /* Print editor: a full-screen layer over the page, with the sheet as white A4 pages on a grey desk. */
 html.print-editor-open, html.print-editor-open body { overflow: hidden; }

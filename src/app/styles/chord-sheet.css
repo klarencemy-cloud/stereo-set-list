@@ -1,16 +1,4 @@
 /* Chord view */
-.original-recording iframe { display: block; border: 0; border-radius: var(--radius-ctl); }
-.full-song-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
-.full-song-login { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: 12px; margin-left: auto; }
-.full-song-hint { margin: 8px 0 0; }
-.reference-videos-bar { justify-content: flex-start; gap: 8px; width: 100%; font-size: inherit; text-align: left; }
-.reference-video-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-/* A long YouTube title is cut short on its chip; the edit form is where to shorten it. */
-.reference-video-chips .chip { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: inline-block; line-height: 42px; }
-/* The same rounding as the original recording above. */
-.reference-videos iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: var(--radius-ctl); margin-top: 8px; }
-/* Straight under the player, like "Open in Spotify" under the original recording. */
-.reference-videos > a { display: inline-block; }
 .sheet {
   position: relative;
   overflow-x: auto; max-width: 100%; overflow-wrap: anywhere;

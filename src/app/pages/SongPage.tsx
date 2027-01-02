@@ -32,15 +32,14 @@ import { useMedia } from "../components/useMedia";
 import { useIntoSight } from "../components/useIntoSight";
 import { useShownRecord } from "../components/useShownRecord";
 import { useOtherHq } from "../components/useOtherHq";
-import { usePanelFocus } from "../components/usePanelFocus";
 import { THROW_AWAY_PRINT } from "../questions";
 import { useQuestion } from "../components/useQuestion";
 import { useSwipe } from "../components/useSwipe";
 import { useShowChords } from "../components/useShowChords";
-import { PrintLyricsChoice, usePrintLyrics } from "../components/PrintLyrics";
+import { PrintLyricsSheet } from "../components/PrintLyrics";
 import { usePrintEditor } from "../components/usePrintEditor";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
-import BottomSheetTitle from "../components/BottomSheetTitle";
+import BottomSheet from "../components/BottomSheet";
 import SongMetronome from "../components/SongMetronome";
 import StageView from "../components/StageView";
 import { fillMissingFields, hasListen, shownSheet } from "../../shared/song";
@@ -79,31 +78,26 @@ export default function SongPage() {
   const nowPlaying = useNowPlaying();
   // The Listen sheet: closed by hiding it, so a playing preview keeps playing.
   const [listening, setListening] = useState(false);
-  const listenRef = useRef<HTMLElement>(null);
   // Opened from a gig, they are expected (most songs in a gig have one before or after), so the tools start with their places.
   const lastInSet = useRef(!!gigId);
   const chords = useShowChords();
-  const printer = usePrintLyrics();
   const [choosingPrint, setChoosingPrint] = useState(false);
   const printing = usePrintEditor(id, question);
   const [running, setRunning] = useState(false);
   const stands = !useMedia(PHONE_LAYOUT);
   const folding = useFolding(running, stands);
-  usePanelFocus(listenRef, listening, () => setListening(false), folding.handle);
   const printButton = useRef<HTMLButtonElement>(null);
-  // The choice that opened it is gone by the time it closes, and on a phone the tools are folded.
-  useFocusOnceGone(printing.isOpen, () => (stands ? printButton : folding.handle).current);
+  // After the choice sheet or the editor closes, the print button may be folded away.
+  useFocusOnceGone(choosingPrint || printing.isOpen, () => (stands ? printButton : folding.handle).current);
   useUnsavedChanges(printing.changed, question.ask, THROW_AWAY_PRINT);
   const [showMetronome, setShowMetronome] = useState(false);
   // For the live dot on its button: the open panel is playing.
   const [metroPlaying, setMetroPlaying] = useState(false);
-  // What a tool opens, and why one failed, is at the top of the song: the tools are at hand anywhere on it.
+  // The metronome and save messages are at the top of the song: the tools are at hand anywhere on it.
   const metronomeRef = useRef<HTMLDivElement>(null);
-  const printRef = useRef<HTMLDivElement>(null);
   const messages = useRef<HTMLDivElement>(null);
   useIntoSight([showMetronome], undefined, [metronomeRef]);
-  useIntoSight([choosingPrint], undefined, [printRef]);
-  useIntoSight([shown.error, printer.error], undefined, [messages]);
+  useIntoSight([shown.error], undefined, [messages]);
   useEffect(() => {
     folding.pageMoved();
     if (shown.error) setRunning(false);
@@ -111,9 +105,6 @@ export default function SongPage() {
   useEffect(() => {
     if (showMetronome) giveFocus(metronomeRef.current);
   }, [showMetronome]);
-  useEffect(() => {
-    if (choosingPrint) giveFocus(printRef.current);
-  }, [choosingPrint]);
 
   useEffect(() => {
     // Moving between songs reuses this component: start each one fresh. (App's ScrollRestoration does the scrolling.)
@@ -269,8 +260,8 @@ export default function SongPage() {
     if (!isOpen) setRunning(false);
     set(!isOpen);
   };
-  /** The same for what is at the top of the song: on a phone the tools fold, so it can be seen. */
-  const openAbove = (isOpen: boolean, set: (open: boolean) => void) => () => {
+  /** On a phone the tools fold for the metronome and printing. */
+  const foldAndToggle = (isOpen: boolean, set: (open: boolean) => void) => () => {
     folding.fold();
     openOrClose(isOpen, set);
   };
@@ -303,23 +294,18 @@ export default function SongPage() {
         <div className="song-messages" ref={messages}>
           {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
           <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />
-          <Note kind="bad">{printer.error}</Note>
           {keyUnknown && <Note>{KEY_UNKNOWN}</Note>}
         </div>
         {place?.note && <p className="note setlist-note" role="note">{place.note}</p>}
         {choosingPrint && (
-          <div ref={printRef} className="song-panel" tabIndex={-1}>
-            <PrintLyricsChoice
-              busy={printer.busy}
-              onPick={async (withChords) => {
-                const current = song;
-                const loaded = await printer.load(async () => [current], withChords);
-                if (!loaded) return;
-                setChoosingPrint(false);
-                printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded }, id);
-              }}
-            />
-          </div>
+          <PrintLyricsSheet
+            songs={async () => [song]}
+            onClose={() => setChoosingPrint(false)}
+            onLoaded={(songs, withChords) => {
+              setChoosingPrint(false);
+              printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: song.title }, withChords, songs }, id);
+            }}
+          />
         )}
         {showMetronome && (
           <div ref={metronomeRef} className="song-panel" tabIndex={-1}>
@@ -333,25 +319,19 @@ export default function SongPage() {
           </div>
         )}
         {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
-        {/* The players live in the Listen sheet, mounted while the song is open (closing only hides it, so a preview
-            keeps playing). On stage only the chords show: neither player (stage returns before this). */}
         {canListen && (
-          <>
-            {listening && <div className="sheet-backdrop" onClick={() => setListening(false)} />}
-            <section
-              id="listen-sheet"
-              ref={listenRef}
-              tabIndex={-1}
-              className={listening ? "listen-sheet bottom-sheet" : "listen-sheet"}
-              role="region"
-              aria-label="Listen"
-            >
-              <BottomSheetTitle title="Listen" onClose={() => setListening(false)} />
-              {spotifyTrackId && <OriginalRecording key={spotifyTrackId} spotifyTrackId={spotifyTrackId} />}
-              {/* Keyed by song, so the next song in a gig starts closed on its own first video. */}
-              {referenceVideos.length > 0 && <ReferenceVideos key={song.id} videos={referenceVideos} />}
-            </section>
-          </>
+          <BottomSheet
+            id="listen-sheet"
+            title="Listen"
+            className="listen-sheet"
+            open={listening}
+            standIn={folding.handle}
+            onClose={() => setListening(false)}
+          >
+            {spotifyTrackId && <OriginalRecording key={spotifyTrackId} spotifyTrackId={spotifyTrackId} />}
+            {/* The next song starts closed on its own first video. */}
+            {referenceVideos.length > 0 && <ReferenceVideos key={song.id} videos={referenceVideos} />}
+          </BottomSheet>
         )}
         {song.content.trim() === "" ? (
           <div className="empty">
@@ -392,9 +372,9 @@ export default function SongPage() {
           chords={chords.on}
           onChords={chords.toggle}
           listen={canListen ? { open: listening, onPress: () => openOrClose(listening, setListening) } : undefined}
-          metronome={{ bpm, open: showMetronome, playing: metroPlaying, onPress: openAbove(showMetronome, setShowMetronome) }}
+          metronome={{ bpm, open: showMetronome, playing: metroPlaying, onPress: foldAndToggle(showMetronome, setShowMetronome) }}
           onStage={stage.toggle}
-          print={{ open: choosingPrint, onPress: openAbove(choosingPrint, setChoosingPrint), button: printButton }}
+          print={{ open: choosingPrint, onPress: foldAndToggle(choosingPrint, setChoosingPrint), button: printButton }}
         />
       </SongTools>
       {printing.editor}

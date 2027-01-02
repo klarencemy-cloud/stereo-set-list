@@ -141,7 +141,7 @@ describe("a song's tools, folding", () => {
     listen.focus();
     fireEvent.click(listen);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    expect(screen.getByRole("region", { name: "Listen" })).not.toHaveClass("bottom-sheet");
+    expect(screen.queryByRole("dialog", { name: "Listen" })).toBeNull();
     expect(isOpen()).toBe(true);
     expect(listen).toHaveFocus();
   });
@@ -195,17 +195,27 @@ describe("autoscroll on the song page", () => {
 });
 
 describe("what a song's tools open", () => {
-  it.each([
-    ["Metronome", () => screen.getByRole("button", { name: /^Metronome/ }), ".song-metronome"],
-    ["Print lyrics", () => screen.getByRole("button", { name: "Print lyrics" }), ".print-choice"],
-  ])("%s folds them, and what it opens comes into sight with the focus", async (_, button, opened) => {
+  it("Print lyrics folds the tools and Escape returns to Song tools", async () => {
+    await openSong();
+    openTools();
+    const print = screen.getByRole("button", { name: "Print lyrics" });
+    print.focus();
+    fireEvent.click(print);
+    expect(screen.getByRole("dialog", { name: "Print lyrics" })).toHaveFocus();
+    expect(isOpen()).toBe(false);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Song tools" })).toHaveFocus();
+  });
+
+  it("Metronome folds the tools and comes into sight with the focus", async () => {
     const scrolled = scrollsWhenAsked();
     await openSong();
     openTools();
-    button().focus();
-    fireEvent.click(button());
+    const button = screen.getByRole("button", { name: /^Metronome/ });
+    button.focus();
+    fireEvent.click(button);
     expect(isOpen()).toBe(false);
-    const panel = document.querySelector(opened)!.closest(".song-panel");
+    const panel = document.querySelector(".song-metronome")!.closest(".song-panel");
     expect(panel).toHaveFocus();
     expect(scrolled.mock.contexts).toContain(panel);
   });
@@ -344,7 +354,8 @@ describe("a song's tools on a computer", () => {
     const choice = screen.getByRole("button", { name: "Lyrics only" });
     choice.focus();
     fireEvent.click(choice);
-    const close = await screen.findByRole("button", { name: "Close" });
+    const editor = await screen.findByRole("dialog", { name: "Print editor" });
+    const close = within(editor).getByRole("button", { name: "Close" });
     close.focus();
     fireEvent.click(close);
     await waitFor(() => expect(screen.getByRole("button", { name: "Print lyrics" })).toHaveFocus());
@@ -361,7 +372,7 @@ describe("a song's tools as the window gets wider or narrower", () => {
     act(() => listen.focus());
     fireEvent.click(listen);
     widen();
-    expect(screen.getByRole("region", { name: "Listen" })).toHaveClass("bottom-sheet");
+    expect(screen.getByRole("dialog", { name: "Listen" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Listen" })).toBe(listen);
     fireEvent.click(listen);
 

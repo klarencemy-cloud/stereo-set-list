@@ -421,7 +421,18 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
         },
         shows: ["Made Up Recording.mp3", "Title", "Retry upload", "Play Made Up Recording 1"],
       },
-      { what: "a song's Listen sheet", path: () => `/songs/${app.songIds[1]}`, ready: ".song-tools", opens: () => pressSongTool(page, "Listen"), sheet: ".listen-sheet", shows: ["Close", "Reference video"] },
+      { what: "a song's lyrics to print", path: () => `/songs/${app.songIds[1]}`, ready: ".song-tools", opens: () => pressSongTool(page, "Print lyrics"), sheet: ".print-lyrics-sheet", shows: ["Close", "Lyrics + chords", "Lyrics only"] },
+      {
+        what: "a song's Listen sheet with a video open",
+        path: () => `/songs/${app.songIds[1]}`,
+        ready: ".song-tools",
+        opens: async () => {
+          await pressSongTool(page, "Listen");
+          await press(button("Reference video"));
+        },
+        sheet: ".listen-sheet",
+        shows: ["Close", "Original recording", "Reference video", "Watch on YouTube"],
+      },
       { what: "a new gig with its time wheel open", path: "/", ready: ".next-gig", opens: () => press(button("New gig")).then(() => press(".time-field")), shows: ["Start time: 19:00", "Remove time"] },
     ])("$what", async ({ path = "/calendar", ready, opens, sheet, inside = sheet ?? "main", shows }) => {
       await open(path);
