@@ -69,6 +69,17 @@ describe("CategoriesPage", () => {
     expect(mocked.updateCategory).toHaveBeenCalledWith("c1", { name: "Practice", colour: "green" }, "c1-v1");
   });
 
+  it("keeps the draft and explains at Name that the category was deleted", async () => {
+    mocked.updateCategory.mockRejectedValue(new ApiError(404, "Not found"));
+    open();
+    fireEvent.click(await row("Rehearsal"));
+    typeName("Practice");
+    press("Save");
+    expect(await sheet().findByRole("alert")).toHaveTextContent("Someone else deleted this category.");
+    expect(sheet().getByLabelText("Name")).toHaveAccessibleDescription("Someone else deleted this category.");
+    expect(sheet().getByLabelText("Name")).toHaveValue("Practice");
+  });
+
   it("offers someone else's version instead of writing over it", async () => {
     const theirs = { ...REHEARSAL, name: "Band night", updatedAt: "c1-v2" };
     mocked.updateCategory.mockRejectedValue(new ApiError(409, "Someone else changed this category.", theirs));
@@ -125,7 +136,10 @@ describe("CategoriesPage", () => {
     expect(screen.getByText(/Someone else changed this category/)).toBeInTheDocument();
   });
 
-  it("says which change failed on the page, not in a sheet opened meanwhile", async () => {
+  it.each([
+    [500, "The server had a problem.", "The server had a problem."],
+    [404, "Not found", "Someone else deleted this category."],
+  ] as const)("says which change failed (%i) on the page, not in a sheet opened meanwhile", async (status, message, explanation) => {
     let refuse!: (e: unknown) => void;
     mocked.updateCategory.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
     open();
@@ -134,9 +148,9 @@ describe("CategoriesPage", () => {
     press("Save");
     press("Cancel");
     fireEvent.click(await row("Recording"));
-    await act(async () => refuse(new ApiError(500, "The server had a problem.")));
-    expect(sheet().queryByText(/The server had a problem/)).toBeNull();
-    expect(screen.getByText("Could not change Rehearsal. The server had a problem.")).toBeInTheDocument();
+    await act(async () => refuse(new ApiError(status, message)));
+    expect(sheet().queryByText(explanation)).toBeNull();
+    expect(screen.getByText("Could not change Rehearsal. " + explanation)).toBeInTheDocument();
   });
 
   it("moves the events of a category in use before deleting it", async () => {

@@ -10,7 +10,6 @@ import ConflictNotice from "../components/ConflictNotice";
 import { ChevronLeftIcon, DotIcon, PencilIcon, PlusIcon } from "../components/Icons";
 import Outcome from "../components/Outcome";
 import { CategoriesSkeleton } from "../components/Skeleton";
-import { useHere } from "../components/useHere";
 import { useOnline } from "../components/useOnline";
 import { usePageSend, type PageSending } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
@@ -133,7 +132,6 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
   const [fields, setFields] = useState<CategoryInput>({ name: category?.name ?? "", colour: category?.colour ?? freeColour(categories) });
   const [nameProblem, setNameProblem] = useState("");
   const [conflict, setConflict] = useState<{ message: string; theirs: Category } | null>(null);
-  const here = useHere();
   const online = useOnline();
   const box = useRef<HTMLInputElement>(null);
 
@@ -160,11 +158,11 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
         onSaved(saved);
       },
       says,
-      explain: (e) => {
+      explain: (e, stillOpen) => {
         const theirs = conflictOf<Category>(e);
         if (theirs) {
           const message = messageOf(e, "");
-          if (!here.current) {
+          if (!stillOpen) {
             onOutdated();
             return message;
           }
@@ -173,7 +171,9 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
         }
         if (!saysNotFound(e)) return undefined;
         onOutdated();
-        return DELETED;
+        if (!stillOpen) return DELETED;
+        setNameProblem(DELETED);
+        return null;
       },
       failed: base ? `Could not change ${base.name}.` : `Could not add ${input.name}.`,
       goTo: () => rowOf(saved.id),

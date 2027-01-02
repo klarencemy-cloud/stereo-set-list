@@ -228,7 +228,6 @@ select.event-pill option { background: var(--surface); color: var(--text); }
   .new-category .colours > div { grid-template-columns: repeat(3, 1fr); }
 }
 
-
 .page.categories-page { padding-top: 16px; }
 .categories-page .page-bar { min-height: 44px; }
 .categories-page .back-link { gap: 6px; padding-left: 2px; font-size: var(--size-text); }
@@ -237,7 +236,7 @@ select.event-pill option { background: var(--surface); color: var(--text); }
 .category-intro { max-width: 60ch; margin: 14px 0 16px; }
 .category-row > .icon { color: inherit; }
 .category-hint { font-size: var(--size-small); }
-@media (max-width: 374px) { .category-head h1 { font-size: 26px; } }
+@media (max-width: 374px) { .category-head { --size-title: var(--size-title-compact); } }
 @media (min-width: 900px) {
   .page.categories-page { max-width: 1240px; padding: 24px 28px 56px; }
   .categories-page > .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
