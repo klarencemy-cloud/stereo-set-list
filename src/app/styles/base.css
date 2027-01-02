@@ -8,12 +8,12 @@ html, body { margin: 0; overflow-x: hidden; overflow-x: clip; }
 html {
   scroll-padding: calc(var(--topbar-stays) + var(--under-topbar-h) + 20px) 0 calc(var(--menu-stays) + var(--floats-h) + 16px);
 }
-/* A song's folded tools, with a line of the sheet's room over them. */
-:root:has(.song-tools) { --floats-h: calc(var(--song-bar-h) + 30px); }
 /* With 12px over it. */
 :root:has(.has-player) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px); }
-:root:has(.has-player .song-tools) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px + var(--song-bar-h)); }
 @media (max-width: 899px) {
+  /* A song's folded tools, with a line of the sheet's room over them. */
+  :root:has(.song-tools) { --floats-h: calc(var(--song-bar-h) + 30px); }
+  :root:has(.has-player .song-tools) { --floats-h: calc(var(--player-h) + var(--player-gap) + 12px + var(--song-bar-h)); }
   :root:has(.save-bar) { --floats-h: var(--save-bar-h); }
   :root:has(.has-player .save-bar) { --floats-h: calc(var(--player-h) + var(--save-bar-h)); }
   :root:has(.form-tabs) { --under-topbar-h: calc(var(--access-bar-h) + var(--form-tabs-h) + 1px); }

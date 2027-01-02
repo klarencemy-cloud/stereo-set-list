@@ -951,6 +951,63 @@ describe("Continue, after losing access", () => {
   });
 });
 
+describe("a song's tools on a computer", () => {
+  const tools = () => page.$eval(".song-tools", (el) => ({ hidden: el.scrollHeight - el.clientHeight, bottom: el.getBoundingClientRect().bottom }));
+  const openLow = async (width: number, height: number) => {
+    await page.setViewport({ width, height });
+    await open(`/songs/${app.songIds[1]}?gig=${app.gigId}`);
+    await page.waitForSelector(".song-turn a");
+    await settled(page);
+  };
+
+  it.each([
+    { width: 1366, height: 650 },
+    { width: 900, height: 560 },
+  ])("are all in sight in a low window ($width x $height)", async ({ width, height }) => {
+    await openLow(width, height);
+    const { hidden, bottom } = await tools();
+    expect(hidden).toBe(0);
+    expect(bottom).toBeLessThanOrEqual(height);
+    expect(await badButtons(".song-tools")).toEqual([]);
+  });
+
+  it("leave nothing to scroll beside a short song in a low window", async () => {
+    await openLow(1280, 650);
+    const over = await page.evaluate(() => {
+      document.querySelector(".sheet")!.replaceChildren();
+      return document.documentElement.scrollHeight - innerHeight;
+    });
+    expect(over).toBe(0);
+  });
+
+  it("leave no gap beside the song on paper", async () => {
+    await openLow(1280, 800);
+    await page.emulateMediaType("print");
+    const gap = await page.evaluate(() => {
+      const [main, song] = ["main", ".song-main"].map((part) => document.querySelector(part)!);
+      return main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight) - song.getBoundingClientRect().right;
+    });
+    await page.emulateMediaType("screen");
+    expect(gap).toBeCloseTo(0);
+  });
+
+  it("are all within the keyboard's reach in a window too low for them", async () => {
+    await openLow(1280, 400);
+    expect((await tools()).hidden).toBeGreaterThan(0);
+    const controls = await page.$$(".song-tools :is(a, button:enabled)");
+    expect(controls.length).toBeGreaterThan(10);
+    await controls[0].focus();
+    for (const control of controls) {
+      const seen = await control.evaluate((el) => {
+        const [panel, { top, bottom }] = [el.closest(".song-tools")!.getBoundingClientRect(), el.getBoundingClientRect()];
+        return { what: el.textContent, focused: el === document.activeElement, inSight: top >= panel.top && bottom <= Math.min(panel.bottom, innerHeight) };
+      });
+      expect(seen).toEqual({ what: seen.what, focused: true, inSight: true });
+      await page.keyboard.press("Tab");
+    }
+  });
+});
+
 describe("the Songs list", () => {
   const song = (title: string, rest: object) => ({ id: title, title, artist: "", originalKey: "C", bandKey: "C", capo: 0, updatedAt: "x", hasChords: true, ...rest });
   const SONGS = [

@@ -33,7 +33,7 @@ paths:
 
 ## Song tools
 
-`components/SongTools.tsx` is the bar at the bottom of a song's page (`SongTools`) and what opens in it (`SongPads`). `useFolding.ts` opens and folds it; `songInGig.ts` finds the songs around it. Scrolling the page folds it, unless the app does that (`pageMoved`), so a Chrome check presses what is inside through `pressSongTool` and looks at the open bar alone.
+`components/SongTools.tsx` is the bar at the bottom of a song's page (`SongTools`) and what opens in it (`SongPads`). From 900 px the same component is a panel beside the song, where nothing folds (`folding.stands`): a tool added to one is in both. `useFolding.ts` opens and folds the bar; `songInGig.ts` finds the songs around it. Scrolling the page folds it, unless the app does that (`pageMoved`), so a Chrome check presses what is inside through `pressSongTool`, which works on both, and looks at the open bar alone.
 
 ## Embedded players
 

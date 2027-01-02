@@ -308,7 +308,7 @@ describe("SongPage", () => {
     it("shows ? for the next song's key while it isn't known", async () => {
       mocked.listSongs.mockResolvedValue([summary("s1"), { ...summary("sC"), bandKey: "", originalKey: "" }]);
       renderPage("/songs/s1?gig=g1");
-      expect(await screen.findByRole("link", { name: /^Next song: .*, key unknown$/ })).toHaveTextContent("Next · ?");
+      expect(await screen.findByRole("link", { name: /^Next song: .*, key unknown$/ })).toHaveTextContent("Next song · ?");
     });
 
     it("opens the next song at once", async () => {
@@ -405,17 +405,17 @@ describe("SongPage", () => {
         mocked.getGig.mockReturnValue(new Promise(() => {}));
         renderPage("/songs/s1?gig=g1");
         await screen.findByRole("heading", { name: "Test Song" });
-        // Their places are kept, so nothing in the bar moves once they are known.
-        expect(document.querySelector(".song-tools-bar")).not.toHaveClass("solo");
+        // Their places are kept, so nothing among the tools moves once they are known.
+        expect(screen.getByRole("navigation", { name: "Setlist" })).toBeInTheDocument();
         expect(screen.queryByText("Start of set")).not.toBeInTheDocument();
         expect(screen.queryByText("End of set")).not.toBeInTheDocument();
       });
 
-      it("has the bar of a song on its own when the setlist can't be loaded", async () => {
+      it("has the tools of a song on its own when the setlist can't be loaded", async () => {
         mocked.getGig.mockRejectedValue(new ApiError(0, "Network error"));
         renderPage("/songs/s1?gig=g1");
         await screen.findByRole("heading", { name: "Test Song" });
-        await waitFor(() => expect(document.querySelector(".song-tools-bar")).toHaveClass("solo"));
+        await waitFor(() => expect(screen.queryByRole("navigation", { name: "Setlist" })).not.toBeInTheDocument());
         expect(screen.queryByText("End of set")).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Autoscroll" })).toBeInTheDocument();
       });
@@ -800,7 +800,7 @@ describe("SongPage metronome pill", () => {
     mocked.getSong.mockResolvedValue({ ...song, bpm: 96, beatsPerBar: 3 });
     renderPage();
     await screen.findByText("[Intro]");
-    expect(pill()).toHaveTextContent(/^96$/);
+    expect(pill()).toHaveTextContent(/^96 BPM$/);
   });
 
   it("shows a live dot while it plays on this phone", async () => {
@@ -850,7 +850,7 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     expect(await screen.findByText(/Someone else changed this song/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
-    expect(pill()).toHaveTextContent(/^88$/);
+    expect(pill()).toHaveTextContent(/^88 BPM$/);
     expect(peekSong("s1")).toEqual(theirs);
 
     // Their tempo is the one on the page now: replacing it is asked about first.
@@ -879,7 +879,7 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
     fireEvent.click(screen.getByRole("button", { name: "Save as song tempo" }));
     await arrive({ ...song, bpm: 99, updatedAt: "z" });
-    expect(pill()).toHaveTextContent(/^88$/);
+    expect(pill()).toHaveTextContent(/^88 BPM$/);
     await answer("Replace tempo");
     expect(mocked.updateSong).toHaveBeenLastCalledWith("s1", { bpm: 121, beatsPerBar: 4 }, "y");
   });
@@ -893,7 +893,7 @@ describe("SongPage metronome pill", () => {
     fireEvent.click(screen.getByRole("button", { name: "Faster" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save as song tempo" }));
     expect(mocked.updateSong.mock.calls[0][1]).toEqual({ bpm: 121, beatsPerBar: 4 });
-    await waitFor(() => expect(pill()).toHaveTextContent(/^121$/));
+    await waitFor(() => expect(pill()).toHaveTextContent(/^121 BPM$/));
     expect(peekSong("s1")?.bpm).toBe(121);
   });
 });
@@ -1335,7 +1335,7 @@ describe("SongPage redesign", () => {
     );
   });
 
-  it("has the songs around it beside Autoscroll when opened from a gig", async () => {
+  it("has the songs around it among its tools when opened from a gig", async () => {
     renderPage("/songs/s1?gig=g1");
     const bar = await screen.findByRole("toolbar", { name: "Song tools" });
     expect(await within(within(bar).getByRole("navigation", { name: "Setlist" })).findAllByRole("link")).toHaveLength(2);
@@ -1345,7 +1345,7 @@ describe("SongPage redesign", () => {
     const next = within(bar).getByRole("link", { name: /Next song/ });
     await waitFor(() => expect(next).toHaveTextContent("Song sC"));
     // The next song's key comes from the songs list, as its title does.
-    await waitFor(() => expect(next).toHaveTextContent("Next · E"));
+    await waitFor(() => expect(next).toHaveTextContent("Next song · E"));
     expect(next).toHaveAccessibleName("Next song: Song sC, in E");
   });
 
@@ -1446,21 +1446,21 @@ describe("SongPage Listen sheet and the keyboard", () => {
 describe("SongPage next song's key, changed by a bandmate", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("shows the new key in the bar, and has the new copy ready to open", async () => {
+  it("shows the new key among the tools, and has the new copy ready to open", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     let nextSong = { ...song, id: "sC", title: "Song sC", bandKey: "G", originalKey: "G", updatedAt: "2026-12-01T00:00:00.000Z" };
     mocked.getSong.mockImplementation(async (id: string) => (id === "sC" ? nextSong : song));
     mocked.listSongs.mockImplementation(async () => [song, nextSong]);
     mocked.getGig.mockResolvedValue({ id: "g1", name: "G", date: "2026-12-20", songIds: ["s1", "sC"] });
     const first = renderPage("/songs/s1?gig=g1");
-    expect(await screen.findByText(/^Next · G/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Next song · G/)).toBeInTheDocument();
     await waitFor(() => expect(peekSong("sC")).toBeDefined());
     first.unmount();
 
     nextSong = { ...nextSong, bandKey: "A", updatedAt: "2026-12-02T00:00:00.000Z" };
     vi.setSystemTime(Date.now() + 5 * 60_000);
     renderPage("/songs/s1?gig=g1");
-    expect(await screen.findByText(/^Next · A/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Next song · A/)).toBeInTheDocument();
     await waitFor(() => expect(peekSong("sC")?.bandKey).toBe("A"));
   });
 });

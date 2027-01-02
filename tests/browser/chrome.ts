@@ -250,11 +250,11 @@ export async function failToStartTuner(page: Page) {
   await page.waitForSelector('.tuner [role="alert"]');
 }
 
-/** On a song's page: presses one of its tools, in the part of the bar that opens. */
+/** On a song's page: presses one of its tools, in the part of the phone's bar that opens, or in the computer's panel. */
 export async function pressSongTool(page: Page, name: string) {
-  const opener = button("Song tools");
-  await page.waitForSelector(opener);
-  if (await page.$eval(opener, (tools) => tools.getAttribute("aria-expanded") === "false")) await page.locator(opener).click();
+  await page.waitForSelector("button.pad");
+  const closed = `${button("Song tools")}[aria-expanded="false"]`;
+  if (await page.$(closed)) await page.locator(closed).click();
   await page.locator(button(name)).click();
 }
 
