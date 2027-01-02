@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -69,7 +69,12 @@ describe("CategoriesPage", () => {
     expect(mocked.updateCategory).toHaveBeenCalledWith("c1", { name: "Practice", colour: "green" }, "c1-v1");
   });
 
-  it("keeps the draft and explains at Name that the category was deleted", async () => {
+  it("keeps the draft and explains at Name, brought into sight, that the category was deleted", async () => {
+    const moved = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      moved(this);
+    };
+    onTestFinished(() => void Reflect.deleteProperty(Element.prototype, "scrollIntoView"));
     mocked.updateCategory.mockRejectedValue(new ApiError(404, "Not found"));
     open();
     fireEvent.click(await row("Rehearsal"));
@@ -78,7 +83,7 @@ describe("CategoriesPage", () => {
     expect(await sheet().findByRole("alert")).toHaveTextContent("Someone else deleted this category.");
     expect(sheet().getByLabelText("Name")).toHaveAccessibleDescription("Someone else deleted this category.");
     expect(sheet().getByLabelText("Name")).toHaveValue("Practice");
-    expect(sheet().getByLabelText("Name")).toHaveFocus();
+    expect(moved).toHaveBeenLastCalledWith(sheet().getByLabelText("Name"));
   });
 
   it("takes away that the category was deleted when saving it is tried again", async () => {

@@ -26,6 +26,7 @@
 .bottom-sheet-title { gap: 8px; }
 .bottom-sheet-title h2 { min-width: 0; margin: 0; }
 .action-sheet .btn, .calendar-sheet .btn, .menu-cancel { width: 100%; white-space: normal; }
+.action-sheet .note .btn { width: auto; }
 .sheet-backdrop.solid { background: var(--bg); }
 /* A question lies over whatever is open when it is asked, the print editor too. */
 .sheet-backdrop:has(+ .question-sheet) { z-index: 101; }

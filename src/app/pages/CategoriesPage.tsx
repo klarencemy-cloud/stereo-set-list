@@ -10,6 +10,7 @@ import ConflictNotice from "../components/ConflictNotice";
 import { ChevronLeftIcon, DotIcon, PencilIcon, PlusIcon } from "../components/Icons";
 import Outcome from "../components/Outcome";
 import { CategoriesSkeleton } from "../components/Skeleton";
+import { useIntoSight } from "../components/useIntoSight";
 import { useOnline } from "../components/useOnline";
 import { usePageSend, type PageSending } from "../components/usePageSend";
 import { usePageTitle } from "../components/usePageTitle";
@@ -134,6 +135,8 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
   const [conflict, setConflict] = useState<{ message: string; theirs: Category } | null>(null);
   const online = useOnline();
   const box = useRef<HTMLInputElement>(null);
+  // What is wrong stands right under it, and Save can be far below.
+  useIntoSight([nameProblem], undefined, [box]);
 
   useEffect(() => {
     if (!category) box.current?.focus();
@@ -174,7 +177,6 @@ function EditSheet({ category, categories, sending, rowOf, onSaved, onOutdated, 
         onOutdated();
         if (!stillOpen) return DELETED;
         setNameProblem(DELETED);
-        box.current?.focus();
         return null;
       },
       failed: base ? `Could not change ${base.name}.` : `Could not add ${input.name}.`,
