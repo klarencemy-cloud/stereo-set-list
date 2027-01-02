@@ -11,11 +11,14 @@ const place = () => ({ y: window.scrollY, height: document.documentElement.scrol
 
 /**
  * A bar with a part that folds away: by its button (`handle`), a swipe, Escape, scrolling the page, and the focus going
- * back to the page, which it lies over. While `held` it is folded and stays so.
+ * back to the page, which it lies over. While `held` it is folded and stays so. Where it `stands` beside the page, all of
+ * it is there and nothing folds.
  */
-export function useFolding(held: boolean) {
+export function useFolding(held: boolean, stands: boolean) {
   const [wanted, setWanted] = useState(false);
-  const open = wanted && !held;
+  const stays = held || stands;
+  const open = wanted && !stays;
+  const folded = !open && !stands;
   /** The button that opens it, or what is in that button's place. */
   const handle = useRef<HTMLButtonElement>(null);
   /** What folds away. */
@@ -24,15 +27,15 @@ export function useFolding(held: boolean) {
   const from = useRef({ y: 0, height: 0 });
   const finger = useRef<{ x: number; y: number } | null>(null);
 
-  // Held, it was folded: it doesn't open by itself afterwards.
+  // It doesn't open by itself afterwards.
   useEffect(() => {
-    if (held) setWanted(false);
-  }, [held]);
+    if (stays) setWanted(false);
+  }, [stays]);
 
   // Before the browser takes the focus from what can't be reached any more.
   useLayoutEffect(() => {
-    if (!open && part.current?.contains(document.activeElement)) giveFocus(handle.current);
-  }, [open]);
+    if (folded && part.current?.contains(document.activeElement)) giveFocus(handle.current);
+  }, [folded]);
 
   useEffect(() => {
     if (!open) return;
@@ -77,12 +80,15 @@ export function useFolding(held: boolean) {
       const up = finger.current.y - touch.clientY;
       if (Math.abs(up) <= FOLD_SWIPE_PX || Math.abs(up) <= Math.abs(touch.clientX - finger.current.x)) return;
       finger.current = null;
-      if (!held) setWanted(up > 0);
+      if (!stays) setWanted(up > 0);
     },
   };
 
   return {
     open,
+    stands,
+    /** Whether `part` is out of sight. */
+    folded,
     handle,
     part,
     swipe,

@@ -1,4 +1,4 @@
-/* Song page */
+/* Song page: on a computer its tools stand beside the song. */
 .song-page { padding-bottom: var(--floats-h); }
 .song-page .page-bar { justify-content: flex-start; gap: 4px; }
 .song-page .page-bar > .icon-btn { margin-left: auto; }
@@ -18,41 +18,24 @@
 .song-page .setlist-note { font-weight: 600; }
 .song-panel:focus { outline: none; }
 /* Of its skeleton too, which has a box of its own around it. */
-:is(.song-page, .song-page > .skeleton) > .sheet { margin-top: 14px; }
-.song-page > .empty { margin-top: 20px; }
+:is(.song-main, .song-main > .skeleton) > .sheet { margin-top: 14px; }
+.song-main > .empty { margin-top: 20px; }
 @media (min-width: 900px) {
+  .song-page { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 36px; }
   .song-title { font-size: 42px; }
   .song-by { font-size: var(--size-text); }
   .song-head .key-chip { padding: 12px 20px; font-size: 26px; }
 }
 @media (max-width: 299.9px) { .song-title { font-size: 23px; } }
 
-/* Its tools: a bar on top of the menu, by the thumb. Folded, all but that bar is under the edge. */
-.song-tools {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: var(--menu-stays);
-  z-index: 15;
-  border-radius: var(--radius-stage) var(--radius-stage) 0 0;
-  transform: translateY(var(--song-pads-h));
-  transition: transform .22s ease-out;
-  /* A finger going up or down on it opens or folds it, and doesn't scroll the page. */
-  touch-action: pinch-zoom;
-  font-size: var(--size-note);
-  font-weight: 500;
-  line-height: 1.15;
-}
-.song-tools.open { transform: none; }
+/* Its tools */
+.song-tools { font-size: var(--size-note); font-weight: 500; line-height: 1.15; }
 .song-tools b { font-size: var(--size-text); }
-.song-tools-bar { display: grid; grid-template-columns: 44px 50px 108px minmax(0, 1fr); align-items: center; gap: 6px; height: var(--song-bar-h); padding: 0 8px 0 2px; }
-.song-tools-bar.solo { grid-template-columns: 50px minmax(0, 1fr) 108px; padding-left: 12px; }
-.song-prev, .song-next { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; color: inherit; font-size: var(--size-tiny); text-align: center; text-decoration: none; }
-.song-next { justify-content: flex-end; gap: 5px; text-align: right; }
-.song-next > .icon { flex: none; }
-.song-next-text { min-width: 0; overflow-wrap: anywhere; }
-.song-tools .song-next b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--size-note); line-height: 1.1; }
-.song-set-end { font-size: var(--size-small); }
+.song-tools-bar { display: grid; align-items: center; }
+.song-prev, .song-next { display: flex; align-items: center; min-width: 0; min-height: 44px; color: inherit; text-decoration: none; }
+.song-next { justify-content: flex-end; text-align: right; }
+:is(.song-prev, .song-next) > .icon { flex: none; }
+.song-turn-text { min-width: 0; overflow-wrap: anywhere; }
 .song-play-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .song-play { position: relative; display: grid; place-items: center; width: 50px; height: 50px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 .song-play > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 3; }
@@ -62,47 +45,119 @@
 
 .pad { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: var(--on-blue); color: inherit; font: inherit; text-align: center; }
 button.pad, .pad-pair > button { cursor: pointer; }
-.song-tools-button { font-size: var(--size-small); }
-.song-tools-button .icon { flex: none; transition: transform .22s; }
-.song-tools.open .song-tools-button .icon { transform: rotate(180deg); }
 .pad[aria-pressed="true"] { background: var(--accent-text); color: var(--on-accent-text); }
 .pad-pair { display: grid; grid-template-columns: 1fr 1fr; }
 .pad-pair > button { min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: none; color: inherit; font: inherit; font-size: var(--size-text); }
-.pad-transpose { grid-template-columns: 44px 1fr 44px; }
-.transpose-key { display: block; line-height: 1.05; }
 @media (hover: hover) {
   button.pad:not([aria-pressed="true"]):hover, .pad-pair > button:not(:disabled):hover { background: var(--on-blue-hover); }
 }
-
-.song-pads { display: grid; grid-template-rows: 44px 14px 44px 48px; gap: 6px; height: var(--song-pads-h); padding: 2px 12px 12px; }
-/* Out of reach once it has folded, and out of sight where the edge of the screen is lower. */
-.song-pads[inert] { visibility: hidden; transition: visibility .22s; }
-.song-pads-key, .song-pads-view, .song-pads-open { display: grid; gap: 6px; }
-.song-pads-key { grid-template-columns: 1.25fr 1fr; }
-.song-pads-view { grid-template-columns: repeat(3, 1fr); }
-.song-pads-open { grid-auto-flow: column; grid-auto-columns: 1fr; }
-.song-pads-open > .pad { flex-direction: column; gap: 2px; font-size: var(--size-tiny); }
+.song-pads { display: grid; }
 .song-pads .live-dot { display: inline-block; margin-right: 4px; }
-.transpose-note { margin: 0; font-size: var(--size-tiny); font-weight: 400; line-height: 14px; text-align: center; }
+.transpose-note { margin: 0; font-weight: 400; }
 .transpose-note[role="alert"] { font-weight: 700; }
-/* A phone held sideways, a tablet, a computer: two rows of tools beside each other. */
-@media (min-width: 700px) {
+
+/* On a phone and a tablet a bar on top of the menu, by the thumb. Folded, all but that bar is under the edge. */
+@media (max-width: 899px) {
+  .song-tools {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--menu-stays);
+    z-index: 15;
+    border-radius: var(--radius-stage) var(--radius-stage) 0 0;
+    transform: translateY(var(--song-pads-h));
+    transition: transform .22s ease-out;
+    /* A finger going up or down on it opens or folds it, and doesn't scroll the page. */
+    touch-action: pinch-zoom;
+  }
+  .song-tools.open { transform: none; }
+  .song-tools-bar { grid-template-columns: 44px 50px 108px minmax(0, 1fr); gap: 6px; height: var(--song-bar-h); padding: 0 8px 0 2px; }
+  .song-tools-bar.solo { grid-template-columns: 50px minmax(0, 1fr) 108px; padding-left: 12px; }
+  .song-prev { justify-content: center; font-size: var(--size-tiny); text-align: center; }
+  .song-next { gap: 5px; font-size: var(--size-tiny); }
+  .song-tools .song-next b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--size-note); line-height: 1.1; }
+  .song-set-end { font-size: var(--size-small); }
+  .song-tools-button { font-size: var(--size-small); }
+  .song-tools-button .icon { flex: none; transition: transform .22s; }
+  .song-tools.open .song-tools-button .icon { transform: rotate(180deg); }
+  .pad-transpose { grid-template-columns: 44px 1fr 44px; }
+  .transpose-key { display: block; line-height: 1.05; }
+  .song-pads { grid-template-rows: 44px 14px 44px 48px; gap: 6px; height: var(--song-pads-h); padding: 2px 12px 12px; }
+  /* Out of reach once it has folded, and out of sight where the edge of the screen is lower. */
+  .song-pads[inert] { visibility: hidden; transition: visibility .22s; }
+  .song-pads-key, .song-pads-view, .song-pads-open { display: grid; gap: 6px; }
+  .song-pads-key { grid-template-columns: 1.25fr 1fr; }
+  .song-pads-view { grid-template-columns: repeat(3, 1fr); }
+  .song-pads-open { grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .song-pads-open > .pad { flex-direction: column; gap: 2px; font-size: var(--size-tiny); }
+  .transpose-note { font-size: var(--size-tiny); line-height: 14px; text-align: center; }
+}
+/* A phone held sideways, a tablet: two rows of tools beside each other. */
+@media (min-width: 700px) and (max-width: 899px) {
   :root { --song-pads-h: 132px; }
   .song-pads { grid-template: 44px 14px 48px / 1fr 1fr; }
   .transpose-note { grid-area: 2 / 1; }
   .song-pads-view { grid-area: 1 / 2; }
   .song-pads-open { grid-area: 3 / 1 / 4 / 3; }
 }
-@media (min-width: 900px) {
-  .song-tools { left: max(4vw, 50% - 320px); right: max(4vw, 50% - 320px); }
-}
 @media (max-width: 340px) { .song-tools .song-next b { font-size: var(--size-tiny); -webkit-line-clamp: 3; } }
 /* Very large text: the next song keeps its arrow. */
 @media (max-width: 299.9px) {
-  .song-next-text { display: none; }
+  .song-turn-text { display: none; }
   .pad-transpose { grid-template-columns: 30px 1fr 30px; font-size: var(--size-tiny); }
 }
 @media (prefers-reduced-motion: reduce) { .song-tools, .song-tools-button .icon, .song-pads[inert] { transition: none; } }
+
+/* On a computer a panel that stays in view, above what floats at the bottom. It is as high as the window lets it be with
+   the page at its top, where the top bar always shows. What doesn't fit then, it scrolls. */
+@media (min-width: 900px) {
+  .song-tools {
+    --room: calc(var(--topbar-h) + var(--under-topbar-h) + 24px + max(24px, var(--floats-h)));
+    position: sticky;
+    top: calc(var(--topbar-stays) + var(--under-topbar-h) + 24px);
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: min(640px, 100vh - var(--room));
+    height: min(640px, 100dvh - var(--room));
+    padding: 16px;
+    border-radius: var(--radius-card);
+    overflow-y: auto;
+    font-size: var(--size-control);
+  }
+  .song-tools > * { flex: none; }
+  .song-tools-bar { grid-template-columns: 64px minmax(0, 1fr) 104px; gap: 12px; margin-bottom: 4px; }
+  .song-tools .song-play-name { font-size: var(--size-large); }
+  .song-play { width: 64px; height: 64px; }
+  .song-play-circle { width: 48px; height: 48px; }
+  .song-tools :is(.pad, .pad-pair > button) { min-height: 46px; }
+  .song-pads { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .song-pads-key, .song-pads-view, .song-pads-open { display: contents; }
+  .pad-pair { grid-column: 1 / 3; grid-template-columns: 52px minmax(0, 1fr) 52px; }
+  .pad-pair > button { font-size: inherit; }
+  .pad-transpose { grid-row: 1; }
+  .transpose-note { grid-area: 2 / 1 / 3 / 3; font-size: var(--size-note); line-height: 1.5; }
+  :is(.song-pads-view, .song-pads-open) > .pad { justify-content: flex-start; gap: 10px; padding: 0 12px; text-align: left; }
+  .spelling-sign { width: 20px; text-align: center; }
+  .song-turn { display: grid; gap: 2px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--blue-line); }
+  .song-turn > * { gap: 12px; min-height: 52px; border-radius: var(--radius-ctl); line-height: 1.25; }
+  .song-turn > span { font-size: var(--size-small); }
+  .song-turn b { display: block; }
+  /* A low window, or one with a recording playing: all of it smaller, before any of it is out of sight. */
+  @container (max-height: 500px) {
+    .song-tools-bar { grid-template-columns: 50px minmax(0, 1fr) 104px; margin-bottom: 0; }
+    .song-play { width: 50px; height: 50px; }
+    .song-play-circle { width: 36px; height: 36px; }
+    .song-tools :is(.pad, .pad-pair > button) { min-height: 44px; }
+    .song-pads { gap: 6px; }
+    .transpose-note { line-height: 1.2; }
+    .song-turn { grid-template-columns: 1fr 1fr; padding-top: 4px; }
+    .song-turn > * { gap: 6px; min-height: 44px; }
+    .song-turn b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  }
+}
+@media (min-width: 900px) and (hover: hover) { .song-turn > a:hover { background: var(--on-blue); } }
 
 /* Listen sheet: always mounted while the song is open; closing only hides it. */
 .listen-sheet { display: none; }

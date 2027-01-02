@@ -13,7 +13,7 @@ import ExternalLink from "../components/ExternalLink";
 import OriginalRecording from "../components/OriginalRecording";
 import ReferenceVideos from "../components/ReferenceVideos";
 import SongTools, { SongPads } from "../components/SongTools";
-import { SongSkeleton } from "../components/Skeleton";
+import { SongSkeleton, SongToolsSkeleton } from "../components/Skeleton";
 import SaveNotice from "../components/SaveNotice";
 import { useAutoscroll } from "../components/useAutoscroll";
 import { useWakeLock } from "../components/useWakeLock";
@@ -24,9 +24,11 @@ import type { SongFormState, StageState } from "../components/songInGig";
 import { ChevronLeftIcon, PencilIcon } from "../components/Icons";
 import { usePageTitle } from "../components/usePageTitle";
 import { giveFocus } from "../keepFocus";
+import { PHONE_LAYOUT } from "../media";
 import { useFocusOnceGone } from "../components/useFocusOnceGone";
 import { useFolding } from "../components/useFolding";
 import { useFontSize } from "../components/useFontSize";
+import { useMedia } from "../components/useMedia";
 import { useIntoSight } from "../components/useIntoSight";
 import { useShownRecord } from "../components/useShownRecord";
 import { useOtherHq } from "../components/useOtherHq";
@@ -86,9 +88,11 @@ export default function SongPage() {
   const [choosingPrint, setChoosingPrint] = useState(false);
   const printing = usePrintEditor(id, question);
   const [running, setRunning] = useState(false);
-  const folding = useFolding(running);
-  // The choice that opened it is gone by the time it closes, and the tools are folded.
-  useFocusOnceGone(printing.isOpen, folding.handle);
+  const beside = !useMedia(PHONE_LAYOUT);
+  const folding = useFolding(running, beside);
+  const printButton = useRef<HTMLButtonElement>(null);
+  // The choice that opened it is gone by the time it closes, and on a phone the tools are folded.
+  useFocusOnceGone(printing.isOpen, () => (beside ? printButton : folding.handle).current);
   useUnsavedChanges(printing.changed, question.ask, THROW_AWAY_PRINT);
   const [showMetronome, setShowMetronome] = useState(false);
   // For the live dot on its button: the open panel is playing.
@@ -218,19 +222,17 @@ export default function SongPage() {
       );
     }
     return (
-      <main className={shown.loadError ? "page" : "page song-page"}>
-        <div className="page-bar">{backLink}</div>
-        <OfflineNote loaded={!shown.loadError} />
-        {shown.loadError ? (
-          <Note kind="bad">{shown.loadError}</Note>
-        ) : (
-          <SongSkeleton
-            known={peekSongRow(id)}
-            inSet={inSet}
-            hasNote={!!place?.note}
-            fontSize={font.size}
-          />
-        )}
+      <main className={shown.loadError ? "page wide-page" : "page wide-page song-page"}>
+        <div className="song-main">
+          <div className="page-bar">{backLink}</div>
+          <OfflineNote loaded={!shown.loadError} />
+          {shown.loadError ? (
+            <Note kind="bad">{shown.loadError}</Note>
+          ) : (
+            <SongSkeleton known={peekSongRow(id)} hasNote={!!place?.note} fontSize={font.size} />
+          )}
+        </div>
+        {!shown.loadError && <SongToolsSkeleton stands={beside} inSet={inSet} />}
       </main>
     );
   }
@@ -266,96 +268,98 @@ export default function SongPage() {
   };
 
   return (
-    <main className="page song-page">
-      <div className="page-bar">
-        {backLink}
-        {place && <span className="song-place muted">{`${place.at} of ${place.of}`}</span>}
-        <Link className="icon-btn" aria-label="Edit" to={editSongPath(song.id, gigId)}>
-          <PencilIcon size={20} />
-        </Link>
-      </div>
-      <OfflineNote />
-      <div className="song-head">
-        <div className="grow">
-          <h1 className="song-title">{song.title}</h1>
-          <p className="song-by">
-            {song.artist && `by ${song.artist} · `}
-            {capoText(song.capo)}
-            {source && <>{" · "}<ExternalLink href={source}>Source</ExternalLink></>}
-          </p>
+    <main className="page wide-page song-page">
+      <div className="song-main">
+        <div className="page-bar">
+          {backLink}
+          {place && <span className="song-place muted">{`${place.at} of ${place.of}`}</span>}
+          <Link className="icon-btn" aria-label="Edit" to={editSongPath(song.id, gigId)}>
+            <PencilIcon size={20} />
+          </Link>
         </div>
-        <KeyBox bandKey={bandKey}>
-          <span className="sr-only">{"Key: "}</span>
-          {shownKey}
-        </KeyBox>
-      </div>
-      <div className="song-messages" ref={messages}>
-        {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
-        <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />
-        <Note kind="bad">{printer.error}</Note>
-        {keyUnknown && <Note>{KEY_UNKNOWN}</Note>}
-      </div>
-      {place?.note && <p className="note setlist-note" role="note">{place.note}</p>}
-      {choosingPrint && (
-        <div ref={printRef} className="song-panel" tabIndex={-1}>
-          <PrintLyricsChoice
-            busy={printer.busy}
-            onPick={async (withChords) => {
-              const current = song;
-              const loaded = await printer.load(async () => [current], withChords);
-              if (!loaded) return;
-              setChoosingPrint(false);
-              printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded }, id);
-            }}
+        <OfflineNote />
+        <div className="song-head">
+          <div className="grow">
+            <h1 className="song-title">{song.title}</h1>
+            <p className="song-by">
+              {song.artist && `by ${song.artist} · `}
+              {capoText(song.capo)}
+              {source && <>{" · "}<ExternalLink href={source}>Source</ExternalLink></>}
+            </p>
+          </div>
+          <KeyBox bandKey={bandKey}>
+            <span className="sr-only">{"Key: "}</span>
+            {shownKey}
+          </KeyBox>
+        </div>
+        <div className="song-messages" ref={messages}>
+          {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
+          <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />
+          <Note kind="bad">{printer.error}</Note>
+          {keyUnknown && <Note>{KEY_UNKNOWN}</Note>}
+        </div>
+        {place?.note && <p className="note setlist-note" role="note">{place.note}</p>}
+        {choosingPrint && (
+          <div ref={printRef} className="song-panel" tabIndex={-1}>
+            <PrintLyricsChoice
+              busy={printer.busy}
+              onPick={async (withChords) => {
+                const current = song;
+                const loaded = await printer.load(async () => [current], withChords);
+                if (!loaded) return;
+                setChoosingPrint(false);
+                printing.open({ kind: "lyrics", file: { kind: "songLyrics", name: current.title }, withChords, songs: loaded }, id);
+              }}
+            />
+          </div>
+        )}
+        {showMetronome && (
+          <div ref={metronomeRef} className="song-panel" tabIndex={-1}>
+            <SongMetronome
+              song={song}
+              ask={question.ask}
+              onRunning={setMetroPlaying}
+              onSaveTempo={(tempo) => shown.save(tempo, "Could not save the tempo.")}
+              saving={shown.saving}
+            />
+          </div>
+        )}
+        {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
+        {/* The players live in the Listen sheet, mounted while the song is open (closing only hides it, so a preview
+            keeps playing). On stage only the chords show: neither player (stage returns before this). */}
+        {canListen && (
+          <>
+            {listening && <div className="sheet-backdrop" onClick={() => setListening(false)} />}
+            <section
+              id="listen-sheet"
+              ref={listenRef}
+              tabIndex={-1}
+              className={listening ? "listen-sheet bottom-sheet" : "listen-sheet"}
+              role="region"
+              aria-label="Listen"
+            >
+              <BottomSheetTitle title="Listen" onClose={() => setListening(false)} />
+              {spotifyTrackId && <OriginalRecording key={spotifyTrackId} spotifyTrackId={spotifyTrackId} />}
+              {/* Keyed by song, so the next song in a gig starts closed on its own first video. */}
+              {referenceVideos.length > 0 && <ReferenceVideos key={song.id} videos={referenceVideos} />}
+            </section>
+          </>
+        )}
+        {song.content.trim() === "" ? (
+          <div className="empty">
+            <p>No lyrics or chords yet.</p>
+            <Link className="btn primary" to={editSongPath(song.id, gigId)} state={{ tab: "chords" } satisfies SongFormState}>Add them in Edit</Link>
+          </div>
+        ) : (
+          <ChordSheet
+            content={content}
+            chords={chords.on}
+            sheetRef={sheetRef}
+            fontSize={font.size}
+            onTap={() => setRunning(false)}
           />
-        </div>
-      )}
-      {showMetronome && (
-        <div ref={metronomeRef} className="song-panel" tabIndex={-1}>
-          <SongMetronome
-            song={song}
-            ask={question.ask}
-            onRunning={setMetroPlaying}
-            onSaveTempo={(tempo) => shown.save(tempo, "Could not save the tempo.")}
-            saving={shown.saving}
-          />
-        </div>
-      )}
-      {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
-      {/* The players live in the Listen sheet, mounted while the song is open (closing only hides it, so a preview
-          keeps playing). On stage only the chords show: neither player (stage returns before this). */}
-      {canListen && (
-        <>
-          {listening && <div className="sheet-backdrop" onClick={() => setListening(false)} />}
-          <section
-            id="listen-sheet"
-            ref={listenRef}
-            tabIndex={-1}
-            className={listening ? "listen-sheet bottom-sheet" : "listen-sheet"}
-            role="region"
-            aria-label="Listen"
-          >
-            <BottomSheetTitle title="Listen" onClose={() => setListening(false)} />
-            {spotifyTrackId && <OriginalRecording key={spotifyTrackId} spotifyTrackId={spotifyTrackId} />}
-            {/* Keyed by song, so the next song in a gig starts closed on its own first video. */}
-            {referenceVideos.length > 0 && <ReferenceVideos key={song.id} videos={referenceVideos} />}
-          </section>
-        </>
-      )}
-      {song.content.trim() === "" ? (
-        <div className="empty">
-          <p>No lyrics or chords yet.</p>
-          <Link className="btn primary" to={editSongPath(song.id, gigId)} state={{ tab: "chords" } satisfies SongFormState}>Add them in Edit</Link>
-        </div>
-      ) : (
-        <ChordSheet
-          content={content}
-          chords={chords.on}
-          sheetRef={sheetRef}
-          fontSize={font.size}
-          onTap={() => setRunning(false)}
-        />
-      )}
+        )}
+      </div>
       <SongTools
         folding={folding}
         around={inSet ? { prev: prev ?? null, next: next ?? null } : null}
@@ -367,6 +371,7 @@ export default function SongPage() {
         onSpeed={speed.cycle}
       >
         <SongPads
+          stands={beside}
           shownKey={shownKey}
           onTranspose={transpose}
           transposing={shown.saving}
@@ -381,7 +386,7 @@ export default function SongPage() {
           listen={canListen ? { open: listening, onPress: () => setListening((v) => !v) } : undefined}
           metronome={{ bpm, open: showMetronome, playing: metroPlaying, onPress: openAbove(setShowMetronome) }}
           onStage={stage.toggle}
-          print={{ open: choosingPrint, onPress: openAbove(setChoosingPrint) }}
+          print={{ open: choosingPrint, onPress: openAbove(setChoosingPrint), button: printButton }}
         />
       </SongTools>
       {printing.editor}

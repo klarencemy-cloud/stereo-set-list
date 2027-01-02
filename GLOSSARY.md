@@ -118,7 +118,7 @@ A short note on one song in one gig's setlist, written by whoever makes the setl
 _Avoid_: Gig note, song note
 
 **Song tools**:
-All that can be done on a song's page besides reading it: Autoscroll and its speed, transpose, text size, spelling, chords, Listen, Metronome, Stage and Print. Autoscroll is always in the bar at the bottom, with the songs around it in a gig; a button named Song tools opens the others above the edge of the screen, and folds them again.
+All that can be done on a song's page besides reading it: Autoscroll and its speed, transpose, text size, spelling, chords, Listen, Metronome, Stage and Print. On a phone Autoscroll is always in the bar at the bottom, with the songs around it in a gig; a button named Song tools opens the others above the edge of the screen, and folds them again. On a computer all of them, and those songs, are always in a panel beside the song.
 _Avoid_: Toolbar, drawer
 
 **Stage tools**:

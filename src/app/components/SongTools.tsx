@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
 import { keyText, usesFlats, type Spelling } from "../../shared/transpose";
 import {
@@ -19,7 +19,7 @@ import type { Folding } from "./useFolding";
 import { useFocusOnceGone } from "./useFocusOnceGone";
 
 /** Autoscroll's button: the ring around it fills as the page is scrolled through. */
-function PlayRing({ running, onRunning }: { running: boolean; onRunning: (on: boolean) => void }) {
+function PlayRing({ running, onRunning, iconSize }: { running: boolean; onRunning: (on: boolean) => void; iconSize: number }) {
   const fill = useRef<SVGCircleElement>(null);
   const draw = () => {
     const room = document.documentElement.scrollHeight - window.innerHeight;
@@ -43,12 +43,12 @@ function PlayRing({ running, onRunning }: { running: boolean; onRunning: (on: bo
         <circle className="song-play-track" cx="25" cy="25" r="22.5" />
         <circle className="song-play-fill" ref={fill} cx="25" cy="25" r="22.5" pathLength={100} transform="rotate(-90 25 25)" />
       </svg>
-      <span className="song-play-circle">{running ? <PauseIcon size={20} /> : <PlayIcon size={20} />}</span>
+      <span className="song-play-circle">{running ? <PauseIcon size={iconSize} /> : <PlayIcon size={iconSize} />}</span>
     </button>
   );
 }
 
-interface BarProps {
+interface ToolsProps {
   folding: Folding;
   /** The songs around it in the gig it was opened from, null for a song on its own. */
   around: Pick<Place, "prev" | "next"> | null;
@@ -60,62 +60,81 @@ interface BarProps {
   onRunning: (on: boolean) => void;
   speed: number;
   onSpeed: () => void;
-  /** What opens: SongPads. */
+  /** What opens, or stands under Autoscroll: SongPads. */
   children: ReactNode;
 }
 
-/** The bar at the bottom of a song: the songs around it, Autoscroll, and a button that opens the rest of the tools. */
-export default function SongTools({ folding, around, waiting, nextKey, running, onRunning, speed, onSpeed, children }: BarProps) {
-  const { open, handle, part, swipe, toggle } = folding;
-  // Speed has the Song tools button's place while the page scrolls: whichever goes away, the other gets its focus.
+/**
+ * A song's tools. On a phone a bar at the bottom: the songs around it, Autoscroll, and a button that opens the rest. On a
+ * computer all of them in a panel beside the song, which `folding.stands` says.
+ */
+export default function SongTools({ folding, around, waiting, nextKey, running, onRunning, speed, onSpeed, children }: ToolsProps) {
+  const { open, stands, folded, handle, part, swipe, toggle } = folding;
+  // Speed has the Song tools button's place while the page scrolls, and in the panel. Whichever goes away, the other gets
+  // its focus, and that of what moves as the window gets wider or narrower.
   useFocusOnceGone(running, handle);
   useFocusOnceGone(!running, handle);
+  useFocusOnceGone(stands, handle);
+  useFocusOnceGone(!stands, handle);
   const prev = around?.prev;
   const next = around?.next;
-  // From a gig, a screen reader can go straight to the songs around it.
-  const Row = around ? "nav" : "div";
+  const before = prev ? (
+    <Link className="song-prev" to={prev.to} aria-label={`Previous song: ${prev.title}`}>
+      <ChevronLeftIcon size={stands ? 20 : 24} />
+      {stands && <span className="song-turn-text">Previous song<b>{prev.title}</b></span>}
+    </Link>
+  ) : (
+    around && <span className="song-prev">{!waiting && "Start of set"}</span>
+  );
+  const after = next ? (
+    <Link className="song-next" to={next.to} aria-label={`Next song: ${next.title}, ${nextKey ? `in ${nextKey}` : "key unknown"}`}>
+      <span className="song-turn-text">
+        {`${stands ? "Next song" : "Next"} · ${keyText(nextKey)}`}
+        <b>{next.title}</b>
+      </span>
+      <ChevronRightIcon />
+    </Link>
+  ) : (
+    around && <span className="song-next song-set-end">{!waiting && "End of set"}</span>
+  );
+  // From a gig, a screen reader can go straight to the songs around it. A role, not a <nav>: another element here would
+  // begin its buttons anew when the window's width changes.
+  const setlist = { role: "navigation", "aria-label": "Setlist" };
   return (
     <div className={open ? "song-tools deep open" : "song-tools deep"} role="toolbar" aria-label="Song tools" {...swipe}>
-      <Row className={around ? "song-tools-bar" : "song-tools-bar solo"} aria-label={around ? "Setlist" : undefined}>
-        {prev ? (
-          <Link className="song-prev" to={prev.to} aria-label={`Previous song: ${prev.title}`}>
-            <ChevronLeftIcon size={24} />
-          </Link>
-        ) : (
-          around && <span className="song-prev">{!waiting && "Start of set"}</span>
-        )}
-        <PlayRing running={running} onRunning={onRunning} />
-        {!around && <b className="song-play-name" aria-hidden="true">Autoscroll</b>}
-        {running ? (
-          <button key="speed" ref={handle} type="button" className="pad" onClick={onSpeed}>
-            <span>Speed <b>{speed}</b></span>
-          </button>
+      <div className={around && !stands ? "song-tools-bar" : "song-tools-bar solo"} {...(around && !stands && setlist)}>
+        {!stands && before}
+        <PlayRing running={running} onRunning={onRunning} iconSize={stands ? 26 : 20} />
+        {(stands || !around) && <b className="song-play-name" aria-hidden="true">Autoscroll</b>}
+        {running || stands ? (
+          <SpeedPad key="speed" buttonRef={handle} speed={speed} onSpeed={onSpeed} />
         ) : (
           <button key="tools" ref={handle} type="button" className="pad song-tools-button" aria-expanded={open} aria-controls="song-pads" onClick={toggle}>
             Song tools
             <ChevronUpIcon size={16} />
           </button>
         )}
-        {next ? (
-          <Link className="song-next" to={next.to} aria-label={`Next song: ${next.title}, ${nextKey ? `in ${nextKey}` : "key unknown"}`}>
-            <span className="song-next-text">
-              {`Next · ${keyText(nextKey)}`}
-              <b>{next.title}</b>
-            </span>
-            <ChevronRightIcon />
-          </Link>
-        ) : (
-          around && <span className="song-next song-set-end">{!waiting && "End of set"}</span>
-        )}
-      </Row>
-      <div id="song-pads" ref={part} className="song-pads" {...(!open && { inert: "" })}>
+        {!stands && after}
+      </div>
+      <div id="song-pads" ref={part} className="song-pads" {...(folded && { inert: "" })}>
         {children}
       </div>
+      {stands && around && <div className="song-turn" {...setlist}>{before}{after}</div>}
     </div>
   );
 }
 
+function SpeedPad({ speed, onSpeed, buttonRef }: { speed: number; onSpeed: () => void; buttonRef?: Ref<HTMLButtonElement> }) {
+  return (
+    <button ref={buttonRef} type="button" className="pad" onClick={onSpeed}>
+      <span>Speed <b>{speed}</b></span>
+    </button>
+  );
+}
+
 interface PadsProps {
+  /** Whether they stand beside the song, on a computer. */
+  stands: boolean;
   /** As it is written on the page: "?" while it isn't known. */
   shownKey: string;
   onTranspose: (semitones: number) => void;
@@ -133,13 +152,27 @@ interface PadsProps {
   listen?: { open: boolean; onPress: () => void };
   metronome: { bpm: number | null; open: boolean; playing: boolean; onPress: () => void };
   onStage: () => void;
-  print: { open: boolean; onPress: () => void };
+  print: { open: boolean; onPress: () => void; button: Ref<HTMLButtonElement> };
 }
 
 /** A song's tools but Autoscroll. */
-export function SongPads({ shownKey, onTranspose, transposing, keyTries, font, speed, onSpeed, spelling, onSpelling, chords, onChords, listen, metronome, onStage, print }: PadsProps) {
+export function SongPads({ stands, shownKey, onTranspose, transposing, keyTries, font, speed, onSpeed, spelling, onSpelling, chords, onChords, listen, metronome, onStage, print }: PadsProps) {
   const flats = usesFlats(spelling);
   const { bpm, playing } = metronome;
+  const iconSize = stands ? 20 : 18;
+  const sign = <b className="spelling-sign">{flats ? "♭" : "♯"}</b>;
+  // This phone's spelling for the song: only this phone changes, so it never saves.
+  const spellingPad = (
+    <button key="spelling" type="button" className="pad" aria-label={`Spelling: ${flats ? "flats" : "sharps"}`} onClick={onSpelling}>
+      {stands ? <>{sign}Spelling</> : <span>Spelling {sign}</span>}
+    </button>
+  );
+  const chordsPad = (
+    <button key="chords" type="button" className="pad" aria-pressed={chords} onClick={onChords}>
+      <ChordsIcon size={iconSize} />
+      Chords
+    </button>
+  );
   return (
     <>
       <div className="song-pads-key">
@@ -153,6 +186,7 @@ export function SongPads({ shownKey, onTranspose, transposing, keyTries, font, s
         </div>
         <div className="pad pad-pair" role="group" aria-label="Text size">
           <button type="button" aria-label="Smaller text" disabled={!font.canShrink} onClick={font.smaller}>{"A−"}</button>
+          {stands && <span aria-hidden="true">Text size</span>}
           <button type="button" aria-label="Bigger text" disabled={!font.canGrow} onClick={font.bigger}>A+</button>
         </div>
       </div>
@@ -162,22 +196,13 @@ export function SongPads({ shownKey, onTranspose, transposing, keyTries, font, s
         <p className="transpose-note">Changes the key for the whole band.</p>
       )}
       <div className="song-pads-view">
-        <button type="button" className="pad" onClick={onSpeed}>
-          <span>Speed <b>{speed}</b></span>
-        </button>
-        {/* This phone's spelling for the song: only this phone changes, so it never saves. */}
-        <button type="button" className="pad" aria-label={`Spelling: ${flats ? "flats" : "sharps"}`} onClick={onSpelling}>
-          <span>Spelling <b>{flats ? "♭" : "♯"}</b></span>
-        </button>
-        <button type="button" className="pad" aria-pressed={chords} onClick={onChords}>
-          <ChordsIcon size={18} />
-          Chords
-        </button>
+        {!stands && <SpeedPad speed={speed} onSpeed={onSpeed} />}
+        {stands ? [chordsPad, spellingPad] : [spellingPad, chordsPad]}
       </div>
       <div className="song-pads-open">
         {listen && (
           <button type="button" className="pad" aria-expanded={listen.open} aria-controls="listen-sheet" onClick={listen.onPress}>
-            <HeadphonesIcon size={18} />
+            <HeadphonesIcon size={iconSize} />
             Listen
           </button>
         )}
@@ -188,16 +213,16 @@ export function SongPads({ shownKey, onTranspose, transposing, keyTries, font, s
           aria-expanded={metronome.open}
           onClick={metronome.onPress}
         >
-          <MetronomeIcon size={18} />
-          <span>{playing && <i className="live-dot" />}{bpm ?? "Metronome"}</span>
+          <MetronomeIcon size={iconSize} />
+          <span>{playing && <i className="live-dot" />}{bpm === null ? "Metronome" : stands ? `${bpm} BPM` : bpm}</span>
         </button>
         <button type="button" className="pad" onClick={onStage}>
-          <MonitorIcon size={18} />
+          <MonitorIcon size={iconSize} />
           Stage
         </button>
-        <button type="button" className="pad" aria-label="Print lyrics" aria-expanded={print.open} onClick={print.onPress}>
-          <PrintIcon size={18} />
-          Print
+        <button ref={print.button} type="button" className="pad" aria-label="Print lyrics" aria-expanded={print.open} onClick={print.onPress}>
+          <PrintIcon size={iconSize} />
+          {stands ? "Print lyrics" : "Print"}
         </button>
       </div>
     </>

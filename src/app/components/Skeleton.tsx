@@ -434,15 +434,13 @@ export function GigSkeleton({ known, offline }: { known: Gig | undefined; offlin
 interface SongSkeletonProps {
   /** The song in this phone's Songs list, if it is there. */
   known: SongSummary | undefined;
-  /** Whether the bar will have the songs around it. */
-  inSet: boolean;
   /** Whether the setlist has a note for it. */
   hasNote: boolean;
   /** What this phone is set to. */
   fontSize: number;
 }
 
-export function SongSkeleton({ known, inSet, hasNote, fontSize }: SongSkeletonProps) {
+export function SongSkeleton({ known, hasNote, fontSize }: SongSkeletonProps) {
   const key = known ? shownBandKey(known) : "G";
   return (
     <Skeleton>
@@ -473,17 +471,46 @@ export function SongSkeleton({ known, inSet, hasNote, fontSize }: SongSkeletonPr
           </Fragment>
         ))}
       </div>
-      <div className="song-tools deep">
-        <div className={inSet ? "song-tools-bar" : "song-tools-bar solo"}>
-          {inSet && <span className="song-prev"><Words w={24} /></span>}
-          <Bone className="song-play" />
-          {!inSet && <b className="song-play-name"><Bone className="words" like="Autoscroll" /></b>}
-          <Bone className="pad" h={44} />
-          {inSet && <span className="song-next"><Words w={84} /></span>}
-        </div>
-        <div className="song-pads" />
-      </div>
     </Skeleton>
+  );
+}
+
+interface SongToolsSkeletonProps {
+  /** Whether they stand beside the song, on a computer. */
+  stands: boolean;
+  /** Whether they will have the songs around it. */
+  inSet: boolean;
+}
+
+/** Beside SongSkeleton, which says "Loading...". */
+export function SongToolsSkeleton({ stands, inSet }: SongToolsSkeletonProps) {
+  const inBar = inSet && !stands;
+  return (
+    <Shapes className="song-tools deep">
+      <div className={inBar ? "song-tools-bar" : "song-tools-bar solo"}>
+        {inBar && <span className="song-prev"><Words w={24} /></span>}
+        <Bone className="song-play" />
+        {!inBar && <b className="song-play-name"><Bone className="words" like="Autoscroll" /></b>}
+        <Bone className="pad" />
+        {inBar && <span className="song-next"><Words w={84} /></span>}
+      </div>
+      <div className="song-pads">
+        {stands && (
+          <>
+            <div className="song-pads-key"><Bone className="pad pad-pair pad-transpose" /><Bone className="pad pad-pair" /></div>
+            <p className="transpose-note"><Words w="80%" /></p>
+            <div className="song-pads-view"><Bone className="pad" /><Bone className="pad" /></div>
+            <div className="song-pads-open">{TITLES.slice(0, 4).map((w) => <Bone key={w} className="pad" />)}</div>
+          </>
+        )}
+      </div>
+      {stands && inSet && (
+        <div className="song-turn">
+          <span className="song-prev"><Words w="50%" /></span>
+          <span className="song-next"><Words w="50%" /></span>
+        </div>
+      )}
+    </Shapes>
   );
 }
 

@@ -113,6 +113,8 @@ const GIGS_PARTS = ["h1", "h2", ".next-gig", ".next-gig .gig-cover", ".next-gig 
 const GIG_PARTS = [".back-link", ".gig-head", "h1", ".gig-cover", ".gig-primary", ".gig-primary > *", ".gig-setlist", ".setlist-head", ".setlist-head > *"];
 const ACTIONS = { "a computer": [".gig-head > .ring", ".action-group", ".action-group > h2"] };
 const SONG_PARTS = [".back-link", ".song-head", "h1", ".key-chip", ".song-tools", ".song-tools-bar", ".song-tools-bar > *"];
+const PANEL = { "a computer": [".song-pads", ".song-pads .pad", ".transpose-note"] };
+const PANEL_IN_A_GIG = { "a computer": [...PANEL["a computer"], ".song-turn", ".song-turn > *"] };
 const WORDS = ".sheet-line:nth-child(-n + 7)";
 const CALENDAR_PARTS = ["h1", ".cal-switch", ".cal-nav", ".cal-weeks", ".cal-day", ".cal-legend"];
 const HQ_PARTS = ["h1", ".hq-banner", ".hq-head", "h2", ".invite", ".hq-columns .list", ".member", "section:last-child .choice"];
@@ -123,6 +125,8 @@ const LEGEND: Known = { jump: /^\.cal-legend 1: height/, why: "how many categori
 const KEY: Known = { jump: /^(\.key-chip 1: (left|width)|(h1|\.song-by) 1: width)/, why: "its key, which the title is beside, isn't known" };
 const NO_X: Known = { jump: /^h1 1: left 60 -> 16$/, why: "the X before it goes once the form is there, which has Cancel at the bottom", on: "a phone" };
 const howMany = (part: string, what: string): Known => ({ jump: new RegExp(`^${part.replaceAll(".", "\\.")}: \\d+ shapes, then`), why: `how many ${what} there are isn't known` });
+
+const NO_LISTEN: Known = { jump: /^\.song-pads \.pad: 8 shapes, then 7/, why: "whether it has anything to listen to isn't known", on: "a computer" };
 
 /** As many to come as there are shapes for. */
 const fourToCome = (gigs: Gig[]) => {
@@ -202,16 +206,17 @@ const PAGES: Case[] = [
     parts: [...GIGS_PARTS, ".next-gig-actions > *"],
     known: [{ jump: /^\.(next-gig-actions > \*|list-row)/, why: "whether a gig has songs isn't known" }],
   },
-  { what: "a song", path: aSong, parts: [...SONG_PARTS, ".song-by", WORDS], known: [KEY] },
-  { what: "a song from a gig", path: inTheGig, parts: [...SONG_PARTS, ".song-by", WORDS], known: [KEY] },
-  { what: "a song opened from Songs", path: aSong, from: FROM_SONGS, parts: [...SONG_PARTS, ".song-by", WORDS] },
-  { what: "a song opened from its gig", path: inTheGig, from: FROM_GIG, parts: [...SONG_PARTS, ".song-by", WORDS] },
+  { what: "a song", path: aSong, parts: [...SONG_PARTS, ".song-by", WORDS], only: PANEL, known: [KEY, NO_LISTEN] },
+  { what: "a song from a gig", path: inTheGig, parts: [...SONG_PARTS, ".song-by", WORDS], only: PANEL_IN_A_GIG, known: [KEY] },
+  { what: "a song opened from Songs", path: aSong, from: FROM_SONGS, parts: [...SONG_PARTS, ".song-by", WORDS], only: PANEL, known: [NO_LISTEN] },
+  { what: "a song opened from its gig", path: inTheGig, from: FROM_GIG, parts: [...SONG_PARTS, ".song-by", WORDS], only: PANEL_IN_A_GIG },
   {
     what: "a song with a note, opened from its gig,",
     path: inTheGig,
     from: FROM_GIG,
     answers: ofTheGig(full),
     parts: [...SONG_PARTS, ".song-by", ".setlist-note", WORDS],
+    only: PANEL_IN_A_GIG,
   },
   {
     what: "a gig's only song, opened from it,",
@@ -219,6 +224,7 @@ const PAGES: Case[] = [
     from: FROM_GIG,
     answers: ofTheGig((gig) => ({ ...gig, setlist: gig.setlist!.slice(1, 2) })),
     parts: [...SONG_PARTS, ".song-by", WORDS],
+    only: PANEL,
   },
   {
     what: "an original without an artist, opened from Songs,",
@@ -226,15 +232,19 @@ const PAGES: Case[] = [
     from: FROM_SONGS,
     answers: ofTheSong({ artist: "", trackId: "t1" }),
     parts: [...SONG_PARTS, ".track-player", ".track-player .btn", WORDS],
+    only: PANEL,
+    known: [NO_LISTEN],
   },
-  { what: "a song with a source, opened from Songs,", path: aSong, from: FROM_SONGS, answers: ofTheSong(WITH_A_SOURCE), parts: [...SONG_PARTS, WORDS] },
-  { what: "a song without a key, opened from Songs,", path: aSong, from: FROM_SONGS, answers: ofTheSong(WITHOUT_A_KEY), parts: [...SONG_PARTS, ".song-messages .note", WORDS] },
+  { what: "a song with a source, opened from Songs,", path: aSong, from: FROM_SONGS, answers: ofTheSong(WITH_A_SOURCE), parts: [...SONG_PARTS, WORDS], only: PANEL, known: [NO_LISTEN] },
+  { what: "a song without a key, opened from Songs,", path: aSong, from: FROM_SONGS, answers: ofTheSong(WITHOUT_A_KEY), parts: [...SONG_PARTS, ".song-messages .note", WORDS], only: PANEL, known: [NO_LISTEN] },
   {
     what: "a song with a source and no key",
     path: aSong,
     answers: ofTheSong({ ...WITH_A_SOURCE, ...WITHOUT_A_KEY }),
     parts: [...SONG_PARTS, ".song-messages .note", WORDS],
+    only: PANEL,
     known: [
+      NO_LISTEN,
       { jump: /^(\.key-chip 1: |h1 1: width)/, why: "its key, which the title is beside, isn't known" },
       { jump: /^\.song-messages \.note: 0 shapes, then 1/, why: "whether it has a key isn't known" },
       { jump: /^\.sheet-line.* \d: top/, why: "the same, for what is under it" },
@@ -246,13 +256,16 @@ const PAGES: Case[] = [
     from: FROM_SONGS,
     settings: () => ({ "stereo-set:show-chords": "off", "stereo-set:spelling": JSON.stringify({ [app.songIds[0]]: "flats" }), [`stereo-set:scroll-speed:${app.songIds[0]}`]: "1.5" }),
     parts: SONG_PARTS,
+    only: PANEL,
+    known: [NO_LISTEN],
   },
   {
     what: "a song with this phone's own speed, opened from its gig,",
     path: inTheGig,
     from: FROM_GIG,
     settings: () => ({ [`stereo-set:scroll-speed:${app.songIds[1]}`]: "1.5" }),
-    parts: [...SONG_PARTS],
+    parts: SONG_PARTS,
+    only: PANEL_IN_A_GIG,
   },
   { what: "Edit song", path: () => `${aSong()}/edit`, parts: ["h1", ".form-panel", ".field", ".danger-zone"], only: { "a phone": [".form-tabs"], "a computer": [".chords-switch", ".sheet-input", ".chords-hint", ".import-row", ".chords-preview"] } },
   {

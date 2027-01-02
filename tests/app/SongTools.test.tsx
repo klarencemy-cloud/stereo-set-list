@@ -3,13 +3,15 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 vi.mock("../../src/app/api", async () => ({
   ...(await vi.importActual<object>("../../src/app/api")),
-  api: { getSong: vi.fn(), updateSong: vi.fn() },
+  api: { getSong: vi.fn(), updateSong: vi.fn(), getGig: vi.fn(), listSongs: vi.fn() },
 }));
 import { api, ApiError } from "../../src/app/api";
 import { clearLists } from "../../src/app/listCache";
 import { clearSongCache } from "../../src/app/songCache";
 import { NowPlayingProvider } from "../../src/app/components/NowPlaying";
 import SongPage from "../../src/app/pages/SongPage";
+import { PHONE_LAYOUT } from "../../src/app/media";
+import { fakeSwitch } from "./media";
 import { scrollingPage } from "./scrolling";
 
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -20,15 +22,20 @@ function EditPage() {
   return <p>edit page, {(useLocation().state as { tab?: string } | null)?.tab}</p>;
 }
 
-async function openSong(of: Partial<typeof song> & Record<string, unknown> = {}) {
+async function openSong(of: Partial<typeof song> & Record<string, unknown> = {}, path = "/songs/s1") {
   mocked.getSong.mockResolvedValue({ ...song, ...of });
   const routes = [
     { path: "/songs/:id", element: <NowPlayingProvider hqOpen><SongPage /></NowPlayingProvider> },
     { path: "/songs/:id/edit", element: <EditPage /> },
   ];
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/songs/s1"] })} />);
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
   await screen.findByRole("heading", { name: "Test Song" });
 }
+
+/** The window's width: a phone's, unless the test makes it a computer's. */
+let phone: ReturnType<typeof fakeSwitch>;
+const widen = () => act(() => phone.set(false));
+const narrow = () => act(() => phone.set(true));
 
 const bar = () => screen.getByRole("toolbar", { name: "Song tools" });
 const toolsButton = () => within(bar()).getByRole("button", { name: "Song tools" });
@@ -55,6 +62,7 @@ beforeEach(() => {
   clearSongCache();
   clearLists();
   Object.values(mocked).forEach((f) => f.mockReset());
+  phone = fakeSwitch(PHONE_LAYOUT, true);
 });
 
 describe("a song's tools, folding", () => {
@@ -231,5 +239,122 @@ describe("a song with something missing", () => {
     fireEvent.click(screen.getByRole("link", { name: "Add them in Edit" }));
     await waitFor(() => expect(screen.getByText("edit page, chords")).toBeInTheDocument());
     await act(async () => {});
+  });
+});
+
+describe("a song's tools on a computer", () => {
+  const ALL = ["Autoscroll", "Speed 1", "Transpose down", "Transpose up", "Smaller text", "Bigger text", "Chords", "Spelling: sharps", "Listen", "Metronome, 96 BPM", "Stage", "Print lyrics"];
+  const names = () => within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
+  const full = { spotifyTrackId: "a".repeat(22), bpm: 96 };
+  const inGig = async () => {
+    mocked.getGig.mockResolvedValue({ id: "g1", name: "Show", date: "2026-12-20", songIds: ["s0", "s1", "s2"] });
+    mocked.listSongs.mockResolvedValue([{ ...song, id: "s0", title: "Before" }, song, { ...song, id: "s2", title: "After" }]);
+    await openSong({}, "/songs/s1?gig=g1");
+    return screen.findByRole("link", { name: "Next song: After, in A" });
+  };
+
+  it("are all there without opening anything, and are those of the phone", async () => {
+    await openSong(full);
+    openTools();
+    const onPhone = names().filter((name) => name !== "Song tools");
+    expect([...onPhone].sort()).toEqual([...ALL].sort());
+    const tempo = screen.getByRole("button", { name: "Metronome, 96 BPM" });
+    expect(tempo).toHaveTextContent(/^96$/);
+    widen();
+    expect(names()).toEqual(ALL);
+    expect(tempo).toHaveTextContent(/^96 BPM$/);
+    expect(pads()).not.toHaveAttribute("inert");
+  });
+
+  it("have the previous and next song under them", async () => {
+    widen();
+    const next = await inGig();
+    const setlist = within(bar()).getByRole("navigation", { name: "Setlist" });
+    expect(setlist).toContainElement(next);
+    expect(next).toHaveTextContent("Next song · AAfter");
+    expect(within(setlist).getByRole("link", { name: "Previous song: Before" })).toHaveTextContent("Previous songBefore");
+    // In the panel a part of their own, in the phone's bar on either side of Autoscroll.
+    expect(within(setlist).queryByRole("button")).not.toBeInTheDocument();
+    narrow();
+    expect(screen.getByRole("link", { name: "Next song: After, in A" })).toHaveTextContent("Next · AAfter");
+    expect(within(screen.getByRole("navigation", { name: "Setlist" })).getByRole("button", { name: "Autoscroll" })).toBeInTheDocument();
+  });
+
+  it("don't fold by scrolling, Escape, a swipe or the keyboard going to the song, nor while the page scrolls by itself", async () => {
+    const page = scrollingPage(3000);
+    widen();
+    await openSong(full);
+    const up = screen.getByRole("button", { name: "Transpose up" });
+    act(() => up.focus());
+    page.to(500);
+    swipe(440, 500);
+    fireEvent.keyDown(up, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Autoscroll" }));
+    expect(up).toHaveFocus();
+    act(() => screen.getByRole("link", { name: "Edit" }).focus());
+    expect(names()).toEqual(ALL);
+    expect(pads()).not.toHaveAttribute("inert");
+  });
+
+  it("have the focus again once the print editor they opened closes", async () => {
+    scrollsWhenAsked();
+    widen();
+    await openSong();
+    fireEvent.click(screen.getByRole("button", { name: "Print lyrics" }));
+    const choice = screen.getByRole("button", { name: "Lyrics only" });
+    choice.focus();
+    fireEvent.click(choice);
+    const close = await screen.findByRole("button", { name: "Close" });
+    close.focus();
+    fireEvent.click(close);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Print lyrics" })).toHaveFocus());
+  });
+});
+
+describe("a song's tools as the window gets wider or narrower", () => {
+  it("keep what is open, what runs and what has the focus", async () => {
+    scrollsWhenAsked();
+    scrollingPage(3000);
+    await openSong({ spotifyTrackId: "a".repeat(22) });
+    openTools();
+    const listen = screen.getByRole("button", { name: "Listen" });
+    act(() => listen.focus());
+    fireEvent.click(listen);
+    widen();
+    expect(screen.getByRole("region", { name: "Listen" })).toHaveClass("bottom-sheet");
+    expect(screen.getByRole("button", { name: "Listen" })).toBe(listen);
+    fireEvent.click(listen);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Metronome/ }));
+    const play = screen.getByRole("button", { name: "Autoscroll" });
+    fireEvent.click(play);
+    act(() => play.focus());
+    narrow();
+    expect(document.querySelector(".song-metronome")).toBeInTheDocument();
+    expect(play).toHaveFocus();
+    expect(play).toHaveAttribute("aria-pressed", "true");
+    widen();
+    expect(play).toHaveFocus();
+    expect(play).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("give the focus of what folds to the Song tools button, and stay folded", async () => {
+    widen();
+    await openSong();
+    act(() => screen.getByRole("button", { name: "Stage" }).focus());
+    narrow();
+    expect(isOpen()).toBe(false);
+    expect(toolsButton()).toHaveFocus();
+  });
+
+  it("give Speed the focus of the Song tools button, and back", async () => {
+    await openSong();
+    openTools();
+    act(() => toolsButton().focus());
+    widen();
+    expect(screen.getByRole("button", { name: "Speed 1" })).toHaveFocus();
+    narrow();
+    expect(isOpen()).toBe(false);
+    expect(toolsButton()).toHaveFocus();
   });
 });

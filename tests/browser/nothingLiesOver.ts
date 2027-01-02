@@ -9,6 +9,9 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
   describe(`on a ${screen} (${width} x ${height}), nothing lies over`, () => {
     const phone = width < 900;
     const SHEET_PLACE = phone ? "from the bottom" : "in the middle, 460 px wide";
+    const PADS = ["Transpose up", "Changes the key for the whole band.", "Bigger text", "Speed 1", "Spelling: sharps", "Chords", "Stage", "Print lyrics"];
+    /** A song's tools that are in sight without opening anything. */
+    const SONG_TOOLS = ["Autoscroll", ...(phone ? ["Song tools"] : PADS)];
     beforeEach(() => page.setViewport({ width, height, isMobile: true, hasTouch: true }));
     /** Rename or Delete of a recording: on a phone in the sheet its More opens, else in its row. */
     const pressInRecording = async (inSheet: string, inRow: string) => {
@@ -21,15 +24,15 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await page.waitForSelector(".sheet-line");
       const { checked, problems } = await look();
       expect(problems).toEqual([]);
-      expect(checked).toEqual(expect.arrayContaining(["Autoscroll", "Song tools", "Made up words for line number 24"]));
+      expect(checked).toEqual(expect.arrayContaining([...SONG_TOOLS, "Made up words for line number 24"]));
     });
 
-    it("a gig's song, with the bar for the songs around it", async () => {
+    it("a gig's song, with the songs around it among its tools", async () => {
       await open("/");
       await openGigSong();
       const { checked, problems } = await look();
       expect(problems).toEqual([]);
-      expect(checked).toEqual(expect.arrayContaining(["Autoscroll", "Song tools", "Next song: Made Up Song With A Long Title 2, in F#m", "Made up words for line number 24"]));
+      expect(checked).toEqual(expect.arrayContaining([...SONG_TOOLS, "Next song: Made Up Song With A Long Title 2, in F#m", "Made up words for line number 24"]));
     });
 
     it("Original Songs, while a recording plays", async () => {
@@ -45,35 +48,51 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       await openGigSong();
       const { checked, problems } = await look();
       expect(problems).toEqual([]);
-      expect(checked).toEqual(expect.arrayContaining(["Mute", "Autoscroll", "Song tools", "Made up words for line number 24"]));
+      expect(checked).toEqual(expect.arrayContaining(["Mute", ...SONG_TOOLS, "Made up words for line number 24"]));
     });
 
-    // They lie over the song on purpose, so only the tools themselves are looked at, and the player that moves up for them.
-    it.each([false, true])("a song's tools, open (while a recording plays: %s)", async (playing) => {
-      await (playing ? playRecording() : open("/"));
-      if (playing) await press('nav a[href="/"]');
-      await openGigSong();
-      /** Looking at a part scrolls the page, which folds them. */
-      const openTools = async () => {
-        await page.waitForSelector(`${button("Song tools")}[aria-expanded="false"]`);
-        await press(button("Song tools"));
-        await settled(page);
-      };
-      await openTools();
-      const { checked, problems } = await look(".song-tools");
-      expect(problems).toEqual([]);
-      expect(checked).toEqual(expect.arrayContaining(["Autoscroll", "Song tools", "Transpose up", "Changes the key for the whole band.", "Bigger text", "Speed 1", "Spelling: sharps", "Chords", "Stage", "Print lyrics"]));
-      expect(await badButtons(".song-tools")).toEqual([]);
-      expect(await sideways()).toBe(0);
-      if (!playing) return;
+    if (phone) {
+      // They lie over the song on purpose, so only the tools themselves are looked at, and the player that moves up for them.
+      it.each([false, true])("a song's tools, open (while a recording plays: %s)", async (playing) => {
+        await (playing ? playRecording() : open("/"));
+        if (playing) await press('nav a[href="/"]');
+        await openGigSong();
+        /** Looking at a part scrolls the page, which folds them. */
+        const openTools = async () => {
+          await page.waitForSelector(`${button("Song tools")}[aria-expanded="false"]`);
+          await press(button("Song tools"));
+          await settled(page);
+        };
+        await openTools();
+        const { checked, problems } = await look(".song-tools");
+        expect(problems).toEqual([]);
+        expect(checked).toEqual(expect.arrayContaining(["Autoscroll", "Song tools", ...PADS]));
+        expect(await badButtons(".song-tools")).toEqual([]);
+        expect(await sideways()).toBe(0);
+        if (!playing) return;
 
-      await openTools();
-      // On a phone on its side there is no room for both.
-      if (height <= 560) return expect(await page.$eval(".now-playing", (player) => getComputedStyle(player).visibility)).toBe("hidden");
-      const player = await look(".now-playing");
-      expect(player.problems).toEqual([]);
-      expect(player.checked).toContain("Mute");
-    });
+        await openTools();
+        // On a phone on its side there is no room for both.
+        if (height <= 560) return expect(await page.$eval(".now-playing", (player) => getComputedStyle(player).visibility)).toBe("hidden");
+        const player = await look(".now-playing");
+        expect(player.problems).toEqual([]);
+        expect(player.checked).toContain("Mute");
+      });
+    } else {
+      it.each([false, true])("a song's tools beside it, which stay in view (while a recording plays: %s)", async (playing) => {
+        await (playing ? playRecording() : open("/"));
+        if (playing) await press('nav a[href="/"]');
+        await openGigSong();
+        expect(await badButtons(".song-tools")).toEqual([]);
+        expect(await sideways()).toBe(0);
+        const panel = () => page.$eval(".song-tools", (tools) => ({ top: Math.round(tools.getBoundingClientRect().top), hidden: tools.scrollHeight - tools.clientHeight }));
+        const before = await panel();
+        expect(before.hidden).toBe(0);
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+        expect(await panel()).toEqual(before);
+      });
+    }
 
     it("a song, with the bar that says access was lost, which stays in sight", async () => {
       app.answerMe({ ...PERSON, hqs: [] });
@@ -83,7 +102,7 @@ export const nothingLiesOver = ({ screen, width, height }: { screen: string; wid
       const { checked, problems } = await look();
       expect(problems).toEqual([]);
       // What was looked at is named by its first 60 letters.
-      expect(checked).toEqual(expect.arrayContaining(["Continue", `You're no longer in ${PERSON.hqs[0].name}.`.slice(0, 60), "Song tools", "Made up words for line number 24"]));
+      expect(checked).toEqual(expect.arrayContaining(["Continue", `You're no longer in ${PERSON.hqs[0].name}.`.slice(0, 60), ...SONG_TOOLS, "Made up words for line number 24"]));
 
       const top = await page.evaluate(() => {
         window.scrollTo(0, document.documentElement.scrollHeight);
