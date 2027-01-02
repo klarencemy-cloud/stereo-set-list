@@ -87,7 +87,7 @@ export default function SongPage() {
   const stands = !useMedia(PHONE_LAYOUT);
   const folding = useFolding(running, stands);
   const printButton = useRef<HTMLButtonElement>(null);
-  // The choice that opened it is gone by the time it closes, and on a phone the tools are folded.
+  // After the choice sheet or the editor closes, the print button may be folded away.
   useFocusOnceGone(choosingPrint || printing.isOpen, () => (stands ? printButton : folding.handle).current);
   useUnsavedChanges(printing.changed, question.ask, THROW_AWAY_PRINT);
   const [showMetronome, setShowMetronome] = useState(false);

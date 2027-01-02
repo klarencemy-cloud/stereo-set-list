@@ -43,7 +43,7 @@ export default function OriginalRecording({ spotifyTrackId }: { spotifyTrackId: 
           <ExternalLink href={trackUrl}>Play the full song on spotify.com</ExternalLink>
         </p>
       ) : (
-        <>
+        <div className="full-song-links">
           <ExternalLink href={trackUrl}>Open in Spotify</ExternalLink>
           <ExternalLink href={spotifyLoginUrl(spotifyTrackId)} onClick={() => setWentToLogIn(true)}>
             Log in to Spotify to hear the full song
@@ -60,7 +60,7 @@ export default function OriginalRecording({ spotifyTrackId }: { spotifyTrackId: 
               Logged in? Reload the player
             </button>
           )}
-        </>
+        </div>
       )}
     </div>
   );

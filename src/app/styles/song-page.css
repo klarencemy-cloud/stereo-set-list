@@ -168,6 +168,7 @@ button.pad, .pad-pair > button { cursor: pointer; }
 /* Listen */
 .original-recording, .reference-videos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .original-recording h3 { margin: 0; font-size: var(--size-text); font-weight: 600; }
+.full-song-links { display: grid; justify-items: start; }
 .full-song-hint { margin: 0; }
 .listen-sheet .source-link { justify-self: start; }
 .listen-sheet iframe { display: block; border: 0; border-radius: var(--radius-medium); }

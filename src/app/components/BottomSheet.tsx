@@ -22,7 +22,8 @@ interface Props {
   solid?: boolean;
   /**
    * Takes no press at once (`DOUBLE_TAP`): the second tap of a double tap on what opened it would answer it before anyone
-   * has read it. Only for questions that close with the answer: an `ActionSheet` stays open while the server works.
+   * has read it. The delay starts at mount. Only for questions that close with the answer, since an `ActionSheet`
+   * stays open while the server works.
    */
   ignoreDoubleTap?: boolean;
   onClose: () => void;
