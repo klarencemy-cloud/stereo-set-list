@@ -72,8 +72,8 @@ interface ToolsProps {
  */
 export default function SongTools({ folding, metroPlaying, around, waiting, nextKey, running, onRunning, speed, onSpeed, children }: ToolsProps) {
   const { open, stands, folded, handle, part, swipe, toggle } = folding;
-  /** Whether Speed has the Song tools button's place. */
   const live = folded && metroPlaying && <span className="metro-live"><span className="sr-only">, metronome playing</span></span>;
+  /** Whether Speed has the Song tools button's place. */
   const speedHere = running || stands;
   // What goes away with the focus gives it to what is in that place then: one of those two, or a song around it that
   // moves as the window gets wider or narrower.
@@ -171,7 +171,7 @@ interface PadsProps {
 export function SongPads({ stands, shownKey, onTranspose, transposing, keyTries, font, speed, onSpeed, spelling, onSpelling, chords, onChords, listen, metronome, onStage, print }: PadsProps) {
   const flats = usesFlats(spelling);
   const { bpm, playing } = metronome;
-  const tempo = bpm === null ? "Metronome" : `Metronome · ${bpm}`;
+  const tempo = bpm === null ? "Metronome" : `Metronome ·\u00a0${bpm}`;
   const sign = <b className="spelling-sign">{flats ? "♭" : "♯"}</b>;
   // This phone's spelling for the song: only this phone changes, so it never saves.
   const spellingPad = (

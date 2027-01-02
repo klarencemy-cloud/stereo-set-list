@@ -7,7 +7,7 @@ export type ShownBeat = { index: number; n: number } | null;
 /** Between two beats, in degrees. */
 const GAP = 14;
 
-/** The tempo in a ring of the bar's beats, shared by the Tools metronome and the song metronome. */
+/** The tempo and the bar's beats, in a ring on Tools and a row of dots in the song sheet. */
 export default function BeatDisplay({ bpm, beatsPerBar, beat, compact }: { compact?: boolean; bpm: number; beatsPerBar: number; beat: ShownBeat }) {
   const beats = Array.from({ length: beatsPerBar }, (_, i) => i);
   const half = 180 / beatsPerBar - GAP / 2;

@@ -842,6 +842,17 @@ describe("SongPage metronome pill", () => {
     await waitFor(() => expect(loop.stoppedAt).toBeDefined());
   });
 
+  it("leaves a failed key change on the page when opening Metronome", async () => {
+    mocked.updateSong.mockRejectedValue(new Error());
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Transpose up" }));
+    const failure = await screen.findByText("Could not save the new key.");
+    fireEvent.click(pill());
+    const sheet = screen.getByRole("dialog", { name: "Metronome" });
+    expect(sheet).not.toHaveTextContent("Could not save the new key.");
+    expect(failure).toBeInTheDocument();
+  });
+
   it("keeps a failed save and the retry in the sheet", async () => {
     mocked.updateSong.mockRejectedValue(new Error());
     renderPage();

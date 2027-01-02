@@ -93,8 +93,9 @@ export default function SongPage() {
   const [metronome, setMetronome] = useState<"unused" | "open" | "closed">("unused");
   const [playback, setPlayback] = useState<Playback | null>(null);
   const showMetronome = metronome === "open";
+  const tempoFailure = showMetronome ? shown.failures.tempo : undefined;
   const sheetMessage = useRef<HTMLDivElement>(null);
-  useIntoSight([showMetronome && shown.error], undefined, [sheetMessage]);
+  useIntoSight([tempoFailure], tempoFailure?.times, [sheetMessage]);
   const messages = useRef<HTMLDivElement>(null);
   useIntoSight([!showMetronome && shown.error], undefined, [messages]);
   useEffect(() => {
@@ -256,7 +257,6 @@ export default function SongPage() {
     if (!isOpen) setRunning(false);
     set(!isOpen);
   };
-  const notice = <SaveNotice box={showMetronome ? sheetMessage : undefined} error={shown.error} conflict={shown.conflict} onReload={shown.reload} />;
   const foldAndToggle = (isOpen: boolean, set: (open: boolean) => void) => () => {
     folding.fold();
     openOrClose(isOpen, set);
@@ -289,7 +289,7 @@ export default function SongPage() {
         </div>
         <div className="song-messages" ref={messages}>
           {/* One save message for the song, whichever save failed (the key or the metronome's tempo). */}
-          {!showMetronome && notice}
+          {!tempoFailure && <SaveNotice error={shown.error} conflict={shown.conflict} onReload={shown.reload} />}
           {keyUnknown && <Note>{KEY_UNKNOWN}</Note>}
         </div>
         {place?.note && <p className="note setlist-note" role="note">{place.note}</p>}
@@ -308,12 +308,14 @@ export default function SongPage() {
             song={song}
             ask={question.ask}
             onPlayback={setPlayback}
-            onSaveTempo={(tempo) => shown.save(tempo, "Could not save the tempo.")}
+            onSaveTempo={(tempo) => shown.save(tempo, "Could not save the tempo.", "tempo")}
             saving={shown.saving}
             open={showMetronome}
             onClose={() => setMetronome("closed")}
             standIn={folding.handle}
-            notice={notice}
+            notice={tempoFailure && (
+              <SaveNotice box={sheetMessage} error={tempoFailure.error} conflict={tempoFailure.conflict} onReload={shown.reload} />
+            )}
           />
         )}
         {song.trackId && <TrackPlayer key={song.trackId} trackId={song.trackId} />}
