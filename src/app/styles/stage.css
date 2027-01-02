@@ -129,7 +129,7 @@ body.stage { padding-bottom: 0; }
 .stage-save .note { margin: 0; }
 .stage-save .btn { flex: 1 1 140px; min-height: 48px; }
 /* A message on the controls' blue: in the block's own near-black, with no ground of its own. */
-.stage-controls .note { gap: 8px; padding: 0 6px; background: none; color: inherit; font-size: var(--size-text); line-height: 1.4; }
+.stage-controls .note { gap: 8px; padding: 0 6px; background: none; color: inherit; font-size: var(--size-text); font-weight: inherit; line-height: 1.4; }
 .stage-controls .note > .icon { align-self: flex-start; margin-top: 1px; }
 .stage-controls .note:not(.bad) > .icon { display: none; }
 

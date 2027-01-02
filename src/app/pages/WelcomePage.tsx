@@ -124,10 +124,11 @@ export default function WelcomePage({ invite, start }: { invite?: OpenInvite; st
       <a
         className="btn"
         href={googleLoginUrl(invite?.code)}
+        aria-disabled={sending.busy || undefined}
         onClick={(e) => {
-          if (navigator.onLine) return;
+          if (navigator.onLine && !sending.busy) return;
           e.preventDefault();
-          sending.refuse(needConnection("log in"));
+          if (!sending.busy) sending.refuse(needConnection("log in"));
         }}
       >
         <GoogleIcon />

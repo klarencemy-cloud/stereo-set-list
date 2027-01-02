@@ -77,11 +77,6 @@ export function detectPitch(buf: Float32Array, sampleRate: number): number | nul
   return freq >= MIN_FREQ && freq <= MAX_FREQ ? freq : null;
 }
 
-/** Cents from `target` to `freq`: positive is sharp. */
-export function centsOff(freq: number, target: number): number {
-  return 1200 * Math.log2(freq / target);
-}
-
 /**
  * The nearest equal-tempered note, tuned to `a4` Hz, and how far off it is: `cents` rounded to whole cents for
  * display, `exactCents` unrounded for the needle and the in-tune check.

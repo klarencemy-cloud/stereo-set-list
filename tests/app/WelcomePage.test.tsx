@@ -215,6 +215,17 @@ describe("Google", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("You need a connection to log in.");
   });
 
+  it("is off while a log in is being sent", async () => {
+    site.answers["/api/auth/login"] = new Promise<never>(() => {});
+    await site.open("/");
+    expect(google()).not.toHaveAttribute("aria-disabled");
+    typeLogin();
+    await send();
+    expect(google()).toHaveAttribute("aria-disabled", "true");
+    expect(fireEvent.click(google())).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("/?login=google-failed says Google login didn't work. Try again, or use your email.", async () => {
     await site.open("/?login=google-failed");
     expect(screen.getByRole("alert")).toHaveTextContent("Google login didn't work. Try again, or use your email.");

@@ -27,7 +27,7 @@ export default function SortableRow({
   const style = { transform: CSS.Transform.toString(transform), transition };
   return (
     <li ref={setNodeRef} className={isDragging ? "dragging" : undefined} style={style}>
-      <div className={`list-row editing ${className}`}>
+      <div className={`list-row ${className}`}>
         <button
           type="button"
           ref={setActivatorNodeRef}

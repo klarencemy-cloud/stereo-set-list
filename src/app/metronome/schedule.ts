@@ -1,64 +1,8 @@
-// Metronome timing maths. Pure: it only knows "what beat happens when" on whatever clock it is given (seconds).
+// The metronome's sums: when the display flashes, and the tempo from taps.
 
 import { clampBpm } from "../../shared/metronome";
 
 export { BEATS_PER_BAR, MAX_BPM, MIN_BPM, clampBpm } from "../../shared/metronome";
-
-export interface Beat {
-  /** When the click sounds, on the scheduler's clock (seconds). */
-  time: number;
-  /** Position in the bar, 0 = the first beat. */
-  beat: number;
-  accent: boolean;
-}
-
-/**
- * Hands out beats ahead of time for a look-ahead scheduler. Beat times are worked out from an anchor rather than
- * by adding intervals, so they don't drift. A tempo change takes effect from the next beat not yet handed out.
- */
-export class BeatScheduler {
-  private anchorTime: number;
-  private anchorCount = 0;
-  private count = 0;
-  private barStart = 0;
-  private interval: number;
-
-  constructor(
-    startTime: number,
-    bpm: number,
-    private beatsPerBar: number,
-  ) {
-    this.anchorTime = startTime;
-    this.interval = 60 / clampBpm(bpm);
-  }
-
-  private nextTime(): number {
-    return this.anchorTime + (this.count - this.anchorCount) * this.interval;
-  }
-
-  /** Every beat starting before `until` that hasn't been handed out yet. */
-  due(until: number): Beat[] {
-    const out: Beat[] = [];
-    for (let t = this.nextTime(); t < until; t = this.nextTime()) {
-      const beat = (this.count - this.barStart) % this.beatsPerBar;
-      out.push({ time: t, beat, accent: beat === 0 });
-      this.count++;
-    }
-    return out;
-  }
-
-  setBpm(bpm: number): void {
-    this.anchorTime = this.nextTime();
-    this.anchorCount = this.count;
-    this.interval = 60 / clampBpm(bpm);
-  }
-
-  /** The next beat starts a new, accented bar. */
-  setBeatsPerBar(beatsPerBar: number): void {
-    this.beatsPerBar = beatsPerBar;
-    this.barStart = this.count;
-  }
-}
 
 /** The fastest tempo whose every beat may flash: 3 a second. More than that can cause a seizure (WCAG 2.3.1). */
 const MAX_FLASH_BPM = 180;

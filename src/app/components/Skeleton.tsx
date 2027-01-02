@@ -60,14 +60,12 @@ interface BoneProps {
   className?: string;
   /** Instead of a width: the words the real element has, for one that is as wide as its words. They don't show. */
   like?: string;
-  /** More of those words, in bold. */
-  bold?: string;
   /** What the real element has beside those words, in px. */
   beside?: number;
 }
 
-function Bone({ w, h, className = "", like, bold, beside = 0 }: BoneProps) {
-  return <span className={`${className} bone`} data-like={like} data-bold={bold} style={{ width: w, height: h, "--beside": `${beside}px` } as CSSProperties} />;
+function Bone({ w, h, className = "", like, beside = 0 }: BoneProps) {
+  return <span className={`${className} bone`} data-like={like} style={{ width: w, height: h, "--beside": `${beside}px` } as CSSProperties} />;
 }
 
 /** Stands in for words, in an element that has them on the page: as high as its letters, on a line as high as its lines. */
@@ -108,11 +106,11 @@ function Row({ className = "", children }: { className?: string; children: React
   );
 }
 
-function Field({ h = 48 }: { h?: number | string }) {
+function Field() {
   return (
     <div className="field">
       <Words w={84} />
-      <Bone w="100%" h={h} className="input" />
+      <Bone w="100%" h={48} className="input" />
     </div>
   );
 }

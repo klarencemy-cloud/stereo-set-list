@@ -63,7 +63,7 @@ main.gig-page { padding-top: 8px; }
   text-align: left;
   justify-content: flex-start;
 }
-.action { cursor: pointer; }
+.action { text-decoration: none; cursor: pointer; }
 @media (hover: hover) { .action:not(:disabled, [aria-disabled="true"]):hover, .gig-actions .cover-buttons .btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--raised); } }
 .action:focus-visible, .gig-actions .cover-buttons .btn:focus-visible { outline-offset: -3px; }
 .gig-actions.bottom-sheet > .menu-cancel { margin-top: 6px; }
