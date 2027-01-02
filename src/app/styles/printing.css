@@ -39,14 +39,16 @@ html.print-editor-open, html.print-editor-open body { overflow: hidden; }
   color: inherit; font: inherit; font-size: var(--size-control); font-weight: 500; cursor: pointer; gap: 6px;
 }
 .pe-styles .pe-tool { padding: 0; font-size: var(--size-subheading); }
-.pe-tools select { appearance: none; width: 100%; padding-right: 30px; text-overflow: ellipsis; background: var(--on-blue); }
+.pe-tools select { position: relative; appearance: none; width: 100%; padding-right: 30px; text-overflow: ellipsis; background: none; }
 /* The open list takes its colours from these, not from what it is in: set both so it reads in dark mode too. */
 .pe-tools option { color: var(--text); background: var(--surface); }
-.pe-pick { position: relative; min-width: 0; }
-.pe-pick > .icon { position: absolute; top: calc(50% - 8px); right: 8px; pointer-events: none; }
+/* The arrow lies under the list, which is see-through, so a tap on it opens the list. */
+.pe-pick { position: relative; min-width: 0; border-radius: var(--radius-ctl); background: var(--on-blue); }
+.pe-pick > .icon { position: absolute; top: calc(50% - 8px); right: 8px; }
 .pe-tools .pe-size-control { grid-column: auto; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0; }
 .pe-tools .pe-size-control > button { font-size: var(--size-control); font-weight: 500; }
-.pe-tools .pe-size-control select { padding: 0; background: none; font-weight: 600; text-align: center; text-align-last: center; }
+.pe-size-control > .pe-pick { background: none; }
+.pe-tools .pe-size-control select { padding: 0; font-weight: 600; text-align: center; text-align-last: center; }
 .pe-size-control .icon { display: none; }
 @media (max-width: 350px) {
   .pe-bar .btn .icon { display: none; }

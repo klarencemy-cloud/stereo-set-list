@@ -189,8 +189,8 @@ function PickList({ selectRef, arrow = 16, ...select }: ComponentPropsWithoutRef
 }) {
   return (
     <div className="pe-pick">
-      <select ref={selectRef} {...select} />
       <ChevronDownIcon size={arrow} />
+      <select ref={selectRef} {...select} />
     </div>
   );
 }
