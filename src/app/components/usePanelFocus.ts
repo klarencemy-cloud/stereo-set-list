@@ -14,9 +14,10 @@ export const panelIsOpen = () => openPanels.length > 0;
  * What every menu, sheet and dialog laid over the page does with the keyboard's (and screen reader's) focus while
  * `open`: it moves onto the panel, or onto what is marked `data-first-focus` in it, Tab goes round inside it, Escape
  * calls `onEscape`, and once closed it goes back to what opened it. With one panel over another, only the top one hears
- * the keys. The panel needs `tabIndex={-1}`, so it can take the focus itself.
+ * the keys. The panel needs `tabIndex={-1}`, so it can take the focus itself. `standIn` gets the focus afterwards if what
+ * opened it has folded away meanwhile.
  */
-export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEscape?: () => void): void {
+export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEscape?: () => void, standIn?: RefObject<HTMLElement>): void {
   const escape = useRef(onEscape);
   escape.current = onEscape;
 
@@ -47,7 +48,7 @@ export function usePanelFocus(panel: RefObject<HTMLElement>, open: boolean, onEs
     return () => {
       document.removeEventListener("keydown", onKey);
       openPanels.splice(openPanels.indexOf(me), 1);
-      leavePanel(el, opener);
+      leavePanel(el, standIn && opener?.closest("[inert]") ? standIn.current : opener);
     };
   }, [open, panel]);
 }

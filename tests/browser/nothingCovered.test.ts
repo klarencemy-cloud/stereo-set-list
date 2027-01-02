@@ -971,6 +971,15 @@ describe("a song's tools on a computer", () => {
     expect(await badButtons(".song-tools")).toEqual([]);
   });
 
+  it("leave nothing to scroll beside a short song in a low window", async () => {
+    await openLow(1280, 650);
+    const over = await page.evaluate(() => {
+      document.querySelector(".sheet")!.replaceChildren();
+      return document.documentElement.scrollHeight - innerHeight;
+    });
+    expect(over).toBe(0);
+  });
+
   it("leave no gap beside the song on paper", async () => {
     await openLow(1280, 800);
     await page.emulateMediaType("print");

@@ -487,7 +487,7 @@ export function SongToolsSkeleton({ stands, inSet }: SongToolsSkeletonProps) {
   const inBar = inSet && !stands;
   return (
     <Shapes className="song-tools deep">
-      <div className={inBar ? "song-tools-bar" : "song-tools-bar solo"}>
+      <div className={inSet ? "song-tools-bar" : "song-tools-bar solo"}>
         {inBar && <span className="song-prev"><Words w={24} /></span>}
         <Bone className="song-play" />
         {!inBar && <b className="song-play-name"><Bone className="words" like="Autoscroll" /></b>}

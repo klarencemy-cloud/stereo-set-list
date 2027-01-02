@@ -296,6 +296,46 @@ describe("a song's tools on a computer", () => {
     expect(pads()).not.toHaveAttribute("inert");
   });
 
+  it.each(["Listen", "Metronome", "Print lyrics"])("stop Autoscroll when %s opens something, which it would scroll away from", async (name) => {
+    scrollsWhenAsked();
+    scrollingPage(3000);
+    widen();
+    await openSong({ spotifyTrackId: "a".repeat(22) });
+    const play = screen.getByRole("button", { name: "Autoscroll" });
+    const tool = screen.getByRole("button", { name });
+    fireEvent.click(play);
+    fireEvent.click(tool);
+    expect(tool).toHaveAttribute("aria-expanded", "true");
+    expect(play).toHaveAttribute("aria-pressed", "false");
+    // Closing it is no reason to stop.
+    fireEvent.click(play);
+    fireEvent.click(tool);
+    expect(tool).toHaveAttribute("aria-expanded", "false");
+    expect(play).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("stop Autoscroll when a new key couldn't be saved, so what says so stays in sight", async () => {
+    scrollsWhenAsked();
+    scrollingPage(3000);
+    widen();
+    await openSong();
+    mocked.updateSong.mockRejectedValue(new ApiError(500, "broken"));
+    const play = screen.getByRole("button", { name: "Autoscroll" });
+    fireEvent.click(play);
+    fireEvent.click(screen.getByRole("button", { name: "Transpose up" }));
+    await screen.findByRole("alert");
+    expect(play).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("leave the focus alone when Autoscroll stops and nothing had it", async () => {
+    scrollingPage(3000);
+    widen();
+    await openSong();
+    fireEvent.click(screen.getByRole("button", { name: "Autoscroll" }));
+    fireEvent.click(screen.getByText("la la"));
+    expect(document.body).toHaveFocus();
+  });
+
   it("have the focus again once the print editor they opened closes", async () => {
     scrollsWhenAsked();
     widen();
@@ -336,6 +376,25 @@ describe("a song's tools as the window gets wider or narrower", () => {
     widen();
     expect(play).toHaveFocus();
     expect(play).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("leave the focus alone when nothing had it", async () => {
+    await openSong();
+    widen();
+    expect(document.body).toHaveFocus();
+    narrow();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("have the focus again after Listen closes, on the Song tools button once they have folded", async () => {
+    widen();
+    await openSong({ spotifyTrackId: "a".repeat(22) });
+    const listen = screen.getByRole("button", { name: "Listen" });
+    act(() => listen.focus());
+    fireEvent.click(listen);
+    narrow();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Song tools" })).toHaveFocus();
   });
 
   it("give the focus of what folds to the Song tools button, and stay folded", async () => {
