@@ -410,22 +410,6 @@ export function ImageIcon(p: IconProps) {
   );
 }
 
-export function LinkIcon(p: IconProps) {
-  return (
-    <Icon {...p}>
-      <path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1" />
-    </Icon>
-  );
-}
-
-export function ResetIcon(p: IconProps) {
-  return (
-    <Icon {...p}>
-      <path d="M4 4v6h6M4 10a8 8 0 1 1 0 5" />
-    </Icon>
-  );
-}
-
 export function StopIcon(p: IconProps) {
   return (
     <Icon {...p}>

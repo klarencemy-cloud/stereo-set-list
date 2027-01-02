@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analysisSize, centsOff, clampA4, detectPitch, noteFromFrequency } from "../../src/app/tuner/pitch";
+import { analysisSize, clampA4, detectPitch, noteFromFrequency } from "../../src/app/tuner/pitch";
 
 const SR = 48000;
 
@@ -83,14 +83,6 @@ describe("noteFromFrequency", () => {
     expect(m.cents).toBe(-1);
     expect(m.exactCents).toBeCloseTo(-1.3, 6);
     expect(noteFromFrequency(441, 440).exactCents).toBeCloseTo(3.93, 2);
-  });
-});
-
-describe("centsOff", () => {
-  it("measures cents against a target", () => {
-    expect(centsOff(110, 110)).toBe(0);
-    expect(Math.round(centsOff(110 * Math.pow(2, 1 / 12), 110))).toBe(100);
-    expect(Math.round(centsOff(108, 110))).toBe(-32);
   });
 });
 

@@ -88,6 +88,8 @@ What's new on Stereo Set, newest first.
 - **A gig's page says "Saving the photo…" while a new photo is on its way**, and the photo the gig had stays in sight until the new one is there. The first letter used to show in between.
 - **Save stage PDF shows a ring that fills while the PDF is made.** In that sheet the yellow **Save stage PDF** now comes first and Save for offline under it. The PDF is the same as before.
 - **When many songs would be left out of the stage PDF, or couldn't load, the sheet starts at the first of them.** It used to open at the buttons below the list.
+- **The last bits of the old look are gone.** The link back at the top is the same on every page. The boxes for notes in Edit setlist are fainter until you use them, and **Import Playlist** on a gig's page is no longer underlined. When the calendar can't load on a computer, **New event** stays at the right.
+- **Continue with Google fades while the site is busy logging you in**, like the buttons around it, and can't be pressed until that is done.
 
 ### Fixed
 

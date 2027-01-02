@@ -129,7 +129,7 @@ body:has(.access-bar) :is(.cal-views:has(.cal-list) > .cal-tools, .cal-months h2
 @media (min-width: 1100px) {
   .calendar-page > h1 { flex: none; }
   .cal-views > .cal-tools { flex: 1; }
-  .calendar-page > .btn { order: 2; }
+  .calendar-page > .btn { order: 2; margin-left: auto; }
 }
 @media (min-width: 900px) and (hover: hover) { button.cal-day:hover { background: var(--raised); } }
 
@@ -229,8 +229,6 @@ select.event-pill option { background: var(--surface); color: var(--text); }
   .new-category .colours > div { grid-template-columns: repeat(3, 1fr); }
 }
 
-.categories-page .page-bar { min-height: 44px; }
-.categories-page .back-link { gap: 6px; padding-left: 2px; font-size: var(--size-text); }
 .category-head { flex-wrap: wrap; row-gap: 8px; }
 .category-head h1 { margin: 0; }
 .category-intro { max-width: 60ch; margin: 14px 0 16px; }
