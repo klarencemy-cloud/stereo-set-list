@@ -95,10 +95,15 @@ describe("a new event", () => {
     await open();
     await title();
     fireEvent.click(screen.getByRole("button", { name: /^Starts:/ }));
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Starts" }), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: /^Ends:/ }));
     expect(screen.getAllByRole("spinbutton").map((el) => el.getAttribute("aria-label"))).toEqual(["Ends, hour", "Ends, minutes"]);
     for (const key of "01") fireEvent.keyDown(screen.getByRole("spinbutton", { name: "Ends, hour" }), { key });
-    expect(screen.getByText("the next day")).toBeVisible();
+    const ends = screen.getByRole("dialog", { name: "Ends" });
+    expect(within(ends).getByText("the next day")).toBeVisible();
+    fireEvent.click(within(ends).getByRole("button", { name: "No end" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Ends: No end" })).toBeVisible();
   });
 
   it("leaves the page the band member went to alone when the save is done late", async () => {
@@ -160,8 +165,20 @@ describe("a new event", () => {
     await type("Vocals");
     // An empty end opens an hour after the start; one hour back is the start itself.
     rollHour("Ends", "ArrowUp");
+    const ends = screen.getByRole("dialog", { name: "Ends" });
+    expect(within(ends).getByText("The end is the same as the start.")).toBeVisible();
+    fireEvent.keyDown(ends, { key: "Escape" });
     expect(screen.getByText("The end is the same as the start.")).toBeVisible();
     save();
+    expect(mocked.createEvents).not.toHaveBeenCalled();
+  });
+
+  it("explains when the last week is beyond the calendar", async () => {
+    await open("/calendar/new", "9999-12-31");
+    await type("Practice");
+    fireEvent.change(screen.getByLabelText("Also add for the next"), { target: { value: "1" } });
+    save();
+    expect(screen.getByText("The last of these dates is too far away.")).toBeVisible();
     expect(mocked.createEvents).not.toHaveBeenCalled();
   });
 
@@ -212,7 +229,7 @@ describe("its category", () => {
   const button = () => screen.findByRole("button", { name: /^Category/ });
   const openMenu = async () => {
     fireEvent.click(await button());
-    return within(screen.getByRole("menu"));
+    return within(screen.getByRole("dialog", { name: "Category" }));
   };
 
   it("is chosen from the band's categories", async () => {
@@ -220,8 +237,8 @@ describe("its category", () => {
     await open();
     await type("Demo");
     const menu = await openMenu();
-    expect(menu.getByRole("menuitemradio", { name: "Rehearsal" })).toHaveFocus();
-    fireEvent.click(menu.getByRole("menuitemradio", { name: "Recording" }));
+    expect(menu.getByRole("radio", { name: "Rehearsal" })).toHaveFocus();
+    fireEvent.click(menu.getByRole("radio", { name: "Recording" }));
     expect(await button()).toHaveFocus();
     save();
     await calendar();
@@ -231,7 +248,7 @@ describe("its category", () => {
   it("can be added there, and is then chosen", async () => {
     mocked.createCategory.mockResolvedValue({ id: "c3", name: "Photos", colour: "purple", updatedAt: "x" });
     await open();
-    fireEvent.click((await openMenu()).getByRole("menuitem", { name: "Add a category" }));
+    fireEvent.click((await openMenu()).getByRole("button", { name: "Add a category" }));
     const name = screen.getByLabelText("Name of the new category");
     expect(name).toHaveFocus();
     fireEvent.change(name, { target: { value: "Photos" } });
@@ -242,7 +259,7 @@ describe("its category", () => {
 
   const PHOTOS = { id: "c3", name: "Photos", colour: "purple" as const, updatedAt: "x" };
   async function addPhotos() {
-    fireEvent.click((await openMenu()).getByRole("menuitem", { name: "Add a category" }));
+    fireEvent.click((await openMenu()).getByRole("button", { name: "Add a category" }));
     fireEvent.change(screen.getByLabelText("Name of the new category"), { target: { value: "Photos" } });
     fireEvent.click(screen.getByRole("button", { name: "Add category" }));
   }
@@ -255,7 +272,7 @@ describe("its category", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await made.answer(PHOTOS);
     expect(await button()).toHaveTextContent("Rehearsal");
-    expect((await openMenu()).getByRole("menuitemradio", { name: "Photos" })).toBeVisible();
+    expect((await openMenu()).getByRole("radio", { name: "Photos" })).toBeVisible();
   });
 
   it("stays the new one when an older list of categories arrives late", async () => {
@@ -274,7 +291,7 @@ describe("its category", () => {
   it("must be added or cancelled before saving", async () => {
     await open();
     await type("Demo");
-    fireEvent.click((await openMenu()).getByRole("menuitem", { name: "Add a category" }));
+    fireEvent.click((await openMenu()).getByRole("button", { name: "Add a category" }));
     fireEvent.change(screen.getByLabelText("Name of the new category"), { target: { value: "Photos" } });
     save();
     expect(screen.getByText("Add this category or cancel it first.")).toBeVisible();
@@ -286,11 +303,11 @@ describe("its category", () => {
   it("doesn't start the next new category with what was wrong with the last", async () => {
     await open();
     await type("Demo");
-    fireEvent.click((await openMenu()).getByRole("menuitem", { name: "Add a category" }));
+    fireEvent.click((await openMenu()).getByRole("button", { name: "Add a category" }));
     save();
     expect(screen.getByText("Add this category or cancel it first.")).toBeVisible();
-    fireEvent.click((await openMenu()).getByRole("menuitemradio", { name: "Recording" }));
-    fireEvent.click((await openMenu()).getByRole("menuitem", { name: "Add a category" }));
+    fireEvent.click((await openMenu()).getByRole("radio", { name: "Recording" }));
+    fireEvent.click((await openMenu()).getByRole("button", { name: "Add a category" }));
     expect(screen.queryByText("Add this category or cancel it first.")).toBeNull();
   });
 });
@@ -349,7 +366,7 @@ describe("editing an event", () => {
     await edit();
     const button = () => screen.findByRole("button", { name: /^Category/ });
     fireEvent.click(await button());
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Photos" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Photos" }));
     mocked.listCategories.mockResolvedValue([REHEARSAL, RECORDING]);
     save();
     await waitFor(async () => expect(await button()).toHaveTextContent("Rehearsal"));

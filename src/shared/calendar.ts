@@ -63,6 +63,11 @@ export function weeklyDates(date: string, moreWeeks: number): string[] {
   return Array.from({ length: moreWeeks + 1 }, (_, week) => addDays(date, week * 7));
 }
 
+/** A valid first date can still run past the last year the calendar supports. */
+export function weeklyDatesProblem(dates: string[]): string | null {
+  return dates.every(isDate) ? null : "The last of these dates is too far away.";
+}
+
 /** What is wrong with an event's times, to show; null when nothing is. */
 export function timesProblem(start: string, end: string): string | null {
   if (!end) return null;

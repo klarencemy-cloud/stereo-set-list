@@ -26,6 +26,7 @@ export default function CategoryFields({ label, box, value, onChange, named, des
           className="input"
           maxLength={LIMITS.categoryName}
           autoComplete="off"
+          aria-invalid={!!describedBy}
           aria-describedby={describedBy}
           value={value.name}
           onChange={(e) => onChange({ ...value, name: e.target.value })}

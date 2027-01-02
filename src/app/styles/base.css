@@ -22,6 +22,10 @@ html {
   :root { --player-gap: 20px; }
   :root:has(.save-bar) { --under-topbar-h: calc(var(--access-bar-h) + var(--save-head-h)); }
 }
+/* Chrome scrolls only the caret into view. Keep the first two lines of Notes above the player too. */
+@media (max-width: 899px) and (max-height: 500px) and (orientation: landscape) {
+  :root:has(.has-player .event-page) { scroll-padding-bottom: calc(var(--floats-h) + 44px); }
+}
 :root:not(:has(.bottom-nav)) { --menu-h: 0px; }
 
 body {
