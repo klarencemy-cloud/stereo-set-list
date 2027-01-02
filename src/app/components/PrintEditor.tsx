@@ -266,6 +266,7 @@ function FloorSheet({ titles, onChanged, phone, output }: {
   output: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const showFormatting = !phone || expanded;
   const ref = useRef<HTMLDivElement>(null);
   // The size of the selected words, shown between A− and A+; null until words are selected.
   const [size, setSize] = useState<number | null>(null);
@@ -334,14 +335,20 @@ function FloorSheet({ titles, onChanged, phone, output }: {
             onChange={(pt) => style({ kind: "size", pt })}
           />
           {phone && (
-            <button type="button" className="btn pe-tool" aria-expanded={expanded} aria-controls="pe-format"
-              {...keepSelection} onClick={() => setExpanded(!expanded)}>
+            <button
+              type="button"
+              className="btn pe-tool"
+              aria-expanded={expanded}
+              aria-controls="pe-format"
+              {...keepSelection}
+              onClick={() => setExpanded(!expanded)}
+            >
               More {expanded ? <ChevronDownIcon size={16} /> : <ChevronUpIcon size={16} />}
             </button>
           )}
         </div>
-        <div id="pe-format" hidden={phone && !expanded}>
-          {(!phone || expanded) && (
+        <div id="pe-format" hidden={!showFormatting}>
+          {showFormatting && (
             <>
               <div className="pe-font-row">
                 <select
